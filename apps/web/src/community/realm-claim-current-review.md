@@ -24,8 +24,10 @@ installed current-review field, and only an exact pending observation can create
 
 ## One page and one selection
 
-One explicit continuation reads one raw page, including empty-plus-next. Retry preserves its exact cursor; typed
-`invalid_cursor` and `stale_cursor` stay distinct and permit explicit first-page restart. There is no refill or search.
+A visible queue follows up to three consecutive empty windows from its initial or chosen page.
+Stop at the first request, malformed or repeated cursor, unavailable read, or the limit.
+Retry preserves the exact failed cursor. Typed `invalid_cursor` and `stale_cursor` stay distinct
+and permit explicit first-page restart.
 Prepare performs a separate `inspectRequestId` read without the queue cursor. It binds request, claimant and original
 episode before confirmation, retains the current queue page and never treats a row in the returned page as inspection.
 The immutable intent retains its native observation, source and original command key. Approval still uses only the
@@ -33,7 +35,9 @@ existing generated `.$approve.post`; the command performs current native authori
 
 ## Uncertain outcomes and lifetime
 
-An unavailable approval reply preserves the original intent and key. Inspect original request is read-only and cannot
+An unavailable approval reply preserves the original intent and key. A visible current visit
+automatically checks the original request once. **Inspect original request** retries a failed check.
+Inspection is read-only and cannot
 replace or erase that intent, produce a receipt, generate a key or replay the command. A separate recovery button is
 available only after an admitted inspection. It sends the original command/key, even if the selected pending row has
 left the queue. An approved observation remains distinct from a committed command receipt. A validated native receipt

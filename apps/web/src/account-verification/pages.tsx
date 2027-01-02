@@ -1,8 +1,10 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageMove, PageTrail } from '../search/visited-pages';
 import { ClaimApplication, ClaimManagement } from './claim-management';
 import { claimDescription } from '../settings/verification';
 import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ApplicationEvidence, Evidence } from '../settings/verification-evidence';
 import { BadgeCheck, ChevronDown, ChevronLeft } from 'lucide-react';
 import { verificationHref, reviewHref } from './links';
@@ -54,11 +56,9 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
 export function PageState({
   state,
   retry,
-  retryButtonProps,
 }: {
   state: 'loading' | 'denied' | 'preparing' | 'unavailable' | 'invalid';
   retry?: () => void;
-  retryButtonProps?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onKeyDown' | 'onPointerDown'>;
 }) {
   const message = {
     loading: m.av_loading,
@@ -71,13 +71,7 @@ export function PageState({
     <div className="space-y-3" aria-busy={state === 'loading'}>
       <p role={state === 'unavailable' || state === 'invalid' ? 'alert' : 'status'}>{message}</p>
       {retry && state !== 'loading' && (
-        <Button
-          className={verificationButtonClass}
-          type="button"
-          variant="outline"
-          onClick={retry}
-          {...retryButtonProps}
-        >
+        <Button className={verificationButtonClass} type="button" variant="outline" onClick={retry}>
           {m.av_refresh()}
         </Button>
       )}
@@ -160,10 +154,9 @@ function ReviewPageViewContent({
   submit,
   refresh,
   retry,
-  next,
-  previous,
-  canPrevious = false,
-  first,
+  current,
+  trail,
+  readPage,
   queueRegionRef,
   canWrite = true,
 }: {
@@ -173,10 +166,9 @@ function ReviewPageViewContent({
   submit: SubmitOperation;
   refresh: () => void;
   retry?: (origin?: HTMLElement | null) => void;
-  next: (cursor: string, origin?: HTMLElement | null) => void;
-  previous?: (origin?: HTMLElement | null) => void;
-  canPrevious?: boolean;
-  first: (origin?: HTMLElement | null) => void;
+  current: string | undefined;
+  trail: PageTrail;
+  readPage: (target: string | undefined, movement: PageMove, origin?: HTMLElement | null) => void;
   queueRegionRef?: RefObject<HTMLDivElement | null>;
   canWrite?: boolean;
 }) {
@@ -202,14 +194,6 @@ function ReviewPageViewContent({
   const disabled = !viewerId || !canWrite || operation.busy || !!operation.attempt;
   const command = operation.command;
   const keyboardOrigin = useRef<HTMLElement | null>(null);
-  const keyboardProps: Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'onKeyDown' | 'onPointerDown'> = {
-    onKeyDown: (event) => {
-      if (event.key === 'Enter' || event.key === ' ') keyboardOrigin.current = event.currentTarget;
-    },
-    onPointerDown: () => {
-      keyboardOrigin.current = null;
-    },
-  };
   const takeKeyboardOrigin = () => {
     const origin = keyboardOrigin.current;
     keyboardOrigin.current = null;
@@ -261,6 +245,13 @@ function ReviewPageViewContent({
                 )}
               <div
                 ref={queueRegionRef}
+                onKeyDownCapture={(event) => {
+                  if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLElement)
+                    keyboardOrigin.current = event.target;
+                }}
+                onPointerDownCapture={() => {
+                  keyboardOrigin.current = null;
+                }}
                 role="region"
                 aria-label={m.av_review_title()}
                 aria-busy={page.state === 'loading'}
@@ -269,18 +260,13 @@ function ReviewPageViewContent({
               >
                 {page.state !== 'ready' ? (
                   <div className="space-y-3">
-                    <PageState
-                      state={page.state}
-                      retry={() => (retry ? retry(takeKeyboardOrigin()) : refresh())}
-                      retryButtonProps={keyboardProps}
-                    />
+                    <PageState state={page.state} retry={() => (retry ? retry(takeKeyboardOrigin()) : refresh())} />
                     {page.state !== 'loading' && (
                       <Button
                         className={verificationButtonClass}
                         type="button"
                         variant="ghost"
-                        onClick={() => move((origin) => first(origin))}
-                        {...keyboardProps}
+                        onClick={() => move((origin) => readPage(undefined, 'first', origin))}
                       >
                         {m.av_first_page()}
                       </Button>
@@ -288,31 +274,9 @@ function ReviewPageViewContent({
                   </div>
                 ) : (
                   <>
-                    <div className="flex flex-wrap gap-3">
-                      {canPrevious && previous && (
-                        <Button
-                          className={verificationButtonClass}
-                          type="button"
-                          variant="outline"
-                          onClick={() => move((origin) => previous(origin))}
-                          {...keyboardProps}
-                        >
-                          {m.av_previous_page()}
-                        </Button>
-                      )}
-                      <Button className={verificationButtonClass} type="button" variant="outline" onClick={refresh}>
-                        {m.av_refresh()}
-                      </Button>
-                      <Button
-                        className={verificationButtonClass}
-                        type="button"
-                        variant="ghost"
-                        onClick={() => move((origin) => first(origin))}
-                        {...keyboardProps}
-                      >
-                        {m.av_first_page()}
-                      </Button>
-                    </div>
+                    <Button className={verificationButtonClass} type="button" variant="outline" onClick={refresh}>
+                      {m.av_refresh()}
+                    </Button>
                     {page.value.requests.length === 0 && <p role="status">{m.av_empty()}</p>}
                     <div className="space-y-5">
                       {page.value.requests.map(({ request, account, subject }) => (
@@ -377,17 +341,15 @@ function ReviewPageViewContent({
                         </ContentSection>
                       ))}
                     </div>
-                    {page.value.next && (
-                      <Button
-                        className={verificationButtonClass}
-                        type="button"
-                        variant="outline"
-                        onClick={() => move((origin) => next(page.value.next!, origin))}
-                        {...keyboardProps}
-                      >
-                        {m.av_next_page()}
-                      </Button>
-                    )}
+                    <VisitedPageNavigation
+                      section={m.av_review_title()}
+                      current={current}
+                      trail={trail}
+                      offered={page.value.next}
+                      onSelect={(target, direction, trigger) =>
+                        move((origin) => readPage(target, direction, origin ? trigger : null))
+                      }
+                    />
                   </>
                 )}
               </div>
@@ -528,7 +490,7 @@ function AccountVerificationPageViewContent({
           <ClaimManagement
             onEditing={setEditingClaim}
             review={reviewClaims}
-            key={'links:' + accountId + reviewClaims}
+            key={JSON.stringify(['links', viewerId, accountId, reviewClaims, getLocale()])}
             accountId={accountId}
             viewerId={viewerId}
             operations={operations}

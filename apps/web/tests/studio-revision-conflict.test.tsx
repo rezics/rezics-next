@@ -12,6 +12,7 @@ const { StudioController } = await import('../src/studio/controller');
 const { studioWorkbenchFixture } = await import('../src/stories/content/studio/studio-workbench-fixture');
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { revisionConflictCopy } = await import('../src/studio/revision-conflict-copy');
+const { chapterEditsCopy } = await import('../src/studio/chapter-edits-copy');
 const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(dom.restore);
@@ -133,10 +134,9 @@ async function verifyConcurrentSave(type: ConflictBlock) {
     await click(m.studio_workspace_save());
     await act(async () => waitFor(() => expect(controller.snapshot().selected?.conflicted).toBe(true)));
     expect(saveDraft.mock.calls[0]?.[0].expectedRevisionId).toBe(original.revision.exact.revisionId);
-    expect(readCurrentDraft).not.toHaveBeenCalled();
-
-    await click(labels.review);
     const review = getByRole(host, 'region', { name: labels.review });
+    const disclosure = await within(review).findByText(chapterEditsCopy('en').copy);
+    if (!disclosure.closest('details')?.open) await act(async () => disclosure.click());
     const serverReading = await within(review).findByRole('region', { name: m.studio_revision_current() });
     const workingReading = within(review).getByRole('region', { name: labels.unsent });
     const savedBlock = serverReading.querySelector(selector);
@@ -163,6 +163,7 @@ async function verifyConcurrentSave(type: ConflictBlock) {
     expect(saveDraft).toHaveBeenCalledTimes(1);
 
     await click(labels.review);
+    await act(async () => waitFor(() => expect(readCurrentDraft).toHaveBeenCalledTimes(2)));
     const signal = readCurrentDraft.mock.calls[1]?.[1];
     await click(m.editor_cancel(), getByRole(host, 'region', { name: labels.review }));
     expect(signal?.aborted).toBe(true);
@@ -189,3 +190,38 @@ test('a concurrent save compares the same paragraph and Cancel keeps the live ed
 
 test('a concurrent save compares and copies exact code text with the same block ID and language', () =>
   verifyConcurrentSave('codeBlock'));
+
+test('a reviewed save cannot replace input typed while checking the latest private version', async () => {
+  const fixture = await studioWorkbenchFixture('column', 'concurrent', 'en');
+  const { input, port } = fixture.props;
+  const saveDraft = mock(port.saveDraft);
+  const controller = new StudioController(input, { ...port, saveDraft, readCurrentDraft: port.open });
+  const disconnect = controller.connect();
+  try {
+    controller.changeTitle('My title');
+    expect(await controller.save()).toBe(false);
+    const selected = controller.snapshot().selected!;
+    expect(selected.conflicted).toBe(true);
+    const { signal } = new AbortController();
+    const head = await controller.readConflictHead(signal);
+    if (!head.ok) throw new Error('Missing current column draft');
+    const keepTitle = new Map([[-1, 'local' as const]]);
+    const previous = controller.resolveConflict(selected, head.value, keepTitle, signal);
+    controller.changeTitle('A later title');
+    await previous;
+    const live = controller.snapshot().selected!;
+    expect(live.title).toBe('A later title');
+    expect(live.conflicted).toBe(true);
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+    await controller.resolveConflict(live, head.value, keepTitle, signal);
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+    const command = saveDraft.mock.calls[1]![0];
+    expect(command.title).toBe(live.title);
+    expect(command.expectedRevisionId).toBe(head.value.revision.exact.revisionId);
+    expect(serializeDocument(command.body)).toBe(serializeDocument(head.value.revision.body));
+    expect(controller.snapshot().selected?.dirty).toBe(false);
+  } finally {
+    disconnect();
+    fixture.dispose();
+  }
+});

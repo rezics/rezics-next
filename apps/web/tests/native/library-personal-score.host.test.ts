@@ -197,7 +197,6 @@ test('signed-in voters rate a work and read the same current score in Library, L
   const attempted = editor.locator('[data-slot="rating-original-request"]');
   await browserExpect(attempted).toContainText('8 / 10');
   await browserExpect(attempted).toContainText('Private');
-  await editor.getByRole('button', { name: 'Check current rating', exact: true }).click();
   await browserExpect(editor.locator('[data-slot="rating-current-answer"]')).toContainText('0 / 10');
   await browserExpect(retrySave).toBeEnabled();
   await capture(page, 'alice-subject-uncertain');

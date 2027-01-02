@@ -126,6 +126,8 @@ export type VerificationRecoveryState = {
   phase: 'loading' | 'idle' | 'sending' | 'reading' | 'uncertain' | 'refused' | 'review' | 'unavailable';
   readStatus: 'idle' | 'reading' | 'success' | 'error';
   failure?: VerificationFailure | undefined;
+  /** Retain command diagnostics if its single status check also fails. */
+  commandFailure?: VerificationFailure | undefined;
   /** Captured once per response and scoped to the operation that received it. */
   readRetryAt: number;
   commandRetryAt: number;

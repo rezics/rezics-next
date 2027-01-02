@@ -1,6 +1,9 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
+import { followReadBatches } from '../search/read-batches';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { languageName } from '../subject/language';
 import { manuscriptDraftLink } from './book-toc';
@@ -15,6 +18,7 @@ import { overviewCopy } from './manuscript-overview-copy';
 import {
   chapter,
   Changed,
+  NewOutline,
   Denied,
   ReleaseComparison,
   TranslationComparison,
@@ -29,6 +33,7 @@ type Props = {
   locale: Locale;
   open: boolean;
   show: (value: boolean) => void;
+  followNewOutline: () => boolean;
 };
 const pageSize = 10;
 const filters = [
@@ -74,7 +79,15 @@ function Translations({ data, locale }: { data: TranslationComparison; locale: L
   );
 }
 
-export function ReleaseComparisonView({ visit, state, locale, open, show, startOverview = false }: Props) {
+export function ReleaseComparisonView({
+  visit,
+  state,
+  locale,
+  open,
+  show,
+  followNewOutline,
+  startOverview = false,
+}: Props) {
   const copy = comparisonCopy(locale);
   const desk = overviewCopy(locale);
   const [overview, setOverview] = useState(startOverview);
@@ -89,12 +102,17 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
   const request = useRef<AbortController | null>(null);
   const [selected, setSelected] = useState<string>();
   const restore = useRef<HTMLButtonElement | null>(null);
-  const returning = useRef(false);
+  const [, report] = useReducer((n: number) => n + 1, 0);
+  const [following, follow] = useState<'outline' | 'languages'>();
+  const resultFocus = usePageResultFocus(audit);
   const heading = useRef<HTMLHeadingElement>(null);
   const top = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLParagraphElement>(null);
   const busy = status === 'busy';
-  useEffect(
+  useLayoutEffect(() => {
+    if (!busy && open) resultFocus.settle(status === 'ready' && restore.current ? restore.current : heading.current);
+  }, [busy, open, status]);
+  useLayoutEffect(
     () => () => {
       request.current?.abort();
       request.current = null;
@@ -105,11 +123,6 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'center' });
   }
-  useLayoutEffect(() => {
-    if (!open || !returning.current || busy) return;
-    returning.current = false;
-    focus(status === 'ready' && restore.current ? restore.current : heading.current);
-  }, [busy, open, status]);
   async function run(action: (signal: AbortSignal) => Promise<void>, done?: () => void) {
     if (request.current || !visit.isCurrent()) return;
     const current = new AbortController();
@@ -122,29 +135,86 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
       done?.();
     } catch (error) {
       if (current.signal.aborted || !visit.isCurrent()) return;
+      if (error instanceof NewOutline && !audit.complete && followNewOutline()) return;
       setStatus(error instanceof Changed ? 'changed' : error instanceof Denied ? 'denied' : 'failed');
-      if (!returning.current) requestAnimationFrame(() => focus(heading.current));
     } finally {
-      if (request.current === current) request.current = null;
+      if (request.current === current) {
+        request.current = null;
+        follow(undefined);
+      }
     }
   }
-  const scan = () => run((signal) => audit.scan(signal));
-  // Only the explicit manuscript link starts a scan on entry. Returning from
-  // individual review keeps the same filtered list and rechecks the owner.
+  function stop() {
+    request.current?.abort();
+    request.current = null;
+    follow(undefined);
+    setStatus('ready');
+  }
+  function scan() {
+    follow('outline');
+    return run((signal) =>
+      followReadBatches({
+        signal,
+        current: visit.isCurrent,
+        limit: 3,
+        step: async (s) => {
+          await audit.scan(s);
+          if (!s.aborted && visit.isCurrent()) report();
+        },
+        more: () => !audit.complete,
+      }),
+    );
+  }
+  // Opening the comparison or the manuscript overview admits the three streams.
+  // A changed observation remounts the comparison but not its owner's restart budget.
   const startScan = useEffectEvent(() => {
-    if (!audit.complete && status !== 'failed') void scan();
+    if (!audit.complete && status === 'ready' && !request.current) void scan();
   });
-  useEffect(() => {
-    if (startOverview && open) startScan();
-  }, [startOverview, open]);
-  function review(row: ComparisonRow) {
+  useLayoutEffect(() => {
+    if (open) startScan();
+  }, [open]);
+  const progress =
+    !audit.complete && status !== 'changed' && status !== 'denied' ? (
+      busy ? (
+        <Button
+          variant="outline"
+          type="button"
+          className={control + ' w-fit'}
+          onClick={(event) => {
+            resultFocus.capture(event.currentTarget);
+            stop();
+          }}
+        >
+          {m.search_collection_check_stop({}, options)}
+        </Button>
+      ) : (
+        <>
+          {status !== 'failed' && <p>{overview ? desk.partial : copy.partial}</p>}
+          <Button
+            className={control + ' w-fit'}
+            type="button"
+            onClick={(event) => {
+              resultFocus.capture(event.currentTarget);
+              void scan();
+            }}
+          >
+            {status === 'failed' ? m.studio_workspace_retry({}, options) : copy.more}
+          </Button>
+        </>
+      )
+    ) : null;
+  function review(row: ComparisonRow, source: HTMLButtonElement) {
+    resultFocus.capture(source);
     setSelected(row.id);
     void run(
       async (signal) => {
         await audit.verify(signal);
         await visit.selectComparison(row, state.observation, signal);
       },
-      () => show(false),
+      () => {
+        show(false);
+        void visit.readVersion();
+      },
     );
   }
   const blocked = status === 'changed' || status === 'denied';
@@ -155,8 +225,8 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
         variant="outline"
         ref={top}
         className={control + ' w-fit'}
-        onClick={() => {
-          returning.current = true;
+        onClick={(event) => {
+          resultFocus.capture(event.currentTarget);
           show(true);
           if (audit.complete && !blocked)
             void run(async (s) => {
@@ -180,7 +250,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
         review={review}
         restore={restore}
         selected={selected}
-        scan={scan}
+        progress={progress}
         run={run}
         compare={() => {
           setOverview(false);
@@ -205,8 +275,12 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
     for (const key of row.differences) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const start = page * pageSize;
-  const jump = (offset: number) => {
-    setPage(page + offset);
+  function leaveTranslation() {
+    if (following === 'languages') stop();
+  }
+  const jump = (target: number) => {
+    leaveTranslation();
+    setPage(target - 1);
     requestAnimationFrame(() => focus(results.current));
   };
   const reader = visit.readerLink.snapshot();
@@ -221,9 +295,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
           variant="outline"
           className={control}
           onClick={() => {
-            request.current?.abort();
-            request.current = null;
-            if (busy) setStatus('ready');
+            if (busy) stop();
             if (startOverview) setOverview(true);
             else show(false);
             requestAnimationFrame(() => focus(startOverview ? heading.current : top.current));
@@ -233,7 +305,14 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
         </Button>
       </div>
       {blocked ? (
-        <p role="alert">{status === 'changed' ? copy.stale : m.studio_draft_point_ended({}, options)}</p>
+        <>
+          <p role="alert">{status === 'changed' ? copy.stale : m.studio_draft_point_ended({}, options)}</p>
+          {status === 'changed' && (
+            <Button type="button" className={control + ' w-fit'} onClick={() => void visit.refresh()}>
+              {m.studio_point_refresh({}, options)}
+            </Button>
+          )}
+        </>
       ) : (
         <>
           <p className="studio-help flex flex-wrap gap-x-4 tabular-nums">
@@ -252,12 +331,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
             <p role="alert">{audit.complete ? copy.unknown : copy[audit.reading] + ' · ' + copy.unknown}</p>
           ) : null}
           {!audit.complete ? (
-            <>
-              <p>{copy.partial}</p>
-              <Button className={control + ' w-fit'} type="button" disabled={busy} onClick={() => void scan()}>
-                {status === 'failed' ? m.studio_workspace_retry({}, options) : copy.more}
-              </Button>
-            </>
+            progress
           ) : (
             <>
               <p className="studio-help">
@@ -269,6 +343,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
                   aria-label={copy.differences}
                   value={filter}
                   onChange={(event) => {
+                    leaveTranslation();
                     setFilter(event.target.value as typeof filter);
                     setPage(0);
                   }}
@@ -286,6 +361,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
                   placeholder={copy.find}
                   value={query}
                   onChange={(event) => {
+                    leaveTranslation();
                     setQuery(event.target.value);
                     setPage(0);
                   }}
@@ -354,7 +430,7 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
                             variant="outline"
                             disabled={busy}
                             ref={selected === id ? restore : undefined}
-                            onClick={() => review(row)}
+                            onClick={(event) => review(row, event.currentTarget)}
                           >
                             {copy[operation]}
                             <span className="sr-only">
@@ -401,63 +477,64 @@ export function ReleaseComparisonView({ visit, state, locale, open, show, startO
                             variant="link"
                             type="button"
                             className={control + ' px-0'}
-                            disabled={busy}
+                            disabled={busy && !(translated && following === 'languages')}
                             aria-expanded={!!translated}
                             onClick={() => {
+                              if (busy && translated && following === 'languages') {
+                                stop();
+                                return;
+                              }
                               if (translated?.complete) {
                                 setTranslations(undefined);
                                 return;
                               }
                               const data = translated ?? new TranslationComparison();
                               setTranslations({ id, data });
-                              void run((signal) => data.load(audit, row, signal));
+                              follow('languages');
+                              void run((signal) =>
+                                followReadBatches({
+                                  signal,
+                                  current: visit.isCurrent,
+                                  limit: 4,
+                                  step: (s) => data.load(audit, row, s),
+                                  more: () => !data.complete,
+                                }),
+                              );
                             }}
                           >
-                            {translated?.complete ? copy.close : translated ? copy.more : copy.translations}
+                            {translated?.complete
+                              ? copy.close
+                              : translated && following === 'languages'
+                                ? m.search_collection_check_stop({}, options)
+                                : translated
+                                  ? copy.more
+                                  : copy.translations}
                             <span className="sr-only">
                               {' '}
                               · {name} #{draft?.number}
                             </span>
                           </Button>
-                          {translated ? <Translations data={translated} locale={locale} /> : null}
+                          {translated && following !== 'languages' ? (
+                            <Translations data={translated} locale={locale} />
+                          ) : null}
                         </div>
                       ) : null}
                     </li>
                   );
                 })}
               </ol>
-              {found.length > pageSize ? (
-                <div className="studio-action-row">
-                  <Button variant="outline" className={control} type="button" disabled={!page} onClick={() => jump(-1)}>
-                    {m.search_window_previous({}, options)}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className={control}
-                    type="button"
-                    disabled={start + pageSize >= found.length}
-                    onClick={() => jump(1)}
-                  >
-                    {m.search_window_next({}, options)}
-                  </Button>
-                </div>
-              ) : null}
+              <CataloguePageNavigation
+                page={page + 1}
+                pages={Math.ceil(found.length / pageSize)}
+                labels={{ navigation: copy.compare }}
+                locale={locale}
+                onPageChange={jump}
+                disabled={busy}
+              />
             </>
           )}
         </>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        className={control + ' w-fit'}
-        disabled={busy}
-        onClick={() => {
-          if (!startOverview) show(false);
-          void visit.refresh();
-        }}
-      >
-        {m.studio_point_refresh({}, options)}
-      </Button>
     </section>
   );
 }

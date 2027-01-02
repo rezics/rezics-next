@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { workSectionTarget } from '../../catalogue/work-sections';
 import { m } from '../../../paraglide/messages.js';
 import { actionClass, linkClass } from './hierarchy';
@@ -99,7 +100,7 @@ function MembershipStreamReading({
   locale,
   hrefFor,
   busy,
-  index,
+  addresses,
   onNext,
   onPrevious,
   onRetry,
@@ -108,9 +109,9 @@ function MembershipStreamReading({
   locale: string;
   hrefFor: (row: ConceptMembershipRow) => string;
   busy?: boolean | undefined;
-  index: number;
+  addresses: (string | undefined)[];
   onNext?: ((property: MembershipProperty) => void) | undefined;
-  onPrevious?: ((property: MembershipProperty) => void) | undefined;
+  onPrevious?: ((property: MembershipProperty, index: number) => void) | undefined;
   onRetry?: (() => void) | undefined;
 }) {
   const o = { locale: locale as never };
@@ -160,26 +161,18 @@ function MembershipStreamReading({
         </ul>
       ) : null}
       {canPage && (onNext || onPrevious) ? (
-        <nav className="flex flex-wrap items-center gap-2" aria-label={streamHeading(stream.property, locale)}>
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            disabled={index === 0 || busy || !onPrevious}
-            onClick={() => onPrevious?.(stream.property)}
-          >
-            {m.concept_explore_previous({}, o)}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            disabled={!stream.next || oversized || busy || !onNext}
-            onClick={() => onNext?.(stream.property)}
-          >
-            {m.concept_tagged_works_next({}, o)}
-          </Button>
-        </nav>
+        <VisitedPageNavigation
+          section={streamHeading(stream.property, locale)}
+          locale={locale}
+          current={addresses.at(-1)}
+          trail={{ page: addresses[0] ? null : addresses.length, prior: addresses.slice(0, -1) }}
+          offered={oversized || !onNext ? undefined : stream.next}
+          busy={!!busy}
+          onSelect={(cursor, action) => {
+            if (action === 'next') onNext?.(stream.property);
+            else onPrevious?.(stream.property, addresses.indexOf(cursor));
+          }}
+        />
       ) : null}
       {oversized ? <p>{m.concept_explore_cursor_too_large({}, o)}</p> : null}
     </section>
@@ -195,7 +188,7 @@ export function ConceptMembershipReading({
   onRetry,
   onNext,
   onPrevious,
-  indexFor,
+  addressesFor,
 }: {
   membership: ConceptMembership;
   locale: string;
@@ -203,8 +196,8 @@ export function ConceptMembershipReading({
   busy?: boolean | undefined;
   onRetry?: (() => void) | undefined;
   onNext?: ((property: MembershipProperty) => void) | undefined;
-  onPrevious?: ((property: MembershipProperty) => void) | undefined;
-  indexFor?: ((property: MembershipProperty) => number) | undefined;
+  onPrevious?: ((property: MembershipProperty, index: number) => void) | undefined;
+  addressesFor?: ((property: MembershipProperty) => (string | undefined)[]) | undefined;
 }) {
   const o = { locale: locale as never };
   if (membership.state === 'unsupported') return null;
@@ -249,7 +242,7 @@ export function ConceptMembershipReading({
             locale={locale}
             hrefFor={hrefFor}
             {...(busy !== undefined ? { busy } : {})}
-            index={indexFor?.(property) ?? 0}
+            addresses={addressesFor?.(property) ?? [undefined]}
             onNext={onNext}
             onPrevious={onPrevious}
             onRetry={onRetry}

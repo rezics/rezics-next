@@ -2,11 +2,10 @@ import { brandAssets } from '@rezics/brand-tools/web';
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig, type UserConfig } from 'vite';
-import { readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
+import { relatedGuides } from '../../../scripts/journeys/read.ts';
 import webMessages from '../project.inlang/paraglide.config.ts';
 import { browserChunkName } from '../scripts/browser-chunks.ts';
 import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
@@ -25,9 +24,6 @@ const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 // Keep the closed trial fixture in an opt-in local development catalogue.
 const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
 const scopedReview = zonesReview || achievementReview;
-const storyLinkScript = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
-const accountLinks = readFileSync(new URL('../../auth/.storybook/story-link-redirect.js', import.meta.url), 'utf8');
-const vaultLinks = readFileSync(new URL('../../vault/.storybook/story-link-redirect.js', import.meta.url), 'utf8');
 const componentRefs: Record<string, { title: string; url: string }> =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -38,25 +34,17 @@ const componentRefs: Record<string, { title: string; url: string }> =
         ]),
       );
 
-const preserveStoryLinks = (head = '') => {
-  const attribute = ['library', 'account']
-    .map((id) => {
-      const url = componentRefs[id]?.url;
-      return url ? ` data-${id}="${encodeURIComponent(url)}"` : '';
-    })
-    .join('');
-  const vault = componentRefs.vault ? `<script data-prefix="vault_">${vaultLinks}</script>` : '';
-  return `${vault}<script>${accountLinks}</script><script${attribute}>${storyLinkScript}</script>${head}`;
-};
-
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.
 const result = spawnSync('node', ['.storybook/generate-routes.ts'], { cwd: app, stdio: 'inherit' });
 if (result.error) throw result.error;
 if (result.status !== 0) throw new Error(`Could not generate the application route tree (exit ${result.status}).`);
 
 const config: StorybookConfig = {
-  managerHead: preserveStoryLinks,
-  previewHead: preserveStoryLinks,
+  managerHead(head = '') {
+    if (testBuild) return head;
+    const guides = JSON.stringify(relatedGuides(resolve(app, '../..'))).replaceAll('<', '\\u003c');
+    return head + `<script type="application/json" id="related-guides">${guides}</script>`;
+  },
   framework: {
     name: '@storybook/react-vite',
     options: { builder: { viteConfigPath: null } },
@@ -87,7 +75,6 @@ const config: StorybookConfig = {
       locales: 'en',
       order: [
         'Overview',
-        'Journeys',
         'Design Foundations',
         'Zones',
         [
@@ -398,17 +385,6 @@ const config: StorybookConfig = {
     // Keep the grouped preview messages separate from the app's per-message build output.
     const previewMessages = resolve(app, '.temp/storybook-paraglide');
     config.plugins.push(
-      {
-        name: 'rezics-journeys',
-        resolveId(id) {
-          if (id === 'virtual:rezics-journeys') return '\0' + id;
-        },
-        load(id) {
-          if (id !== '\0virtual:rezics-journeys') return;
-          const directory = readJourneyDirectory(resolve(app, '../..'), (path) => this.addWatchFile(path));
-          return 'export default ' + JSON.stringify(directory);
-        },
-      },
       ...appMessagePlugin(app, {
         ...webMessages,
         project: resolve(app, 'project.inlang'),

@@ -53,6 +53,9 @@ disappears on an account change. If the placement no longer resolves, the link r
 address and play can still admit the edition. **Read full chapter** opens the currently displayed chapter at its exact
 native body. It returns to the original Contents window only for the same placement. A different
 chapter or edition retains the work and catalogue returns independently.
+A language change or sign-in replaces a later Contents cursor with a seek to the pinned
+chapter. The native reader resolves that placement again and obtains a fresh window for
+the current viewer and language. An unavailable chapter keeps the ordinary reader recovery links.
 The interactive save and the Library chapter checkpoint are independent. Ordinary reading displays the
 default passage and a [disclosure for alternative text](free-passage.tsx). Expanding the alternatives
 does not apply a rule. A passage bookmark retains the authored block. A device quotation also
@@ -106,10 +109,13 @@ confirmed answers and replies leading to that arrival, including up to three ear
 
 [findDecisions](visit-search.ts) takes the current session, its reading, a phrase, the last
 child step to include (initially the save count) and an abort signal. Each request examines
-up to 32 visits in windows of eight and stops at eight hits. Pass a positive `next` to
-continue even after an empty window. Zero means the beginning. A decision can require a
-separate parent page and two admitted programs. Each action shares repeated reads in the
-bounded timeline and chapter caches. A complete scan is linear in recorded visits for fixed
+up to 32 visits in windows of eight and stops at eight hits. With no match or withheld
+choice, search can inspect another 32 visits within the same caches. That continuation
+stops at the first hit or unresolved choice and can fetch at most four more progress pages
+and two programs. Reads wait for visibility and connectivity. **Stop searching** keeps
+the last complete window. A positive `next` starts at the first unchecked child, even
+after a partial failure. Zero means the beginning. A decision can require a separate
+parent page and two admitted programs. A complete scan is linear in recorded visits for fixed
 program and page limits.
 
 `reviewDecision` takes the same session, reading, a result step and a signal. Both operations
@@ -146,13 +152,18 @@ the attempted options from the current passage even after the reader changes the
 destination leaves the current visit intact. If a return from a detour has been saved, a delayed reply leaves the destination
 readable. Reloading checks the previous choice again without resending the decision. A withdrawn
 detour supplies neither its label nor its reply. Loss of the reader's session retires its private
-view. A lost save response retains its operation ID and exact payload for retry. If the request
-could still advance the save, the reader rechecks access to its destination before retrying.
+view. A lost save response retains its operation ID and exact payload for retry. The signed-in
+reader checks the private progress counters once. Another device can advance the same save,
+so this comparison never confirms the operation. The bookmark dialog keeps the draft and
+offers recovery beside it. If the request could still advance the save, the reader rechecks
+access to its destination before retrying.
 The Website uses
 the same Kernel client to read the saved page after acknowledgment, including on retry. It returns
-the page only if it still matches that receipt. A conflicting update shows both positions when
-the original save is still readable. Reload follows the current save. Returning to this device's
-visit requires another deliberate choice against the newly observed revision.
+the page only if it still matches that receipt. When the account and device still show the
+same visit, a newer revision refreshes that visit automatically. A changed bookmark index
+that could displace a draft still requires a decision. Different readable positions stay
+side by side. Reload follows the current save. Returning to this device's visit requires
+another deliberate choice against the newly observed revision.
 The [account store](../../../../services/kernel/src/application-data/README.md#gamebook-progress)
 retains independent histories for different releases. When the last played release differs, the
 reader can reopen it explicitly. Saved IDs never authorize reading its contents.
@@ -167,12 +178,18 @@ Only the matching reader can accept or discard an offer. A transfer appends the 
 another path from the opening. A bookmark on the opening alone also transfers. If both
 copies have an opening bookmark, the account keeps its existing name. The trial stores its
 operation key and original counters before submission so reloading can verify a lost response.
-An additional trial waits behind an unconfirmed one. Neither the offer nor the play URL contains
+An additional trial waits behind an unconfirmed one. In both Contents and play,
+discarding a trial immediately shows the next offer or returns focus to the story. Both commands
+identify the offer displayed when the reader chose the action. A delayed action cannot transfer
+or discard a later offer. Try discarding the first of [two queued trials](storm-ledger-pilot.stories.tsx). Neither the offer nor the play URL contains
 a copy of the account history. Closing the tab can lose untransferred visits.
 
 [Continue](../library/activity/README.md#interactive-reading) lists the last language saved with each edition.
-The reader can manage space there even after a source is withdrawn. Deleting progress removes the
-selected edition's paths, names and reached endings. Starting again keeps them.
+The reader can manage space there even after a source is withdrawn. Deleting progress moves the
+selected edition's paths, names and reached endings to Trash. Starting again keeps them.
+After an interrupted deletion the reader checks the account's saved generation, revision and
+write access. This read exposes no publication, visit, bookmark or chapter content. Only
+**Retry deletion** resends the exact request when those counters still match.
 
 ## Atlas blocks in a passage
 
@@ -200,16 +217,16 @@ at landing or both. Rewind, then verify that only the current signatures affect 
 [Saved editions](saved-stories.stories.tsx) cover repeated titles, read-only access and a lost
 deletion response. The large Harbor Lights canvases explore map navigation.
 
-- [Play the first edition](https://storybook.rezics.com/?path=/story/book-reader-the-storm-ledger--first-edition)
-- [Review two histories after signing in](https://storybook.rezics.com/?path=/story/book-reader-the-storm-ledger--signed-in-with-two-paths)
-- [Manage saved editions](https://storybook.rezics.com/?path=/story/library-interactive-reading--manage)
-- [Start from Contents](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--story-contents)
-- [Play the story](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
-- [Browse an ending without moving the save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--independent-reading)
-- [Revisit either ending](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--return-to-ending)
-- [Retry a choice before saving](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--delayed-choice)
-- [Retry a preview and reopen it after withdrawal](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--changing-preview)
-- [Leave a withdrawn chapter](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--withdrawn-chapter)
-- [Recover a lost acknowledgment](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--lost-confirmation)
-- [Reload a changed save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--progress-changed)
-- [Thousand-chapter map](https://storybook.rezics.com/?path=/story/book-reader-interactive-map-harbor-lights--thousand-chapter-atlas)
+- [Play the first edition](https://storybook.rezics.dev/?path=/story/book-reader-the-storm-ledger--first-edition)
+- [Review two histories after signing in](https://storybook.rezics.dev/?path=/story/book-reader-the-storm-ledger--signed-in-with-two-paths)
+- [Manage saved editions](https://storybook.rezics.dev/?path=/story/library-interactive-reading--manage)
+- [Start from Contents](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--story-contents)
+- [Play the story](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--storm-ledger)
+- [Browse an ending without moving the save](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--independent-reading)
+- [Revisit either ending](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--return-to-ending)
+- [Retry a choice before saving](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--delayed-choice)
+- [Retry a preview and reopen it after withdrawal](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--changing-preview)
+- [Leave a withdrawn chapter](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--withdrawn-chapter)
+- [Recover a lost acknowledgment](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--lost-confirmation)
+- [Reload a changed save](https://storybook.rezics.dev/?path=/story/book-reader-interactive-reading--progress-changed)
+- [Thousand-chapter map](https://storybook.rezics.dev/?path=/story/book-reader-interactive-map-harbor-lights--thousand-chapter-atlas)

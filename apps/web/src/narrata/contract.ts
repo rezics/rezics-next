@@ -13,6 +13,7 @@ import * as v from 'valibot';
 import type { HostedBookSearch } from '../books/reader/address';
 import type { BookLanguagePreference } from '../books/reader/languages';
 import { hostedId } from '../books/reader/native-api';
+import type { saveStatus } from './saved-editions';
 import type { Locale } from '../paraglide/runtime';
 
 export const narrataApiPrefix = '/api/narrata/';
@@ -54,15 +55,16 @@ export type ChapterProgram = v.InferOutput<typeof chapterProgram>;
 export type ChapterData = v.InferOutput<typeof chapterData>;
 export type LanguagePage = v.InferOutput<typeof languagePage>;
 export type SaveRequest = v.InferOutput<typeof saveRequest>;
-export type TrialOffer = { id: string; route: GuestRoute; pending?: SaveRequest; dismiss(): void };
+export type TrialOffer = { id: string; route: GuestRoute; pending?: SaveRequest; dismiss(): boolean };
 export type GamebookSource = {
   anchorKey?: string;
   trial?: 'tab' | 'page';
   readonly offer?: TrialOffer | undefined;
   chapter(id: string, preference?: BookLanguagePreference): Promise<ChapterData>;
-  program(id: string, preference?: BookLanguagePreference): Promise<ChapterProgram>;
+  program(id: string, preference?: BookLanguagePreference, signal?: AbortSignal): Promise<ChapterProgram>;
   languages(id: string, cursor?: string): Promise<LanguagePage>;
-  read(step?: number): Promise<SavePage>;
+  read(step?: number, signal?: AbortSignal): Promise<SavePage>;
+  status?(signal: AbortSignal): Promise<v.InferOutput<typeof saveStatus>>;
   hints?(keys: string[], generation: number, revision: number, signal: AbortSignal): Promise<readonly string[]>;
   save(request: SaveRequest): Promise<SavePage>;
 };
@@ -70,6 +72,7 @@ export class ReaderFailure extends Error {
   constructor(
     readonly kind: 'conflict' | 'limit' | 'denied' | 'unavailable' | 'uncertain',
     readonly applied = false,
+    readonly retryAfter?: number,
   ) {
     super('Gamebook read or save failed: ' + kind);
   }

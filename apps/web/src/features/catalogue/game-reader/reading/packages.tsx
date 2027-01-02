@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import type { SubjectRead } from '@rezics/client';
@@ -5,7 +6,8 @@ import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
-import { firstCursorPage, nextCursorPage, type CursorPage } from '../../../../search/visited-pages';
+import { usePageTurn } from './page-turn';
+import { firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { subjectHref } from '../../../../subject/subject-href';
 import type { GameSlot, PackageEvidence } from '../../game-content-visit';
 import { PackageChoices, Sources } from './package-choice';
@@ -106,8 +108,16 @@ function PackageWindow({
     (row) => !choices.some((item) => item.holder === row.holder && item.statement === row.statement),
   );
   const next = page?.next;
-  const forward = next ? nextCursorPage(history, next) : undefined;
-  const restart = next && !forward;
+  const { pending, navigation } = usePageTurn(
+    history,
+    next,
+    !!page?.caughtUp && !rows.length && !restoring,
+    turn,
+    (pages) => {
+      if (current()) setHistory(pages);
+    },
+  );
+  const restart = next && !navigation.offered;
   function turn(pages: CursorPage[]) {
     if (!current()) return;
     setRestoring(false);
@@ -120,7 +130,7 @@ function PackageWindow({
       ref={section}
       tabIndex={-1}
       className="@container min-w-0 scroll-mt-24 space-y-2 pb-3 md:scroll-mt-64"
-      aria-busy={query.isFetching}
+      aria-busy={query.isFetching || pending}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-4">
         <p className="font-medium">
@@ -132,7 +142,7 @@ function PackageWindow({
           locale={locale}
         />
       </div>
-      {query.isFetching ? (
+      {query.isFetching || pending ? (
         <p role="status">{m.candidate_loading({}, o)}</p>
       ) : !page ? (
         <div role="alert" className="space-y-2">
@@ -246,23 +256,12 @@ function PackageWindow({
         <p role="status">{m.game_reader_packages_empty({}, o)}</p>
       ) : null}
       {page && (!page.caughtUp || restart) && <p role="status">{m.game_reader_packages_partial({}, o)}</p>}
-      <div className="flex flex-wrap gap-2 empty:hidden">
-        {history.length > 1 && (
-          <Button variant="outline" onClick={() => turn(history.slice(0, -1))}>
-            {m.album_tracks_previous({}, o)}
-          </Button>
-        )}
-        {cursor && (history[0]?.cursor || restart || !page) && (
-          <Button variant="outline" onClick={() => turn(firstCursorPage())}>
-            {m.asset_versions_first({}, o)}
-          </Button>
-        )}
-        {forward && (
-          <Button variant="outline" onClick={() => turn(forward)}>
-            {m.work_parts_more({}, o)}
-          </Button>
-        )}
-      </div>
+      <VisitedPageNavigation
+        locale={locale}
+        section={m.game_reader_package_compare({}, o)}
+        busy={query.isFetching || pending}
+        {...navigation}
+      />
     </div>
   );
 }

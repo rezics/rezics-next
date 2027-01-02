@@ -116,8 +116,8 @@ Before sharing, review all visible placements and notes across every page.
 
 - `collection_member_move` and `collection_member_update` take the exact `memberId` with the
   parent ID, visibility and revision. Use `after:null` for first, a preceding member ID from
-  any page for an anchor, or omit `after` for last on create or move. A note edit requires
-  `note`. Omit `destination` to keep the chapter locator, or send null to clear it.
+  any page for an anchor, or omit `after` for last on create or move. For an update, send
+  exactly one of `note` or `destination`. Null clears that field. Omit the other to preserve it.
   Keep a returned `collectionRevision`, which can advance by more than one. Otherwise reread
   the parent before the next edit.
 - `collection_member_transfer` moves up to 100 distinct `memberIds` in source order. Review
@@ -235,6 +235,11 @@ A request admits at most 64 KiB. Query capture can scan up to 100 pages and 10,0
 The ceiling is 1,000 distinct Subjects and 1,000 effects. If refused, review narrower criteria
 with the owner. Never silently act on a prefix.
 
+While the preview returns `preparing:true`, keep going with the same key and exact change.
+Wait at least `retryAfterSeconds` and back off to fifteen seconds between calls. After six
+continuations, retain the pending review and offer to resume. Stop immediately on a lost or
+refused response. Never send confirmation, cancellation or restore on a timer.
+
 1. Keep the returned operation ID and `review`. Recover them with `library_operation_get`,
    `operationId` and `forReview:true`. Check source ID, revision, digest, filter, counts,
    destination, audience, status and expiry. Compare the captured `destinationVisibility` separately
@@ -259,7 +264,10 @@ with the owner. Never silently act on a prefix.
    at each effect. A visibility change skips affected targets with `conflict/revision_mismatch`.
    Unrelated parent revision increases are safe. Already applied changes remain on the list
    and can become visible if the owner later shares it.
-5. Poll `library_operation_get`. A reply with `dispatched:false` reports existing progress.
+5. Follow the original operation through `library_operation_get` without another user step.
+   Read until terminal or twelve calls, starting one second apart and backing off to fifteen
+   seconds. Honor longer retry delays. If still running, retain the ID and offer to resume.
+   A reply with `dispatched:false` reports existing progress.
    To stop remaining work send `operationId`, a new key and confirmation to
    `library_operation_cancel`. Applied changes remain. Wait for pending and reconciling
    counts to drain. Review every outcome, optionally filtered by `state`, and report skipped,

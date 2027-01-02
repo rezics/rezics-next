@@ -1,9 +1,10 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { activeFilterClass } from '@rezics/ui/filter-panel';
 import { cn } from '@rezics/ui/utils';
 import { GameShelfNavigation } from '../playlog-links';
 import { EmptyBookShelf } from '../../books/catalogue/empty-shelf';
-import { ShelfPagination, VisitedPages } from './shelf-pagination';
+import { ShelfPagination } from './shelf-pagination';
 import { PageLink, PageNavigation } from '@rezics/ui/page-navigation';
 import { PaginationContent, PaginationItem } from '@rezics/ui/shadcn/pagination';
 import { useStatusFile } from './status-file';
@@ -61,8 +62,7 @@ import { SubjectLabelNotice } from '../subject-labels.tsx';
 import { ShelfTypes } from './shelf-types';
 import { SaveQueryLink } from '../collections/editor/rules/save-query';
 import { admitSavedQuerySelection } from '../collections/editor/rules/saved-query-editor/selection';
-import { ShelfTitlePreparation } from './shelf-title-preparation';
-import { ShelfScorePreparation } from './shelf-score-preparation';
+import { ShelfOrderPreparation } from './shelf-order-preparation';
 
 import {
   ShelfImportLinks,
@@ -160,9 +160,7 @@ function ShelfCollectionRecovery({
 
 export type LabelShelfWindowLink = { href: string; onClick?: MouseEventHandler<HTMLAnchorElement> };
 export type LabelShelfWindowLinks = {
-  number?: number | undefined;
-  visited?: (string | null)[];
-  choose?: (position: string | null, control: HTMLButtonElement) => void;
+  navigation?: ReactNode;
   previous?: LabelShelfWindowLink;
   first?: LabelShelfWindowLink;
   next?: LabelShelfWindowLink;
@@ -170,11 +168,12 @@ export type LabelShelfWindowLinks = {
 };
 
 function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
+  if (links.navigation) return links.navigation;
   if (!links.previous && !links.first && !links.next && !links.retry) return null;
   return (
     <PageNavigation aria-label={m.library_labels_heading()}>
       <PaginationContent className="flex-wrap justify-center">
-        {links.first && !links.visited?.includes(null) && links.first.href !== links.previous?.href && (
+        {links.first && links.first.href !== links.previous?.href && (
           <PaginationItem>
             <PageLink {...links.first}>{m.library_label_first_page()}</PageLink>
           </PaginationItem>
@@ -186,7 +185,6 @@ function LabelShelfWindowActions({ links }: { links: LabelShelfWindowLinks }) {
             </PageLink>
           </PaginationItem>
         )}
-        {links.number && <VisitedPages current={links.number} visited={links.visited} choose={links.choose} />}
         {links.next && (
           <PaginationItem>
             <PageLink direction="next" {...links.next}>
@@ -224,8 +222,8 @@ export function PersonalLibraryPage({
   continueRead,
   continueCurrent,
   continueScope,
-  titlePreparation,
-  scorePreparation,
+  orderPreparation,
+  refreshAfterBulk,
   entriesAdmitted = true,
   continueAdmitted = true,
   isCurrent,
@@ -249,14 +247,12 @@ export function PersonalLibraryPage({
   continueRead?: (position?: string) => Promise<Exclude<ContinueView, { state: 'unknown' }>>;
   continueCurrent?: () => boolean;
   continueScope?: string;
-  titlePreparation?: {
+  orderPreparation?: {
+    identity: string;
     prepare: (key: string) => Promise<import('./personal-library-server').ShelfTitlePreparationReceipt>;
     refresh: () => Promise<void>;
   };
-  scorePreparation?: {
-    prepare: (key: string) => Promise<import('./personal-library-server').ShelfScorePreparationReceipt>;
-    refresh: () => Promise<void>;
-  };
+  refreshAfterBulk?: () => Promise<(() => void) | null>;
   entriesAdmitted?: boolean;
   continueAdmitted?: boolean;
   isCurrent?: () => boolean;
@@ -322,7 +318,8 @@ export function PersonalLibraryPage({
     page.readState ? null : (
       <ShelfPagination
         top={top}
-        next={page.next}
+        cursor={effectiveCursor}
+        next={windowControls?.cycle ? null : page.next}
         controls={windowControls}
         locale={locale}
         first={firstPage}
@@ -636,7 +633,7 @@ export function PersonalLibraryPage({
         ) : null}
         {numbered && numbered.through < numbered.pages ? (
           <p className="w-full text-center text-sm text-muted-foreground">
-            {m.library_window_direct_limit({ last: numbered.through })}
+            {pageDescription} · {m.library_window_direct_limit({ last: numbered.through })}
           </p>
         ) : null}
       </>
@@ -781,23 +778,20 @@ export function PersonalLibraryPage({
           <div className="space-y-3" data-shelf-recovery>
             {page.readState === 'score-unavailable' ? (
               <ShelfScoreUnavailable locale={locale} view={firstPage} />
-            ) : page.readState === 'preparing' && sort.orderBy === 'personalScore' && scorePreparation ? (
+            ) : page.readState === 'preparing' &&
+              (sort.orderBy === 'personalScore' || sort.orderBy === 'title') &&
+              orderPreparation ? (
               <div className="flex flex-col items-start gap-3">
-                <ShelfScorePreparation
+                <ShelfOrderPreparation
+                  key={orderPreparation.identity}
+                  order={sort.orderBy}
                   isCurrent={isCurrent ?? (() => true)}
-                  prepare={scorePreparation.prepare}
-                  refresh={scorePreparation.refresh}
+                  prepare={orderPreparation.prepare}
+                  refresh={orderPreparation.refresh}
                 />
-                <EntriesFirstPage locale={locale} view={firstPage} />
-              </div>
-            ) : page.readState === 'preparing' && sort.orderBy === 'title' && titlePreparation ? (
-              <div className="flex flex-col items-start gap-3">
-                <ShelfTitlePreparation
-                  isCurrent={isCurrent ?? (() => true)}
-                  prepare={titlePreparation.prepare}
-                  refresh={titlePreparation.refresh}
-                />
-                {!titleTerm || effectiveCursor ? <EntriesFirstPage locale={locale} view={firstPage} /> : null}
+                {sort.orderBy === 'personalScore' || !titleTerm || effectiveCursor ? (
+                  <EntriesFirstPage locale={locale} view={firstPage} />
+                ) : null}
               </div>
             ) : (
               <div className="flex flex-col items-start gap-3">
@@ -818,6 +812,8 @@ export function PersonalLibraryPage({
         ) : (
           <ShelfEntries
             statusFile={statusFile}
+            requestedCursor={cursor}
+            refreshAfterBulk={refreshAfterBulk}
             {...(pageNumber ? { pageNumber } : {})}
             paginationEnd={
               !expired && (!numbered || !page.entries.length || page.entries.length > 4) ? pagination(false) : null
@@ -832,12 +828,10 @@ export function PersonalLibraryPage({
               page.state,
               sort.orderBy,
               sort.direction,
-              effectiveCursor,
+              cursor,
             ])}
             mutationLease={mutationLease}
-            {...(titlePreparation || scorePreparation
-              ? { refreshEntries: (scorePreparation ?? titlePreparation)!.refresh }
-              : {})}
+            {...(orderPreparation ? { refreshEntries: orderPreparation.refresh } : {})}
             {...(page.scoreQuestion ? { scoreQuestion: page.scoreQuestion } : {})}
             {...(page.viewerFacts ? { viewerFacts: page.viewerFacts } : {})}
             {...(isCurrent ? { isCurrent } : {})}
@@ -850,7 +844,9 @@ export function PersonalLibraryPage({
             locale={locale}
             {...shelfDisplay}
             empty={
-              expired ? null : windowEmpty ? (
+              expired ? null : windowControls?.finding ? (
+                <p role="status">{m.discovery_loading()}</p>
+              ) : windowEmpty ? (
                 <ResultEmptyState
                   locale={locale}
                   title={m.library_entries_page_empty()}
@@ -960,8 +956,15 @@ export function LabelShelfPage({
   };
   const linksFor = (label: string, next: string | null): LabelShelfWindowLinks =>
     windowLinks ?? {
-      ...(currentCursor ? { first: { href: firstHref(label) } } : {}),
-      ...(next ? { next: { href: shelfHref(locale, { ...view(label), cursor: next }) } } : {}),
+      navigation: (
+        <VisitedPageNavigation
+          section={m.library_labels_heading()}
+          locale={locale}
+          current={currentCursor ?? undefined}
+          offered={next}
+          href={(cursor) => (cursor ? shelfHref(locale, { ...view(label), cursor }) : firstHref(label))}
+        />
+      ),
     };
   if (page.state === 'cursor-rejected') {
     return (

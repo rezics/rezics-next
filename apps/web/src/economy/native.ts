@@ -9,6 +9,9 @@ import {
   type MarketSearch,
   type WalletSearch,
 } from './address';
+import { auctionStatusOf, type AuctionStatus } from './auction-terms';
+import { listingReleaseDigest, type ListingRelease } from './listing-release';
+import { tradeTermsDigest, type TradeStatus } from './trade-terms';
 import type { ShopAdmission } from './asset-shop';
 import type { CommandOutcome, EconomyCommand } from './commands';
 
@@ -188,7 +191,13 @@ async function inventory(
 ) {
   const route = client.economy.inventory;
   const [items, balances] = await Promise.all([
-    allowed.items ? privateDirectory(route.items.get(page(search.items)).then(resultData)) : null,
+    allowed.items
+      ? privateDirectory(
+          route.items
+            .get(search.item ? { query: { itemId: search.item }, fetch } : page(search.items))
+            .then(resultData),
+        )
+      : null,
     allowed.balances ? privateDirectory(route.balances.get(page(search.balances)).then(resultData)) : null,
   ]);
   return { items, balances };
@@ -234,6 +243,55 @@ async function wallet(client: KernelClient, search: WalletSearch, allowed: Econo
   return { directory, balance, statement, ...(funding ? { funding } : {}), ...(usage ? { usage } : {}) };
 }
 
+export type FillVisit = {
+  instrument: string;
+  order: string;
+  cursor?: string;
+  revision: string;
+};
+
+type Settlement =
+  | { status: 'pending' }
+  | {
+      status: 'settled';
+      settledAt: string;
+      statementOperations: { base: string; quote: string };
+    };
+export type SpotSettlementRead =
+  | { kind: 'current'; revision: string; settlements: Settlement[] }
+  | { kind: 'denied' | 'missing' | 'unavailable' | 'changed' };
+
+async function orderFills(client: KernelClient, instrumentId: string, orderId: string, cursor?: string) {
+  const result = await client.economy.spot({ instrumentId }).orders({ orderId }).fills.get(page(cursor));
+  const data = resultData(result);
+  const revision = result.response.headers.get('rezics-spot-fills-revision');
+  return { ...data, ...(revision && /^[0-9a-f]{64}$/.test(revision) && { revision }) };
+}
+
+/** A single owner-page read. Neither fresh amounts nor unrecognized rows cross the receipt boundary. */
+export async function readSpotSettlements(client: KernelClient, visit: FillVisit): Promise<SpotSettlementRead> {
+  try {
+    const page = await orderFills(client, visit.instrument, visit.order, visit.cursor);
+    if (page.revision !== visit.revision || !page.fills.length || page.fills.length > limit) return { kind: 'changed' };
+    const settlements: Settlement[] = [];
+    for (const fill of page.fills) {
+      if (fill.status === 'pending') settlements.push({ status: 'pending' });
+      else if (
+        fill.status === 'settled' &&
+        Number.isFinite(Date.parse(fill.settledAt)) &&
+        isWalletTransactionId(fill.statementOperations?.base) &&
+        isWalletTransactionId(fill.statementOperations?.quote)
+      ) {
+        const { base, quote } = fill.statementOperations;
+        settlements.push({ status: 'settled', settledAt: fill.settledAt, statementOperations: { base, quote } });
+      } else return { kind: 'unavailable' };
+    }
+    return { kind: 'current', revision: page.revision, settlements };
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
+}
+
 async function spot(client: KernelClient, search: MarketSearch) {
   const spot = client.economy.spot;
   const directory = resultData(await spot.get(page(search.instruments)));
@@ -247,9 +305,41 @@ async function spot(client: KernelClient, search: MarketSearch) {
     route.orders.get(page(search.orders)).then(resultData),
     route.trades.get(page(search.trades)).then(resultData),
     ownOrder?.get({ fetch }).then(resultData) ?? null,
-    ownOrder?.fills.get(page(search.fills)).then(resultData) ?? null,
+    search.order ? orderFills(client, instrumentId, search.order, search.fills) : null,
   ]);
   return { directory, selected: { instrument, quote, orders, trades, order, fills } };
+}
+
+export async function readListingRelease(
+  client: KernelClient,
+  itemId: string,
+  signal: AbortSignal,
+): Promise<ListingRelease> {
+  try {
+    const item = resultData(await client.economy.market.items({ itemId }).get({ fetch: { ...fetch, signal } }));
+    if (
+      item.itemId !== itemId ||
+      (item.reserved === true
+        ? item.listing?.status !== 'cancelled' ||
+          item.listing.itemId !== itemId ||
+          item.listing.generation !== item.generation
+        : item.reserved !== false || item.listing !== null)
+    )
+      return { kind: 'changed' };
+    return { kind: 'current', reserved: item.reserved, terms: await listingReleaseDigest(item) };
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
+}
+
+export async function readTradeStatus(client: KernelClient, tradeId: string): Promise<TradeStatus> {
+  try {
+    const trade = resultData(await client.economy.market.trades({ tradeId }).get({ fetch }));
+    if (trade.tradeId !== tradeId) return { kind: 'changed' };
+    return { kind: 'current', tradeId, terms: await tradeTermsDigest(trade), status: trade.status };
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
 }
 
 async function items(client: KernelClient, search: MarketSearch) {
@@ -319,6 +409,16 @@ async function prediction(client: KernelClient, marketId: string) {
   return resultData(await client.economy.prediction({ marketId }).get({ fetch }));
 }
 
+export async function readAuctionStatus(client: KernelClient, auctionId: string): Promise<AuctionStatus> {
+  try {
+    const auction = resultData(await client.economy.market.auctions({ auctionId }).get({ fetch }));
+    if (auction.auctionId !== auctionId) return { kind: 'changed' };
+    return await auctionStatusOf(auction);
+  } catch (error) {
+    return { kind: readFailure(error) };
+  }
+}
+
 async function auctions(client: KernelClient, search: MarketSearch, allowed: EconomyAdmission) {
   const route = client.economy.market.auctions;
   const [open, own, selected, options, owned] = await Promise.all([
@@ -339,7 +439,7 @@ export type ItemViewData = Awaited<ReturnType<typeof items>>;
 export type SellerViewData = Awaited<ReturnType<typeof seller>>;
 export type AuctionViewData = Awaited<ReturnType<typeof auctions>>;
 export type EconomyPage =
-  | { kind: 'giveaways'; admission: EconomyAdmission; data: BookGiveawayPage; host: boolean }
+  | { kind: 'giveaways'; admission: EconomyAdmission; data: BookGiveawayPage; host: boolean; after?: string }
   | { kind: 'inventory'; admission: EconomyAdmission; data: InventoryViewData }
   | { kind: 'wallet'; admission: EconomyAdmission; data: WalletViewData }
   | { kind: 'spot'; admission: EconomyAdmission; data: SpotViewData }
@@ -352,21 +452,37 @@ export async function readEconomy(
   client: KernelClient,
   subject: string,
   destination: EconomyDestination,
+  giveawayReview?: { host: boolean; signal: AbortSignal },
 ): Promise<EconomyPage> {
   try {
+    const signal =
+      destination.kind === 'giveaways' ? (giveawayReview?.signal ?? AbortSignal.timeout(10_000)) : undefined;
     const allowed = await admission(
       client,
       subject,
-      undefined,
+      signal,
       destination.kind === 'giveaways' ? (destination.search.view === 'host' ? 'stock' : 'browse') : undefined,
     );
     if (destination.kind === 'giveaways') {
-      const { after, view } = destination.search;
-      const host = view === 'host' || (!view && !after && !allowed.giveaways?.browse);
-      if (!allowed.giveaways?.[host ? 'stock' : 'browse']) return { kind: 'denied' };
+      let { after } = destination.search;
+      const host = destination.search.view === 'host' || (!giveawayReview && !after && !allowed.giveaways?.browse);
+      if ((giveawayReview && giveawayReview.host !== host) || !allowed.giveaways?.[host ? 'stock' : 'browse'])
+        return { kind: 'denied' };
       const route = host ? client.bookGiveaways.stock : client.bookGiveaways;
-      const data = resultData(await route.get({ query: after ? { after } : {}, fetch }));
-      return { kind: 'giveaways', admission: allowed, data, host };
+      const seen = new Set<string>();
+      // The portfolio holds at most 32 allocations in four windows of eight. A check stays on the exact served window.
+      for (let page = 0; page < 4; page++) {
+        if (after) seen.add(after);
+        signal?.throwIfAborted();
+        const data: BookGiveawayPage = resultData(
+          await route.get({ query: after ? { after } : {}, fetch: signal ? { ...fetch, signal } : fetch }),
+        );
+        if (data.next && (!isMarketId(data.next) || seen.has(data.next))) return { kind: 'unavailable' };
+        if (giveawayReview || data.items.length || !data.next || page === 3)
+          return { kind: 'giveaways', admission: allowed, data, host, ...(after && { after }) };
+        after = data.next;
+      }
+      return { kind: 'unavailable' };
     }
     if (destination.kind === 'inventory') {
       if (!allowed.inventory) return { kind: 'denied' };

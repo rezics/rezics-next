@@ -333,12 +333,10 @@ export const StaleRevisionReview: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.library_yearly_goal_edit() }));
     await userEvent.type(canvas.getByRole('textbox', { name: m.library_yearly_goal_target() }), '7');
     await userEvent.click(canvas.getByRole('button', { name: m.library_yearly_goal_save() }));
-    const refresh = await canvas.findByRole('button', { name: m.library_yearly_goal_refresh() });
-    await expect(refresh).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText(m.library_yearly_goal_review())).toBeVisible();
+    await expect(canvas.getByText(m.library_yearly_goal_stale())).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.library_yearly_goal_target() })).toHaveValue('7');
     await expect(canvas.getByRole('textbox', { name: m.library_yearly_goal_target() })).toHaveFocus();
-    await expect(await canvas.findByText(m.library_yearly_goal_review())).toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(canvasElement.querySelector('[aria-labelledby="yearly-goal-target"] p[tabindex="-1"]')).toHaveFocus(),

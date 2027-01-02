@@ -148,17 +148,18 @@ Edits keep current-keyset behavior: a page is read from the current rows, not a 
 
 The [Web ISBN visit](../../../../docs/capabilities/library/copies.md#check-a-book-by-isbn) cannot
 answer from the open inventory window. A matching Copy can be the 101st row or
-outside a selected location. One explicit ISBN lookup reads at most eight candidate
-Editions plus lookahead. Each pair on screen reads current public facts for at most
-two Editions. Only the selected Edition incurs an indexed owner, Subject and
+outside a selected location. One [ISBN lookup](../semantic/docs/releases.md#find-editions-by-isbn)
+checks up to eight distinct originals with a current Global ISBN plus lookahead.
+Each pair on screen reads current public facts for at most two Editions.
+Only the selected Edition incurs an indexed owner, Subject and
 physical kind window, with the ordinary FULL context,
 options and optional missing Subject summary read. Each visible page adds at most one
 [open loan summary batch](cost-personal.md#private-physical-copy-loans) for up to
 100 IDs. The 101st matching row needs an explicit continuation. Replace the page
 on advance, retain at most twelve recent decisions and reread on reselection.
 One invalid cursor may restart the first window. A successful save uses ordinary
-Copy creation and leaving refreshes the original window once. This composition
-adds no new index and makes no combined latency claim.
+Copy creation and leaving refreshes the original window once. The inventory uses
+its existing indexes. Combined latency remains unmeasured.
 
 Physical shelf filtering uses the Copy's saved location text. `location` matches the exact stored text, including
 case and whitespace. `locationState=unassigned` selects SQL NULL. An empty saved location remains distinct from

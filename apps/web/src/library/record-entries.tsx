@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -66,7 +67,14 @@ export function RecordEntries({
   const query = useQuery({
     queryKey: ['library-records', viewer, sessionId, selection, cursor, locale],
     queryFn: ({ signal }) =>
-      loadRecordEntries({ signal, data: { ...selection, scope, viewer, ...(cursor ? { cursor } : {}) } }),
+      position.readPage(
+        signal,
+        (cursor) => {
+          if (!current()) throw new Error('Library reader changed');
+          return loadRecordEntries({ signal, data: { ...selection, scope, viewer, ...(cursor ? { cursor } : {}) } });
+        },
+        (page) => !page.records.length,
+      ),
     gcTime: 0,
     retry: false,
     refetchOnMount: 'always',
@@ -75,7 +83,14 @@ export function RecordEntries({
   const focus = useRecordReturn(busy || query.isFetching);
   const locked = busy || !!retry || query.isFetching;
   const page = query.isSuccess && !query.isFetching ? query.data : undefined;
-  const original = retry && page?.records.find((row) => row.subjectId === retry.subjectId);
+  const original =
+    retry &&
+    page?.records.find(
+      (row) => row.subjectId === retry.subjectId && (row.incarnationId ?? null) === (retry.incarnationId ?? null),
+    );
+  useVisibleRead(retry, retry && !busy ? 0 : null, () => {
+    if (current()) void query.refetch();
+  });
   async function write(input: StatusChange) {
     if (
       flight.current ||
@@ -278,25 +293,31 @@ export function RecordEntries({
               <strong>
                 {name(original)} · {audienceLabel(retry.audience)}
               </strong>{' '}
-              {m.following_lists_uncertain()}
+              {m.library_record_unconfirmed()}
             </p>
             <Button
               variant="outline"
-              disabled={busy || !canEdit || !csrf || !original || (retry.audience === 'public' && !original.subject)}
+              disabled={
+                busy ||
+                query.isFetching ||
+                !canEdit ||
+                !csrf ||
+                !original ||
+                (retry.audience === 'public' && !original.subject)
+              }
               onClick={() => void write(retry)}
             >
               {m.settings_privacy_retry_original()}
             </Button>
             <Button
               variant="outline"
-              disabled={busy}
+              disabled={busy || query.isFetching}
               onClick={() => {
                 focus.remember(retry.subjectId);
                 setRetry(null);
-                void query.refetch();
               }}
             >
-              {m.library_entry_management_refresh()}
+              {m.settings_watches_dismiss_retry()}
             </Button>
           </div>
         )}

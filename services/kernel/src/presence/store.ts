@@ -9,7 +9,12 @@ export type PresenceWrite = {
   leases: readonly PresenceLease[];
 };
 
+export type InvitationStore = (
+  conversationId: string,
+  change?: { expected: string; kind: 'offer' | 'end'; next: string },
+) => Promise<[string, number]>;
 export type PresenceStore = {
+  invitation?: InvitationStore;
   shutdown?: AbortSignal;
   spend(accountId: string, maximum: number, seconds: number): Promise<number>;
   replace(input: PresenceWrite): Promise<void>;

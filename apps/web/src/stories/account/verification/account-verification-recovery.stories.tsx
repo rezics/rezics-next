@@ -160,7 +160,10 @@ function Example({
                               label: '  Same label  ',
                               url: `https://example.test/${index + 1}?value=%2f#Original`,
                             }))
-                          : pending.links.map((link) => ({ ...link })),
+                          : pending.links.map((link) => ({
+                              ...link,
+                              label: withDraft ? 'Edited homepage' : link.label,
+                            })),
                 }
           }
         />
@@ -210,9 +213,9 @@ export const RequestLostResponse: Story = {
         `https://example.test/${index}`,
       );
     }
-    await userEvent.click(view.getByRole('button', { name: m.settings_verification_read_current() }));
     await view.findByText(m.settings_verification_pending({ subject: 'Avery' }));
-    await expect(view.getByRole('button', { name: m.settings_verification_retry_original() })).toBeDisabled();
+    await expect(view.getByText(m.settings_verification_request_match_unknown())).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.settings_verification_retry_original() })).toBeNull();
     await expect(submit).toBeDisabled();
     await expect(view.getByText(m.settings_verification_uncertain_request())).toBeVisible();
     await expect(statement).toHaveValue('Later draft');
@@ -243,19 +246,12 @@ export const WithdrawalLostResponse: Story = {
     await userEvent.click(view.getByRole('button', { name: m.av_withdraw() }));
     await expect(view.queryByText(m.settings_verification_withdrawn())).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_confirm_withdraw() }));
-    await view.findByText(m.settings_verification_uncertain_withdraw());
-    await expect(view.queryByText(m.settings_verification_withdrawn())).toBeNull();
-    await expect(view.getByText(m.settings_verification_withdraw_action({ subject: 'Avery' }))).toBeVisible();
-    await expect(view.getByRole('button', { name: m.settings_verification_retry_withdraw() })).toBeDisabled();
-    await userEvent.click(view.getByRole('button', { name: m.settings_verification_read_current() }));
     await view.findByText(m.settings_verification_withdrawn());
     await expect(view.queryByRole('button', { name: m.settings_verification_retry_withdraw() })).toBeNull();
   },
 };
 
 async function retryAfterRead(view: ReturnType<typeof within>, retryLabel: string) {
-  await expect(view.getByRole('button', { name: retryLabel })).toBeDisabled();
-  await userEvent.click(view.getByRole('button', { name: m.settings_verification_read_current() }));
   const retry = await view.findByRole('button', { name: retryLabel });
   await expect(retry).toBeEnabled();
   await userEvent.click(retry);

@@ -9,6 +9,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@rezics/ui/shadcn/alert-dialog';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { privateReaderHeaders } from './private-reader-origin';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -43,7 +45,8 @@ type StatusReturn = {
 
 type RetryActivation = { keyboard: boolean; source: HTMLButtonElement };
 type Retry = (activation?: RetryActivation) => void | Promise<void>;
-type WithdrawalReadback = Extract<ReporterStatusResult, { state: 'withdrawn' }>;
+type WithdrawalReadback = Extract<ReporterStatusResult, { state: 'withdrawn' }> & { following?: boolean };
+const withdrawalDelays = [1_500, 3_000, 6_000];
 type Withdrawal = { submit: () => void | Promise<void>; pending: boolean; failed: boolean };
 
 const statusControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
@@ -106,12 +109,19 @@ export function ReporterStatusPage(
   );
 }
 
-const readCurrent: ReporterStatusReader = (data) =>
+const readCurrent: ReporterStatusReader = (data, context) =>
   readWithin(
     async (signal) => {
       const { readReporterStatus } = await import('./reporter-status-read');
+      const headers = context
+        ? {
+            ...(await privateReaderHeaders(context.origin, `report:${data.id}`)),
+            ...(context.confirmed ? { 'X-Confirmed-Withdrawal': '1' } : {}),
+          }
+        : {};
       signal.throwIfAborted();
-      return readReporterStatus({ data, signal });
+      if (context && !context.isCurrent()) throw new Error('Report visit ended');
+      return readReporterStatus({ data, signal, headers });
     },
     undefined,
     10_000,
@@ -149,6 +159,13 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
   const boundary = useRef<HTMLDivElement>(null);
   const intent = useRef<{ id: string; subject: string; idempotencyKey: string; csrf: string } | null>(null);
   const withdrawalInFlight = useRef(false);
+  const [checks, setChecks] = useState(0);
+  const delay = result.state === 'withdrawn' && result.read === 'pending' ? (withdrawalDelays[checks] ?? null) : null;
+  useVisibleRead(result, delay, () => {
+    if (!journey.isConnected() || journey.snapshot() !== result) return;
+    setChecks((count) => count + 1);
+    void journey.retry();
+  });
   const [withdrawalPhase, setWithdrawalPhase] = useState<'idle' | 'pending' | 'failed'>('idle');
   async function withdraw() {
     const current = journey.snapshot();
@@ -167,6 +184,7 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
     withdrawalInFlight.current = true;
     setWithdrawalPhase('pending');
     let confirmed = false;
+    let dispatched = false;
     try {
       const response = await readWithin(
         async (signal) => {
@@ -174,6 +192,7 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
           signal.throwIfAborted();
           if (!journey.canWithdraw() || journey.snapshot() !== current) return;
           const { csrf, ...data } = command;
+          dispatched = true;
           return withdrawReporterStatus({ data, headers: { 'X-CSRF-Token': csrf } });
         },
         undefined,
@@ -181,10 +200,11 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
       );
       if (!journey.canWithdraw() || journey.snapshot() !== current) return;
       confirmed = response === 'withdrawn';
-      if (response === 'withdrawn' || response === 'revalidate') await journey.revalidateWithdrawal(response);
     } catch {
-      // An uncertain command keeps its key. A read error cannot undo a confirmed command.
+      // An uncertain command keeps its key. A current report can still resolve the open review.
     } finally {
+      if (dispatched && journey.canWithdraw() && journey.snapshot() === current)
+        await journey.revalidateWithdrawal(confirmed ? 'withdrawn' : 'revalidate');
       withdrawalInFlight.current = false;
       if (journey.isConnected()) {
         const latest = journey.snapshot();
@@ -236,6 +256,7 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
     >
       <ReporterStatusResultPage
         result={result}
+        following={delay !== null}
         onRetry={() => journey.retry()}
         onRefresh={() => {
           if (!withdrawalInFlight.current) return journey.refresh();
@@ -266,6 +287,7 @@ function isStatusLoading(result: ReporterStatusResult) {
 
 export function ReporterStatusResultPage({
   result,
+  following = false,
   onRetry,
   onRefresh,
   withdrawal,
@@ -275,6 +297,7 @@ export function ReporterStatusResultPage({
   ...returnProps
 }: StatusReturn & {
   result: ReporterStatusResult;
+  following?: boolean;
   onRetry: Retry;
   onRefresh?: Retry;
   withdrawal?: Withdrawal;
@@ -366,7 +389,7 @@ export function ReporterStatusResultPage({
         {...returnProps}
       />
     ) : result.state === 'withdrawn' ? (
-      <ReporterStatusPage readback={result} onRetry={retry} {...returnProps} />
+      <ReporterStatusPage readback={{ ...result, following }} onRetry={retry} {...returnProps} />
     ) : result.state === 'unavailable' ? (
       <ReporterStatusPage onRetry={retry} {...returnProps} />
     ) : (
@@ -393,7 +416,7 @@ export function ReporterStatusReadState({ state }: { state: 'loading' | 'conceal
 }
 
 /** Only the current receipt can name a profile. The submitted ID survives a rename or loss of access. */
-function ReportIdentity({ report }: { report: ReporterStatus }) {
+function ReportIdentity({ report, checkTarget }: { report: ReporterStatus; checkTarget?: Retry | undefined }) {
   const heading = useId();
   const kind = reportTargetKind(report.target.kind);
   const available = report.targetAvailability === 'available';
@@ -420,6 +443,16 @@ function ReportIdentity({ report }: { report: ReporterStatus }) {
             </span>
           ) : (
             <span>{availability}</span>
+          )}
+          {checkTarget && (
+            <Button
+              size="sm"
+              variant="link"
+              className="ui-control-sm h-auto max-w-full whitespace-normal wrap-anywhere px-0"
+              onClick={() => void checkTarget()}
+            >
+              {m.reporter_status_check_target()}
+            </Button>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-2">
@@ -487,24 +520,26 @@ export function ReporterStatusView({
             </Badge>
           </div>
           <p className="max-w-prose text-base leading-7">{status.explanation}</p>
-          <ReportIdentity report={report} />
+          <ReportIdentity report={report} checkTarget={report.outcome === null ? undefined : onRefresh} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {onRefresh ? (
-            <Button
-              variant="outline"
-              className={statusControl}
-              disabled={withdrawal?.pending}
-              onClick={() => void onRefresh()}
-            >
-              <RefreshCw aria-hidden="true" />
-              {m.reporter_status_refresh()}
-            </Button>
-          ) : null}
-          {withdrawal && report.outcome === null ? (
-            <WithdrawReportControl report={report} withdrawal={withdrawal} canAct={isCurrent ?? (() => true)} />
-          ) : null}
-        </div>
+        {report.outcome === null && (onRefresh || withdrawal) && (
+          <div className="flex flex-wrap gap-2">
+            {onRefresh ? (
+              <Button
+                variant="outline"
+                className={statusControl}
+                disabled={withdrawal?.pending}
+                onClick={() => void onRefresh()}
+              >
+                <RefreshCw aria-hidden="true" />
+                {m.reporter_status_refresh()}
+              </Button>
+            ) : null}
+            {withdrawal ? (
+              <WithdrawReportControl report={report} withdrawal={withdrawal} canAct={isCurrent ?? (() => true)} />
+            ) : null}
+          </div>
+        )}
       </header>
       <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(13rem,0.54fr)] md:gap-9">
         <div className="min-w-0 space-y-4 md:col-start-1 md:row-start-1">
@@ -763,7 +798,9 @@ function WithdrawalReceipt({ readback, onRetry }: { readback: WithdrawalReadback
               : m.mod_withdraw_unavailable()}
         </p>
       </div>
-      {readback.read !== 'loading' ? <StatusRetry onRetry={onRetry} label={m.reporter_status_refresh()} /> : null}
+      {!readback.following && readback.read !== 'loading' ? (
+        <StatusRetry onRetry={onRetry} label={m.reporter_status_refresh()} />
+      ) : null}
     </div>
   );
 }

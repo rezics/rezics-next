@@ -12,7 +12,9 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowLeft, ChevronRight, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { useGalleryWindow } from './gallery-parts';
 import { m } from '../paraglide/messages.js';
 import { browserPublicOrigin } from '../shell/origin';
 import { Choice } from '../subject/artwork-controls';
@@ -39,25 +41,51 @@ type Picker = {
   remove?: () => boolean;
 };
 
-function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; signedIn: boolean }) {
+function Browse({
+  active,
+  choose,
+  signedIn,
+}: {
+  active: boolean;
+  choose: (view: AtlasReference) => void;
+  signedIn: boolean;
+}) {
   const [link, paste] = useState('');
   const [draft, edit] = useState('');
   const [query, change] = useState<AtlasQuery>({ scope: 'public' });
-  const [pages, navigate] = useState<AtlasQuery[]>([]);
-  const remote = useAtlasList(query);
+  const [returning, resume] = useState<AtlasReference | 'link'>();
+  const linkInput = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const row = useRef<HTMLButtonElement>(null);
+  const remote = useAtlasList(active ? query : null);
   const items = remote.data?.items.filter((card) => card.published && !card.retired && card.visibility !== 'private');
+  const { status, trail, offered } = useGalleryWindow(query, active ? remote : null, items?.length === 0, change);
+  useLayoutEffect(() => {
+    if (!active || !returning || (returning !== 'link' && status === 'loading')) return;
+    resume(undefined);
+    const focus = document.activeElement;
+    if (focus !== document.body && focus?.getAttribute('role') !== 'dialog') return;
+    const target = returning === 'link' ? linkInput.current : (row.current ?? searchInput.current);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [active, returning, status]);
+  if (!active) return null;
+  function configure(target: AtlasReference, pasted = false) {
+    resume(pasted ? 'link' : target);
+    choose(target);
+  }
   const address = link.trim()
     ? (parseAtlasLink(link, location.origin) ?? parseAtlasLink(link, browserPublicOrigin()))
     : null;
   function search(scope: AtlasQuery['scope']) {
     change({ scope: scope ?? 'public', ...(draft.trim() ? { q: draft.trim() } : {}) });
-    navigate([]);
   }
   return (
     <div className="grid min-w-0 gap-3">
       <div className="flex min-w-0 flex-wrap gap-2">
         <Input
           className="min-w-0 flex-1 basis-48"
+          ref={linkInput}
           aria-label={m.atlas_embed_link()}
           placeholder={m.atlas_embed_link()}
           value={link}
@@ -65,7 +93,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
             event.preventDefault();
-            if (address) choose(address);
+            if (address) configure(address, true);
           }}
         />
         <Button
@@ -73,7 +101,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           type="button"
           variant="outline"
           disabled={!address}
-          onClick={() => address && choose(address)}
+          onClick={() => address && configure(address, true)}
         >
           {m.editor_formatting_open()}
         </Button>
@@ -92,6 +120,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           type="search"
           maxLength={200}
           className="min-w-0 flex-1 basis-48"
+          ref={searchInput}
           aria-label={m.atlas_embed_search()}
           placeholder={m.atlas_embed_search()}
           value={draft}
@@ -107,10 +136,10 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           {m.nav_search()}
         </Button>
       </div>
-      {!items ? (
-        <EmbedStatus remote={remote} />
+      {status !== 'ready' || !items ? (
+        <EmbedStatus remote={{ status, retry: remote.retry }} />
       ) : !items.length ? (
-        <p role="status">{m.atlas_embed_empty()}</p>
+        <p role="status">{offered ? m.search_recovery_sparse() : m.atlas_embed_empty()}</p>
       ) : (
         <ul className="divide-y">
           {items.map((card) => (
@@ -119,7 +148,12 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
                 type="button"
                 variant="ghost"
                 className="ui-control w-full justify-between gap-3 rounded-md text-start"
-                onClick={() => choose({ id: card.id, revision: card.published! })}
+                ref={
+                  returning !== 'link' && returning?.id === card.id && returning.revision === card.published
+                    ? row
+                    : undefined
+                }
+                onClick={() => configure({ id: card.id, revision: card.published! })}
               >
                 <span dir="auto" className="min-w-0 wrap-anywhere">
                   {card.title}
@@ -133,35 +167,19 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
           ))}
         </ul>
       )}
-      {pages.length || remote.data?.next ? (
-        <div className="flex flex-wrap justify-between gap-2">
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={!pages.length}
-            onClick={() => {
-              change(pages[pages.length - 1]!);
-              navigate(pages.slice(0, -1));
-            }}
-          >
-            {m.board_directory_previous()}
-          </Button>
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={!remote.data?.next}
-            onClick={() => {
-              if (!remote.data?.next) return;
-              navigate([...pages, query]);
-              change({ ...query, cursor: remote.data.next });
-            }}
-          >
-            {m.board_directory_next()}
-          </Button>
-        </div>
-      ) : null}
+      <VisitedPageNavigation
+        current={query.cursor}
+        offered={offered}
+        trail={trail}
+        section={m.atlas_gallery_title()}
+        busy={status === 'loading'}
+        onSelect={(target) => {
+          const next = { ...query };
+          if (target) next.cursor = target;
+          else delete next.cursor;
+          change(next);
+        }}
+      />
     </div>
   );
 }
@@ -447,9 +465,8 @@ function PickerSession({ initial, save, cancel, remove, signedIn }: Picker & { s
                 return applied;
               }}
             />
-          ) : (
-            <Browse signedIn={signedIn} choose={setView} />
-          )}
+          ) : null}
+          <Browse active={!view && !confirm} signedIn={signedIn} choose={setView} />
         </div>
       </DialogContent>
     </Dialog>

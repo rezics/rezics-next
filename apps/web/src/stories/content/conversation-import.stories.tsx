@@ -84,11 +84,13 @@ export const PartialArchive: Story = {
     });
     const unreadable = new File([new Uint8Array([0xff])], 'truncated.json');
     await userEvent.upload(await fileInput(canvasElement), [exportFile([{}, ...siblings]), unreadable]);
-    await userEvent.click(await canvas.findByRole('button', { name: m.av_next_page() }, { timeout: 15000 }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: m.library_import_numbered_page({ number: 2 }) }, { timeout: 15000 }),
+    );
     await expect(await canvas.findByRole('button', { name: /Marta, use pier 14\./ })).toBeVisible();
     await userEvent.type(canvas.getByLabelText(m.conversation_archive_text()), 'landing{Enter}');
     await canvas.findByRole('heading', { name: m.conversation_archive_hits() + ' · 15' });
-    await userEvent.click(canvas.getByRole('button', { name: m.av_next_page() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_import_numbered_page({ number: 2 }) }));
     const other = await canvas.findByRole('button', { name: /#14.*Private landing/ });
     await userEvent.click(other);
     await expect(await canvas.findByRole('button', { name: m.conversation_local_preview() })).toBeDisabled();

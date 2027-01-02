@@ -367,6 +367,15 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
     expect(root.barrierReceiptId).toBe(result.receiptId);
     const queued = required(await jobFor(f.operator.accountId), 'Missing native fence job');
     const route = routeOf(f.operator.accountId);
+    const terminal = async () =>
+      (
+        await facts.query(
+          `SELECT g.consumed FROM access.governance_delivery g JOIN access.committed_continuation c
+           ON c.route=g.route AND c.barrier_transaction_id=g.transaction_id AND c.continuation_id=g.continuation_id
+           WHERE g.route=$1 AND c.barrier_receipt_id=$2 AND g.continuation_id=$3`,
+          [route, root.barrierReceiptId, queued.continuationId],
+        )
+      ).rows;
     // Commit every subject receipt, then lose the whole worker before an
     // acknowledgement can move its cursor past the first page.
     await facts.query(`CREATE FUNCTION access.reject_fence_checkpoint() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -390,6 +399,7 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
       await facts.query('DROP FUNCTION access.reject_fence_checkpoint()');
     }
     expect(await jobFor(f.operator.accountId)).toMatchObject({ previous: null, leased: true });
+    expect(await terminal()).toEqual([]);
     const first = (
       await facts.query<{ next: string }>(
         `SELECT next_cursor AS next FROM access.operator_fence_page
@@ -425,6 +435,7 @@ if (process.env.OPERATOR_FENCE_CRASH_PAGE) {
     await startKernelWorker();
     await waitFor(async () => !(await jobFor(f.operator.accountId)));
     await stopKernelWorker();
+    expect(await terminal()).toEqual([{ consumed: false }]);
     expect((await suspended(transferred.subjectAccountId)).fenced).toBe(false);
     for (const subject of f.subjects.filter((id) => id !== transferred.subjectAccountId)) {
       expect((await suspended(subject)).epoch).toBe('2');

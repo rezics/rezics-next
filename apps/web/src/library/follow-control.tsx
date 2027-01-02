@@ -44,6 +44,7 @@ export type FollowControlProps = {
   write: (input: FollowWriteInput) => Promise<FollowWriteResult>;
   idempotencyKey?: string;
   menuTitle?: string;
+  removalLabel?: string | undefined;
   renderAction?: (presentation: FollowActionPresentation) => ReactNode;
   onChange?: (following: boolean) => void;
   onRemovalUnsettledChange?: (unsettled: boolean) => void;
@@ -145,6 +146,7 @@ function FollowControlState({
   write,
   idempotencyKey,
   menuTitle,
+  removalLabel,
   renderAction,
   onChange,
   onRemovalUnsettledChange,
@@ -360,7 +362,7 @@ function FollowControlState({
     ? m.library_follow_visibility({}, options)
     : action === 'follow'
       ? m.library_follow({}, options)
-      : m.library_follow_unfollow({}, options);
+      : (removalLabel ?? m.library_follow_unfollow({}, options));
   const unconfirmed = failure === 'unavailable' && !!action && !!intent.current;
   const error =
     failure === 'conflict'

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../../../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState, type ContextType, type Dispatch, type SetStateAction } from 'react';
@@ -10,7 +12,7 @@ import { currentPressing } from './pressing';
 import type { Pressing } from './track-order';
 import { EditionCopies } from './copies';
 import { loadMusicRelease } from './actions';
-import { musicReleasePreviousLimit, type MusicReleaseAddress } from './model';
+import type { MusicReleaseAddress } from './model';
 import { musicReleaseReturnHref } from './navigation';
 
 export type Comparison = { source: string; recording?: { id: string; name: string } } | undefined;
@@ -181,8 +183,10 @@ function TrackWindow({
 }: PressingProps & { source: string; onPick: (id: string, name: string) => void }) {
   const { locale, reader, realm } = overview;
   const o = { locale: locale as never };
-  const [history, setHistory] = useState<MusicReleaseAddress[]>([address]);
-  const current = history.at(-1)!;
+  const [history, setHistory] = useState(() => firstCursorPage(address.cursor));
+  const cursor = history.at(-1)?.cursor;
+  const { cursor: _initial, ...sourceAddress } = address;
+  const current: MusicReleaseAddress = { ...sourceAddress, ...(cursor && { cursor }) };
   const intro = useRef<HTMLParagraphElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const keyboard = useRef(false);
@@ -207,7 +211,7 @@ function TrackWindow({
     if (!keyboard.current || read.isFetching || read.isPending) return;
     keyboard.current = false;
     if (document.activeElement === document.body) (retry.current ?? intro.current)?.focus();
-  }, [read.isFetching, read.isPending, current]);
+  }, [read.isFetching, read.isPending, history]);
   if (invalid) return null;
   if (read.isFetching || read.isPending) return <p role="status">{m.subject_relation_loading({}, o)}</p>;
   if (!page || read.isError)
@@ -296,42 +300,14 @@ function TrackWindow({
         <p className="text-muted-foreground">{m.music_pressing_slots({}, o)}</p>
       )}
       {!page.caughtUp && <p role="status">{m.work_parts_pending({}, o)}</p>}
-      {(page.next || current.cursor) && (
-        <div
-          className="flex flex-wrap gap-2"
-          onClickCapture={(event) => {
-            keyboard.current = event.detail === 0;
-          }}
-        >
-          {history.length > 1 && (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              onClick={() => setHistory(history.slice(0, -1))}
-            >
-              {m.album_tracks_previous({}, o)}
-            </Button>
-          )}
-          {current.cursor && (
-            <Button type="button" variant="ghost" className="ui-control" onClick={() => setHistory([address])}>
-              {m.work_parts_restart({}, o)}
-            </Button>
-          )}
-          {page.next && (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              onClick={() =>
-                setHistory([...history.slice(-musicReleasePreviousLimit), { ...address, cursor: page.next! }])
-              }
-            >
-              {m.work_parts_more({}, o)}
-            </Button>
-          )}
-        </div>
-      )}
+      <VisitedPageNavigation
+        locale={locale}
+        section={m.album_tracks_title({}, o)}
+        {...cursorPageNavigation(history, page.next, (pages, _trigger, fromKeyboard) => {
+          keyboard.current = fromKeyboard;
+          setHistory(pages);
+        })}
+      />
     </div>
   );
 }

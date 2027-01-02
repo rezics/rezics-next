@@ -4,16 +4,19 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
 import { trustedAuthUrl } from '../../settings/account-safety-links';
 import type { SessionEnv } from '../../session/client';
+import { prepareExpectedReader } from '../../session/expected-reader';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import {
   commandExposure,
+  readCurrentExposure,
   loadExposure,
   readExposureBound,
   parseIntent,
   parseExposureQuery,
   object,
   type ExposureReaderEnvelope,
+  type ExposureQuery,
   type Outcome,
   type Page,
 } from './data';
@@ -54,6 +57,29 @@ export const readPlatformExposureBound = createServerFn({ method: 'GET' })
     const issuer = trustedAuthUrl((env as Partial<SessionEnv>).AUTH_ISSUER);
     return issuer ? { ...bound, adminHref: new URL('/admin', issuer.origin).href } : bound;
   });
+/** Recover only the reviewed management page after browser delivery was lost. No discovery or command. */
+export const observePlatformExposure = createServerFn({ method: 'POST' })
+  .validator((data: { query: ExposureQuery; subject: string }) => {
+    if (!object(data) || typeof data.subject !== 'string' || Object.keys(data).length !== 2 || !('query' in data))
+      throw new Error('Invalid exposure observation');
+    return { query: parseExposureQuery(data.query), subject: data.subject };
+  })
+  .handler(async ({ data }): Promise<ExposureReaderEnvelope> => {
+    const request = getRequest();
+    setResponseHeader('cache-control', 'private, no-store');
+    recordPageReadCacheControl(request, 'private, no-store');
+    const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
+      expectedReader: data.subject,
+      expectedCredential: request.headers.get('X-CSRF-Token') ?? '',
+    });
+    const discovery = { status: 'unavailable' } as const;
+    if (!authorization || !configured()) return { page: { status: 'unavailable', discovery }, sessionSubject: null };
+    const current = await readCurrentExposure(kernelClient(), authorization, data.query, request.signal);
+    const page: Page =
+      current.status === 'available' ? { status: 'ready', current, discovery } : { status: current.status, discovery };
+    return { page, sessionSubject: sessionSubject(request) ?? null };
+  });
+
 export const changePlatformExposure = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
     if (!object(value) || Object.keys(value).length !== 2 || !('operation' in value) || !('query' in value))

@@ -47,7 +47,7 @@ export type BulkAdmission =
   | { action: 'set_status'; state: EntryState; selection: SubjectSelection }
   | { action: 'add_to_collection'; collectionId: string; selection: SubjectSelection }
   | { action: 'remove_from_collection'; collectionId: string; selection: SubjectSelection | OccurrenceSelection }
-  | { action: 'remove_from_library'; selection: SubjectSelection };
+  | { action: 'remove_from_library'; selection: SubjectSelection & { expectedEntriesDigest?: string } };
 export type BulkPhase =
   | 'preview'
   | 'queued'

@@ -1,5 +1,7 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Plus } from 'lucide-react';
+import { getBlogLinks } from '../../blog/bridge/links';
+import { isLocale } from '../../paraglide/runtime.js';
 import { Exposure } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { useDirectoryHref } from '../../shell/sidebar-controls';
@@ -47,6 +49,15 @@ function BrowseDirectory({ kind, locale }: { kind: 'zone' | 'realm'; locale: str
 
 export function FollowingDirectoryLinks({ kind, locale }: { kind: FollowingKind; locale: string }) {
   if (kind === 'all' || kind === 'realm_category') return null;
+  if (kind === 'page')
+    return isLocale(locale) ? (
+      <a
+        href={getBlogLinks(locale).desk() + '#following'}
+        className={buttonVariants({ variant: 'outline', className: 'ui-control max-w-full whitespace-normal' })}
+      >
+        {m.blog_reading_library_subscriptions()}
+      </a>
+    ) : null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <nav aria-label={followingHeading(kind)} className="flex min-w-0 flex-wrap items-center gap-1">

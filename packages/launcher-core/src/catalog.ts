@@ -1,6 +1,10 @@
 import { artifactSources, maxArtifactMirrors, type PublishedArtifact } from '@rezics/distribution/artifacts';
 import {
+  nativeSaveDirectory,
+  nativeSaveFormat,
   openSourceLicenses,
+  gameChannels,
+  type GameChannel,
   type CatalogPackage,
   type CatalogRelease,
   type LauncherReleaseActivation,
@@ -12,7 +16,7 @@ import * as v from 'valibot';
 
 const packageId = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9-]{0,62}\.[a-z0-9][a-z0-9._-]{0,95}$/u));
 const releaseId = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}$/u));
-const releaseRef = v.object({ packageId, releaseId });
+export const releaseRef = v.object({ packageId, releaseId });
 const url = v.pipe(v.string(), v.url());
 const identifier = v.object({
   id: packageId,
@@ -41,30 +45,50 @@ const addonRelease = v.object({
   ...releaseIdentity,
   compatibility: v.variant('kind', [
     v.object({ kind: v.literal('overlay-panel'), launcherRange: v.string() }),
-    v.object({ kind: v.literal('minecraft-mod'), gameVersion: v.string(), loader: v.literal('fabric') }),
+    v.object({
+      kind: v.literal('minecraft-mod'),
+      gameVersion: v.string(),
+      loader: v.literal('fabric'),
+      workshop: v.exactOptional(
+        v.strictObject({
+          license: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
+          changes: v.pipe(v.string(), v.minLength(1), v.maxLength(2048)),
+        }),
+      ),
+    }),
   ]),
   artifact: v.pipe(v.object(artifact), v.check(validSources)),
   requires: v.pipe(v.array(releaseRef), v.maxLength(64)),
 });
-export const openSourceArtifactSchema = v.strictObject({
+const nativeDownload = {
   ...artifact,
   url: v.pipe(url, v.maxLength(2048), v.regex(/^https:\/\/[^\s\x00-\x1f\x7f]+(?![\s\S])/u)),
-  size: v.pipe(artifact.size, v.maxValue(2_147_483_648)),
   sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}(?![\s\S])/u)),
+};
+export const openSourceArtifactSchema = v.strictObject({
+  ...nativeDownload,
+  payload: v.exactOptional(v.pipe(v.strictObject(nativeDownload), v.check(validSources))),
   platform: v.picklist(['linux', 'win32']),
   arch: v.picklist(['x64', 'arm64']),
+  saves: v.exactOptional(
+    v.strictObject({
+      directory: v.pipe(v.string(), v.regex(nativeSaveDirectory)),
+      format: v.pipe(v.string(), v.regex(nativeSaveFormat)),
+      portable: v.boolean(),
+    }),
+  ),
+});
+export const openSourceArtifactIdentitySchema = v.strictObject({
+  platform: openSourceArtifactSchema.entries.platform,
+  arch: openSourceArtifactSchema.entries.arch,
+  size: openSourceArtifactSchema.entries.size,
+  sha256: openSourceArtifactSchema.entries.sha256,
+  payload: v.exactOptional(v.strictObject({ size: nativeDownload.size, sha256: nativeDownload.sha256 })),
 });
 const activationProof = v.strictObject({
   version: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
   artifacts: v.pipe(
-    v.array(
-      v.strictObject({
-        platform: openSourceArtifactSchema.entries.platform,
-        arch: openSourceArtifactSchema.entries.arch,
-        size: openSourceArtifactSchema.entries.size,
-        sha256: openSourceArtifactSchema.entries.sha256,
-      }),
-    ),
+    v.array(openSourceArtifactIdentitySchema),
     v.minLength(1),
     v.maxLength(4),
     v.check((builds) => new Set(builds.map(({ platform, arch }) => `${platform}:${arch}`)).size === builds.length),
@@ -72,6 +96,8 @@ const activationProof = v.strictObject({
 });
 const openSourceRelease = v.strictObject({
   ...releaseIdentity,
+  channel: v.exactOptional(v.picklist(gameChannels)),
+  changes: v.exactOptional(v.pipe(v.string(), v.maxLength(2048))),
   compatibility: v.strictObject({ kind: v.literal('native-game') }),
   provenance: v.strictObject({
     repository: v.pipe(
@@ -115,7 +141,8 @@ export async function getJson(
 ): Promise<unknown> {
   const timeout = AbortSignal.timeout(20_000);
   const response = await fetcher(url, {
-    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body), cache: 'no-store' as const }),
+    cache: 'no-store',
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     headers: {
       accept: 'application/json',
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -192,6 +219,24 @@ export class Catalog {
     return v.parse(releasePage, await getJson(this.fetcher, url, signal));
   }
 
+  async channel(id: string, channel: GameChannel, signal: AbortSignal) {
+    const url = this.packageUrl(id, '/channels/' + v.parse(v.picklist(gameChannels), channel));
+    const notes = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
+    return v.parse(
+      v.object({
+        packageId: v.literal(id),
+        releaseId,
+        channel: v.literal(channel),
+        previousReleaseId: v.exactOptional(releaseId),
+        previousCompatibilityNotes: v.exactOptional(notes),
+        rollout: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
+        paused: v.boolean(),
+        compatibilityNotes: notes,
+      }),
+      await getJson(this.fetcher, url, signal),
+    );
+  }
+
   async exact(ref: ReleaseRef, signal?: AbortSignal): Promise<CatalogRelease> {
     const path = `/releases/${encodeURIComponent(v.parse(releaseId, ref.releaseId))}`;
     const found = v.parse(release, await getJson(this.fetcher, this.packageUrl(ref.packageId, path), signal));
@@ -204,7 +249,11 @@ export class Catalog {
   async releaseActivation(activation: LauncherReleaseActivation, signal?: AbortSignal) {
     const url = new URL('handoff/resolve', this.base);
     try {
-      return v.parse(activationProof, await getJson(this.fetcher, url, signal, activation));
+      const { subjectId, packageId, releaseId, ticket } = activation;
+      return v.parse(
+        activationProof,
+        await getJson(this.fetcher, url, signal, { subjectId, packageId, releaseId, ticket }),
+      );
     } catch (error) {
       if (error instanceof CatalogRequestError && [400, 401, 403, 404].includes(error.status)) {
         throw new Error('This REZICS Library link is invalid or expired. Prepare a new link on the release page.');

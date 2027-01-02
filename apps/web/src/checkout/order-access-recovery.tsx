@@ -1,7 +1,11 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { preparationDelays } from './use-preparation-read';
+import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { readOrder, type OrderPageData } from './order';
+import { readOrder, type CurrentEntitlement, type OrderPageData } from './order';
+import { readBuyerEntitlementCurrent } from './entitlements';
+import { orderAccess, type CurrentAccess } from './order-access';
 import { sameCapturedBenefit } from './benefit';
 import type { BuyerCurrentOrigin } from './buyer-current-origin';
 
@@ -13,6 +17,78 @@ type Props = {
   enabled: boolean;
   setOrder: Dispatch<SetStateAction<OrderPageData>>;
 };
+
+// A payment transition permits one exact grant check. Only explicit preparation can
+// extend it. Keep recorded totals, offers and reconciliation outside this read.
+export function useSettledOrderAccess({
+  order,
+  locale,
+  origin,
+  benefitOrigin,
+  enabled,
+  setOrder,
+}: Props): CurrentEntitlement {
+  const buyer = origin.observed.subject;
+  const id = order.entitlementId;
+  const pending = order.entitlement.kind === 'checking';
+  const admitted =
+    enabled && origin.isCurrent() && benefitOrigin?.isCurrent() === true && benefitOrigin.observed.subject === buyer;
+  const running = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (!pending || !admitted || !benefitOrigin) return;
+    const stop = () => running.current?.abort();
+    const releaseOrder = origin.onRetire(stop);
+    const releaseAccess = benefitOrigin.onRetire(stop);
+    return () => {
+      releaseOrder();
+      releaseAccess();
+      stop();
+    };
+  }, [pending, admitted, origin, benefitOrigin, order]);
+
+  useVisibleRead(order, pending && admitted ? 0 : null, () => void check());
+  async function check() {
+    if (!id || !buyer || !benefitOrigin?.isCurrent() || !origin.isCurrent()) return;
+    const controller = new AbortController();
+    running.current = controller;
+    const current = () => !controller.signal.aborted && origin.isCurrent() && benefitOrigin.isCurrent();
+    let access: CurrentAccess = { entitlement: { kind: 'unavailable' }, canUseBenefit: false };
+    try {
+      const token = origin.observed.csrfToken;
+      for (let attempt = 0; attempt <= preparationDelays.length; attempt++) {
+        const read = await readBuyerEntitlementCurrent({
+          data: { id, locale, receipt: true },
+          headers: { 'X-Receipt-Buyer': buyer, ...(token ? { 'X-CSRF-Token': token } : {}) },
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+        });
+        if (!current()) return;
+        if (
+          read.sessionSubject !== buyer ||
+          read.requested.kind !== 'detail' ||
+          read.requested.id !== id ||
+          read.requested.locale !== locale
+        )
+          break;
+        if (read.page.kind === 'ready') {
+          access = orderAccess(order, read.page.data);
+          break;
+        }
+        const delay = preparationDelays[attempt];
+        if (read.page.kind !== 'preparing' || delay === undefined) break;
+        await nextVisibleRead(controller.signal, delay);
+        if (!current()) return;
+      }
+    } catch {
+      // Keep the paid receipt and its explicit recovery when the grant could not be checked.
+    }
+    if (!current()) return;
+    setOrder((latest) => {
+      if (latest !== order || !current()) return latest;
+      return { ...latest, ...access };
+    });
+  }
+  return pending && !admitted ? { kind: 'refresh' } : order.entitlement;
+}
 
 function sameReceiptRead(fresh: OrderPageData, order: OrderPageData): boolean {
   return (

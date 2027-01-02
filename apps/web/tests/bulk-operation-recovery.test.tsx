@@ -89,7 +89,7 @@ test('renders the captured operation and results without issuing a command', () 
       authorized: true,
       read,
       readAgain: (id) => calls.push(`read:${id}`),
-      readMore: (id, cursor) => calls.push(`more:${id}:${cursor}`),
+      readPage: (id, cursor) => calls.push(`more:${id}:${cursor}`),
     }),
   );
 
@@ -110,7 +110,7 @@ test('keeps empty completion distinct from forbidden, expired and unavailable re
       authorized: true,
       read: { state: 'available', operation: operation(), outcomes: [], next: null },
       readAgain: () => {},
-      readMore: () => {},
+      readPage: () => {},
     }),
   );
   const labels = (['expired', 'forbidden', 'unavailable'] as const).map((state) =>
@@ -120,7 +120,7 @@ test('keeps empty completion distinct from forbidden, expired and unavailable re
         authorized: true,
         read: { state, operationId },
         readAgain: () => {},
-        readMore: () => {},
+        readPage: () => {},
       }),
     ),
   );
@@ -230,7 +230,7 @@ test('a missing count leaves its whole group unknown while reported zeroes and t
       authorized
       read={read}
       readAgain={() => {}}
-      readMore={() => {}}
+      readPage={() => {}}
     />,
   );
   expect(html.split(m.rwmultiresult_unknown())).toHaveLength(3);
@@ -379,7 +379,7 @@ test('separates the source list, repeated Subjects, cancellation progress and th
           next: null,
         }}
         readAgain={() => {}}
-        readMore={() => {}}
+        readPage={() => {}}
       />,
     );
   const report = render('idle');
@@ -419,7 +419,7 @@ test('only the authorized removal report links to receipt review, never to an au
         cancelState={cancelState}
         read={{ state: 'available', operation: { ...operation(), action }, outcomes: [outcome('applied')], next: null }}
         readAgain={() => {}}
-        readMore={() => {}}
+        readPage={() => {}}
       />,
     );
   const removal = render('remove_from_library', true);

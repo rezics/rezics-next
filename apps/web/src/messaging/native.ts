@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { accountOf } from '../features/pages/account-profile-reading';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
@@ -82,6 +83,13 @@ export function messagingFailure(error: unknown): { kind: 'closed' | 'unavailabl
 export function nativeMessagingPort(client: KernelClient): MessagingPort {
   const conversations = client.messaging.conversations;
   return {
+    async invitation(input, signal) {
+      const native = await client.presence.invitation.post(input, { fetch: { signal, cache: 'no-store' } });
+      const response = result(native, (data) => data);
+      if (response.kind === 'ready') return response;
+      const retryAt = parseRetryAfterDeadline(new Headers(native.headers).get('retry-after'), Date.now());
+      return { ...response, status: native.status, retryAt };
+    },
     async list(cursor, signal) {
       const native = await conversations.get({ query: cursor ? { cursor } : {}, fetch: { signal } });
       return result(native, (data) => ({

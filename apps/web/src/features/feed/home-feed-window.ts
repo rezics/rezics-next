@@ -1,3 +1,5 @@
+import { readWithin } from '../../kernel/read-deadline';
+import { readSparseWindows } from '../../search/read-sparse-windows';
 import { positionKey } from '../../feeds/position-key';
 import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
 import { startTrail, type PageTrail } from '../../search/visited-pages';
@@ -42,7 +44,7 @@ export type FeedWindow = {
   prependFailure?: { state: FeedFailure; code: string };
   refreshing?: FeedBatch;
   retryBatches?: readonly FeedBatch[];
-  appendFailure?: { state: FeedFailure; code: string };
+  appendFailure?: { state: FeedFailure; code: string; cursor?: string };
   /** Repeated IDs still present after their first occurrence rolled out. */
   omitted?: readonly string[];
   result: HomeFeedResult;
@@ -108,11 +110,14 @@ export function createHomeFeedWindow(
     requests.clear();
     publish({ result, busy: false, input });
   };
-  const request = (input: FeedInput) =>
+  // A held response must release the issuing window, including its original retry.
+  const boundedRead = (input: FeedInput, signal: AbortSignal) =>
+    readWithin((active) => read(input, active), signal, 20_000);
+  const request = (input: FeedInput, fetchPage = boundedRead) =>
     requests
       .fetchQuery({
         queryKey: ['home-feed', input],
-        queryFn: ({ signal }) => read(input, signal),
+        queryFn: ({ signal }) => fetchPage(input, signal),
         networkMode: 'always',
         retry: false,
         gcTime: 0,
@@ -183,7 +188,11 @@ export function createHomeFeedWindow(
       });
       return true;
     },
-    append(cursor: string, beforeAutomaticCommit?: () => boolean): Promise<void> {
+    append(
+      cursor: string,
+      beforeAutomaticCommit?: () => boolean,
+      accepted?: (input: FeedInput) => void,
+    ): Promise<void> {
       const before = snapshot;
       if (before.appending) return completion!;
       if (
@@ -196,27 +205,49 @@ export function createHomeFeedWindow(
         before.result.page.next !== cursor
       )
         return Promise.resolve();
-      const input = { ...before.input, cursor };
+      let input = { ...before.input, cursor: before.appendFailure?.cursor ?? cursor };
       const batches = [...(before.earlier ?? []), { input: before.input, result: before.result }];
       if (beforeAutomaticCommit && before.appendFailure) return Promise.resolve();
       const pending: FeedWindow = { ...before, appending: true };
-      const done = request(input).then((result) => {
+      const retained = new Set(batches.flatMap(({ result }) => result.page.feedItems.map((item) => item.id)));
+      const visited = new Set([...(before.trail?.prior ?? []), ...batches.map((batch) => batch.input.cursor)]);
+      const done = request(input, async (_, signal) => {
+        const window = await readSparseWindows({
+          cursor: input.cursor,
+          signal,
+          // An empty reading already has the visible, interruptible sparse loop.
+          limit: retained.size ? 4 : 1,
+          prior: [...visited],
+          read: (address, signal) => {
+            input = { ...before.input, cursor: address! };
+            visited.add(address!);
+            return boundedRead(input, signal);
+          },
+          next: (result) =>
+            result.state === 'ready' &&
+            !incompleteHomeSource(result.page) &&
+            result.page.feedItems.every((item) => retained.has(item.id))
+              ? result.page.next
+              : null,
+        });
+        return window.value;
+      }).then((result) => {
         if (snapshot !== pending) return;
         if (result.state !== 'ready') {
           // A refusal retires prior disclosure. Transport failures leave the reading intact.
           if (refused(result)) return replace(result, input);
           publish({
             ...before,
-            appendFailure: { state: result.state === 'loading' ? 'unavailable' : result.state, code: result.code },
+            appendFailure: {
+              state: result.state === 'loading' ? 'unavailable' : result.state,
+              code: result.code,
+              cursor: input.cursor,
+            },
           });
           return;
         }
         const next = result.page.next;
-        const stalled =
-          next &&
-          (next === cursor ||
-            before.trail?.prior.includes(next) ||
-            batches.some((batch) => batch.input.cursor === next));
+        const stalled = next && visited.has(next);
         // Keep the exact response for each batch's admissions. Empty scans need no private facts.
         const populated = batches.filter((batch) => batch.result.page.feedItems.length);
         if (beforeAutomaticCommit && !beforeAutomaticCommit()) return publish(before);
@@ -234,10 +265,18 @@ export function createHomeFeedWindow(
           busy: false,
           earlier,
           ...(replay && { replay }),
-          trail: advanceFeedTrail(before.trail ?? startTrail(before.input.cursor), before.input.cursor, cursor, 'next'),
+          trail: retained.size
+            ? advanceFeedTrail(
+                before.trail ?? startTrail(before.input.cursor),
+                before.input.cursor,
+                input.cursor,
+                'next',
+              )
+            : (before.trail ?? startTrail(before.input.cursor)),
           ...(omitted.length ? { omitted } : {}),
           ...(stalled ? { appendFailure: { state: 'cursor', code: 'stalled_cursor' } } : {}),
         });
+        if (snapshot.input === input) accepted?.(input);
       });
       completion = done;
       publish(pending);
@@ -292,7 +331,7 @@ export function createHomeFeedWindow(
       publish(pending);
       await done;
     },
-    async refreshBatch(batch: FeedBatch) {
+    async refreshBatch(batch: FeedBatch, current?: () => boolean) {
       // A write can settle while a continuation is in flight. Only the issuing response can refresh its facts.
       while (snapshot.appending || snapshot.refreshing) await completion;
       const before = snapshot;
@@ -302,6 +341,8 @@ export function createHomeFeedWindow(
         !(before.result === batch.result || before.earlier?.some((item) => item.result === batch.result))
       )
         return;
+      if (current && !current()) return;
+      let observed: FeedPage | undefined;
       // Recovering a second source must never re-enable advice from a failed one.
       const retryBatches = (before.retryBatches ?? []).filter((retry) => retry.result !== batch.result);
       const rest = { ...before, retryBatches };
@@ -313,6 +354,7 @@ export function createHomeFeedWindow(
           publish({ ...rest, retryBatches: [...retryBatches, batch] });
           return;
         }
+        observed = result.page;
         if (before.result === batch.result) publish({ ...rest, result });
         else
           publish({
@@ -322,6 +364,7 @@ export function createHomeFeedWindow(
       });
       publish(pending);
       await completion;
+      return observed;
     },
     adoptSeed(result: HomeFeedResult, idle = false) {
       seed = result;

@@ -1,3 +1,4 @@
+import { productAddress, readGameProduct } from './product';
 import { gameUuid } from '../game-profile';
 import { readPackageChoice, type PackageAddress } from './package-choice';
 import { readGameContent, validContentAddress, type ContentAddress, type GameContentWindow } from './contents';
@@ -57,4 +58,12 @@ export const loadPackageChoice = createServerFn({ method: 'GET', strict: false }
     setResponseHeader('cache-control', 'private, no-store');
     const locale = requestLocale() ?? getLocale();
     return readPackageChoice(kernelClient(locale), data, locale);
+  });
+
+export const loadGameProduct = createServerFn({ method: 'GET', strict: false })
+  .validator(productAddress)
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const locale = requestLocale() ?? getLocale();
+    return readGameProduct(kernelClient(locale), data, locale);
   });

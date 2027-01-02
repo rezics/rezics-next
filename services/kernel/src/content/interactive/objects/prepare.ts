@@ -9,7 +9,6 @@ import { epoch, query, read, requireVideoHomes } from '../../video/database.ts';
 import { conflict, denied, invalid, route, unavailable } from '../../video/model.ts';
 import {
   expectedSize,
-  fetchPart,
   getPackage,
   intent,
   readParts,
@@ -20,7 +19,7 @@ import {
   type PreparedInteractiveObject,
   type Seal,
 } from './model.ts';
-import { interactiveObjectKey, runtimeSlot, sha256 } from './store.ts';
+import { fetchPart, interactiveObjectKey, runtimeSlot, sha256 } from './store.ts';
 import stage from './stage.sql';
 
 type Write = Append | Seal;

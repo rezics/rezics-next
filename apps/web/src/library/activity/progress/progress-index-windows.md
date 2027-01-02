@@ -5,12 +5,26 @@ This covers the owner-wide list, an exact Subject, and one typed state, mode, or
 at the first page. The address validation and cursor semantics are defined in
 [Owner-wide progress discovery](../../../../../../docs/capabilities/library/progress-discovery.md).
 
-An admitted visit retains at most eight predecessor coordinates, its current coordinate and one staged target in the existing QueryClient. A coordinate is either the first page (`null`) or one opaque cursor no longer than the existing 4096-character address boundary. Only a successful exact current native read commits a staged move. More stages only the returned native `next`; Previous rereads the exact retained predecessor; First reads without a cursor and clears the path after admission. A failed target remains staged for deliberate Retry. A direct later-cursor entry has no inferred predecessor. An admitted empty page replaces the current page, terminal empty pages keep backward movement, and empty pages with `next` remain traversable.
+An admitted visit retains at most eight predecessor coordinates, its current coordinate and one staged target
+in the existing QueryClient. A coordinate is either the first page (`null`) or one opaque cursor no longer
+than the existing 4096-character address boundary. Only a successful exact current native read commits
+a staged move. A failed target remains staged for deliberate Retry.
 
-The stored window state contains coordinates and movement identity only. It contains no rows, session snapshots, labels, editor state, credentials, return authority or commands. Only the current native page supplies rows. A deliberate session link may carry the coordinates through the existing private Progress return context. Returning reads the saved address again; only that exact admitted result may restore the selected session. If it no longer contains the same session identity, existing first-page and current-work recovery remains available. A full departure or new runtime starts without predecessor coordinates.
+Use [numbered destinations](../../../search/visited-page-navigation.tsx) for the retained interval and
+the supplied continuation. Choosing an earlier number rereads that coordinate directly and drops newer
+positions after admission. Once the first coordinate falls out of history, retain the known page number
+and keep a separate restart for the cursorless page when intervening addresses are missing. A direct
+cursor has no inferred position or predecessor. Restarting at the first page clears the path after admission.
+An admitted empty page replaces the current page. Keep all reachable positions and any valid continuation.
 
-Decision: window history identity is the installed router history key (`state.key` or `__TSR_key`) with href fallback.
-Absent optional window fields are omitted rather than assigned `undefined`.
+The stored window state contains coordinates, a known page number when needed and movement identity only.
+Only the current native page supplies rows. A deliberate session link may carry the coordinates through the
+existing private Progress return context. Returning reads the saved address again. Only that exact admitted
+result may restore the selected session. If it no longer contains the same session identity, existing first-page
+and current-work recovery remains available. A full departure or new runtime starts without predecessor coordinates.
+
+Window history uses the installed router history key (`state.key` or `__TSR_key`) with href fallback.
+Omit absent optional fields.
 
 Each current window costs one native list read and the existing bounded presentation. The discovery page asks for 20
 rows. The Subject-only read requests `view=FULL` for Subject summaries and `presentation=FULL` for the
@@ -37,12 +51,9 @@ follow the actions and retain their original caller and page coordinates.
 
 Selected sessions group the saved value, replacement amount or deliberate clear, review and recovery by native
 unit. Independent refresh replaces untouched drafts with the newer saved values and retains local amount/clear
-choices. History stays a separate observation surface; neither refresh nor opening history settles an uncertain
-command. Review uses the captured command and existing credential lifetime. No unit conversion, inferred total,
-completion inference or new producer method is introduced.
-
-Decision: this presentation's source-only review uses stable manual mounted page/session stories, preserving existing
-regression sources for the dev verifier; typing, tests, browser acceptance, builds and captures are deferred.
+choices. Refreshing or opening history leaves an uncertain command unresolved. Review uses the captured command
+and existing credential lifetime. No unit conversion, inferred total, completion inference or new producer
+method is introduced.
 
 ## Progress row activation
 
@@ -63,8 +74,7 @@ pages and its actions menu available. Record the row's exact session ID and prim
 
 Rows show the supplied version title, or localized Unavailable when that identity is withheld, and the localized
 started datetime in ContentItem metadata. A null version choice is omitted. A missing unit label keeps the human
-unavailable-unit wording and accessible mode/unit details; the stored amount and position keep their original
-meaning. Do not invent a percentage, total, rescaling or unit conversion for historical data. The standalone Next
-anchor retains its opaque cursor. These requirements belong to
-the complete current-source Progress index journey; detail, helper, profile, Labels and buyer readers retain their
+unavailable-unit wording and accessible mode/unit details. The stored amount and position keep their original
+meaning. Do not invent a percentage, total, rescaling or unit conversion for historical data. Standalone
+page links retain their opaque cursors and selected filters. Detail, helper, profile, Labels and buyer readers have
 independent owners and acceptance.

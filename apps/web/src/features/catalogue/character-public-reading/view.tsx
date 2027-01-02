@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { connectionPages } from '../../pages/subject-connections-window';
 import { useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -236,36 +238,12 @@ function AssociationWindows({
                   {Array.isArray(section.body.links) && !section.body.links.length && (
                     <p role="status">{m.subject_relation_empty_page({}, o)}</p>
                   )}
-                  <nav className="flex flex-wrap gap-4">
-                    {page && page.index > 0 && (
-                      <button
-                        className={action}
-                        onClick={() => {
-                          void window.previous(group);
-                        }}
-                      >
-                        {m.subject_connections_previous({}, o)}
-                      </button>
-                    )}
-                    {typeof section.body.next === 'string' && (
-                      <button
-                        className={action}
-                        onClick={() => {
-                          void window.next(group);
-                        }}
-                      >
-                        {m.subject_connections_next({}, o)}
-                      </button>
-                    )}
-                    <button
-                      className={action}
-                      onClick={() => {
-                        void window.restartGroup(group);
-                      }}
-                    >
-                      {m.subject_relation_restart({}, o)}
-                    </button>
-                  </nav>
+                  <VisitedPageNavigation
+                    offered={typeof section.body.next === 'string' ? section.body.next : undefined}
+                    locale={value.locale}
+                    section={title}
+                    {...connectionPages(page, (direction, index) => void window[direction](group, index))}
+                  />
                 </>
               ) : (
                 <div role="status">

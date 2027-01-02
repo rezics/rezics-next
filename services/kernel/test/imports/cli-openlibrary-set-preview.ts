@@ -309,7 +309,7 @@ export async function runOpenLibrarySetPreviewJourney() {
       }
     })();
     const resolved = await editor.http(
-      `/v1/subjects/${editionId}/candidates?${new URLSearchParams({ property: 'schema:exampleOfWork', context: GLOBAL_CONTEXT, limit: '100', target: workId })}`,
+      `/v1/subjects/${editionId}/candidates?${new URLSearchParams({ property: 'schema:exampleOfWork', context: GLOBAL_CONTEXT, limit: '100' })}`,
     );
     expect(resolved.status).toBe(200);
     expect((resolved.body.candidates as Candidate[]).length).toBeGreaterThan(0);

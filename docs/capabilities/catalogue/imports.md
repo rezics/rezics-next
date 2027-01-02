@@ -74,10 +74,11 @@ retained work until the current read is available again. A field no longer admit
 submission while retaining the draft and sealed key. No proposal changes the current reader or creates a subject.
 
 Each confirmed result links to its exact property and candidate on this same route and opens the existing native
-candidate reader in place, carrying native session continuity. An absent exact candidate remains absent on that
-page. Only the supplied opaque continuation can fetch another page. While the target is absent, withhold
-unrelated comparisons and decisions. When a later page contains it, use that page for subsequent action checks
-and reloads in the same visit. Discard its cursor on retirement, refusal or close. A contributor who can
+candidate reader in place, carrying native session continuity. Follow only supplied continuations while the
+requested candidate is absent, up to four pages including the first. Withhold unrelated comparisons and
+decisions. At the limit, offer the next unread address. Stop on a repeated address, refusal or failure.
+When a later page contains the proposal, use that page for action checks and fresh reads in the same
+visit. Discard its cursor on retirement, refusal or close. A contributor who can
 compare but cannot decide sees the public value beside the proposal and a read-only explanation.
 Review, acceptance, whole-slot adoption and confirmed current reading remain distinct. The existing native
 API owns authority, disclosure, constraints and
@@ -118,8 +119,8 @@ provider revision. Positive payloads show provider, alias, record, as-of date, o
 attribution and any supplied figures without filling missing bins or deriving a rank denominator. Public statistics,
 classification ballots and native enjoyment remain independent.
 
-History is an explicit one-page action. An empty page with a cursor is continuing, including a page whose candidate
-was concealed; it does not refill locally or claim exhaustion. A page with no cursor is exhausted. Selecting a row
+Opening **Saved history** requests the first visible observation. A concealed candidate can leave the page
+empty with a continuation. Follow that address automatically within four pages, then offer the next turn. A page with no cursor is exhausted. Selecting a row
 retains one selected observation beside the page's current head. Continuing replaces the page and retains that
 selection. Exact or current concealment stays indistinguishable from missing, and failures show no provider identifiers.
 A `409` retains the original request and cursor for explicit retry. Protected responses use private no-store delivery and stay in the
@@ -136,14 +137,14 @@ checks the head, selection, history, payload version, legacy marker and unversio
 Keep `nativeOrder` separate from the provider’s `asOf` date. A missing operation, malformed
 response or transport error leaves inspection unavailable. The server returns `private, no-store`.
 
-- **Touches:** One exact selected read returns the current head and selection. One explicit history action reads the
-  current head and at most one native row. Every continuation is one further explicit request with the same opaque
-  cursor on retry. No row hydration or importer recovery command is added.
+- **Touches:** One exact selected read returns the current head and selection. Each history request reads the
+  current head and at most one native row. Opening or continuing history costs at most four serial requests.
+  Retry uses the exact failed cursor. No row hydration or importer recovery command is added.
 - **Bound:** One mounted reader retains one head, one selected payload and one history page of at most one row. The
   Web admission matches the native limits: each payload at 32,768 bytes, the response at 68,000 bytes, the cursor at 512 characters and
   figures at ten bins. The current public provider array remains at most two rows.
 - **Growth:** Projection and display are O(rows + admitted bytes), with rows at most one per history page. There is no
-  accumulated history, local refill or per-row request. `apps/web/tests/subject-source-observation.test.tsx` pins
+  accumulated history or per-row request. `apps/web/tests/subject-source-observation.test.tsx` pins
   ten-bin payloads, the native one-row page, withheld continuation, retained selection, exact 404, retry inputs and
   retired late results. The Sources examples cover response handling. They do not prove live authorization.
 
@@ -180,16 +181,17 @@ multivalued field. Optional exact target, sameAs and qualifier-key addresses rem
 callers; browser Context overrides and community editing are not introduced.
 
 Each confirmation carries an independent idempotency key. An uncertain retry retains the exact request, draft,
-heads and key and freezes editing until that request is resolved. A 409 retains the selection draft, requires a
-reload of the comparison, then another explicit confirmation with a new key. Reload never automatically resubmits.
-No command grants permission or changes account scopes; a current refusal removes the review data from display.
+heads and key and freezes editing until that request is resolved. A conflict keeps the draft and shows the
+fresh comparison automatically, using the current preflight observation when available. Another decision
+requires explicit confirmation with a new key. A refusal of access removes private review data.
 
-After a confirmed command the browser reads the ordinary public subject once without viewer authorization,
-carrying the native session consistency token. Only the returned exact selection and its normal/preferred ranks
-establish successful public replacement. An accepted suggestion can still need adoption; a submitted adoption
-whose public read is not yet confirmed remains pending. Manual reloads check again; there is no polling or
-replacement of public page data with proposal or mutation JSON. A confirmed selection links back through the
-ordinary canonical subject reader, preserving merge and language handling.
+A confirmed decision reads the ordinary public subject without viewer authorization, carrying the native
+session consistency token. The open review then refreshes the same comparison and action permissions once.
+Only a current public read of the exact selection and normal or preferred ranks confirms public replacement.
+An accepted suggestion can still need adoption. If the initial read cannot confirm an adoption, allow a short
+delay before the fresh comparison. A still-pending selection or failed check offers a read-only retry.
+Never replay the command or replace public data with proposed values. A confirmed selection links back
+through the ordinary canonical subject reader, preserving merge and language handling.
 
 The current native candidate read requires a property and, for relation slots, a target address. There is no
 subject-wide candidate or relation-slot discovery read. This region therefore covers descriptive property slots,
@@ -242,8 +244,9 @@ The relation editor follows the released `disclosure: sourceOrConsent` rule.
 
 Open `/{locale}/subjects/{id}/{slug}/statement-consent` with only the property, candidate and exact relation slot.
 After session hydration, explicit opening starts a bounded private candidate read and a separate anonymous subject
-read. Let the reader continue past a sparse page, retry the same cursor and session token after failure or restart
-from the first page. The exact `GET /v1/statements/{id}/consent` read supplies current operations and the owner's
+read. Follow supplied pages to the requested assertion, up to four per turn. Offer the next unread page at the
+limit, stop on repeated addresses and retry the exact cursor and token after failure. Keep restarting from the first
+page available on a failed continuation. The exact `GET /v1/statements/{id}/consent` read supplies current operations and the owner's
 disclosure decision for an eligible unsourced statement. Show this decision only when supplied. Report public
 presence independently. Consent given and absent from the current public view can both be true.
 
@@ -258,12 +261,14 @@ The session BFF retains CSRF protection, current credentials, native idempotency
 for `POST /v1/statements/{id}/disclose` and `POST /v1/statements/{id}/retract`. Each write checks current authority.
 An uncertain response retains the exact operation, identity and key for retry. Withhold earlier consent and
 public status until resolved. Denial or concealment of a command clears prepared values. Invalid or conflicting
-requests require fresh review and confirmation.
+requests refresh the same assertion once and require fresh review, ownership acknowledgement and confirmation.
 
 After a confirmed write, reread the anonymous public subject using the native session token. Public refresh never
 repeats a write. Confirmed retraction clears the assertion payload, including a lagging public value. Report
-pending removal until the anonymous result no longer includes the statement. Keep private data in component state
-and no-store responses, outside public SSR and dehydrated query caches.
+pending removal until the anonymous result no longer includes the statement. When a terminal removal still appears,
+check the anonymous public page up to three more times while online and visible. Stop on absence, failure or
+retirement. A remaining delay offers a deliberate recheck. Giving consent alone does not imply public inclusion.
+Keep private data in component state and no-store responses, outside public SSR and dehydrated query caches.
 
 Leave unchanged and Back to subject use the canonical public subject address without the consent query.
 Why this value opens the Global explanation only when the anonymous result includes that exact property and

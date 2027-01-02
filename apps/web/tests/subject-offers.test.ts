@@ -139,6 +139,9 @@ test('the existing generated client retains session tokens and anonymous reads s
   expect(calls[1]!.headers.get('rezics-session-token')).toBe('next-reader-session');
   expect(calls.every((call) => !call.headers.has('authorization') && call.method === 'GET')).toBe(true);
 
+  const replaced = reader();
+  replaced.headers.set('X-Offers-Viewer', 'anonymous');
+  expect(await loadSubjectOffers(api, replaced, {}, anonymous)).toEqual({ kind: 'denied', status: 401, code: null });
   expect(await loadSubjectOffers(api, reader(null), {}, input)).toEqual({ kind: 'denied', status: 401, code: null });
   expect(calls).toHaveLength(2);
 });

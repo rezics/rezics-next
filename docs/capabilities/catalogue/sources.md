@@ -157,10 +157,14 @@ The page reuses the ordinary value and document renderer. Only an authorized doc
 response can supply text; a locator is unavailable text. Citations are supporting material, with no verification or
 rights badge. Sources, Changes, existing review and the current reader remain available as navigation.
 
-Review metadata comes from one bounded current candidate page for the exact emitted slot. Only metadata of the
-selected statement is retained. An absent row is explicitly not returned, with a next-page control only when the
-native response supplies its opaque continuation, including through empty pages. There is no automatic history
-scan, private-alternative cache, point-read API or inference of erased content. Emitted relation metadata is required
+Review metadata comes from the exact emitted slot. Keep only metadata of the selected statement.
+When a current page omits that statement but returns a continuation, follow it in the same visit.
+Each turn reads at most four pages of 20 candidates, including the requested page. Each page
+rechecks access and selection. During continuation keep the admitted value and citations visible
+and explain which decision is still being checked. Stop on a changed selection, missing access,
+failure or repeated cursor. Pause follow-up reads while hidden or offline. At the limit show
+that this decision was not returned and offer another turn if the server provided a continuation.
+An absent row never establishes rejection or erased content. Emitted relation metadata is required
 to address relation slots; without it, review information is unavailable. A link carrying another Context cannot
 silently fall back to Global; the existing Realm resolver still owns that native binding.
 
@@ -191,7 +195,7 @@ public subject. Relation-edge slots continue through their existing target-aware
 
 Unavailable value-explanation reads offer Retry this page with the exact attempted cursor and the producer's
 returned session, or the attempted session when no page returned; Back to first page deliberately abandons the
-continuation. Denied, missing, invalid or changed readings retire recovery, and every reread hides the prior explanation.
+continuation. Denied, missing, invalid or changed readings retire recovery. A new turn hides the previous explanation.
 A changed transport or locale rereads from the first page unless it also supplies a new initial reading.
 Recovery stays inside the existing viewer/session and visit lifetime; saved controls belong to the read that offered them.
 Explicit More, exact-retry and reload results focus the mounted “Why this value?” heading with a visible focus ring

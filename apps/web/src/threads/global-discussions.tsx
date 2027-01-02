@@ -106,7 +106,30 @@ function GlobalWindow<Data extends DiscussionResult, Key extends QueryKey>({
   const filters = discussionFilters(search);
   const filtered = !!(filters.query || filters.replyStatus || filters.questionsOnly);
   const firstPage = { sort, ...filters };
-  const state = isError || session.state === 'unavailable' ? 'unavailable' : page.state;
+  const received = isError || session.state === 'unavailable' ? 'unavailable' : page.state;
+  const hrefForPage = (cursor?: string) => discussionWindowHref(locale, cursor ? { ...firstPage, cursor } : firstPage);
+  const trail = useDiscussionTrail(
+    JSON.stringify([hrefForPage(), reader.state, viewer?.id]),
+    search.cursor,
+    received === 'ready' && page.state === 'ready' ? page.next : null,
+    () => {
+      const active = client.getQueryState(options.queryKey);
+      return (
+        !updating &&
+        received === 'ready' &&
+        readers.getSnapshot() === reader &&
+        active?.status === 'success' &&
+        active.data === data &&
+        active.dataUpdatedAt === dataUpdatedAt &&
+        active.fetchStatus === 'idle' &&
+        !active.isInvalidated
+      );
+    },
+    !updating && page.state === 'ready' && !location.hash && !page.pinnedThreads.length && !page.threads.length
+      ? hrefForPage
+      : undefined,
+  );
+  const state = trail.pending ? 'loading' : received;
   const retrying = isFetching && state === 'unavailable';
   useLoadingFeedback(retrying);
   const router = useRouter();
@@ -158,24 +181,16 @@ function GlobalWindow<Data extends DiscussionResult, Key extends QueryKey>({
     returnHref,
     reader,
     origin: replyOrigin,
-    loading: updating || isFetching,
+    loading: updating || isFetching || trail.pending,
   });
-  const trail = useDiscussionTrail(
-    discussionWindowHref(locale, firstPage),
-    search.cursor,
-    state === 'ready' && page.state === 'ready' ? page.next : null,
-    () => !updating && state === 'ready',
-  );
-
   const rowLinks =
     'a[data-content-item-link="discussion"], a[data-history-return-key^="answer-"], a[data-discussion-activity]';
   const pages =
     state === 'ready' && page.state === 'ready'
       ? {
           trail,
-          href: (cursor?: string) => discussionWindowHref(locale, cursor ? { ...firstPage, cursor } : firstPage),
+          href: hrefForPage,
           count: page.pinnedThreads.length + page.threads.length,
-          nextLabel: filtered ? m.board_discussion_search_next() : m.board_directory_next(),
         }
       : null;
   useEffect(() => {

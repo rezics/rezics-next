@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { FollowingKind } from './address';
 
 export type FollowingWindow = { cursor: string | null; kind: FollowingKind };
@@ -11,6 +12,7 @@ type FollowingIdentity = {
 };
 
 type AcceptedWindow = FollowingIdentity & {
+  page?: number | null;
   address: FollowingWindow;
   addressVisit: number;
   focusId?: number;
@@ -33,6 +35,15 @@ export type FollowingWindowHistory = {
 };
 
 export const followingPreviousLimit = 8;
+
+export function followingTrail(history: FollowingWindowHistory, address: FollowingWindow): PageTrail {
+  if (!history.current || !sameFollowingWindow(history.current.address, address))
+    return startTrail(address.cursor ?? undefined);
+  return {
+    page: address.cursor === null ? 1 : (history.current.page ?? null),
+    prior: history.previous.map((position) => position.cursor ?? undefined),
+  };
+}
 
 export function emptyFollowingWindowHistory(): FollowingWindowHistory {
   return { current: null, previous: [], staged: null };
@@ -68,7 +79,7 @@ export function stageFollowingWindow(
     current.addressVisit !== input.addressVisit ||
     !sameFollowingIdentity(current, input.identity) ||
     (input.movement === 'previous' &&
-      (!history.previous.length || !sameFollowingWindow(history.previous.at(-1)!, input.target))) ||
+      !history.previous.some((position) => sameFollowingWindow(position, input.target))) ||
     (input.movement === 'kind' && input.from.kind === input.target.kind) ||
     (input.movement === 'next' && sameFollowingWindow(input.from, input.target))
   )
@@ -107,14 +118,25 @@ export function acceptFollowingWindow(
   )
     return { current: { ...identity, address, addressVisit }, previous: [], staged: null };
 
-  const previous =
-    staged.movement === 'next'
-      ? [...history.previous, staged.from].slice(-followingPreviousLimit)
-      : staged.movement === 'previous'
-        ? history.previous.slice(0, -1)
-        : [];
+  const trail =
+    staged.movement === 'kind'
+      ? startTrail(address.cursor ?? undefined)
+      : advanceTrail(
+          followingTrail(history, staged.from),
+          staged.from.cursor ?? undefined,
+          address.cursor ?? undefined,
+          staged.movement,
+          followingPreviousLimit,
+        );
+  const previous = trail.prior.map((cursor) => ({ cursor: cursor ?? null, kind: address.kind }));
   return {
-    current: { ...identity, address, addressVisit, ...(staged.keyboard ? { focusId: staged.id } : {}) },
+    current: {
+      ...identity,
+      address,
+      addressVisit,
+      page: trail.page,
+      ...(staged.keyboard ? { focusId: staged.id } : {}),
+    },
     previous,
     staged: null,
   };

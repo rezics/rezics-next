@@ -83,10 +83,30 @@ const comparisonItem = v.variant('change', [
     after: v.null(),
   }),
 ]);
+const outlinePosition = v.pipe(
+  v.strictObject({
+    kind: v.picklist(['part', 'chapter']),
+    ordinal: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(Number.MAX_SAFE_INTEGER - 1)),
+    title: v.string(),
+    parentId: v.nullable(hostedId),
+    parentTitle: v.nullable(v.string()),
+  }),
+  v.check((p) => (p.parentId === null) === (p.parentTitle === null)),
+);
+const outlineChange = v.pipe(
+  v.strictObject({
+    occurrenceId: hostedId,
+    unavailable: v.boolean(),
+    before: v.nullable(outlinePosition),
+    after: v.nullable(outlinePosition),
+  }),
+  v.check((row) => row.unavailable === (!row.before && !row.after)),
+);
 export const comparisonPage = v.pipe(
   v.strictObject({
     ...comparisonAnchors,
     sourceRevisionId: hostedId,
+    outline: v.pipe(v.array(outlineChange), v.maxLength(20)),
     items: v.pipe(v.array(comparisonItem), v.maxLength(20)),
     nextCursor: comparisonCursor,
   }),

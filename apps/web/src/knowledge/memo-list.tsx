@@ -300,8 +300,8 @@ export function MemoRows({
   const historyId = list.kind === 'history' ? list.memoId : undefined;
   const { q, tag, alsoTag, pinned, tasks } = address.filters;
   const combined = [tag, tasks, pinned].filter((criterion) => criterion !== undefined).length > 1;
-  const scan = !journal && filtering && (!!topic || !!alsoTag || ((timeline || !!picker) && (!!q || combined)));
-  // Journal pages advance one at a time. A reader can still inspect an individual match.
+  const scan = filtering && (journal ? !!q : !!topic || !!alsoTag || ((timeline || !!picker) && (!!q || combined)));
+  // A plain day advances one page at a time. A text search can pass empty windows within the same day.
   const matchQuery = timeline && searchable && canRead && !picker && !hideExcerpts ? q : undefined;
   const { active, pause } = useMemoWindow(
     address,

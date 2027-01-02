@@ -90,6 +90,7 @@ export async function listFollowRecords(
     {
       deadline,
       withholdChangedSource: true,
+      publicFollowRecords: isPublic,
       ...(deps.followTargets ? { nativeFollowTargets: deps.followTargets } : {}),
     },
   );

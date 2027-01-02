@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { collectionItemCount } from '../../../shell/collection-item-count';
 import { ReadingVisit, interruptReading, admittedReading, restoreReading } from './reading-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -227,11 +228,7 @@ async function openLaterActivity(
   const exact = async () => within(await posts()).findByRole('link', { name: postName });
   const conversation = async () => within(await posts()).findByRole('link', { name: threadName });
   const first = within(await posts());
-  if (initial === 'sparse') {
-    await expect(await first.findByText(m.home_feed_sparse())).toBeVisible();
-    await expect(first.queryByRole('link', { name: m.profile_contribution_actions_sign_in() })).toBeNull();
-    await expect(contributionRows(canvasElement, 'account-posts')).toHaveLength(0);
-  } else {
+  if (initial !== 'sparse') {
     await expect(
       await first.findByRole('link', {
         name: m.profile_contribution_open_post({ title: activityReturnFirstTitle || m.threads_untitled() }),
@@ -249,15 +246,14 @@ async function openLaterActivity(
       ),
     );
   }
-  const next = await within(await posts()).findByRole('link', { name: m.threads_next_page() });
   const cursor = initial === 'oldest' ? 'oldest/next' : activityReturnCursor;
   const laterHref = `/${getLocale()}/@${activityReturnProfile.handle}/posts?${activityQuery}${initial === 'oldest' ? '&order=oldest' : ''}&cursor=${encodeURIComponent(cursor)}${activityFragment}`;
-  await expect(next).toHaveAttribute('href', laterHref);
-  if (initial === 'sparse') {
-    next.focus();
-    await userEvent.keyboard('{Enter}');
-  } else await userEvent.click(next);
-  await exact();
+  if (initial !== 'sparse') {
+    const next = await within(await posts()).findByRole('link', { name: visitedPageName('next') });
+    await expect(next).toHaveAttribute('href', laterHref);
+    await userEvent.click(next);
+  }
+  await canvas.findByRole('link', { name: postName }, { timeout: 7000 });
   if (!activityReturnPage) throw new Error('Missing routed profile Activity preview');
   const { router } = activityReturnPage;
   const origin = router.history.location;
@@ -323,7 +319,7 @@ export const RoutedActivityBack: Story = {
 };
 
 export const RoutedSparseReplies: Story = {
-  name: 'Continue from an empty page and return to the exact reply',
+  name: 'Skip an empty page and return to the exact reply',
   tags: ['interaction'],
   render: () => routedActivityReturn('sparse'),
   play: async (context) => {
@@ -334,10 +330,7 @@ export const RoutedSparseReplies: Story = {
     checkOrigin();
     const region = within(await posts());
     await expect(region.queryByText(m.home_feed_sparse())).toBeNull();
-    const previous = region.getByRole('link', { name: m.public_account_previous_page() });
-    previous.focus();
-    await context.userEvent.keyboard('{Enter}');
-    await waitFor(async () => expect(within(await posts()).getByText(m.home_feed_sparse())).toBeVisible());
+    await expect(region.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
   },
 };
 
@@ -688,7 +681,7 @@ export const DedicatedSparseContinuation: Story = {
     await contributionsReady(canvasElement);
     await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(0);
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="account-collections"]')!;
-    await expect(within(section).getByRole('link', { name: m.threads_next_page() })).toHaveAttribute(
+    await expect(await within(section).findByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       '?cursor=signed%2B%2F%3Dnext',
     );
@@ -775,14 +768,15 @@ export const WithdrawnCollectionsAsMember: Story = {
   name: 'Member opens an old Collections link',
 };
 
-function installLargeProfileCollectionsFixture() {
+function installLargeProfileCollectionsFixture(sparse = false) {
   const existingFetch = globalThis.fetch;
   const overview = profilePage();
   const collections = contributionPage('collections');
   const account = overview.account!;
   const first = largeProfileCollections(null)!;
   for (const read of Object.values(collections.reads)) {
-    if (isRecord(read.body) && Array.isArray(read.body.collections)) read.body = first;
+    if (isRecord(read.body) && Array.isArray(read.body.collections))
+      read.body = sparse ? { ...first, collections: [] } : first;
   }
   const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request((input instanceof Request ? input.clone() : input) as RequestInfo | URL, init);
@@ -831,11 +825,34 @@ function LargeProfileCollectionsPage({ onReady }: { onReady?: typeof captureColl
     <PageStory
       visitor="Signed Out"
       path="/@mira/collections"
-      prepareFixture={installLargeProfileCollectionsFixture}
+      prepareFixture={() => installLargeProfileCollectionsFixture()}
       {...(onReady ? { onReady } : {})}
     />
   );
 }
+
+export const SparseCollections: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/@mira/collections?keep=a%2fb&keep=b#main-content"
+      prepareFixture={() => installLargeProfileCollectionsFixture(true)}
+      onReady={captureCollectionsContext}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const first = largeProfileCollections(null)!;
+    const second = largeProfileCollections(first.next)!;
+    await expect(
+      await within(canvasElement).findByRole('heading', { name: second.collections[0]!.title }, { timeout: 7000 }),
+    ).toBeVisible();
+    await expect(within(canvasElement).queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
+    await expect(collectionsContext?.router.history.location.href).toContain(
+      `?keep=a%2fb&keep=b&cursor=${encodeURIComponent(first.next!)}#main-content`,
+    );
+  },
+};
 
 export const LargeCollections: Story = {
   name: '257 public collections',
@@ -863,8 +880,8 @@ export const LargeCollectionsPagination: Story = {
     const second = largeProfileCollections(first.next)!;
     const initialTitle = first.collections[0]!.title;
     const secondTitle = second.collections[0]!.title;
-    const nextName = m.threads_next_page();
-    const previousName = m.prq_previous();
+    const nextName = visitedPageName('next');
+    const previousName = visitedPageName('previous');
     const section = () => within(canvasElement.querySelector<HTMLElement>('[data-slot="account-collections"]')!);
     const next = async () => {
       const link = await section().findByRole('link', { name: nextName });

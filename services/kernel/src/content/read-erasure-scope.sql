@@ -17,7 +17,7 @@ FROM content.post t CROSS JOIN input i WHERE i.kind = 'post' AND t.route = i.rou
 UNION ALL
 SELECT media_id, container_id, collection_pending, NULL::uuid,
        CASE WHEN t.wiki_adopted OR t.claimed_realm_id IS NOT NULL
-         OR (t.purpose IN ('zone-avatar','zone-header-artwork') AND t.claimed_at IS NOT NULL)
+         OR (t.purpose IN ('zone-avatar','zone-header-artwork','blog-image') AND t.claimed_at IS NOT NULL)
          OR (t.claimed_item_id IS NOT NULL AND NOT EXISTS (
            SELECT 1 FROM content.post p
            WHERE p.route=i.route AND p.post_id=t.claimed_item_id AND p.author_account_id=t.uploader_id

@@ -31,10 +31,13 @@ export async function ui() {
       root.render(createElement(QueryClientProvider, { client }, createElement(StoryArcReader, props))),
     );
   };
-  const click = async (label: string, scope: ParentNode = host, detail = 0) => {
-    const button = Array.from(scope.querySelectorAll('button')).find(
-      (node) => node.getAttribute('aria-label') === label || node.textContent?.trim().startsWith(label),
-    );
+  const click = async (label: string | HTMLButtonElement, scope: ParentNode = host, detail = 0) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(scope.querySelectorAll('button')).find(
+            (node) => node.getAttribute('aria-label') === label || node.textContent?.trim().startsWith(label),
+          )
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     button.focus();
     await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));

@@ -1,3 +1,4 @@
+import type { StoryContext } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { parseAccountData } from '../../../account-data';
 import { accountDataMessages } from '../../../account-data-messages';
@@ -88,9 +89,16 @@ export default {
   },
 };
 
-export const Personal = { args: { scenario: 'personal' } };
+export const Personal = {
+  args: { scenario: 'personal' },
+  render: ({ scenario }: { scenario: Scenario }, { globals }: StoryContext) => {
+    const selected = scenario === 'personal' && globals.visitor === 'guest' ? 'signed-out' : scenario;
+    return <Example key={selected} scenario={selected} />;
+  },
+};
 export const RestartAfterFinalPart = {
   tags: ['!dev'],
+  globals: { visitor: 'member' },
   args: Personal.args,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const t = accountDataMessages();
@@ -114,5 +122,5 @@ export const RestartAfterFinalPart = {
 export const ExpiredContinuation = { args: { scenario: 'expired' } };
 export const BrowserBlocked = { args: { scenario: 'blocked' } };
 export const AccountChanged = { args: { scenario: 'changed' } };
-export const SignedOut = { args: { scenario: 'signed-out' } };
+export const SignedOut = { globals: { visitor: 'guest' }, args: { scenario: 'signed-out' } };
 export const Denied = { args: { scenario: 'denied' } };

@@ -77,7 +77,7 @@ skips entire runs of already scored Subjects before admitting a canonical candid
 belongs to the scored phase. A four-vote Subject remains a candidate with no disclosed figure.
 An inactive prior uses the complete raw `readCanonicalPartition` and exact figure proofs.
 The underlying catalogue includes every occupied Semantic home, independent of Realm membership,
-threads and Spaces. The same name/ID merge applies to both paths.
+threads and Realm publications. The same name/ID merge applies to both paths.
 
 ### Both modes
 

@@ -31,9 +31,9 @@ range and step in `scaleLabel`, and the draft in stored units. Use `null` for an
 The [Subject editor](../../../apps/web/src/features/pages/rating-control-view.tsx) owns the audience, Save,
 Clear and conflict handling. Stage `onChange` locally so cancelling a numeric edit can restore the draft.
 
-- For the [standard rating](https://storybook.rezics.com/ui/?path=/story/forms-rating--quarter-stars),
+- For the [standard rating](https://storybook.rezics.dev/ui/?path=/story/forms-rating--quarter-stars),
   omit `literalScale`. Each of 20 quarter-stars is half a point. A stored 17 displays as 8.5/10.
-- For a [community work question](https://storybook.rezics.com/ui/?path=/story/forms-rating--narration-stars),
+- For a [community work question](https://storybook.rezics.dev/ui/?path=/story/forms-rating--narration-stars),
   pass its validated integer `{ min, max, displayStep }` as `literalScale`. A stored 3 on a 0–4 question
   fills three of four stars. A stored 17 on a 0–20 question displays as 17/20. Keep the question's
   minimum and step when selecting points, including scales that start at 1. Every positive choice

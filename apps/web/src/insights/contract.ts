@@ -13,7 +13,7 @@ const scope = v.variant('kind', [
   v.strictObject({ kind: v.literal('version'), id: hostedId, revisionId: hostedId, cursor: v.nullable(cursor) }),
   v.strictObject({
     kind: v.literal('inventory'),
-    page: v.nullable(v.strictObject({ cursor, expected: hostedOwnerBinding })),
+    page: v.nullable(v.strictObject({ cursor: v.nullable(cursor), expected: hostedOwnerBinding })),
   }),
 ]);
 export const insightsInput = v.strictObject({ scope, locale: v.picklist(locales) });
@@ -23,6 +23,7 @@ export type Inventory = {
   kind: 'inventory';
   books: BookSummary[];
   binding: HostedOwnerBinding;
+  partial?: true;
   next: string | null;
 };
 export type Version = BookSummary & {

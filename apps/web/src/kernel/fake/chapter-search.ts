@@ -141,7 +141,7 @@ export const routes: FakeRoute[] = [
         interrupted = undefined;
         if (!hidden) return { status: 503, code: 'index_not_ready' };
       }
-      // Sparse tag searches exercise the same explicit continuation as native index preparation.
+      // Sparse tag searches exercise the same bounded continuation as native index preparation.
       if (!('facets' in query) && id === longSerial.id && query.filter) {
         const cursors = [undefined, 'checking:1', 'checking:2', 'chapters:0'];
         const step = cursors.indexOf(query.cursor);

@@ -164,9 +164,18 @@ return the affected record. Request reads separately to inspect other records or
 | `agent_collections:read`, `agent_collections:write` | Read collections including private lists, entries, history, rules and previews, or create lists and change their entries, rules and visibility. Previewing a public list copy needs read permission. Saving that copy needs both permissions. Public lists can expose changes. Official endorsement requires a separate publishing decision. Reviewing a Library operation also needs Library reads. |
 | `agent_subjects:read` | Search Subjects, look up active editorial Contexts, inspect revisions and definitions, and read public notes, conversations and rating evidence. Personal search filters need the corresponding Library or collection read. |
 | `agent_studio:read`, `agent_studio:write` | Inspect manuscripts, chapter drafts, private catalogue outlines, revision history and release comparisons. Catalogues based on Posts include titles, IDs and visibility. Writes cover chapters, title and order. Checking release progress can record expiry. It and publishing require the separate release workflow. |
+| `agent_blog:read` | Inspect publisher Pages, settings, visible team roles, articles, drafts and revisions, including private material and trash inventories. |
+| `agent_blog:draft` | Create and revise articles and site pages in the desk. Other team members can see drafts. |
+| `agent_blog:publish` | With draft access, publish, schedule, cancel or withdraw selected revisions. Review the exact revision, time and audience. |
+| `agent_blog:manage` | With draft access, create Pages and change settings, themes or local classifications. Changes to visibility can expose existing releases. |
 | `agent_chats:read`, `agent_chats:write` | Read your conversations and drafts or prepare and edit a private transcript. Sharing requires a separate flow. |
 | `agent_community:read`, `agent_community:write` | Read discussions by place or author, resolve a public follow target, inspect notices, watches, follows and reading positions, or change follows, their visibility, watches, seen state and positions. |
 | `agent_feeds:read`, `agent_feeds:write` | Read preferences and signed-in feeds. Items can reveal Library status and its audience, progress, follows and reactions. Changing the sidebar requires both permissions. |
+
+For a [Blog](../../apps/web/public/agents/skills/rezics-blog/SKILL.md) choose the `blog` topic.
+Read access is separate from every write. A Blog pairing excludes team changes, trash and restore,
+comments, moderation, follows and analytics. Page roles still apply. A release uses the signed-in
+account’s own role. Delegated publishing grants stay in a separate host.
 
 For [discussions by Subject](../../apps/web/public/agents/skills/rezics-community/SKILL.md#find-a-discussion)
 or a public Realm directory, allow both Subject and community reads. Private Realm classifications
@@ -231,7 +240,7 @@ Import `connectPersonalAgent`, `resumePersonalAgent` and `disconnectPersonalAgen
 `@rezics/client/personal-agent`. Use a dedicated `PersonalSessionStore` whose synchronous `load()`
 returns `{version, value}` with `null` for an empty record. Its durable `save(version, value)` must commit
 only on that exact version and increment the version by one, including when clearing the record.
-Use [the owner terminal](personal.ts) and [private storage](reader-store.ts) as examples.
+Use [the owner terminal](personal.ts) and the Bun [private session store](../../packages/client/src/personal-store.ts).
 
 Use only the returned session's `origin`, `accountId` and signed `fetch` for Kernel calls. Filter tools by
 `allows(operationId)` and check `isActive()` before work. These are local checks. Kernel independently

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -52,7 +53,7 @@ export const Creator: Story = {
     await expect(
       view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'EUR' }).format(6.75)),
     ).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_next() }));
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('next') }));
     await expect(await view.findByText(m.statements_paid())).toBeVisible();
   },
 };
@@ -63,7 +64,7 @@ export const InspectAndBack: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.click(await view.findByRole('link', { name: m.statements_next() }));
+    await userEvent.click(await view.findByRole('link', { name: visitedPageName('next') }));
     const month = new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
       new Date('2026-09-01T00:00:00Z'),
     );
@@ -108,20 +109,22 @@ export const LaterEmpty: Story = {
       await view.findByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(-3.15)),
     ).toBeVisible();
     await expect(view.queryByText(m.statements_page_empty(), { exact: true })).toBeNull();
-    await expect(view.queryByRole('link', { name: m.statements_restart() })).toBeNull();
-    await userEvent.click(view.getByRole('link', { name: m.statements_next() }));
+    await expect(view.queryByRole('link', { name: visitedPageName('first') })).toBeNull();
+    await userEvent.click(view.getByRole('link', { name: visitedPageName('next') }));
     await expect(await view.findByText(m.statements_page_empty(), { exact: true })).toBeVisible();
     await expect(view.queryByText(m.statements_empty(), { exact: true })).toBeNull();
-    const previous = view.getByRole('link', { name: m.statements_previous() });
-    await expect(view.queryByRole('link', { name: m.statements_restart() })).toBeNull();
+    const previous = view.getByRole('link', { name: visitedPageName(1) });
     await expect(previous).toHaveAttribute('href', `/${getLocale()}/creator/statements`);
-    await expect(view.getByRole('link', { name: m.statements_next() })).toBeVisible();
-    await userEvent.click(previous);
+    await expect(view.getByRole('status', { name: m.library_window_number({ page: 2 }) })).toBeVisible();
+    await userEvent.click(view.getByRole('link', { name: visitedPageName(3) }));
+    await expect(await view.findByRole('status', { name: m.library_window_number({ page: 3 }) })).toBeVisible();
+    await expect(view.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
+    await userEvent.click(view.getByRole('link', { name: visitedPageName(1) }));
     await expect(
       await view.findByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(-3.15)),
     ).toBeVisible();
     await expect(view.queryByText(m.statements_page_empty(), { exact: true })).toBeNull();
-    await expect(view.getByRole('link', { name: m.statements_next() })).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 export const UnknownHistoricalMoney: Story = {

@@ -1,3 +1,6 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation } from '../search/visited-pages';
+import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
 import { placementLabels } from './placement-labels';
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -62,10 +65,10 @@ export function KnowledgeTransferEntry({
   const region = useRef<HTMLElement>(null);
   const download = useRef<HTMLButtonElement>(null);
   const presentationFocus = useRef<HTMLElement | null>(null);
-  const destinationAction = (event: { detail: number; currentTarget: HTMLElement }, action: () => void) => {
+  const destinationAction = (event: KnowledgeActivation, action: () => void) => {
     presentationFocus.current = null;
-    if (event.detail === 0 && document.activeElement === event.currentTarget && event.currentTarget.isConnected)
-      presentationFocus.current = event.currentTarget;
+    const { trigger, keyboard } = navigationActivation(event);
+    if (keyboard && document.activeElement === trigger && trigger.isConnected) presentationFocus.current = trigger;
     action();
   };
   const options = { locale: locale as never };
@@ -91,13 +94,10 @@ export function KnowledgeTransferEntry({
   }, [onPrivateStateChange, state]);
   const page = snapshot.page;
   const parent = snapshot.parents.at(-1);
-  const scopePage =
-    page?.kind === 'outline' && ['review', 'pending', 'uncertain', 'conflict'].includes(snapshot.copyState)
-      ? page
-      : null;
+  const scopePage = page?.kind === 'outline' ? page : null;
   const visiblePage = page && !locked && !snapshot.receipt && snapshot.copyState === 'choosing' ? page : null;
   const placementTitle = placementLabels(visiblePage?.kind === 'outline' ? visiblePage.placements : []);
-  const canReview = visiblePage?.kind === 'outline' && snapshot.navigationState === 'ready';
+  const canConfirm = visiblePage?.kind === 'outline' && snapshot.navigationState === 'ready';
   useEffect(() => visit.connect(), [visit]);
   useEffect(() => {
     const cancelPresentation = () => {
@@ -322,7 +322,7 @@ export function KnowledgeTransferEntry({
                     {m.knowledge_private_return_destination({}, options)}
                   </Button>
                 ) : null}
-                {parent ? (
+                {snapshot.parents.length > 1 ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -335,14 +335,22 @@ export function KnowledgeTransferEntry({
                 ) : null}
               </div>
             ) : null}
-            {canReview ? (
-              <Button
-                type="button"
-                className={control}
-                onClick={(event) => destinationAction(event, () => visit.review())}
-              >
-                {m.knowledge_transfer_review({}, options)}
-              </Button>
+            {canConfirm ? (
+              <div className="space-y-3">
+                {snapshot.destinationChanged ? (
+                  <p role="status" className="max-w-prose text-sm">
+                    {m.knowledge_transfer_revised({}, options)}
+                  </p>
+                ) : null}
+                <Button
+                  type="button"
+                  className={control}
+                  disabled={exporting}
+                  onClick={(event) => destinationAction(event, () => visit.confirm(visiblePage))}
+                >
+                  {m.knowledge_transfer_confirm({}, options)}
+                </Button>
+              </div>
             ) : null}
             {busy ? <p role="status">{m.knowledge_preparing({}, options)}</p> : null}
             {snapshot.navigationState === 'unavailable' || snapshot.navigationState === 'changed' ? (
@@ -356,19 +364,17 @@ export function KnowledgeTransferEntry({
                   type="button"
                   variant="outline"
                   className={control}
-                  onClick={(event) =>
-                    destinationAction(event, () =>
-                      snapshot.navigationState === 'changed' ? visit.refresh() : visit.retryNavigation(),
-                    )
-                  }
+                  onClick={(event) => destinationAction(event, () => visit.retryNavigation())}
                 >
-                  {snapshot.navigationState === 'changed'
-                    ? m.knowledge_transfer_refresh({}, options)
-                    : m.knowledge_navigation_retry({}, options)}
+                  {m.knowledge_navigation_retry({}, options)}
                 </Button>
               </div>
             ) : null}
-            {visiblePage ? (
+            {visiblePage &&
+            (visiblePage.kind === 'owned' ||
+              visiblePage.placements.length ||
+              visiblePage.next ||
+              visit.positions.length > 1) ? (
               <>
                 <ul className="min-w-0 divide-y divide-border">
                   {visiblePage.kind === 'owned'
@@ -407,57 +413,31 @@ export function KnowledgeTransferEntry({
                       : m.knowledge_navigation_empty_outline({}, options)}
                   </p>
                 ) : null}
-                {visiblePage.next ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={control}
-                    disabled={busy}
-                    onClick={(event) => destinationAction(event, () => visit.more())}
-                  >
-                    {m.knowledge_navigation_more({}, options)}
-                  </Button>
-                ) : null}
+                <VisitedPageNavigation
+                  locale={locale}
+                  section={
+                    visiblePage.kind === 'owned'
+                      ? m.knowledge_transfer_choose_notebook({}, options)
+                      : m.knowledge_private_destination({}, options)
+                  }
+                  busy={busy || locked}
+                  {...cursorPageNavigation(visit.positions, visiblePage.next, (pages, trigger, keyboard) =>
+                    destinationAction({ trigger, keyboard }, () => visit.turnPage(pages)),
+                  )}
+                />
               </>
             ) : null}
-            {scopePage ? (
+            {scopePage && snapshot.copyState === 'uncertain' ? (
               <div className="space-y-3 border-t border-border pt-4">
-                {snapshot.copyState === 'review' ? (
-                  <Button
-                    type="button"
-                    className={control}
-                    disabled={exporting}
-                    onClick={(event) => destinationAction(event, () => visit.confirm())}
-                  >
-                    {m.knowledge_transfer_confirm({}, options)}
-                  </Button>
-                ) : null}
-                {snapshot.copyState === 'uncertain' ? (
-                  <div className="space-y-3">
-                    <p role="status">{m.knowledge_transfer_uncertain({}, options)}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={control}
-                      onClick={(event) => destinationAction(event, () => visit.retryCopy())}
-                    >
-                      {m.knowledge_private_retry_exact({}, options)}
-                    </Button>
-                  </div>
-                ) : null}
-                {snapshot.copyState === 'conflict' ? (
-                  <div className="space-y-3">
-                    <p role="status">{m.knowledge_transfer_structure_changed({}, options)}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={control}
-                      onClick={(event) => destinationAction(event, () => visit.refresh())}
-                    >
-                      {m.knowledge_transfer_refresh({}, options)}
-                    </Button>
-                  </div>
-                ) : null}
+                <p role="status">{m.knowledge_transfer_uncertain({}, options)}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  onClick={(event) => destinationAction(event, () => visit.retryCopy())}
+                >
+                  {m.knowledge_private_retry_exact({}, options)}
+                </Button>
               </div>
             ) : null}
             {snapshot.copyState === 'unavailable' && !snapshot.receipt ? (

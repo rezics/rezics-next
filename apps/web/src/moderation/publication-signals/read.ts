@@ -1,3 +1,4 @@
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import type { KernelClient } from '@rezics/client';
 import type { QueryClient } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
@@ -31,19 +32,29 @@ export async function readNativePublicationSignals(
   signal: AbortSignal,
 ): Promise<PublicationSignalsPage> {
   try {
-    return await withVerificationDeadline(async (deadline) => {
-      const response = await client['publication-places']({ placeId: input.placeId }).moderation.publicationSignals.get({
-        headers: { authorization },
-        query: { kind: input.publicationKind ?? 'discussion',
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-          ...(input.state === undefined ? {} : { state: input.state }),
+    return await withVerificationDeadline(async (deadline): Promise<PublicationSignalsPage> => {
+      return readNativeWindow(
+        input.cursor,
+        deadline,
+        async (cursor): Promise<PublicationSignalsPage> => {
+          const response = await client['publication-places']({
+            placeId: input.placeId,
+          }).moderation.publicationSignals.get({
+            headers: { authorization },
+            query: {
+              kind: input.publicationKind ?? 'discussion',
+              ...(cursor === undefined ? {} : { cursor }),
+              ...(input.state === undefined ? {} : { state: input.state }),
+            },
+            fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
+          });
+          if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
+          if (response.status === 400 || response.status === 409) return { state: 'stale' };
+          if (response.status !== 200) return { state: 'unavailable' };
+          return decodePublicationSignalsPage(response.data, { ...input, cursor });
         },
-        fetch: { cache: 'no-store', redirect: 'manual', signal: deadline },
-      });
-      if ([401, 403, 404].includes(response.status)) return { state: 'denied' };
-      if (response.status === 400 || response.status === 409) return { state: 'stale' };
-      if (response.status !== 200) return { state: 'unavailable' };
-      return decodePublicationSignalsPage(response.data, input);
+        (page) => (page.state === 'ready' ? { empty: page.items.length === 0, next: page.nextCursor } : null),
+      );
     }, signal);
   } catch {
     return { state: 'unavailable' };

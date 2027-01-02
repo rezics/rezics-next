@@ -12,7 +12,12 @@ const directory = 0xffffffff;
 const maxHeader = 1024 ** 2;
 const maxBytes = 2 * 1024 ** 3;
 const invalid = 'The private backup is damaged or has a different save scope.';
-type Scope = { profileId: string; kind: 'minecraft-world' | 'vn-save' | 'local-save'; worldId: string | null };
+type Scope = {
+  profileId: string;
+  kind: 'minecraft-world' | 'vn-save' | 'local-save';
+  nativeScope?: string | null;
+  worldId: string | null;
+};
 
 export function cloudWorldId(name: string) {
   return createHash('sha256').update(name.normalize('NFC')).digest('hex');
@@ -20,7 +25,9 @@ export function cloudWorldId(name: string) {
 
 // Strip player labels, local pins and mod or pack names, even if a source manifest was hand-edited.
 function portableManifest(value: unknown, scope: Scope) {
-  const { format, version, snapshot, roots } = validateManifest(value);
+  const { format, version, snapshot, roots, nativeScope } = validateManifest(value);
+  if (nativeScope !== (scope.nativeScope ?? undefined) || (nativeScope && scope.kind !== 'local-save'))
+    throw new Error(invalid);
   const { minecraft, selection, files, bytes, createdAt } = snapshot;
   if (bytes > maxBytes || !/^[A-Za-z0-9_-]{1,128}$/u.test(scope.profileId)) throw new Error(invalid);
   if (scope.kind === 'minecraft-world') {
@@ -45,6 +52,7 @@ function portableManifest(value: unknown, scope: Scope) {
   return {
     format,
     version,
+    ...(nativeScope && { nativeScope }),
     roots,
     snapshot: {
       files,
@@ -73,7 +81,14 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
   // A VN can also have a "selected" root. Bind local saves explicitly without changing existing archive digests.
   const local = scope.kind === 'local-save';
   const kind = local ? scope.kind : undefined;
-  const metadata = Buffer.from(JSON.stringify({ version: 1, profileId: scope.profileId, kind, manifest }));
+  const metadata = Buffer.from(
+    JSON.stringify({
+      version: 1,
+      profileId: scope.profileId,
+      kind,
+      manifest,
+    }),
+  );
   const files: { name: string; bytes: number }[] = [];
   if (metadata.length > maxHeader) throw new Error(invalid);
   const length = Buffer.alloc(4);
@@ -130,7 +145,7 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
 export async function decodeCloudSave(
   file: FileHandle,
   folder: string,
-  scope: Scope,
+  scope: Scope & { savedAt?: string; gameVersion?: string | null },
   generation: number,
   signal: AbortSignal,
 ) {
@@ -158,6 +173,13 @@ export async function decodeCloudSave(
   if (header?.version !== 1 || header.profileId !== scope.profileId || header.kind !== (local ? scope.kind : undefined))
     throw new Error(invalid);
   const manifest = portableManifest(header.manifest, scope);
+  if (
+    (scope.savedAt !== undefined && scope.savedAt !== manifest.snapshot.createdAt) ||
+    (scope.gameVersion !== undefined &&
+      manifest.snapshot.minecraft &&
+      scope.gameVersion !== manifest.snapshot.minecraft.version)
+  )
+    throw new Error(invalid);
   const guard = local ? new LocalSaveGuard() : undefined;
   const decoder = new TextDecoder('utf8', { fatal: true, ignoreBOM: true });
   let entries = 0;

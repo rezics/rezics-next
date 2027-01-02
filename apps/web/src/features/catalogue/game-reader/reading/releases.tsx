@@ -13,6 +13,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../../subject/load-subject';
+import { useSparseNavigation } from '../../../../search/use-sparse-navigation';
 import { gameOrigin, gameVisit, gameReturnAt } from './navigation';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { spoilerLevel } from '../../../pages/shared';
@@ -103,7 +104,7 @@ function ReleaseRows({
   rows: ReturnType<typeof useReleaseFilters>['visible'];
   history: EditionWindow['history'];
   selection: FilterSelection | undefined;
-  target: ReturnType<typeof useReleaseRowFocus>;
+  target: ReturnType<typeof useReleaseRowFocus<HTMLAnchorElement>>;
 }) {
   const o = { locale: locale as never };
   const { subject } = page.public;
@@ -307,11 +308,24 @@ export function GameReleases({
 }: EditionProps & {
   window: EditionWindow;
   failureNotice: ReactNode;
-  request: (operation: () => Promise<boolean>) => (event: MouseEvent<HTMLButtonElement>) => void;
+  request: (
+    operation: () => Promise<boolean>,
+  ) => (event: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>) => void;
 }) {
   const { page, locale } = props;
   const { busy, failure } = window;
-  const next = !failure && page.editionsAdmitted && page.next;
+  const next = !failure && !window.repeated && page.editionsAdmitted ? page.next : null;
+  const [open, setOpen] = useState(false);
+  const fragment = gameReturnAt(props.visitHref);
+  const saved = props.visit.arrival ?? (fragment?.group === 'release' ? fragment : undefined);
+  const exact = saved && saved.cursor === window.requested.cursor;
+  const { pending, cycle } = useSparseNavigation({
+    cursor: window.requested.cursor ?? null,
+    next: open && !busy && !exact && page.caughtUp && !page.editions.length ? next : null,
+    prior: window.history,
+    replace: (cursor) => void window.fill(cursor),
+  });
+  const restart = window.repeated || cycle;
   const target = useReleaseRowFocus();
   const filters = useReleaseFilters(
     { ...props, cursor: window.requested.cursor },
@@ -320,7 +334,11 @@ export function GameReleases({
   const o = { locale: locale as never };
   return (
     <section className="min-w-0">
-      <details data-slot="game-release-destination" className="group/editions min-w-0 border-y border-border">
+      <details
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+        data-slot="game-release-destination"
+        className="group/editions min-w-0 border-y border-border"
+      >
         <NativeDisclosureSummary className="flex min-h-11 scroll-mt-32 items-center justify-between gap-3 py-3 text-sm font-medium wrap-anywhere">
           {m.subject_releases({}, o)}
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/editions:rotate-180" />
@@ -331,7 +349,7 @@ export function GameReleases({
           className="min-w-0 space-y-4 border-t border-border py-4"
           data-slot="game-editions"
         >
-          {busy ? (
+          {busy || pending ? (
             <p role="status">{m.candidate_loading({}, o)}</p>
           ) : failure ? (
             failureNotice
@@ -365,23 +383,24 @@ export function GameReleases({
                   history={window.history}
                 />
               )}
-              {!page.caughtUp ? (
+              {restart ? (
+                <p role="status">{m.game_reader_window_restart({}, o)}</p>
+              ) : !page.caughtUp ? (
                 <p role="status">{m.work_parts_pending({}, o)}</p>
               ) : !page.next && page.editions.length > 0 ? (
                 <p className="text-sm text-muted-foreground">{m.game_reader_window_complete({}, o)}</p>
               ) : null}
             </>
           )}
-          {(window.previous || next || window.requested.cursor) && (
+          {!failure && !pending && (
             <ReleaseNavigation
               locale={locale}
-              busy={busy}
-              page={window.pageNumber}
-              previous={window.previous ? { onClick: request(window.back) } : undefined}
-              next={next ? { onClick: request(() => window.next(next)) } : undefined}
+              window={window}
+              next={!restart ? (next ?? undefined) : undefined}
+              request={request}
             />
           )}
-          {failure?.reason !== 'restart' && (
+          {failure?.reason !== 'restart' && (failure || restart || !window.requested.cursor) && (
             <button
               type="button"
               className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), action, 'text-muted-foreground')}

@@ -261,6 +261,18 @@ test('all Collection routes mount once and declare their exposure, actions and c
       expect(document.paths[url]?.[method]?.['x-exposure']).toBe('gate:collections');
     }
   expect(document.paths['/v1/collections']?.post?.['x-resource-types']).toEqual(['library.collection']);
+  const edit = document.paths['/v1/collections/{collectionId}/members/{memberId}']?.patch;
+  expect(edit?.parameters).toContainEqual(
+    expect.objectContaining({
+      in: 'header',
+      name: 'if-match',
+      required: false,
+      schema: expect.objectContaining({ description: expect.stringMatching(/destination.*choice/) }),
+    }),
+  );
+  expect(edit?.responses?.[200]?.headers).toMatchObject({
+    'Library-Collection-Revision': { required: false, schema: { type: 'string' } },
+  });
   expect(document.paths['/v1/subjects/{id}/collections']?.get?.parameters).toContainEqual(
     expect.objectContaining({ in: 'path', name: 'id' }),
   );

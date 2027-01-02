@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { arrivalBudget, offeredByOperation, productArrivals } from './arrival-budget.js';
+import { arrivalBudget, offeredByOperation, productArrivals, timeoutResponse } from './arrival-budget.js';
 
 test('assigns missing and extra boundary arrivals in the same order as the issuer', () => {
   const mix = ['detail', 'search', 'detail', 'create'];
@@ -40,4 +40,19 @@ test('a product block interleaves all seven classes and assigns actors before di
       expect(Math.abs(count - (n * selected.length) / 100)).toBeLessThanOrEqual(1);
     }
   }
+});
+
+test('dispatch lag loses the scheduled budget even with fast service', async () => {
+  const { arrivalTiming, arrivalCounts } = await import('./arrival-budget.js');
+  expect(arrivalTiming(1000, 10, 3, 1360, 1430)).toEqual({ dispatchDelayMs: 60, serviceMs: 70, arrivalMs: 130 });
+  expect(arrivalCounts(4, 3, 1, 1, 1, 2)).toMatchObject({
+    unissued: 1, unfinished: 1, timedOut: 1, completed: 2, correctPerSecond: 0.5, allCorrect: false,
+  });
+});
+
+test('both k6 reports count a Kernel deadline without treating every refusal as a timeout', () => {
+  expect(timeoutResponse({ status: 503, json: () => ({ code: 'deadline_exceeded' }) })).toBe(true);
+  expect(timeoutResponse({ status: 503, json: () => ({ code: 'overloaded' }) })).toBe(false);
+  expect(timeoutResponse({ status: 503, json: () => JSON.parse('') })).toBe(false);
+  expect(timeoutResponse({ status: 0, error_code: 1050 })).toBe(true);
 });

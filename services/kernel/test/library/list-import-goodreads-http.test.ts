@@ -10,6 +10,8 @@ import {
   reliableBookChoices,
   selectBookFields,
 } from '@rezics/client/book-transfer';
+import { routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { accountToken } from '../support/admitted-access.ts';
 import {
   compileLibraryOutcomeRelease,
@@ -284,4 +286,82 @@ test('an ISBN transfer holds a reading already dated on the Work with that Editi
   expect(journal.data?.journal).toMatchObject({ assessment: { units: null }, reflection: null });
   const year = await client.libraryReportedYearSummary.get({ query: { year: 2021 } });
   expect(year.data).toMatchObject({ completedOccurrences: '1', distinctCompletedSubjects: '1' });
+}, 120_000);
+
+test('ISBN lookup and import follow the selected Edition beyond obsolete proposals', async () => {
+  const digits = '9780374602642';
+  const property = 'schema:isbn';
+  const lookup = async (key = digits) =>
+    json<{ complete: boolean; editions: { id: string }[] }>(
+      await f.send('anonymous', 'GET', `/v1/subjects/isbn?isbn=${key}`),
+    );
+  const sourceRow = `Title,Author,ISBN13,Exclusive Shelf\nRiver,Avery,${digits},read`;
+  const preview = async () => (await json<Preview>(await call('preview', { csv: sourceRow }))).rows[0];
+  const propose = async (id: string, content: string, source = 0) => {
+    const url = { property: { id: 'schema:url' }, value: { type: 'value', content: `https://example.org/${source}` } };
+    const statement = { property: { id: property }, value: { type: 'value', content }, references: [{ parts: [url] }] };
+    const response = await f.send('owner', 'POST', `/v1/subjects/${id}/candidates`, { statement });
+    return (await json<{ candidate: string }>(response, 201)).candidate;
+  };
+  await f.grantAccountActions(f.steward.actor.accountId, ['context:accept', 'context:adopt']);
+  const adopt = async (id: string, candidate: string, expected: number | null = null) => {
+    const context = GLOBAL_CONTEXT;
+    const path = `/v1/subjects/${id}`;
+    const accept = { context, expected_head: null };
+    await json(await f.send('steward', 'POST', `${path}/candidates/${candidate}:accept`, accept));
+    const response = await f.send('steward', 'POST', path + ':adopt', {
+      context,
+      property,
+      expected_head: expected,
+      mode: 'replace',
+      selection: [{ candidate, rank: 'normal' }],
+    });
+    return (await json<{ adoption: { head: number } }>(response)).adoption.head;
+  };
+
+  const ids: string[] = [];
+  for (let i = 0; i < 9; i++) ids.push(await createSubject({ type: 'bf:Instance', labels: { en: `River ${i}` } }));
+  ids.sort((a, b) => routeOf(a)! - routeOf(b)! || a.localeCompare(b));
+  const last = ids.pop()!;
+  const earlier = ids[0]!;
+  const proposals = new Map<string, string>();
+  for (const id of ids) proposals.set(id, await propose(id, digits));
+  for (let source = 1; source <= 12; source++) await propose(earlier, digits, source);
+  expect(await lookup()).toEqual({ complete: true, editions: [] });
+
+  await adopt(last, await propose(last, '978-0-374-60264-2'));
+  const unique = { complete: true, editions: [{ id: last }] };
+  expect(await lookup()).toMatchObject(unique);
+  expect(await preview()).toMatchObject({ basis: 'isbn', match: 'exact', candidates: unique.editions });
+  const head = await adopt(earlier, proposals.get(earlier)!);
+  expect(await lookup()).toMatchObject({ complete: true, editions: [{ id: earlier }, { id: last }] });
+  expect(await preview()).toMatchObject({ basis: 'isbn', match: 'multiple' });
+
+  const corrected = '9780143106036';
+  const correctedHead = await adopt(earlier, await propose(earlier, corrected), head);
+  expect(await lookup()).toMatchObject(unique);
+  expect(await lookup(corrected)).toMatchObject({ complete: true, editions: [{ id: earlier }] });
+
+  // A pending fold outside the visible key range can still supply another match.
+  const ready = (value: boolean) =>
+    f.pool.query('UPDATE semantic.search_selection_state SET ready=$3 WHERE route=$1 AND subject_id=$2', [
+      routeOf(earlier),
+      earlier,
+      value,
+    ]);
+  await ready(false);
+  try {
+    expect(await lookup()).toEqual({ complete: false, editions: [] });
+    expect(await preview()).toMatchObject({ basis: 'isbn', match: 'incomplete', candidates: [] });
+  } finally {
+    await ready(true);
+  }
+  expect(await lookup()).toMatchObject(unique);
+
+  for (const id of ids.slice(1)) await adopt(id, proposals.get(id)!);
+  expect((await lookup()).complete).toBe(true);
+  await adopt(earlier, await propose(earlier, digits, 13), correctedHead);
+  const overflow = await lookup();
+  expect(overflow.complete).toBe(false);
+  expect(overflow.editions).toHaveLength(8);
 }, 120_000);

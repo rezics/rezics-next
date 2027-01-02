@@ -194,6 +194,11 @@ test('only ready admissions consume predecessors, capped at eight exact windows'
   const s = await setup();
   if (s.loaded.result.state !== 'loaded') throw new Error('fixture');
   const loaded = s.loaded.result;
+  expect(s.journey.snapshot().state).toBe('loaded');
+  expect(s.journey.trail().page).toBeNull();
+  await s.journey.first();
+  expect(s.journey.snapshot().state).toBe('loaded');
+  expect(s.journey.trail().page).toBe(1);
   for (let index = 0; index < 10; index++) {
     s.respond({ ...s.loaded, result: { ...loaded, page: { ...loaded.page, nextCursor: `window-${index}` } } });
     await s.journey.next();
@@ -206,7 +211,12 @@ test('only ready admissions consume predecessors, capped at eight exact windows'
   s.respond(s.loaded);
   await s.journey.refresh();
   expect(s.journey.snapshot().state).toBe('loaded');
-  for (let index = 0; index < 7; index++) {
+  expect(s.journey.trail().page).toBe(10);
+  await s.journey.previous('window-3');
+  expect(s.calls.at(-1)).toEqual({ cursor: 'window-3', reportId: id });
+  expect(s.journey.snapshot().state).toBe('loaded');
+  expect(s.journey.trail().page).toBe(6);
+  for (let index = 0; index < 3; index++) {
     await s.journey.previous();
     expect(s.journey.snapshot().state).toBe('loaded');
   }

@@ -1,3 +1,5 @@
+import { matches, searchKey } from '../guide-search.ts';
+
 // Keep only decisions here. The package owns its exports and Storybook owns
 // the complete list of public examples, even for generic components without docgen.
 export type Choice = {
@@ -532,15 +534,6 @@ export const decisions: Decision[] = [
     ],
   },
 ];
-
-function searchKey(text: string) {
-  return text.toLowerCase().replace(/[\s-]/g, '');
-}
-
-export function matches(text: string, words: string[]) {
-  const key = searchKey(text);
-  return words.every((word) => key.includes(searchKey(word)));
-}
 
 /** An exact task, synonym or component name beats mentions in unrelated examples. */
 export function findDecisions(words: string[], entries?: (decision: Decision) => string[]) {

@@ -22,10 +22,11 @@ const dom = installPostReadingDom();
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
 const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('./helpers/authoring-mount');
-const { getByRole, getByText, queryByRole, waitFor } = await import('@testing-library/dom');
+const { getByRole, queryByRole, waitFor } = await import('@testing-library/dom');
 const { StudioWorkspace } = await import('../src/studio/workspace');
 const { m } = await import('../src/paraglide/messages.js');
 const { workbenchCopy } = await import('../src/studio/workbench-copy');
+const { writingControlsCopy } = await import('../src/studio/writing-controls-copy');
 const { getLocale } = await import('../src/paraglide/runtime.js');
 setAuthoringFixtureLocale('en');
 afterAll(async () => {
@@ -315,6 +316,46 @@ test('native Studio creation retries the same private intent after an uncertain 
   }
 });
 
+test('draft and publication pages commit only on success and retry the exact first address', async () => {
+  const { firstCursorPage, nextCursorPage } = await import('../src/search/visited-pages');
+  const drafts: (string | null)[] = [];
+  const publications: (string | null)[] = [];
+  const controller = new StudioController(
+    { ...input(), documentCursor: 'opaque/resumed', publications: { items: [], nextCursor: 'opaque/release' } },
+    {
+      ...port().value,
+      documents: async ({ cursor }) => {
+        drafts.push(cursor);
+        return drafts.length === 1 ? failure('unavailable') : ok({ items: [], nextCursor: 'opaque-next' });
+      },
+      publications: async ({ cursor }) => {
+        publications.push(cursor);
+        return publications.length === 2 ? failure('unavailable') : ok({ items: [], nextCursor: null });
+      },
+    },
+  );
+  const disconnect = controller.connect();
+  try {
+    const resumed = controller.snapshot().documentPages;
+    expect(resumed.at(-1)?.cursor).toBe('opaque/resumed');
+    expect(resumed.at(-1)?.page).toBeUndefined();
+    const first = firstCursorPage();
+    expect(await controller.loadDocuments(first)).toBe(false);
+    expect(controller.snapshot().documentPages).toBe(resumed);
+    expect(await controller.retry()).toBe(true);
+    expect(drafts).toEqual([null, null]);
+    expect(controller.snapshot().documentPages).toBe(first);
+    expect(controller.snapshot().failedDocumentPages).toBeNull();
+    const second = nextCursorPage(controller.snapshot().publicationPages, 'opaque/release')!;
+    expect(await controller.loadPublications(second)).toBe(true);
+    expect(await controller.loadPublications(first)).toBe(false);
+    expect(controller.snapshot().publicationPages).toBe(second);
+    expect(publications).toEqual(['opaque/release', null]);
+  } finally {
+    disconnect();
+  }
+});
+
 test('native Studio keeps its account inventory bounded when a new row is acknowledged', async () => {
   const fixture = port();
   const rows = Array.from({ length: 20 }, (_, index) => ({
@@ -408,7 +449,9 @@ test('a saved text opening exposes the native image tool in the mounted account 
     createElement(StudioWorkspace, { input: input(opening), port: port().value }),
   );
   try {
-    await waitFor(() => expect(getByRole(mounted.host, 'button', { name: 'Image', exact: true })).toBeTruthy());
+    const insert = await waitFor(() => getByRole(mounted.host, 'button', { name: 'Insert', exact: true }));
+    await act(async () => insert.click());
+    await waitFor(() => expect(getByRole(document.body, 'button', { name: 'Image', exact: true })).toBeTruthy());
   } finally {
     await mounted.close();
   }
@@ -458,7 +501,6 @@ test('an authorized draft locates a heading issue and reopens with its last edit
     await act(async () => button(first.host, finding).click());
     const view = editorView(first.host);
     expect(view.state.selection.$head.parent.attrs.id).toBe('jump');
-    expect(queryByRole(first.host, 'button', { name: m.studio_workspace_resume_editing() })).toBeNull();
 
     const target = getByRole(first.host, 'textbox', { name: m.studio_word_target_label() });
     await act(async () => {
@@ -479,11 +521,8 @@ test('an authorized draft locates a heading issue and reopens with its last edit
   const saved = fixture.current()!;
   const reopened = await mount(saved);
   try {
-    await waitFor(() => expect(button(reopened.host, m.studio_workspace_resume_editing())).toBeTruthy());
+    await waitFor(() => expect(editorView(reopened.host).state.selection.$head.parent.attrs.id).toBe('last'));
     const view = editorView(reopened.host);
-    expect(view.state.selection.$head.parent.attrs.id).not.toBe('last');
-    await act(async () => button(reopened.host, m.studio_workspace_resume_editing()).click());
-    expect(view.state.selection.$head.parent.attrs.id).toBe('last');
     expect(view.state.selection.$head.parentOffset).toBe('Alpha beta revised'.length);
     await act(async () => button(reopened.host, m.editor_workbench_outline()).click());
     expect(getByRole(reopened.host, 'progressbar').getAttribute('aria-valuetext')).toBe('6 of 7 words');
@@ -603,6 +642,7 @@ async function mountComposer(fixture = port(), initialInput = input()) {
       });
     },
     fill: async () => {
+      await act(async () => button(writingControlsCopy(getLocale()).properties).click());
       await act(async () => button(m.realm_picker_choose()).click());
       await change(m.realm_picker_input(), boardId);
       await act(async () => button(m.home_realm_lookup()).click());
@@ -695,7 +735,7 @@ test('real initial composer previews and creates one structured snapshot with al
     expect(editor.querySelector('table')).toBeNull();
     await v.history('historyRedo');
     await waitFor(() => expect(v.button(m.studio_account_create()).disabled).toBe(false));
-    await act(async () => getByText(v.form(), m.studio_native_metadata()).click());
+    expect(v.button(writingControlsCopy(getLocale()).properties).getAttribute('aria-expanded')).toBe('true');
     await v.change(m.own_drafts_licence(), licence);
     for (const title of ['alpha', 'beta']) {
       await v.change(m.own_drafts_subjects(), title);
@@ -911,6 +951,7 @@ test('visit and locale replacement retire the unsent editor, old creation result
       expect(signal.aborted).toBe(false);
       await v.replace(replacement);
       expect(signal.aborted).toBe(true);
+      await v.click(writingControlsCopy(getLocale()).properties);
       const destination = v.button(m.realm_picker_choose());
       await act(async () => {
         destination.focus();

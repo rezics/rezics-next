@@ -26,7 +26,7 @@ Open a result to check its vault and readers. Editing stays in that vault. Read-
 action. Use **Back to logins** to keep your search or **All items** to browse that vault.
 If the account, site and vault look alike, check the short item and vault references on the row.
 You can include a reference in the search and compare it again while editing.
-Try [two identical logins](https://storybook.rezics.com/vault/?path=/story/everyday--identical-logins)
+Try [two identical logins](https://storybook.rezics.dev/vault/?path=/story/everyday--identical-logins)
 with the sample query `mina 000001f6`.
 
 **New item** starts with Login selected. Review where the new item will be stored and who can read it.
@@ -159,7 +159,8 @@ A new request and confirmation are required. The warning does not extend website
 
 ## Share and revoke access
 
-Open **Access and activity** (**Access** on narrow screens). Pick a previous recipient by the
+Open **Access and activity** (**Access** on narrow screens). The activity log loads for the
+connected owner of a synced vault. Choose **Load more** for another page. Pick a previous recipient by the
 item they can access, or choose **Use recipient** on an existing share. Selecting a recipient
 clears the scope and permissions. For someone new, ask for their profile ID from **Settings**
 under **Profile and verification keys** on the same server. Choose **Use another profile**

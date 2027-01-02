@@ -136,7 +136,7 @@ test('Guided Realm setup chooses an actually readable current Context', async ()
   }
 });
 
-test('search debounces, aborts and isolates old pages; Next requests exactly one page without row resolution', async () => {
+test('search debounces, aborts and isolates old pages; retry crosses empty windows without row resolution', async () => {
   type Page = Awaited<ReturnType<ContextChoiceSource['search']>>;
   const oldPage = deferred<Page>();
   const oldStarted = deferred<void>();
@@ -184,13 +184,11 @@ test('search debounces, aborts and isolates old pages; Next requests exactly one
     expect(picker.getSnapshot().page.contexts).toEqual([]);
     fail = false;
     picker.retrySearch();
-    await tick();
+    await searchSettled(picker);
     expect(calls[3]!.cursor).toBe('page-two');
-    expect(picker.getSnapshot().page).toMatchObject({ phase: 'ready', contexts: [], next: '' });
+    expect(picker.getSnapshot().page).toMatchObject({ phase: 'ready', contexts: [], cursor: '', next: null });
     expect(resolutions).toBe(0);
-    expect(calls).toHaveLength(4);
-    picker.next();
-    await tick();
+    expect(calls).toHaveLength(5);
     expect(calls[4]!.cursor).toBe('');
     expect(picker.getSnapshot().page.next).toBeNull();
   } finally {
@@ -216,9 +214,7 @@ test('continuation restart preserves admitted choices and rejects retired restar
   await picker.current(contextId, 'saved-head');
   await picker.choose(contextId);
   picker.search(' Reading ');
-  await new Promise((done) => setTimeout(done, 270));
-  picker.next();
-  await tick();
+  await searchSettled(picker);
   const expected = { query: ' Reading ', cursor: '', version: picker.searchVersion() };
   expect(picker.restartSearch({ ...expected, query: 'other' })).toBe(false);
   expect(picker.restartSearch({ ...expected, cursor: 'other' })).toBe(false);
@@ -503,12 +499,9 @@ test('Bind delivered Context picker to exact declared native active directory', 
     ]);
     expect(exactReads).toHaveLength(0);
     picker.next();
-    await tick();
-    expect(pages).toHaveLength(2);
+    await searchSettled(picker);
     expect(pages[1]!.query).toEqual({ query: 'Catalogue', limit: 20, deleted: false, cursor: 'second' });
-    expect(picker.getSnapshot().page).toMatchObject({ phase: 'ready', contexts: [], next: '' });
-    picker.next();
-    await tick();
+    expect(picker.getSnapshot().page).toMatchObject({ phase: 'ready', contexts: [], cursor: '', next: null });
     expect(pages).toHaveLength(3);
     expect(pages[2]!.query.cursor).toBe('');
     expect(picker.getSnapshot().page.next).toBeNull();

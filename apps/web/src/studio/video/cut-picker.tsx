@@ -124,13 +124,13 @@ function CutBrowser({ scope, exact, choose }: { scope: VideoWorkScope; exact?: s
           { signal },
         );
         return {
-          cuts: availableCuts(result, subjectId, exact),
+          items: availableCuts(result, subjectId, exact),
           nextCursor: result.blocked ? null : result.nextCursor,
           blocked: result.blocked,
         };
       }}
     >
-      {({ cuts, blocked }) =>
+      {({ items: cuts, blocked }) =>
         cuts.length ? (
           <ul className="divide-y border-y">
             {cuts.map((cut) => (

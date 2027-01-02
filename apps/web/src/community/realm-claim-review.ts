@@ -40,6 +40,7 @@ export type RealmClaimReviewAdapter = {
   approve: (input: RealmClaimApprovalInput) => Promise<RealmClaimApprovalResult>;
 };
 export type RealmClaimReviewState = {
+  followUp?: boolean;
   read: RealmClaimReviewRead;
   cursor: string | undefined;
   intent:
@@ -246,7 +247,7 @@ export function createRealmClaimReview(
     busy: false,
   };
   function update(change: Partial<RealmClaimReviewState>) {
-    state = { ...state, ...change };
+    state = { ...state, followUp: false, ...change };
     listeners.forEach((listener) => listener());
   }
   type Ticket = { operation: number; caller: number };
@@ -287,6 +288,7 @@ export function createRealmClaimReview(
       read,
       cursor,
       busy: false,
+      ...(state.outcome === 'conflict' && read.kind === 'ready' ? { intent: null } : {}),
       ...(state.outcome === 'confirming' ? { intent: null, outcome: 'idle' as const } : {}),
     });
   }
@@ -327,9 +329,9 @@ export function createRealmClaimReview(
       update({ receipt: Object.freeze({ ...receipt }), cursor: undefined, outcome: 'approved' });
       await readQueue(undefined, ticket);
     } else if (result.kind === 'unavailable') {
-      update({ outcome: 'uncertain', busy: false });
+      update({ outcome: 'uncertain', busy: false, followUp: true });
     } else if (result.kind === 'conflict') {
-      update({ outcome: 'conflict', busy: false });
+      update({ outcome: 'conflict', busy: false, followUp: true });
     } else {
       update({
         read: { kind: result.kind === 'approved' ? 'unavailable' : result.kind },
@@ -355,7 +357,7 @@ export function createRealmClaimReview(
       if (
         state.busy ||
         state.intent ||
-        state.outcome !== 'idle' ||
+        (state.outcome !== 'idle' && state.outcome !== 'conflict') ||
         state.read.kind !== 'ready' ||
         !state.read.page.next
       )
@@ -367,12 +369,26 @@ export function createRealmClaimReview(
       await readPage(state.cursor);
     },
     async restart() {
-      if (!['unavailable', 'invalid-cursor', 'stale-cursor'].includes(state.read.kind) || state.outcome === 'uncertain')
+      const later =
+        state.read.kind === 'ready' &&
+        state.cursor &&
+        (state.outcome === 'idle' || state.outcome === 'conflict') &&
+        !state.intent;
+      if (
+        (!later && !['unavailable', 'invalid-cursor', 'stale-cursor'].includes(state.read.kind)) ||
+        state.outcome === 'uncertain'
+      )
         return;
       await readPage(undefined);
     },
     async prepare(requestId: string) {
-      if (state.busy || state.intent || state.outcome !== 'idle' || state.read.kind !== 'ready') return;
+      if (
+        state.busy ||
+        state.intent ||
+        (state.outcome !== 'idle' && state.outcome !== 'conflict') ||
+        state.read.kind !== 'ready'
+      )
+        return;
       const ticket = begin();
       if (!ticket) return;
       const source = state.read.page.claimRequests.find((row) => row.requestId === requestId);
@@ -409,7 +425,8 @@ export function createRealmClaimReview(
         });
       } else
         update({
-          read: read.kind === 'ready' ? stateBeforeSelection : read,
+          read: read.kind === 'ready' && state.cursor ? { kind: 'unavailable' } : read,
+          followUp: read.kind === 'ready' && !!state.cursor,
           busy: false,
           outcome: read.kind === 'ready' ? 'conflict' : 'refused',
         });

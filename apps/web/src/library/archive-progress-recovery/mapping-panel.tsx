@@ -1,3 +1,6 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -28,6 +31,18 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
   const [ids, setIds] = useState<string[]>([]);
   const locked = snap.busy || snap.pending;
   const mapped = subject !== '' && subject === snap.mappedSubject;
+  const [attempted, setAttempted] = useState('');
+  function loadProfile() {
+    if (!subject || locked || mapped || snap.cancelled) return;
+    setAttempted(subject);
+    void journey.mapSubject(subject);
+  }
+  // SubjectDestination emits only an exact pasted address, ID or chosen search result.
+  useVisibleRead(
+    subject,
+    subject && !locked && !mapped && !snap.cancelled && attempted !== subject ? 200 : null,
+    loadProfile,
+  );
   const pairs = mapped
     ? (snap.choices?.flatMap((choice) => choice.units.map((unit) => ({ mode: choice.mode, ...unit }))) ?? [])
     : [];
@@ -93,22 +108,14 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
           }))}
         />
       ) : null}
-      <form
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setPair('');
-          setAdditional({});
-          setIds([]);
-          void journey.mapSubject(subject);
-        }}
-      >
+      <div className="space-y-3">
         <SubjectDestination
           required
           disabled={locked}
           value={subject}
           label={m.library_copy_edition()}
           onChange={(next) => {
+            setAttempted('');
             setSubject(next);
             setPair('');
             setAdditional({});
@@ -116,10 +123,12 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
             journey.invalidateMapping();
           }}
         />
-        <Button type="submit" variant="outline" className={action} disabled={locked}>
-          {m.library_archive_progress_profile()}
-        </Button>
-      </form>
+        {subject && !mapped && attempted === subject && !locked ? (
+          <Button type="button" variant="outline" className={action} onClick={loadProfile}>
+            {m.library_archive_progress_profile()}
+          </Button>
+        ) : null}
+      </div>
       {mapped ? (
         <>
           {!pairs.length ? (
@@ -265,8 +274,9 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
         <Pager
           next={snap.units?.next}
           disabled={locked}
-          onFirst={() => void journey.page('units')}
-          onNext={(after) => void journey.page('units', after)}
+          section={m.library_archive_progress_units()}
+          pages={snap.pages?.units}
+          read={(after, pages) => void journey.page('units', after, pages)}
         />
       </section>
       <Button
@@ -282,26 +292,26 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
 }
 
 export function Pager({
+  section,
+  pages = firstCursorPage(),
   next,
   disabled,
-  onFirst,
-  onNext,
+  read,
 }: {
+  section: string;
+  pages?: CursorPage[] | undefined;
   next: number | null | undefined;
   disabled: boolean;
-  onFirst: () => void;
-  onNext: (after: number) => void;
+  read: (after: number, pages: CursorPage[]) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-3">
-      <Button variant="outline" className={action} disabled={disabled} onClick={onFirst}>
-        {m.buyer_history_first()}
-      </Button>
-      {next !== null && next !== undefined ? (
-        <Button variant="outline" className={action} disabled={disabled} onClick={() => onNext(next)}>
-          {m.buyer_history_next()}
-        </Button>
-      ) : null}
-    </div>
+    <VisitedPageNavigation
+      section={section}
+      busy={disabled}
+      {...cursorPageNavigation(pages, next == null ? null : String(next), (target) => {
+        const cursor = target.at(-1)?.cursor;
+        read(cursor === undefined ? -1 : Number(cursor), target);
+      })}
+    />
   );
 }

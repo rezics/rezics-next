@@ -105,6 +105,7 @@ test('a deadline response attributes a deliberately held Access phase, once and 
       method: 'POST',
       route: '/probe/:id',
       dominant_phase: 'access_prepare',
+      phase_rejections: { access_prepare: 1 },
       contention_retries: 0,
     });
     expect(Math.abs(line.elapsed_ms - elapsed)).toBeLessThan(50);

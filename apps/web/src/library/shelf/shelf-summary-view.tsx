@@ -169,17 +169,15 @@ export function ShelfSummaryNotice({ summary }: { summary: ShelfSummaryPresentat
   const message =
     page.state === 'loaded'
       ? null
-      : page.state === 'preparing'
+      : page.state === 'preparing' || page.state === 'loading' || page.state === 'stale'
         ? m.library_summary_preparing()
-        : page.state === 'stale'
-          ? m.library_summary_stale()
-          : page.state === 'closed'
-            ? m.platform_closed_message()
-            : page.state === 'denied'
-              ? m.library_sort_denied()
-              : page.state === 'signed-out'
-                ? m.library_sign_in()
-                : m.library_summary_unavailable();
+        : page.state === 'closed'
+          ? m.platform_closed_message()
+          : page.state === 'denied'
+            ? m.library_sort_denied()
+            : page.state === 'signed-out'
+              ? m.library_sign_in()
+              : m.library_summary_unavailable();
   if (!message) return null;
   return (
     <div
@@ -187,7 +185,7 @@ export function ShelfSummaryNotice({ summary }: { summary: ShelfSummaryPresentat
       role="status"
     >
       <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>
-      {['unavailable', 'preparing', 'stale'].includes(page.state) ? (
+      {['unavailable', 'preparing'].includes(page.state) ? (
         <Button
           className="ui-control-sm max-w-[45%] whitespace-normal"
           type="button"

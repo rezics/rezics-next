@@ -99,7 +99,7 @@ export function registerFollowActivityWork(context: WorkContext): void {
       const { targetId } = event.data as { targetId: string };
       await feedEventSource(context.pool, event, accountId, workStepDeadline());
       const follow = await nativeFollow(accountId, targetId);
-      if (!follow || follow.targetType === 'zone') return null;
+      if (!follow || follow.targetType === 'zone' || follow.targetType === 'page') return null;
       return { accountId, target: { type: follow.targetType, id: targetId } };
     }, page);
   registerLibraryProjection(context, {

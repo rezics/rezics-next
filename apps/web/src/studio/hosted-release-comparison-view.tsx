@@ -1,3 +1,4 @@
+import { VersionPages } from './version-pages';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useRef } from 'react';
 import { ResourceDetails } from '../resource-details';
@@ -8,6 +9,8 @@ import { hostedTargetId, sameHostedTarget } from './hosted-contract';
 import type { ActivationComparison, HostedReleaseActivationVisit } from './hosted-release-activation';
 import type { ComparisonBody, ComparisonPage } from './hosted-release-activation-contract';
 import { comparisonCopy } from './hosted-release-comparison-copy';
+import { releaseCopy } from './hosted-release-preparation-copy';
+import { comparisonCopy as outlineComparisonCopy } from './release-comparison-copy';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 
 const control = 'ui-control text-start';
@@ -52,6 +55,73 @@ function PinReferences({ body, locale }: { body: ComparisonBody; locale: Locale 
         </dd>
       </div>
     </dl>
+  );
+}
+
+function OutlineChanges({ page, locale }: { page: ComparisonPage; locale: Locale }) {
+  const copy = comparisonCopy[locale];
+  const labels = releaseSelectionCopy[locale];
+  const options = { locale };
+  const peers = page.outline.filter((row) => !row.unavailable).map((row) => row.occurrenceId);
+  return (
+    <div className="space-y-2">
+      <h4 className="font-medium">{m.studio_book_outline_heading({}, options)}</h4>
+      <p className="studio-help">{copy.order}</p>
+      {page.outline.map(({ occurrenceId, unavailable, before, after }) =>
+        unavailable ? (
+          <p key={occurrenceId}>{copy.unavailable}</p>
+        ) : (
+          <div key={occurrenceId} className="space-y-2 border-t py-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{labels[(after ?? before)!.kind]}</span>
+              <ResourceIdentifier
+                value={occurrenceId}
+                label={m.studio_book_history_occurrence({}, options)}
+                peers={peers}
+                locale={locale}
+              />
+            </div>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {[
+                { label: copy.before, value: before },
+                { label: copy.after, value: after },
+              ].map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="studio-help">{label}</dt>
+                  <dd className="break-words">
+                    {value ? (
+                      <>
+                        <strong className="tabular-nums">{(value.ordinal + 1).toLocaleString(locale)}. </strong>
+                        <bdi>{value.title}</bdi>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                          {value.parentId ? (
+                            <>
+                              <bdi>{value.parentTitle}</bdi>
+                              <ResourceIdentifier
+                                value={value.parentId}
+                                label={labels.parent}
+                                peers={[before?.parentId, after?.parentId].filter((id): id is string => !!id)}
+                                locale={locale}
+                              />
+                            </>
+                          ) : (
+                            labels.root
+                          )}
+                        </div>
+                      </>
+                    ) : before ? (
+                      copy.removed
+                    ) : (
+                      '—'
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ),
+      )}
+    </div>
   );
 }
 
@@ -115,9 +185,14 @@ export function HostedReleaseComparisonView({
 }) {
   const copy = comparisonCopy[locale];
   const heading = useRef<HTMLHeadingElement>(null);
+  const loading = useRef(false);
   useEffect(() => {
-    if ((comparison.kind === 'ready' || comparison.kind === 'failed') && visit.isCurrent()) heading.current?.focus();
+    const paused = loading.current && comparison.kind === 'idle' && comparison.cursor;
+    loading.current = comparison.kind === 'loading';
+    if ((comparison.kind === 'ready' || comparison.kind === 'failed' || paused) && visit.isCurrent())
+      heading.current?.focus();
   }, [comparison, visit]);
+  const canResume = comparison.kind === 'idle' && !!(comparison.cursor || comparison.exact);
   const stale = comparison.kind === 'failed' && comparison.reason === 'stale';
   return (
     <section aria-label={copy.heading} aria-busy={comparison.kind === 'loading'} className="min-w-0 space-y-3">
@@ -129,12 +204,31 @@ export function HostedReleaseComparisonView({
         {copy.heading}
       </h3>
       {comparison.kind === 'idle' ? (
-        <Button className={control} variant="outline" onClick={() => void visit.readComparison()}>
-          {copy.first}
-        </Button>
+        <div className="flex flex-wrap items-start gap-3">
+          {canResume && (
+            <Button className={control} variant="outline" onClick={() => void visit.readComparison('resume')}>
+              {outlineComparisonCopy(locale).more}
+            </Button>
+          )}
+          <Button className={control} variant="outline" onClick={() => void visit.readComparison()}>
+            {canResume ? copy.back : copy.first}
+          </Button>
+        </div>
       ) : null}
-      {comparison.kind === 'loading' ? <p role="status">{copy.loading}</p> : null}
-      {comparison.kind === 'failed' ? <p role="alert">{stale ? copy.stale : copy.failed}</p> : null}
+      {comparison.kind === 'loading' && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status">{copy.loading}</p>
+          <Button className={control} variant="outline" disabled={comparison.pausing} onClick={visit.pauseComparison}>
+            {releaseCopy[locale].pause}
+          </Button>
+        </div>
+      )}
+      {comparison.kind === 'failed' && (
+        <p role="alert">{comparison.reason === 'unavailable' ? copy.failed : copy[comparison.reason]}</p>
+      )}
+      {comparison.kind === 'ready' && comparison.page.outline.length > 0 && (
+        <OutlineChanges page={comparison.page} locale={locale} />
+      )}
       {comparison.kind === 'ready' ? (
         comparison.page.items.length ? (
           <ul className="min-w-0 divide-y divide-border">
@@ -144,23 +238,26 @@ export function HostedReleaseComparisonView({
               </li>
             ))}
           </ul>
-        ) : (
+        ) : !comparison.page.outline.length ? (
           <p role="status">{copy.empty}</p>
-        )
+        ) : null
       ) : null}
       {(comparison.kind === 'ready' || (comparison.kind === 'failed' && !stale)) && (
         <div className="flex flex-wrap items-start gap-3 empty:hidden">
-          {comparison.kind === 'ready' && comparison.page.nextCursor !== null ? (
-            <Button className={control} variant="outline" onClick={() => void visit.readComparison('next')}>
-              {copy.next}
-            </Button>
-          ) : null}
-          {comparison.kind === 'failed' ? (
+          {comparison.kind === 'ready' && (
+            <VersionPages
+              section={copy.heading}
+              navigation={comparison.navigation}
+              next={comparison.page.nextCursor}
+              onMove={(movement) => void visit.readComparison(movement)}
+            />
+          )}
+          {comparison.kind === 'failed' && comparison.reason === 'unavailable' ? (
             <Button className={control} variant="outline" onClick={() => void visit.readComparison('retry')}>
               {copy.retry}
             </Button>
           ) : null}
-          {comparison.cursor !== null ? (
+          {comparison.kind === 'failed' && comparison.cursor !== null ? (
             <Button className={control} variant="outline" onClick={() => void visit.readComparison()}>
               {copy.back}
             </Button>

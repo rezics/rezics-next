@@ -8,11 +8,15 @@ import { ExistingReviewNotice } from './write-prompts';
 import { readReviewDestination } from './review-destination-read';
 import { readMyRealmsPageForReview } from '../community/my-realms-actions';
 import { findJoinedRealm } from '../community/joined-realm-actions';
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
+import { seenCursor } from '../search/visited-pages';
 import { JoinedRealmLookup, type JoinedRealmLookupProps } from '../community/joined-realm-lookup';
 import { realmChoiceReferences, realmReference } from '../community/realm-place';
 import type { RealmLink } from '../community/realm-page-model';
+import { browserWritingEnabled } from '../editor/browser-writing-preference';
 import { m } from '../paraglide/messages.js';
-import { firstCursorPage, nextCursorPage, type CursorPage } from '../search/visited-pages';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { subjectPublicationHref } from '../features/pages/subject-community-navigation';
 import {
   beginReviewEntryRead,
@@ -104,17 +108,44 @@ function WriteReviewVisitView({
     try {
       const expected = await expectedReviewReader(ticket.visit);
       if (!reviewEntryReadIsCurrent(ticket)) return;
-      const result = await readMyRealmsPageForReview({
-        data: { expected, ...(cursor ? { cursor } : {}) },
+      const initial = pages;
+      const answer = await readSparseWindows({
+        cursor: cursor ?? null,
+        limit: realms.pages.slice(0, -1).some((page) => page.cursor === cursor) ? 1 : 4,
         signal: ticket.controller.signal,
+        current: () => reviewEntryReadIsCurrent(ticket),
+        prior: pages.slice(0, -1).map(({ cursor }) => cursor),
+        read: (after, signal) => {
+          pages = resolvedCursorPages(initial, after);
+          return readMyRealmsPageForReview({
+            data: { expected, ...(after ? { cursor: after } : {}) },
+            signal,
+          });
+        },
+        next: (value) =>
+          value.kind === 'ready' &&
+          value.page.signedIn &&
+          !value.page.cursorExpired &&
+          sameReviewReader(expected, value.provenance) &&
+          !value.page.realms.length
+            ? value.page.next
+            : null,
       });
+      const result = answer.value;
       if (!reviewEntryReadIsCurrent(ticket)) return;
       if (result.kind !== 'ready' || !result.page.signedIn || !sameReviewReader(expected, result.provenance)) {
+        setRealms({ state: 'failed', pages, expired: false });
+      } else if (answer.reason === 'cycle') {
         setRealms({ state: 'failed', pages, expired: false });
       } else if (result.page.cursorExpired) {
         setRealms({ state: 'failed', pages, expired: true });
       } else {
-        setRealms({ state: 'ready', pages, realms: result.page.realms, next: result.page.next });
+        setRealms({
+          state: 'ready',
+          pages,
+          realms: result.page.realms,
+          next: result.page.next && seenCursor(answer.history, result.page.next) ? null : result.page.next,
+        });
       }
     } catch {
       if (reviewEntryReadIsCurrent(ticket)) setRealms({ state: 'failed', pages, expired: false });
@@ -164,7 +195,7 @@ function WriteReviewVisitView({
         !writing?.current
       )
         throw new Error('Review destination changed');
-      if (!writing.current.hasWriting) {
+      if (!writing.current.hasWriting || !browserWritingEnabled()) {
         show(null);
         navigate(destination.href);
         return;
@@ -224,9 +255,12 @@ function WriteReviewVisitView({
   const expiredRealmCursor = realms.state === 'failed' && realms.expired;
   const settled = realms.state === 'ready' || realms.state === 'failed';
   const continued = !!realms.pages.at(-1)?.cursor;
-  const previous = settled && !expiredRealmCursor && realms.pages.at(-2)?.cursor;
-  const next = realms.state === 'ready' && realms.next ? nextCursorPage(realms.pages, realms.next) : undefined;
-  const repeated = realms.state === 'ready' && !!realms.next && !next;
+  const navigation = cursorPageNavigation(
+    realms.pages,
+    realms.state === 'ready' ? realms.next : null,
+    (pages) => void readRealms(pages),
+  );
+  const repeated = realms.state === 'ready' && !!realms.next && !navigation.offered;
 
   if (!visit.ready) return <p role="alert">{m.thread_review_unavailable()}</p>;
 
@@ -411,34 +445,17 @@ function WriteReviewVisitView({
                   </ul>
                 ) : null}
                 <div className="flex flex-wrap gap-2 empty:hidden">
-                  {previous && (
-                    <Button
-                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                      type="button"
-                      variant="outline"
-                      onClick={() => void readRealms(realms.pages.slice(0, -1))}
-                    >
-                      {m.realm_members_previous()}
-                    </Button>
+                  {settled && !expiredRealmCursor && !repeated && (
+                    <VisitedPageNavigation {...navigation} section={m.thread_review_choose_realm()} />
                   )}
-                  {next && (
-                    <Button
-                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                      type="button"
-                      variant="outline"
-                      onClick={() => void readRealms(next)}
-                    >
-                      {m.realms_more()}
-                    </Button>
-                  )}
-                  {settled && (continued || expiredRealmCursor || repeated) && (
+                  {(expiredRealmCursor || repeated) && (
                     <Button
                       className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
                       type="button"
                       variant="outline"
                       onClick={() => void readRealms(firstCursorPage())}
                     >
-                      {expiredRealmCursor || repeated ? m.thread_review_restart() : m.realms_first_page()}
+                      {m.thread_review_restart()}
                     </Button>
                   )}
                 </div>

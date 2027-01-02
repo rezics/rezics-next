@@ -1,0 +1,30 @@
+{
+  "name": "@rezics/blog-theme",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared REZICS Blog themes, reading views and interface for independently deployed themes",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json",
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rezics/blog": "workspace:*",
+    "@rezics/editor": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "react": "19.3.1"
+  }
+}

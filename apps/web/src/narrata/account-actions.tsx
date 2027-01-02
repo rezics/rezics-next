@@ -19,6 +19,7 @@ import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession } from './session';
 
 export function StoryAccountActions({ session, onClose }: { session: GamebookSession; onClose: () => void }) {
+  const [discardFailed, setDiscardFailed] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const { reading, busy, problem, refresh } = useReading(session);
   const { trial, offer } = session.source;
@@ -112,12 +113,12 @@ export function StoryAccountActions({ session, onClose }: { session: GamebookSes
         <Button
           className="ui-control h-auto whitespace-normal"
           disabled={disabled || !page.writable}
-          onClick={() => void session.importTrial(offer.route)}
+          onClick={() => void session.importTrial(offer.id)}
         >
           {offer.pending ? reader.verify : copy.add}
         </Button>
         {!offer.pending && (
-          <AlertDialog key={offer.id}>
+          <AlertDialog key={offer.id} onOpenChange={() => setDiscardFailed(false)}>
             <AlertDialogTrigger
               render={<Button variant="ghost" className="ui-control h-auto whitespace-normal" disabled={disabled} />}
             >
@@ -126,6 +127,7 @@ export function StoryAccountActions({ session, onClose }: { session: GamebookSes
             <AlertDialogContent className="max-h-[85dvh] overflow-y-auto" initialFocus={cancel}>
               <AlertDialogTitle>{copy.discard}</AlertDialogTitle>
               <AlertDialogDescription>{copy.confirmDiscard}</AlertDialogDescription>
+              {discardFailed && <p role="alert">{reader.unavailable}</p>}
               <AlertDialogFooter>
                 <AlertDialogCancel ref={cancel} className="ui-control">
                   {copy.cancel}
@@ -134,7 +136,9 @@ export function StoryAccountActions({ session, onClose }: { session: GamebookSes
                   variant="destructive"
                   className="ui-control"
                   disabled={disabled}
-                  onClick={() => offer.dismiss()}
+                  onClick={() => {
+                    if (!session.discardTrial(offer.id)) setDiscardFailed(true);
+                  }}
                 >
                   {copy.discard}
                 </AlertDialogAction>

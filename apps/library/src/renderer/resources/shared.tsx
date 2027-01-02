@@ -43,11 +43,13 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { Failure, Pending, useCatalogueRead } from '../actions';
+import { readResourceWindow, type ResourceRead } from './read-window';
 import { Identifier } from '../identifier';
 
 export type ResourceContext = {
@@ -372,9 +374,9 @@ export function useCurrentVisit() {
 }
 
 export function usePageWindow<T>(
-  read: ((cursor?: string) => Promise<BindingPage<T>>) | undefined,
+  read: ResourceRead<T> | undefined,
   name: string,
-  { forwardOnly = false, active = true, keepPrevious = false, version = 0 } = {},
+  { forwardOnly = false, active = true, keepPrevious = false, version = 0, followEmpty = false } = {},
 ) {
   // Keep recent positions and a way to restart, even over a long or sparse search.
   const [state, setState] = useState<{ read: typeof read; trail: string[]; page: number }>({
@@ -385,8 +387,18 @@ export function usePageWindow<T>(
   if (state.read !== read) setState({ read, trail: [], page: 1 });
   const cursor = state.trail.at(-1);
   // Mutating a binding refreshes its preview without forgetting how to go back.
-  const load = useCallback(async () => (active ? read?.(cursor) : undefined), [read, cursor, version, active]);
-  const [scope] = useState({});
+  const scan = useRef<AbortController | null>(null);
+  const consumed = useMemo(() => (forwardOnly ? new Set<string>() : undefined), [forwardOnly, read]);
+  const load = useCallback(async () => {
+    if (!active || !read) return;
+    if (!followEmpty) return read(cursor);
+    scan.current?.abort();
+    const controller = new AbortController();
+    scan.current = controller;
+    return readResourceWindow(read, state.trail, controller.signal, consumed);
+  }, [read, cursor, state.trail, version, active, followEmpty, consumed]);
+  useLayoutEffect(() => () => scan.current?.abort(), [load]);
+  const scope = useMemo(() => ({}), [read]);
   const { data, error, pending, reload } = useCatalogueRead(
     load,
     keepPrevious ? scope : undefined,
@@ -398,10 +410,10 @@ export function usePageWindow<T>(
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'nearest' });
   }
-  const next = data?.next;
+  const next = pending || error ? null : data?.next;
   const navigation = (
     <div tabIndex={-1} ref={heading} className="resource-paging">
-      {(cursor || (!error && next)) && (
+      {!(forwardOnly && error) && (cursor || next) && (
         <nav aria-label={name + ' pages'}>
           <span>Page {state.page}</span>
           {(state.page > 2 || (forwardOnly && state.page > 1)) && (
@@ -440,7 +452,9 @@ export function usePageWindow<T>(
       )}
     </div>
   );
-  return { data, error, pending, reload, cursor, navigation };
+  // Folder discovery consumes its continuation at dispatch. A failed step can only restart.
+  const retry = forwardOnly && cursor ? () => go([], 1) : reload;
+  return { data, error, pending, reload: retry, cursor, navigation };
 }
 
 export function PageList<T>({
@@ -460,7 +474,8 @@ export function PageList<T>({
 }) {
   const { data, pending, error, reload, cursor, navigation } = usePageWindow(read, name, {
     forwardOnly,
-    keepPrevious: true,
+    followEmpty: forwardOnly,
+    keepPrevious: !forwardOnly,
   });
   useEffect(() => {
     if (error && !pending) onFailure?.();
@@ -470,7 +485,16 @@ export function PageList<T>({
     <div className="resource-page" aria-busy={pending}>
       {navigation}
       {error ? (
-        <Failure error={error} retry={reload} />
+        forwardOnly ? (
+          <>
+            <Failure error={error} />
+            <Button className="mt-2" type="button" size="sm" variant="outline" onClick={reload}>
+              Restart search
+            </Button>
+          </>
+        ) : (
+          <Failure error={error} retry={reload} />
+        )
       ) : !data ? (
         <Pending>Loading {name}…</Pending>
       ) : (
@@ -483,7 +507,7 @@ export function PageList<T>({
           {data.items.length ? (
             children(data.items)
           ) : next ? (
-            <p className="muted">No matches on this page. Continue to the next page.</p>
+            <p className="muted">No matches here. More results remain to check.</p>
           ) : cursor || data.incomplete ? (
             <p className="muted">No more matches in the results checked.</p>
           ) : (

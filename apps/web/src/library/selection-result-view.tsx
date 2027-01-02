@@ -77,9 +77,6 @@ export function SelectionResultView({
           );
         })}
       </div>
-      {requestedStatus && groups.applied.length ? (
-        <p className="mt-2 text-sm text-muted-foreground">{m.library_bulk_status_result_shelf()}</p>
-      ) : null}
     </section>
   );
 }

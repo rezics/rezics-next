@@ -7,7 +7,8 @@ import type { RailMembersModel, RailSelection } from './rail-model';
 import { railSize, readRailMembers, type RailAddress, type RailPage } from './rail-read';
 
 const operations = ['collection.get', 'collection_member.list'] as const;
-type Position = { cursor?: string; offset: number };
+// First visible group number in a native window. It says nothing about the member total.
+type Position = { cursor?: string; offset: number; start: number };
 type Window = Position & { source: object; previous?: Position; page?: RailPage };
 
 function selections(page: Extract<RailPage, { state: 'loaded' }>, offset: number) {
@@ -45,8 +46,8 @@ export function useRailMembers(
     () => ({ collectionId, viewerId, locale, location, store, value }),
     [collectionId, viewerId, locale, location.key, store, value],
   );
-  const [window, change] = useState<Window>({ source, offset: 0 });
-  if (window.source !== source) change({ source, offset: 0 });
+  const [window, change] = useState<Window>({ source, offset: 0, start: 1 });
+  if (window.source !== source) change({ source, offset: 0, start: 1 });
   const admitted = !!viewerId && viewerId === value.subject && value.allowed.every(Boolean);
   const active = useRef<Window | null>(null);
   useLayoutEffect(() => {
@@ -90,7 +91,7 @@ export function useRailMembers(
   return useMemo(() => {
     const current = () =>
       admitted && !!collectionId && active.current === window && source.location.isCurrent() && store.read() === value;
-    const { page, cursor, offset, previous } = window;
+    const { page, cursor, offset, start, previous } = window;
     const result: RailMembersModel = {
       current,
       state: !collectionId ? 'idle' : !admitted ? 'denied' : (page?.state ?? 'loading'),
@@ -104,28 +105,49 @@ export function useRailMembers(
       active.current = null;
       change(next);
     }
-    const previousIsFirst = offset === 0 && previous?.offset === 0 && !previous.cursor;
-    if (cursor && (page.state !== 'loaded' || !previousIsFirst)) result.first = () => go({ source, offset: 0 });
+    const first = () => go({ source, offset: 0, start: 1 });
     if (page.state !== 'loaded') {
+      if (cursor) result.first = first;
       if (page.state === 'unavailable' || page.state === 'preparing' || (page.state === 'stale' && !cursor))
-        result.retry = () => go({ source, offset, ...(cursor ? { cursor } : {}), ...(previous ? { previous } : {}) });
+        result.retry = () =>
+          go({ source, offset, start, ...(cursor ? { cursor } : {}), ...(previous ? { previous } : {}) });
       return result;
     }
     // A previous native page may have changed while the reader was on the next page.
     if (offset > 0 && offset >= page.members.length) {
       result.state = 'stale';
-      result.first = () => go({ source, offset: 0 });
+      result.first = first;
       return result;
     }
     result.rows = selections(page, offset);
     result.selections = result.rows.filter((row): row is RailSelection => row !== null);
-    if (offset > 0) result.previous = () => go({ ...window, offset: offset - railSize });
-    else if (previous) result.previous = () => go({ source, ...previous });
-    if (offset + railSize < page.members.length) result.next = () => go({ ...window, offset: offset + railSize });
-    else if (page.next && page.next !== previous?.cursor) {
-      const next = page.next;
-      result.next = () => go({ source, cursor: next, offset: 0, previous: { offset, ...(cursor ? { cursor } : {}) } });
-    }
+    // Dynamic responses contain several local groups. Only the two adjacent native
+    // endpoints can cross the loaded window without inventing a cursor.
+    const earliest = previous ? start - 1 : start;
+    const from = earliest <= 2 ? 1 : earliest;
+    const last = start + Math.max(1, Math.ceil(page.members.length / railSize)) - 1;
+    const next = page.next !== previous?.cursor ? page.next : null;
+    const to = next ? last + 1 : last;
+    if (from > 1) result.first = first;
+    if (to > 1)
+      result.pages = {
+        from,
+        page: start + offset / railSize,
+        to,
+        choose(target) {
+          if (target === 1 && start > 1) first();
+          else if (target === start - 1 && previous) go({ source, ...previous });
+          else if (target >= start && target <= last) go({ ...window, offset: (target - start) * railSize });
+          else if (target === last + 1 && next)
+            go({
+              source,
+              cursor: next,
+              offset: 0,
+              start: target,
+              previous: { start, offset: (last - start) * railSize, ...(cursor ? { cursor } : {}) },
+            });
+        },
+      };
     return result;
   }, [window, source, store, value, collectionId, admitted]);
 }

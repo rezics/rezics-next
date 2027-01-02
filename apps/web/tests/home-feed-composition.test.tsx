@@ -604,6 +604,12 @@ test('The default home route renders a bounded mixed discovery Following and Con
     act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
+  const waitForFollowing = async () => {
+    const panel = host.querySelector<HTMLElement>('[data-home-filter-surface]');
+    if (panel && !panel.hidden) await act(async () => fixture.user.keyboard('{Escape}'));
+    for (let attempt = 0; attempt < 30 && !query().has('cursor'); attempt++) await settle();
+    expect(query().get('cursor')).toBe('illustrative-signed-frontier');
+  };
   const firstKind = homeKindStoryPage().values[0]!;
   const accountKind = homeKindStoryPage('illustrative-kind-frontier').values[0]!;
   const nativeKind = firstKind.id;
@@ -645,7 +651,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     await click(m.home_feed_more());
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().get('cursor')).toBe('illustrative-signed-frontier');
-    // A sparse continuation leaves the admitted book in place without an automatic scan.
+    // An empty final response keeps the admitted book in place.
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(1);
     feedStatus = 503;
     await choose('');
@@ -714,9 +720,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
-    expect(button(m.home_feed_older()).disabled).toBe(false); // Empty with next is not exhaustion.
     feedStatus = 409;
-    await click(m.home_feed_older());
+    await waitForFollowing();
     expect(host.textContent).toContain(m.home_feed_cursor());
     feedStatus = 200;
     await click(m.home_feed_restart());
@@ -971,9 +976,8 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
-    expect(button(m.home_feed_older()).disabled).toBe(false); // Empty-with-next stays usable.
     feedStatus = 409;
-    await click(m.home_feed_older());
+    await waitForFollowing();
     feedStatus = 200;
     await click(m.home_feed_restart());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
@@ -981,7 +985,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     feedStatus = 503;
-    await click(m.home_feed_older());
+    await waitForFollowing();
     // A failed continuation is recoverable at the reading edge. It does not retire the question.
     expect(host.textContent).toContain(m.home_feed_more_failed());
     expect(button(m.home_feed_retry_more()).disabled).toBe(false);

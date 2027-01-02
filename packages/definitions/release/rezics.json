@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.49"
+    "version": "1.0.50"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -3086,10 +3086,10 @@
         "en": "event",
         "es": "evento",
         "fr": "événement",
-        "ja": "イベント",
-        "ko": "행사",
-        "zh-Hans": "活动",
-        "zh-Hant": "活動"
+        "ja": "出来事",
+        "ko": "사건",
+        "zh-Hans": "事件",
+        "zh-Hant": "事件"
       },
       "mappings": [],
       "bases": [
@@ -3100,9 +3100,13 @@
         "rezics:background",
         "rezics:culturalImpact",
         "rezics:editorialNote",
+        "rezics:eventKind",
+        "rezics:eventWork",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
         "rezics:history",
+        "rezics:previousEvent",
+        "rezics:storyWork",
         "schema:abstract",
         "schema:endDate",
         "schema:image",
@@ -3110,20 +3114,41 @@
         "schema:name",
         "schema:sameAs",
         "schema:startDate",
+        "schema:superEvent",
         "schema:url",
+        "wdt:P1542",
+        "wdt:P585",
+        "wdt:P710",
+        "wdt:P921",
         "wdt:P973"
       ],
       "facets": [
+        "wdt:P585",
+        "schema:startDate",
+        "schema:endDate",
+        "rezics:eventKind",
+        "wdt:P921",
+        "schema:location",
+        "wdt:P710",
+        "rezics:eventWork",
+        "rezics:storyWork",
+        "schema:superEvent",
         "rezics:furtherReading",
-        "schema:location"
+        "rezics:previousEvent",
+        "wdt:P1542"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
-        "imageAspect": "portrait",
-        "keyFacts": []
+        "imageAspect": "landscape",
+        "keyFacts": [
+          "wdt:P585",
+          "schema:startDate",
+          "rezics:eventKind",
+          "schema:location"
+        ]
       },
       "schemaOrgType": "https://schema.org/Event",
-      "cardFacetCount": 0,
+      "cardFacetCount": 9,
       "descriptions": {
         "de": "Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.",
         "en": "A bounded occurrence with its own identity, distinct from its venue and participants.",
@@ -4011,9 +4036,16 @@
         "rezics:galleryArtwork",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:gameAccessStage",
+        "rezics:gameDeviceTest",
+        "rezics:gameDistributionOf",
+        "rezics:gameIncludedRelease",
+        "rezics:gameMarket",
         "rezics:gameMinimumSystemRequirements",
+        "rezics:gamePlayMode",
         "rezics:gamePlayUrl",
         "rezics:gameRecommendedSystemRequirements",
+        "rezics:gameRequiredRelease",
         "rezics:gameStoreUrl",
         "rezics:hasFile",
         "rezics:history",
@@ -4055,6 +4087,7 @@
       ],
       "facets": [
         "schema:gamePlatform",
+        "rezics:gamePlayMode",
         "schema:datePublished",
         "wdt:P2899",
         "wdt:P437",
@@ -4094,7 +4127,7 @@
       "library": {
         "profileId": "game.release"
       },
-      "cardFacetCount": 17,
+      "cardFacetCount": 18,
       "descriptions": {
         "de": "Eine Veröffentlichung mit einem oder mehreren Spielen oder Erweiterungen. Prüfe die Angaben zur Veröffentlichung, bevor du Sprach- oder Plattformvarianten anlegst.",
         "en": "A distribution of one or more games or add-ons. Identify the actual release before recording a platform or language variant.",
@@ -4462,10 +4495,14 @@
         "rezics:background",
         "rezics:culturalImpact",
         "rezics:editorialNote",
+        "rezics:eventKind",
+        "rezics:eventWork",
         "rezics:furtherReading",
         "rezics:furtherReadingUrl",
         "rezics:history",
+        "rezics:previousEvent",
         "rezics:programme",
+        "rezics:storyWork",
         "schema:abstract",
         "schema:endDate",
         "schema:image",
@@ -4474,19 +4511,40 @@
         "schema:performer",
         "schema:sameAs",
         "schema:startDate",
+        "schema:superEvent",
         "schema:url",
+        "wdt:P1542",
+        "wdt:P585",
+        "wdt:P710",
+        "wdt:P921",
         "wdt:P973"
       ],
       "facets": [
-        "rezics:programme",
-        "rezics:furtherReading",
+        "wdt:P585",
+        "schema:startDate",
+        "schema:endDate",
+        "rezics:eventKind",
+        "wdt:P921",
         "schema:location",
-        "schema:performer"
+        "wdt:P710",
+        "rezics:eventWork",
+        "rezics:storyWork",
+        "rezics:programme",
+        "schema:superEvent",
+        "rezics:furtherReading",
+        "rezics:previousEvent",
+        "schema:performer",
+        "wdt:P1542"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
-        "imageAspect": "portrait",
-        "keyFacts": []
+        "imageAspect": "landscape",
+        "keyFacts": [
+          "wdt:P585",
+          "schema:startDate",
+          "rezics:eventKind",
+          "schema:location"
+        ]
       },
       "schemaOrgType": "https://schema.org/MusicEvent",
       "collection": {
@@ -4494,7 +4552,7 @@
         "direction": "forward",
         "capabilities": []
       },
-      "cardFacetCount": 0,
+      "cardFacetCount": 9,
       "descriptions": {
         "de": "Eine bestimmte Musikveranstaltung mit eigener Zeit und eigenem Ort, getrennt von Aufführung und Veranstaltungsort.",
         "en": "An identified music event with its own time and place, distinct from a performance or venue.",
@@ -14964,14 +15022,14 @@
     "wdt:P3831": {
       "iri": "http://www.wikidata.org/prop/direct/P3831",
       "labels": {
-        "de": "Objekt der Aussage fungiert als",
-        "en": "object of statement has role",
-        "es": "valor de la declaración tiene el rol de",
-        "fr": "rôle de l'objet de la déclaration",
-        "ja": "当てはまる役割",
-        "ko": "서술의 대상의 역할",
-        "zh-Hans": "客体的角色",
-        "zh-Hant": "客體角色"
+        "de": "Rolle",
+        "en": "Role",
+        "es": "Papel",
+        "fr": "Rôle",
+        "ja": "役割",
+        "ko": "역할",
+        "zh-Hans": "角色",
+        "zh-Hant": "角色"
       },
       "mappings": [],
       "datatype": "wikibase-item",
@@ -14990,14 +15048,14 @@
         "skos:Concept"
       ],
       "descriptions": {
-        "de": "Ein Konzept für die genaue Tätigkeit oder Auftrittsrolle; kein frei formulierter Name im Abspann.",
-        "en": "A Concept identifying the detailed staff job or appearance role; not a free-text credit name.",
-        "es": "Un concepto que especifica el puesto del equipo o el papel de una aparición; no un nombre de crédito en texto libre.",
-        "fr": "Un concept précisant la fonction dans l’équipe ou le rôle d’une apparition ; pas un nom de crédit en texte libre.",
-        "ja": "具体的なスタッフの職務や登場時の役割を示す概念。自由記述のクレジット名とは区別します。",
-        "ko": "구체적인 제작진 직무나 등장 역할을 나타내는 개념입니다. 자유롭게 적은 크레딧 이름과는 다릅니다.",
-        "zh-Hans": "具体工作人员职务或登场身份的概念，不是自由填写的署名文本。",
-        "zh-Hant": "表示具體工作職務或登場身分的概念，而非自由填寫的署名文字。"
+        "de": "Ein Konzept für die Tätigkeit, die Rolle bei einem Auftritt oder die Beteiligung an einem Ereignis.",
+        "en": "A concept identifying a staff position, appearance role or role in an event.",
+        "es": "Concepto que indica un puesto en el equipo, un papel interpretado o una función en un acontecimiento.",
+        "fr": "Un concept indiquant une fonction, un rôle à l’écran ou un rôle dans un événement.",
+        "ja": "具体的な職務、出演時の役柄、出来事での役割を表す概念です。",
+        "ko": "제작진의 직무, 등장 배역 또는 사건 참여자의 역할을 나타내는 개념입니다.",
+        "zh-Hans": "指明具体职务、登场身份或事件参与者身份的概念。",
+        "zh-Hant": "指明具體職務、登場身分或事件參與者身分的概念。"
       }
     },
     "wdt:P178": {
@@ -15382,7 +15440,9 @@
       ],
       "datatype": "time",
       "multivalued": false,
-      "qualifiers": [],
+      "qualifiers": [
+        "rezics:approximate"
+      ],
       "value": {
         "type": "object",
         "required": [
@@ -17075,21 +17135,23 @@
     "wdt:P585": {
       "iri": "http://www.wikidata.org/prop/direct/P585",
       "labels": {
-        "de": "Datum der Verleihung",
-        "en": "Date of award",
-        "es": "Fecha del premio",
-        "fr": "Date de remise",
-        "ja": "受賞日",
-        "ko": "수상일",
-        "zh-Hans": "获奖日期",
-        "zh-Hant": "獲獎日期"
+        "de": "Zeitpunkt",
+        "en": "Point in time",
+        "es": "Fecha del acontecimiento",
+        "fr": "Date de l’événement",
+        "ja": "発生時期",
+        "ko": "발생 시점",
+        "zh-Hans": "发生时间",
+        "zh-Hant": "發生時間"
       },
       "mappings": [
         "wd:P585"
       ],
       "datatype": "time",
       "multivalued": false,
-      "qualifiers": [],
+      "qualifiers": [
+        "rezics:approximate"
+      ],
       "value": {
         "type": "object",
         "required": [
@@ -17135,14 +17197,14 @@
         }
       },
       "descriptions": {
-        "de": "Zeitpunkt der Verleihung mit der Genauigkeit der Quelle.",
-        "en": "When the award was received, to the precision given by the source.",
-        "es": "Fecha en que se recibió el premio, con la precisión de la fuente.",
-        "fr": "Date de remise de la distinction, avec la précision donnée par la source.",
-        "ja": "出典からわかる範囲で記載する受賞の時期です。",
-        "ko": "출처에서 확인할 수 있는 범위까지 기록한 수상 날짜입니다.",
-        "zh-Hans": "按来源记载的精度填写获奖日期。",
-        "zh-Hant": "按來源記載的精度填寫獲獎日期。"
+        "de": "Wann das Ereignis stattfand, mit der Genauigkeit der Quelle.",
+        "en": "When the event occurred, to the precision given by the source.",
+        "es": "Cuándo ocurrió el acontecimiento, con la precisión de la fuente.",
+        "fr": "Date à laquelle l’événement s’est produit, avec la précision donnée par la source.",
+        "ja": "出典からわかる範囲で出来事の発生時期を記入します。",
+        "ko": "출처에서 확인할 수 있는 범위까지 사건 발생 시점을 기록합니다.",
+        "zh-Hans": "按来源记载的精度填写事件发生的时间。",
+        "zh-Hant": "依來源記載的精度填寫事件發生的時間。"
       }
     },
     "schema:position": {
@@ -18055,7 +18117,9 @@
       ],
       "datatype": "time",
       "multivalued": false,
-      "qualifiers": [],
+      "qualifiers": [
+        "rezics:approximate"
+      ],
       "value": {
         "type": "object",
         "required": [
@@ -18464,6 +18528,619 @@
         "ko": "크레딧에 기재된 성우입니다. 연기한 캐릭터는 캐릭터 역할 한정자로 나타냅니다.",
         "zh-Hans": "署名的配音者，可用角色限定词指出所配角色。",
         "zh-Hant": "具署名的配音者，可用角色限定詞指明所飾演的角色。"
+      }
+    },
+    "rezics:approximate": {
+      "iri": "https://rezics.com/vocab/approximate",
+      "labels": {
+        "de": "Ungefähres Datum",
+        "en": "Approximate date",
+        "es": "Fecha aproximada",
+        "fr": "Date approximative",
+        "ja": "おおよその日付",
+        "ko": "대략적인 날짜",
+        "zh-Hans": "大致日期",
+        "zh-Hant": "約略日期"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^circa$(?![\\s\\S])"
+      },
+      "descriptions": {
+        "de": "Bei einem ungefähren Datum ohne Angabe der Abweichung circa eingeben.",
+        "en": "Enter circa when the source gives an approximate date without a margin.",
+        "es": "Escribe circa si la fuente da una fecha aproximada sin indicar un margen.",
+        "fr": "Saisissez circa si la source indique une date approximative sans préciser de marge.",
+        "ja": "誤差の幅がわからず、おおよその日付しか示されていない場合は circa と入力します。",
+        "ko": "출처가 오차 범위 없이 대략적인 날짜만 제시하면 circa를 입력합니다.",
+        "zh-Hans": "来源只给出大致日期且未说明误差范围时，填写 circa。",
+        "zh-Hant": "來源只給出約略日期且未說明誤差範圍時，填寫 circa。"
+      }
+    },
+    "wdt:P1542": {
+      "iri": "http://www.wikidata.org/prop/direct/P1542",
+      "labels": {
+        "de": "Ausgelöstes Ereignis",
+        "en": "Caused",
+        "es": "Consecuencia",
+        "fr": "Événement provoqué",
+        "ja": "引き起こした出来事",
+        "ko": "결과로 일어난 사건",
+        "zh-Hans": "导致的事件",
+        "zh-Hant": "引發的事件"
+      },
+      "mappings": [
+        "wd:P1542"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "wdt:P828",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Verursacht durch",
+          "en": "Caused by",
+          "es": "Causado por",
+          "fr": "Provoqué par",
+          "ja": "原因となった出来事",
+          "ko": "원인이 된 사건",
+          "zh-Hans": "起因",
+          "zh-Hant": "起因"
+        }
+      },
+      "targets": [
+        "schema:Event"
+      ],
+      "descriptions": {
+        "de": "Ein Ereignis, das laut Quelle eine Folge dieses Ereignisses war. Bitte den Zusammenhang belegen.",
+        "en": "An event the source identifies as a consequence of this one. Cite the causal claim.",
+        "es": "Acontecimiento que la fuente identifica como consecuencia de este. Cita la relación causal.",
+        "fr": "Événement présenté comme une conséquence par la source. Citez la preuve du lien de causalité.",
+        "ja": "この出来事が原因となったと出典が明示する出来事です。因果関係の根拠を引用してください。",
+        "ko": "이 사건의 결과로 발생했다고 출처에서 밝힌 사건입니다. 인과관계의 근거를 인용하세요.",
+        "zh-Hans": "来源明确认定由本事件导致的另一事件。请引用能说明因果关系的资料。",
+        "zh-Hant": "來源明確認定由本事件引發的另一事件。請引用能說明因果關係的資料。"
+      }
+    },
+    "rezics:eventKind": {
+      "iri": "https://rezics.com/vocab/eventKind",
+      "labels": {
+        "de": "Ereignisart",
+        "en": "Event type",
+        "es": "Tipo de acontecimiento",
+        "fr": "Type d’événement",
+        "ja": "出来事の種類",
+        "ko": "사건 유형",
+        "zh-Hans": "事件类型",
+        "zh-Hant": "事件類型"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "classification",
+        "order": "name",
+        "inverse": "rezics:eventOfKind",
+        "inverseLabels": {
+          "de": "Ereignisse dieser Art",
+          "en": "Events of this type",
+          "es": "Acontecimientos de este tipo",
+          "fr": "Événements de ce type",
+          "ja": "この種類の出来事",
+          "ko": "이 유형의 사건",
+          "zh-Hans": "这类事件",
+          "zh-Hant": "這類事件"
+        }
+      },
+      "targets": [
+        "skos:Concept"
+      ],
+      "descriptions": {
+        "de": "Was geschah, etwa eine Entdeckung, eine Veröffentlichung oder eine Schlacht.",
+        "en": "What happened, such as a discovery, publication or battle.",
+        "es": "Lo ocurrido, por ejemplo, un descubrimiento, una publicación o una batalla.",
+        "fr": "Ce qui s’est produit, par exemple une découverte, une publication ou une bataille.",
+        "ja": "発見、出版、戦いなど、何が起きたかを示します。",
+        "ko": "발견, 출판, 전투 등 어떤 일이 있었는지 나타냅니다.",
+        "zh-Hans": "说明发生了什么，如发现、出版或战役。",
+        "zh-Hant": "說明發生了什麼，如發現、出版或戰役。"
+      }
+    },
+    "wdt:P710": {
+      "iri": "http://www.wikidata.org/prop/direct/P710",
+      "labels": {
+        "de": "Beteiligte",
+        "en": "Participant",
+        "es": "Participante",
+        "fr": "Participant",
+        "ja": "参加者",
+        "ko": "참여자",
+        "zh-Hans": "参与者",
+        "zh-Hant": "參與者"
+      },
+      "mappings": [
+        "wd:P710"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "wdt:P3831"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:participatedIn",
+        "filter": "wdt:P3831",
+        "slotKey": "wdt:P3831",
+        "inverseLabels": {
+          "de": "Beteiligt an",
+          "en": "Participated in",
+          "es": "Participó en",
+          "fr": "A participé à",
+          "ja": "参加した出来事",
+          "ko": "참여한 사건",
+          "zh-Hans": "参与的事件",
+          "zh-Hant": "參與的事件"
+        }
+      },
+      "targets": [
+        "schema:Organization",
+        "schema:Person",
+        "wd:Q95074"
+      ],
+      "descriptions": {
+        "de": "Eine beteiligte Person, Organisation oder Figur. Jede Rolle erhält eine eigene Aussage.",
+        "en": "A person, organization or character who took part. Give each role its own statement.",
+        "es": "Persona, organización o personaje que participó. Registra cada papel por separado.",
+        "fr": "Personne, organisation ou personnage ayant participé à l’événement. Créez une déclaration par rôle.",
+        "ja": "参加した人物、組織、架空の登場人物です。役割ごとに記録します。",
+        "ko": "참여한 인물이나 단체 또는 가상 인물입니다. 역할마다 별도로 기록합니다.",
+        "zh-Hans": "参与事件的人物、组织或虚构角色。每种身份单独记录。",
+        "zh-Hant": "參與事件的人物、組織或虛構角色。每種身分分開記錄。"
+      }
+    },
+    "wdt:P921": {
+      "iri": "http://www.wikidata.org/prop/direct/P921",
+      "labels": {
+        "de": "Hauptthema",
+        "en": "Main topic",
+        "es": "Tema principal",
+        "fr": "Sujet principal",
+        "ja": "主題",
+        "ko": "주제",
+        "zh-Hans": "主题",
+        "zh-Hant": "主題"
+      },
+      "mappings": [
+        "wd:P921"
+      ],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "classification",
+        "order": "name",
+        "inverse": "rezics:eventOnTopic",
+        "inverseLabels": {
+          "de": "Ereignisse zu diesem Thema",
+          "en": "Events on this topic",
+          "es": "Acontecimientos sobre este tema",
+          "fr": "Événements sur ce sujet",
+          "ja": "この主題の出来事",
+          "ko": "이 주제의 사건",
+          "zh-Hans": "相关主题事件",
+          "zh-Hant": "相關主題事件"
+        }
+      },
+      "targets": [
+        "skos:Concept"
+      ],
+      "descriptions": {
+        "de": "Das Hauptthema des Ereignisses, etwa Geometrie.",
+        "en": "The main subject of this event, such as geometry.",
+        "es": "El tema principal del acontecimiento, por ejemplo, la geometría.",
+        "fr": "Le sujet principal de l’événement, par exemple la géométrie.",
+        "ja": "幾何学など、出来事の主なテーマです。",
+        "ko": "기하학 등 사건의 주요 주제입니다.",
+        "zh-Hans": "事件涉及的主要主题，如几何学。",
+        "zh-Hant": "事件涉及的主要主題，如幾何學。"
+      }
+    },
+    "rezics:eventWork": {
+      "iri": "https://rezics.com/vocab/eventWork",
+      "labels": {
+        "de": "Beteiligtes Werk",
+        "en": "Work involved",
+        "es": "Obra implicada",
+        "fr": "Œuvre concernée",
+        "ja": "関連作品",
+        "ko": "관련 작품",
+        "zh-Hans": "涉及作品",
+        "zh-Hant": "涉及作品"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "rezics:workEvent",
+        "inverseLabels": {
+          "de": "Ereignisse zu diesem Werk",
+          "en": "Events involving this work",
+          "es": "Acontecimientos de esta obra",
+          "fr": "Événements liés à cette œuvre",
+          "ja": "この作品に関わる出来事",
+          "ko": "이 작품과 관련된 사건",
+          "zh-Hans": "涉及本作品的事件",
+          "zh-Hant": "涉及本作品的事件"
+        }
+      },
+      "targets": [
+        "schema:CreativeWork"
+      ],
+      "descriptions": {
+        "de": "Ein direkt beteiligtes Werk, etwa das veröffentlichte Buch.",
+        "en": "A work directly involved, such as the book published in this event.",
+        "es": "Obra directamente implicada, por ejemplo, el libro publicado en esa ocasión.",
+        "fr": "Œuvre directement concernée, par exemple le livre publié à cette occasion.",
+        "ja": "このとき出版された本など、直接関わった作品です。",
+        "ko": "이때 출판된 책 등 사건에 직접 관련된 작품입니다.",
+        "zh-Hans": "直接涉及的作品，如本次出版的书籍。",
+        "zh-Hant": "直接涉及的作品，如本次出版的書籍。"
+      }
+    },
+    "rezics:previousEvent": {
+      "iri": "https://rezics.com/vocab/previousEvent",
+      "labels": {
+        "de": "Vorheriges Ereignis",
+        "en": "Previous event",
+        "es": "Acontecimiento anterior",
+        "fr": "Événement précédent",
+        "ja": "直前の出来事",
+        "ko": "직전 사건",
+        "zh-Hans": "前一事件",
+        "zh-Hant": "前一事件"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "order",
+        "order": "name",
+        "inverse": "rezics:nextEvent",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Nächstes Ereignis",
+          "en": "Next event",
+          "es": "Acontecimiento siguiente",
+          "fr": "Événement suivant",
+          "ja": "直後の出来事",
+          "ko": "직후 사건",
+          "zh-Hans": "后一事件",
+          "zh-Hant": "後一事件"
+        }
+      },
+      "targets": [
+        "schema:Event"
+      ],
+      "descriptions": {
+        "de": "Das laut Quelle unmittelbar vorhergehende Ereignis.",
+        "en": "The immediately preceding event in a documented sequence.",
+        "es": "El acontecimiento inmediatamente anterior en una secuencia documentada.",
+        "fr": "Événement immédiatement antérieur dans la séquence documentée.",
+        "ja": "出典に示された順序で直前に起きた出来事です。",
+        "ko": "출처가 밝힌 순서에서 바로 앞선 사건입니다.",
+        "zh-Hans": "来源记载的顺序中紧接本事件之前的事件。",
+        "zh-Hant": "來源記載的順序中緊接本事件之前的事件。"
+      }
+    },
+    "rezics:revealAt": {
+      "iri": "https://rezics.com/vocab/revealAt",
+      "labels": {
+        "de": "Erste Enthüllung",
+        "en": "First revealed at",
+        "es": "Primera revelación",
+        "fr": "Première révélation",
+        "ja": "初めて判明する回",
+        "ko": "최초 공개 진도",
+        "zh-Hans": "首次揭晓进度",
+        "zh-Hant": "首次揭曉進度"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1,
+      "maximum": 2147483647,
+      "descriptions": {
+        "de": "Die erste Folge oder das erste Kapitel, die oder das vor der Anzeige abgeschlossen sein muss.",
+        "en": "First episode, chapter or other unit the reader must finish before seeing this event.",
+        "es": "Número del primer episodio o capítulo que se debe terminar antes de ver el acontecimiento.",
+        "fr": "Numéro du premier épisode ou chapitre à terminer avant de voir cet événement.",
+        "ja": "この出来事を表示するために読了または視聴する必要がある最初の話数や章番号です。",
+        "ko": "이 사건을 보기 전에 마쳐야 하는 첫 회차나 장 등의 번호입니다.",
+        "zh-Hans": "读者须看完第几集、第几章或其他单元才能看到本事件。",
+        "zh-Hant": "讀者須看完第幾集、第幾章或其他單元才能看到本事件。"
+      }
+    },
+    "rezics:storyDate": {
+      "iri": "https://rezics.com/vocab/storyDate",
+      "labels": {
+        "de": "Datum in der Handlung",
+        "en": "Story date",
+        "es": "Fecha en la historia",
+        "fr": "Date dans le récit",
+        "ja": "物語内の日付",
+        "ko": "이야기 속 날짜",
+        "zh-Hans": "故事内日期",
+        "zh-Hant": "故事內日期"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$(?![\\s\\S])"
+      },
+      "descriptions": {
+        "de": "Monat und Tag der Handlung ohne Jahreszahl, etwa 08-31.",
+        "en": "Month and day in the story, for example 08-31. Leave the year out.",
+        "es": "Mes y día en la historia sin indicar el año, por ejemplo, 08-31.",
+        "fr": "Mois et jour du récit sans année, par exemple 08-31.",
+        "ja": "物語内の月日を 08-31 のように年を省いて記入します。",
+        "ko": "연도를 빼고 이야기 속 월과 일을 08-31 형식으로 적습니다.",
+        "zh-Hans": "填写故事中的月日，如 08-31，无需虚构年份。",
+        "zh-Hant": "填寫故事中的月日，如 08-31，無須虛構年份。"
+      }
+    },
+    "rezics:storyPeriod": {
+      "iri": "https://rezics.com/vocab/storyPeriod",
+      "labels": {
+        "de": "Tageszeit",
+        "en": "Time of day",
+        "es": "Momento del día",
+        "fr": "Moment de la journée",
+        "ja": "時間帯",
+        "ko": "시간대",
+        "zh-Hans": "时段",
+        "zh-Hant": "時段"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(morning|day|evening|night)$(?![\\s\\S])"
+      },
+      "descriptions": {
+        "de": "Je nach Handlung morning, day, evening oder night eingeben.",
+        "en": "Enter morning, day, evening or night as indicated by the story.",
+        "es": "Escribe morning, day, evening o night según el relato.",
+        "fr": "Saisissez morning, day, evening ou night selon le récit.",
+        "ja": "物語に合わせて morning（朝）、day（昼）、evening（夕方）、night（夜）を入力します。",
+        "ko": "작품에 나온 시간대에 따라 morning(아침), day(낮), evening(저녁), night(밤)을 입력합니다.",
+        "zh-Hans": "按故事内容填写 morning（早晨）、day（白天）、evening（傍晚）或 night（夜晚）。",
+        "zh-Hant": "依故事內容填寫 morning（早晨）、day（白天）、evening（傍晚）或 night（夜晚）。"
+      }
+    },
+    "rezics:storyPosition": {
+      "iri": "https://rezics.com/vocab/storyPosition",
+      "labels": {
+        "de": "Reihenfolge der Handlung",
+        "en": "Story order",
+        "es": "Orden en la historia",
+        "fr": "Ordre du récit",
+        "ja": "物語内の順序",
+        "ko": "이야기 속 순서",
+        "zh-Hans": "故事内顺序",
+        "zh-Hant": "故事內順序"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "1"
+            ]
+          }
+        }
+      },
+      "units": [
+        "1"
+      ],
+      "minimum": 1,
+      "maximum": 2147483647,
+      "descriptions": {
+        "de": "Eine positive Zahl für die Reihenfolge innerhalb der Handlung, auch über fiktive Jahre hinweg.",
+        "en": "A positive number ordering events within the story, even across fictional years.",
+        "es": "Entero positivo que ordena los acontecimientos de la historia, incluso entre años ficticios.",
+        "fr": "Entier positif indiquant l’ordre des événements, même sur plusieurs années fictives.",
+        "ja": "架空の年をまたぐ場合でも物語内の順序を示せる正の整数です。",
+        "ko": "가상의 여러 해에 걸쳐서도 이야기 속 순서를 나타내는 양의 정수입니다.",
+        "zh-Hans": "按故事内时间排列事件的正整数，可用于跨越虚构年份的事件。",
+        "zh-Hant": "依故事內時間排列事件的正整數，可用於跨越虛構年份的事件。"
+      }
+    },
+    "rezics:storyWork": {
+      "iri": "https://rezics.com/vocab/storyWork",
+      "labels": {
+        "de": "Erzählendes Werk",
+        "en": "Story work",
+        "es": "Obra de ficción",
+        "fr": "Œuvre de fiction",
+        "ja": "物語の作品",
+        "ko": "이야기 속 작품",
+        "zh-Hans": "故事所属作品",
+        "zh-Hant": "故事所屬作品"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": false,
+      "qualifiers": [
+        "rezics:revealAt",
+        "rezics:storyDate",
+        "rezics:storyPeriod",
+        "rezics:storyPosition"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "world",
+        "order": "name",
+        "inverse": "rezics:storyEvent",
+        "inverseLabels": {
+          "de": "Ereignisse der Handlung",
+          "en": "Events in this story",
+          "es": "Acontecimientos de la historia",
+          "fr": "Événements du récit",
+          "ja": "物語の出来事",
+          "ko": "이야기 속 사건",
+          "zh-Hans": "故事中的事件",
+          "zh-Hant": "故事中的事件"
+        }
+      },
+      "targets": [
+        "schema:CreativeWork"
+      ],
+      "descriptions": {
+        "de": "Das Werk, das dieses fiktive Ereignis schildert. Enthüllung und Handlungszeit zusammen erfassen.",
+        "en": "The work depicting this fictional event. Record the disclosure point and story chronology together.",
+        "es": "Obra que narra este acontecimiento ficticio. Registra juntos el punto de revelación y la cronología.",
+        "fr": "Œuvre qui décrit cet événement fictif. Indiquez ensemble le seuil de révélation et la chronologie du récit.",
+        "ja": "この架空の出来事を描いた作品です。判明する回と物語内の時期をまとめて記録します。",
+        "ko": "이 가상 사건을 묘사한 작품입니다. 공개 진도와 이야기 속 시간을 함께 기록합니다.",
+        "zh-Hans": "描写这一虚构事件的作品。请在同一条陈述中记录揭晓进度和故事内时间。",
+        "zh-Hant": "描寫這一虛構事件的作品。請在同一筆陳述中記錄揭曉進度和故事內時間。"
+      }
+    },
+    "schema:superEvent": {
+      "iri": "http://schema.org/superEvent",
+      "labels": {
+        "de": "Teil von",
+        "en": "Part of event",
+        "es": "Acontecimiento mayor",
+        "fr": "Événement englobant",
+        "ja": "上位の出来事",
+        "ko": "상위 사건",
+        "zh-Hans": "所属大事件",
+        "zh-Hant": "所屬大事件"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "schema:subEvent",
+        "acyclic": true,
+        "inverseLabels": {
+          "de": "Teilereignisse",
+          "en": "Subevents",
+          "es": "Subacontecimientos",
+          "fr": "Sous-événements",
+          "ja": "下位の出来事",
+          "ko": "하위 사건",
+          "zh-Hans": "子事件",
+          "zh-Hant": "子事件"
+        }
+      },
+      "targets": [
+        "schema:Event"
+      ],
+      "descriptions": {
+        "de": "Das größere Ereignis, zu dem dieses gehört.",
+        "en": "The larger event that includes this one.",
+        "es": "El acontecimiento mayor del que forma parte.",
+        "fr": "L’événement plus vaste dont celui-ci fait partie.",
+        "ja": "この出来事を含む、より大きな出来事です。",
+        "ko": "이 사건을 포함하는 더 큰 사건입니다.",
+        "zh-Hans": "包含本事件的更大事件。",
+        "zh-Hant": "包含本事件的更大事件。"
       }
     },
     "rezics:galleryCaption": {
@@ -19015,6 +19692,293 @@
         "zh-Hant": "此作品或發行版所接續的前一部作品或前一發行版。"
       }
     },
+    "rezics:gameAccessStage": {
+      "iri": "https://rezics.com/vocab/gameAccessStage",
+      "labels": {
+        "de": "Zugangsphase",
+        "en": "Access stage",
+        "es": "Fase de acceso",
+        "fr": "Phase d’accès",
+        "ja": "提供段階",
+        "ko": "출시 단계",
+        "zh-Hans": "发行阶段",
+        "zh-Hant": "發行階段"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [
+        "rezics:gameApplicationUrl",
+        "rezics:gameApplicationsThrough",
+        "rezics:gameEligibility",
+        "rezics:gameFeedbackUrl",
+        "rezics:gameSaveTransfer",
+        "schema:endDate",
+        "schema:startDate"
+      ],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(demo|playtest|early-access|full)$"
+      }
+    },
+    "rezics:gameAccessibility": {
+      "iri": "https://rezics.com/vocab/gameAccessibility",
+      "labels": {
+        "de": "Barrierefreiheit",
+        "en": "Accessibility options",
+        "es": "Accesibilidad",
+        "fr": "Accessibilité",
+        "ja": "アクセシビリティ",
+        "ko": "접근성 옵션",
+        "zh-Hans": "无障碍选项",
+        "zh-Hant": "無障礙選項"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:gameApplicationUrl": {
+      "iri": "https://rezics.com/vocab/gameApplicationUrl",
+      "labels": {
+        "de": "Testanmeldung",
+        "en": "Playtest application",
+        "es": "Solicitud de prueba",
+        "fr": "Inscription au test",
+        "ja": "テスト応募先",
+        "ko": "테스트 신청",
+        "zh-Hans": "测试报名",
+        "zh-Hant": "測試報名"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      }
+    },
+    "rezics:gameApplicationsThrough": {
+      "iri": "https://rezics.com/vocab/gameApplicationsThrough",
+      "labels": {
+        "de": "Anmeldeschluss",
+        "en": "Application deadline",
+        "es": "Cierre de solicitudes",
+        "fr": "Fin des candidatures",
+        "ja": "応募締切日",
+        "ko": "신청 마감일",
+        "zh-Hans": "报名截止日",
+        "zh-Hant": "報名截止日"
+      },
+      "mappings": [],
+      "datatype": "time",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "time",
+          "precision",
+          "calendarmodel"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "time": {
+            "type": "string",
+            "maxLength": 33,
+            "pattern": "^[+-][0-9]{4,16}-[0-9]{2}-[0-9]{2}T00:00:00Z$"
+          },
+          "precision": {
+            "enum": [
+              9,
+              10,
+              11
+            ]
+          },
+          "calendarmodel": {
+            "enum": [
+              "http://www.wikidata.org/entity/Q1985727",
+              "http://www.wikidata.org/entity/Q1985786"
+            ]
+          },
+          "timezone": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    "rezics:gameAudioLanguage": {
+      "iri": "https://rezics.com/vocab/gameAudioLanguage",
+      "labels": {
+        "de": "Sprachausgabe",
+        "en": "Audio",
+        "es": "Voces",
+        "fr": "Voix",
+        "ja": "音声",
+        "ko": "음성",
+        "zh-Hans": "配音",
+        "zh-Hant": "配音"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$"
+      }
+    },
+    "rezics:gameController": {
+      "iri": "https://rezics.com/vocab/gameController",
+      "labels": {
+        "de": "Eingabegerät",
+        "en": "Input device",
+        "es": "Dispositivo de entrada",
+        "fr": "Périphérique de saisie",
+        "ja": "入力機器",
+        "ko": "입력 기기",
+        "zh-Hans": "输入设备",
+        "zh-Hant": "輸入裝置"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:gameDeviceName": {
+      "iri": "https://rezics.com/vocab/gameDeviceName",
+      "labels": {
+        "de": "Gerät",
+        "en": "Device",
+        "es": "Dispositivo",
+        "fr": "Appareil",
+        "ja": "デバイス",
+        "ko": "기기",
+        "zh-Hans": "设备",
+        "zh-Hant": "裝置"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:gameDeviceTest": {
+      "iri": "https://rezics.com/vocab/gameDeviceTest",
+      "labels": {
+        "de": "Gerätetest",
+        "en": "Device test",
+        "es": "Prueba de dispositivo",
+        "fr": "Test sur appareil",
+        "ja": "動作テスト",
+        "ko": "기기 테스트",
+        "zh-Hans": "设备测试",
+        "zh-Hant": "裝置測試"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:gameAccessibility",
+        "rezics:gameController",
+        "rezics:gameDeviceName",
+        "rezics:gameRequirementGraphics",
+        "rezics:gameRequirementOperatingSystem",
+        "rezics:gameTestResult",
+        "rezics:gameTestSource",
+        "rezics:gameTextReadability",
+        "schema:datePublished",
+        "schema:endDate",
+        "schema:softwareVersion"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "classification",
+        "order": "name",
+        "inverse": "none"
+      },
+      "targets": [
+        "skos:Concept"
+      ]
+    },
+    "rezics:gameDistributionOf": {
+      "iri": "https://rezics.com/vocab/gameDistributionOf",
+      "labels": {
+        "de": "Inhaltsedition oder Paket",
+        "en": "Content edition or bundle",
+        "es": "Edición o paquete",
+        "fr": "Édition ou lot",
+        "ja": "収録版・バンドル",
+        "ko": "콘텐츠 에디션 또는 묶음",
+        "zh-Hans": "内容版本或合集",
+        "zh-Hant": "內容版本或合輯"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "rezics:editionDistributions",
+        "inverseLabels": {
+          "de": "Veröffentlichungen dieser Edition oder dieses Pakets",
+          "en": "Releases of this edition or bundle",
+          "es": "Lanzamientos de esta edición o paquete",
+          "fr": "Versions de cette édition ou de ce lot",
+          "ja": "この版・バンドルのリリース",
+          "ko": "이 에디션 또는 묶음의 출시 버전",
+          "zh-Hans": "该版本或合集的发行记录",
+          "zh-Hant": "此版本或合輯的發行記錄"
+        }
+      },
+      "targets": [
+        "rezics:GameBundle",
+        "rezics:GameEdition"
+      ]
+    },
     "schema:downloadUrl": {
       "iri": "http://schema.org/downloadUrl",
       "labels": {
@@ -19047,6 +20011,129 @@
         "ko": "이 게임 또는 해당 출시 버전을 받을 수 있는 HTTPS 링크입니다.",
         "zh-Hans": "获取本游戏或此发行版本的 HTTPS 链接。",
         "zh-Hant": "取得本遊戲或此發行版本的 HTTPS 連結。"
+      }
+    },
+    "rezics:gameEligibility": {
+      "iri": "https://rezics.com/vocab/gameEligibility",
+      "labels": {
+        "de": "Teilnahmebedingungen",
+        "en": "Who can join",
+        "es": "Quién puede participar",
+        "fr": "Conditions de participation",
+        "ja": "参加条件",
+        "ko": "참가 조건",
+        "zh-Hans": "参加条件",
+        "zh-Hant": "參加條件"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:gameFeedbackUrl": {
+      "iri": "https://rezics.com/vocab/gameFeedbackUrl",
+      "labels": {
+        "de": "Feedbackseite",
+        "en": "Feedback page",
+        "es": "Página de comentarios",
+        "fr": "Page de retour d’expérience",
+        "ja": "フィードバック先",
+        "ko": "의견 제출 페이지",
+        "zh-Hans": "反馈页面",
+        "zh-Hant": "意見回饋頁"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      }
+    },
+    "rezics:gameIncludedRelease": {
+      "iri": "https://rezics.com/vocab/gameIncludedRelease",
+      "labels": {
+        "de": "Enthaltene Version",
+        "en": "Included release",
+        "es": "Versión incluida",
+        "fr": "Version incluse",
+        "ja": "同梱バージョン",
+        "ko": "포함 버전",
+        "zh-Hans": "包含的发行版本",
+        "zh-Hant": "包含的發行版本"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:softwareVersion"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "membership",
+        "order": "name",
+        "inverse": "none",
+        "acyclic": true
+      },
+      "targets": [
+        "wd:Q20631656"
+      ]
+    },
+    "rezics:gameInterfaceLanguage": {
+      "iri": "https://rezics.com/vocab/gameInterfaceLanguage",
+      "labels": {
+        "de": "Oberfläche",
+        "en": "Interface",
+        "es": "Interfaz",
+        "fr": "Interface",
+        "ja": "画面表示",
+        "ko": "인터페이스",
+        "zh-Hans": "界面",
+        "zh-Hant": "介面"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$"
+      }
+    },
+    "rezics:gameMarket": {
+      "iri": "https://rezics.com/vocab/gameMarket",
+      "labels": {
+        "de": "Märkte",
+        "en": "Markets",
+        "es": "Mercados",
+        "fr": "Territoires",
+        "ja": "発売地域",
+        "ko": "출시 지역",
+        "zh-Hans": "发行地区",
+        "zh-Hant": "發行地區"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       }
     },
     "rezics:gameMinimumSystemRequirements": {
@@ -19106,7 +20193,10 @@
       "datatype": "wikibase-item",
       "multivalued": true,
       "qualifiers": [
-        "schema:inLanguage"
+        "rezics:gameAudioLanguage",
+        "rezics:gameInterfaceLanguage",
+        "schema:inLanguage",
+        "schema:subtitleLanguage"
       ],
       "value": {
         "type": "string",
@@ -19139,6 +20229,34 @@
         "ko": "게임이나 출시판이 실행되는 플랫폼 개념입니다. 언어 한정자로 플랫폼과 언어의 연결을 보존할 수 있습니다.",
         "zh-Hans": "游戏或发行版可运行的平台概念，可用语言限定词保留平台与语言的对应。",
         "zh-Hant": "遊戲或發行版可執行的平台概念，可用語言限定詞保留平台與語言的對應。"
+      }
+    },
+    "rezics:gamePlayMode": {
+      "iri": "https://rezics.com/vocab/gamePlayMode",
+      "labels": {
+        "de": "Spielmodus",
+        "en": "play mode",
+        "es": "modo de juego",
+        "fr": "mode de jeu",
+        "ja": "プレイモード",
+        "ko": "플레이 모드",
+        "zh-Hans": "游玩模式",
+        "zh-Hant": "遊玩模式"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:gameSessionMinutes",
+        "schema:gamePlatform",
+        "schema:minValue",
+        "schema:numberOfPlayers"
+      ],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(local-coop|online-coop|solo)$"
       }
     },
     "rezics:gamePlayUrl": {
@@ -19213,6 +20331,38 @@
       "descriptions": {
         "en": "Name the platform for this exact release. Add the known components as qualifiers and cite the source."
       }
+    },
+    "rezics:gameRequiredRelease": {
+      "iri": "https://rezics.com/vocab/gameRequiredRelease",
+      "labels": {
+        "de": "Benötigte Grundspielversion",
+        "en": "Required base release",
+        "es": "Versión base necesaria",
+        "fr": "Version de base requise",
+        "ja": "必要な本編のバージョン",
+        "ko": "필요한 기본 게임 버전",
+        "zh-Hans": "所需本体版本",
+        "zh-Hant": "所需本篇版本"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [
+        "schema:softwareVersion"
+      ],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "none",
+        "acyclic": true
+      },
+      "targets": [
+        "wd:Q20631656"
+      ]
     },
     "rezics:gameRequirementArchitecture": {
       "iri": "https://rezics.com/vocab/gameRequirementArchitecture",
@@ -19408,6 +20558,77 @@
       "minimum": 0,
       "minimumExclusive": true
     },
+    "rezics:gameSaveTransfer": {
+      "iri": "https://rezics.com/vocab/gameSaveTransfer",
+      "labels": {
+        "de": "Spielstandübernahme in die Vollversion",
+        "en": "Save transfer to the full game",
+        "es": "Transferencia de partidas a la versión completa",
+        "fr": "Transfert des sauvegardes vers la version complète",
+        "ja": "製品版へのセーブ引き継ぎ",
+        "ko": "정식판 저장 데이터 이전",
+        "zh-Hans": "存档转入正式版",
+        "zh-Hant": "將存檔轉入正式版"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
+      }
+    },
+    "rezics:gameSessionMinutes": {
+      "iri": "https://rezics.com/vocab/gameSessionMinutes",
+      "labels": {
+        "de": "typische Sitzungsdauer",
+        "en": "typical session duration",
+        "es": "duración habitual de una sesión",
+        "fr": "durée habituelle d’une session",
+        "ja": "1回の標準プレイ時間",
+        "ko": "일반적인 세션 시간",
+        "zh-Hans": "通常每局时长",
+        "zh-Hant": "通常每局時長"
+      },
+      "mappings": [],
+      "datatype": "quantity",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "object",
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "lowerBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "upperBound": {
+            "type": "string",
+            "pattern": "^[+-](?:0|[1-9][0-9]*)$"
+          },
+          "unit": {
+            "enum": [
+              "http://www.wikidata.org/entity/Q7727"
+            ]
+          }
+        }
+      },
+      "units": [
+        "http://www.wikidata.org/entity/Q7727"
+      ],
+      "minimum": 1
+    },
     "rezics:gameStoreUrl": {
       "iri": "https://rezics.com/vocab/gameStoreUrl",
       "labels": {
@@ -19440,6 +20661,75 @@
         "ko": "이 게임 또는 해당 출시 버전의 HTTPS 스토어 페이지입니다.",
         "zh-Hans": "本游戏或此发行版本的 HTTPS 商店页面。",
         "zh-Hant": "本遊戲或此發行版本的 HTTPS 商店頁面。"
+      }
+    },
+    "rezics:gameTestResult": {
+      "iri": "https://rezics.com/vocab/gameTestResult",
+      "labels": {
+        "de": "Ergebnis",
+        "en": "Result",
+        "es": "Resultado",
+        "fr": "Résultat",
+        "ja": "結果",
+        "ko": "결과",
+        "zh-Hans": "结果",
+        "zh-Hant": "結果"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(works|limited|fails)$"
+      }
+    },
+    "rezics:gameTestSource": {
+      "iri": "https://rezics.com/vocab/gameTestSource",
+      "labels": {
+        "de": "Testquelle",
+        "en": "Test source",
+        "es": "Origen de la prueba",
+        "fr": "Source du test",
+        "ja": "検証元",
+        "ko": "테스트 출처",
+        "zh-Hans": "测试来源",
+        "zh-Hant": "測試來源"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(publisher|player|platform)$"
+      }
+    },
+    "rezics:gameTextReadability": {
+      "iri": "https://rezics.com/vocab/gameTextReadability",
+      "labels": {
+        "de": "Lesbarkeit",
+        "en": "Text readability",
+        "es": "Legibilidad",
+        "fr": "Lisibilité",
+        "ja": "文字の読みやすさ",
+        "ko": "텍스트 가독성",
+        "zh-Hans": "文字可读性",
+        "zh-Hant": "文字可讀性"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": false,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^[^\\s\\x00-\\x1F\\x7F-\\x9F](?:[^\\x00-\\x1F\\x7F-\\x9F]*[^\\s\\x00-\\x1F\\x7F-\\x9F])?$"
       }
     },
     "schema:gtin": {
@@ -22843,6 +24133,26 @@
             }
           }
         ]
+      }
+    },
+    "event/all": {
+      "labels": {
+        "de": "Alle Ereignisse",
+        "en": "All events",
+        "es": "Todos los acontecimientos",
+        "fr": "Tous les événements",
+        "ja": "すべての出来事",
+        "ko": "모든 사건",
+        "zh-Hans": "所有事件",
+        "zh-Hant": "所有事件"
+      },
+      "filter": {
+        "type": {
+          "in": [
+            "schema:Event",
+            "schema:MusicEvent"
+          ]
+        }
       }
     },
     "game/add-ons": {

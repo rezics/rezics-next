@@ -1,3 +1,4 @@
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { GameSelection, useGameSelection } from '../game-backlog/selection';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
@@ -22,14 +23,12 @@ import { shelfMutationLease, type ShelfMutationLease } from './shelf-rows';
 import {
   personalLibraryAddress,
   samePersonalLibraryAddress,
-  preparePersonalLibraryTitle,
-  preparePersonalLibraryScore,
+  preparePersonalLibraryOrder,
   readPersonalLibraryCurrent,
+  readShelfAfterBulk,
   readPersonalLibraryContinue,
   type PersonalLibraryCurrentRead,
   type PersonalLibraryAddress,
-  type ShelfTitlePreparationReceipt,
-  type ShelfScorePreparationReceipt,
 } from './personal-library-server';
 import { shelfTitleFilter, type ShelfDisplay, type ShelfSearch } from './shelf-params';
 import type { ShelfPresentationResolution } from './shelf-preferences';
@@ -373,7 +372,7 @@ function PersonalLibraryRead({
       : undefined;
   const readLifetime = useMemo(() => {
     let generation = 0;
-    let token = {};
+    let token = { sequence: 0 };
     let previousValue: unknown;
     let invalid = false;
     let seen = false;
@@ -382,7 +381,7 @@ function PersonalLibraryRead({
       const actual = client.getQueryState<ReturnType<typeof envelope>>(queryKey);
       const valid = actual?.status === 'success' && matches(actual.data?.value, subject, address);
       const next = actual?.status === 'error' || (seen && !valid) || (actual?.status === 'success' && !valid);
-      if (seen && actual?.data !== previousValue) token = {};
+      if (seen && actual?.data !== previousValue) token = { sequence: token.sequence + 1 };
       previousValue = actual?.data;
       seen ||= valid;
       if (next && !invalid) generation++;
@@ -480,24 +479,76 @@ function PersonalLibraryRead({
         : ({ state: 'unavailable' } as const);
     };
   }, [origin, accepted, continueCurrent]);
+  const [afterBulk, setAfterBulk] = useState<{ base: object; page: PersonalLibraryCurrentRead['page'] }>();
+  const shelfPage = afterBulk && afterBulk.base === accepted ? afterBulk.page : accepted?.value.page;
+  const refreshAfterBulk = async () => {
+    const current = pageOrigin.capture('library_entry.list');
+    if (!accepted || !current()) return null;
+    const next = await readShelfAfterBulk({ data: input });
+    if (
+      !current() ||
+      !next ||
+      next.sessionSubject !== subject ||
+      !samePersonalLibraryAddress(next.requested, address) ||
+      !next.page.signedIn ||
+      next.page.readState ||
+      next.page.addressIssues?.length
+    )
+      return null;
+    // Commit only after the caller has released its read lease. Unresolved row edits retain their own operands.
+    return () => {
+      if (current()) setAfterBulk({ base: accepted, page: next.page });
+    };
+  };
   const entriesAccepted =
-    !!accepted && regionCurrent(accepted, 'entries') && accepted.value.page.signedIn && !accepted.value.page.readState;
-  const reset = !!accepted?.value.page.signedIn && !!accepted.value.page.cursorReset;
+    !!accepted && regionCurrent(accepted, 'entries') && !!shelfPage?.signedIn && !shelfPage.readState;
+  const reset = !!shelfPage?.signedIn && !!shelfPage.cursorReset;
+  const empty =
+    entriesAccepted &&
+    shelfPage?.signedIn &&
+    !reset &&
+    !shelfPage.addressIssues?.length &&
+    !shelfPage.entries.length &&
+    shelfPage === accepted?.value.page &&
+    !query.isFetching &&
+    !mutationLease.current &&
+    windows.follows(position, readToken);
+  const next = empty
+    ? shelfPage.navigation && shelfPage.navigation.page < shelfPage.navigation.through
+      ? shelfPage.navigation.page + 1
+      : shelfPage.next
+    : null;
+  const sparse = useSparseNavigation<string | number>({
+    turn: windows.sparse,
+    cursor: position,
+    next,
+    prior: windows.visited,
+    replace: (target) => {
+      if (!isCurrent() || !regionAdmitted('entries') || mutationLease.current || !windows.follows(position, readToken))
+        return;
+      if (!windows.stage('skip', target, windows.takeFocus(position))) return;
+      redraw((value) => value + 1);
+      void navigate({ href: windowHref(target), replace: true });
+    },
+  });
   useLayoutEffect(() => {
     if (!entriesAccepted || !isCurrent()) {
       if (query.isError || (accepted && !entriesAccepted)) windows.failed();
       return;
     }
-    windows.admit(position, reset);
+    windows.admit(position, reset, next === null ? undefined : readToken);
     redraw((value) => value + 1);
-    if (windows.takeFocus(reset ? null : position)) {
+    if (!sparse.pending && windows.takeFocus(reset ? null : position)) {
       const heading = document.getElementById('tracked-entries-heading');
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView?.({ block: 'start' });
     }
-  }, [accepted, entriesAccepted, reset, isCurrent, windows, position]);
+  }, [accepted, entriesAccepted, reset, isCurrent, windows, position, next, readToken, sparse.pending]);
   useEffect(() => {
-    const cancel = () => windows.cancelFocus();
+    const cancel = () => {
+      windows.cancelFocus();
+      if (windows.stopFollowing()) redraw((value) => value + 1);
+    };
     document.addEventListener('pointerdown', cancel);
     document.addEventListener('keydown', cancel);
     document.addEventListener('focusin', cancel);
@@ -524,27 +575,35 @@ function PersonalLibraryRead({
       {m.library_window_retry()}
     </Button>
   );
-  const prepareTitle = useCallback(
-    async (key: string): Promise<ShelfTitlePreparationReceipt> => {
-      if (!isCurrent()) throw new CancelledError({ silent: true, revert: true });
-      const result = await preparePersonalLibraryTitle({ data: { search: input, key } });
-      if (!isCurrent() || result.sessionSubject !== subject || !samePersonalLibraryAddress(result.requested, address))
+  const preparationEpoch = origin.epoch?.('library_entry.list', 'progress_session.list');
+  const prepareOrder = useCallback(
+    async (key: string) => {
+      const current = origin.capture('library_entry.list', 'progress_session.list');
+      const headers = origin.headers();
+      if (
+        !subject ||
+        !current() ||
+        !isCurrent() ||
+        origin.epoch?.('library_entry.list', 'progress_session.list') !== preparationEpoch ||
+        !headers.has('x-csrf-token')
+      )
+        throw new CancelledError({ silent: true, revert: true });
+      const result = await preparePersonalLibraryOrder({
+        data: { search: input, key, viewer: subject, locale: address.locale },
+        headers,
+      });
+      if (
+        !current() ||
+        !isCurrent() ||
+        result.sessionSubject !== subject ||
+        !samePersonalLibraryAddress(result.requested, address)
+      )
         throw new CancelledError({ silent: true, revert: true });
       return result.preparation;
     },
-    [address, input, isCurrent, subject],
+    [address, input, isCurrent, subject, origin, preparationEpoch],
   );
-  const prepareScore = useCallback(
-    async (key: string): Promise<ShelfScorePreparationReceipt> => {
-      if (!isCurrent()) throw new CancelledError({ silent: true, revert: true });
-      const result = await preparePersonalLibraryScore({ data: { search: input, key } });
-      if (!isCurrent() || result.sessionSubject !== subject || !samePersonalLibraryAddress(result.requested, address))
-        throw new CancelledError({ silent: true, revert: true });
-      return result.preparation;
-    },
-    [address, input, isCurrent, subject],
-  );
-  const refreshTitle = useCallback(async () => {
+  const refreshOrder = useCallback(async () => {
     if (isCurrent()) await query.refetch();
   }, [isCurrent, query.refetch]);
   if (!accepted)
@@ -581,12 +640,15 @@ function PersonalLibraryRead({
             visited: windows.visited,
             number: windows.number,
             first: !reset && position !== null,
-            busy: query.isFetching || !!windows.pending,
+            busy: query.isFetching || !!windows.pending || sparse.pending,
+            finding: sparse.pending || windows.pending?.kind === 'skip',
+            cycle: sparse.cycle,
             move,
           }}
           windowRetry={!entriesAccepted ? retryControl : undefined}
           summary={summary}
-          page={accepted.value.page}
+          page={shelfPage ?? accepted.value.page}
+          refreshAfterBulk={refreshAfterBulk}
           entriesAdmitted={regionAdmitted('entries')}
           locale={address.locale}
           display={display}
@@ -609,8 +671,11 @@ function PersonalLibraryRead({
           continueCurrent={continueCurrent}
           continueScope={JSON.stringify([address, continueEpoch, readGeneration])}
           isCurrent={isCurrent}
-          titlePreparation={{ prepare: prepareTitle, refresh: refreshTitle }}
-          scorePreparation={{ prepare: prepareScore, refresh: refreshTitle }}
+          orderPreparation={{
+            identity: JSON.stringify([readToken.sequence, preparationEpoch]),
+            prepare: prepareOrder,
+            refresh: refreshOrder,
+          }}
           originatingLease={mutationLease}
         />
       </PersonalShelfOrigin.Provider>

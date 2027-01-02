@@ -3,6 +3,7 @@ import type { HostedPlacement } from '../../../src/content/hosted-chapters-model
 import { ensureHostedOccurrenceIdentities } from '../../../src/content/hosted-chapters-store.ts';
 import type { HostedVersionPointValue } from '../../../src/content/hosted-version-draft-write.ts';
 import {
+  materializedDepth,
   stageHostedVersionMaterializedNodes,
   stageHostedVersionMaterializedOccurrences,
   stageHostedVersionMaterializedSiblingRoots,
@@ -85,6 +86,7 @@ export async function seedHostedSerialDraft(
         indexKind,
         id,
         value: valueById.get(id)!,
+        ...materializedDepth(id, valueById.get(id)!.subtreeHeight, left, right),
         leftId: left?.id ?? null,
         rightId: right?.id ?? null,
         treeParentId: parent,

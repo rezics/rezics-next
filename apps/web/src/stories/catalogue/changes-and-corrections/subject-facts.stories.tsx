@@ -1,4 +1,5 @@
 import { chooseSelectOptionByName, expectSelectValue } from '../../support/select-option';
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -535,7 +536,7 @@ export const CheckSerialChapters: Story = {
     await userEvent.clear(amount);
     await userEvent.type(amount, '41');
     await userEvent.click(canvas.getByRole('button', { name: m.book_count_serial_check() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_catalogues_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName(2) }));
     const inspect = await canvas.findByRole('button', { name: m.book_count_serial_inspect() });
     await expect(canvas.queryByRole('button', { name: m.book_count_serial_use({ count: '39' }) })).toBeNull();
     await userEvent.click(inspect);
@@ -598,7 +599,7 @@ export const SerialCheckRecovery: Story = {
     await expect(await canvas.findByText(m.book_count_serial_missing())).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('41');
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_catalogues_first() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_catalogues_more() }));
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName(2) }));
     await userEvent.click(await canvas.findByRole('button', { name: m.book_count_serial_inspect() }));
     await userEvent.click(await canvas.findByRole('button', use));
     changeSerialCheck('read-only');

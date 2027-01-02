@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -10,6 +11,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import { ResponsiveDialogHost } from '../components/responsive-dialog-host';
 import { Field, FieldLabel } from '../shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '../shadcn/select';
 import { cn } from '../utils';
@@ -65,6 +67,7 @@ export function ChoiceField<Value extends string>({
   const initial = defaultValue ?? items.find((item) => !item.disabled)?.value;
   const [draft, setDraft] = useState(initial);
   const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useContext(ResponsiveDialogHost);
   useImperativeHandle(ref, () => trigger.current!, []);
   const controlled = value !== undefined;
   // Base UI serializes the current value into an input. Reset that value along with the visible label.
@@ -117,7 +120,12 @@ export function ChoiceField<Value extends string>({
           className={cn('block! min-w-0 text-start', wrap ? 'whitespace-normal wrap-anywhere' : 'truncate')}
         />
       </SelectTrigger>
-      <SelectContent align="start" alignItemWithTrigger={false} className="max-w-(--available-width)">
+      <SelectContent
+        portalContainer={dialog}
+        align="start"
+        alignItemWithTrigger={false}
+        className="max-w-(--available-width)"
+      >
         <SelectGroup>
           {options.map((item) => (
             <SelectItem key={item.value ?? ''} value={item.value} disabled={item.disabled}>

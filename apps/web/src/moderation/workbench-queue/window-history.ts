@@ -35,7 +35,7 @@ type QueueIdentity = {
 
 type ReaderFence = { source: string; revision: number; locale: string };
 type PendingTransition =
-  | { kind: 'move'; move: WorkbenchWindowRetry }
+  | { kind: 'move'; move: WorkbenchWindowRetry; previousIndex?: number }
   | { kind: 'history' }
   | { kind: 'case-open' }
   | { kind: 'case-return' };
@@ -55,6 +55,7 @@ type WindowState = {
   fence: ReaderFence;
   addresses: WorkbenchAddress[];
   index: number;
+  from: number | null;
   mode: WorkbenchWindowMode;
   pending?: PendingTransition | undefined;
   transitionApproved: boolean;
@@ -76,6 +77,7 @@ type AppealVisit = {
 
 export type WorkbenchWindowView = {
   previous: boolean;
+  position?: { from: number; page: number };
   refresh: boolean;
   first: boolean;
   retry?: WorkbenchWindowRetry;
@@ -318,6 +320,9 @@ export class WorkbenchQueueWindowHistory {
     const isFirst = cursorOf(search) === null;
     const firstPending = Boolean(matches && state?.pending?.kind === 'move' && state.pending.move === 'first');
     return {
+      ...(active && state && state.from !== null && pageState === 'ready' && current === cursorOf(search)
+        ? { position: { from: state.from, page: state.from + state.index } }
+        : {}),
       previous: Boolean(active && state!.index > 0 && pageState === 'ready' && current === cursorOf(search)),
       refresh: Boolean(active && pageState === 'ready' && current === cursorOf(search)),
       first: Boolean(
@@ -334,6 +339,7 @@ export class WorkbenchQueueWindowHistory {
     search: WorkbenchSearch;
     fence: ReaderFence | null;
     move: WorkbenchWindowMove;
+    targetPage?: number | undefined;
     source?: HTMLElement;
     keyboard: boolean;
   }) {
@@ -344,12 +350,17 @@ export class WorkbenchQueueWindowHistory {
     if (state.mode !== 'queue' && !(input.move === 'first' && (state.mode === 'stale' || state.mode === 'failed')))
       return false;
     if (state.pending && input.move !== 'first') return false;
-    if (input.move === 'previous' && state.index <= 0) return false;
+    if (input.move === 'previous' && this.previousAddress(input.visitId, input.search, input.targetPage) === undefined)
+      return false;
     if (input.move === 'next' && (state.index < 0 || cursorOf(input.search) !== state.addresses[state.index]))
       return false;
     if (input.move === 'refresh' && (state.index < 0 || cursorOf(input.search) !== state.addresses[state.index]))
       return false;
-    state.pending = { kind: 'move', move: input.move };
+    state.pending = {
+      kind: 'move',
+      move: input.move,
+      ...(input.move === 'previous' ? { previousIndex: this.previousIndex(state, input.targetPage) } : {}),
+    };
     state.transitionApproved = false;
     state.focus?.cancel();
     state.focus = focusTicket('window', input.source, input.keyboard);
@@ -357,7 +368,18 @@ export class WorkbenchQueueWindowHistory {
     return true;
   }
 
-  previousAddress(visitId: string | undefined, search: WorkbenchSearch): WorkbenchAddress | undefined {
+  private previousIndex(state: WindowState, targetPage?: number) {
+    if (targetPage === undefined) return state.index - 1;
+    if (state.from === null || !Number.isSafeInteger(targetPage)) return -1;
+    const index = targetPage - state.from;
+    return index < state.index ? index : -1;
+  }
+
+  previousAddress(
+    visitId: string | undefined,
+    search: WorkbenchSearch,
+    targetPage?: number,
+  ): WorkbenchAddress | undefined {
     const identity = identityOf(search);
     const state = this.state;
     if (
@@ -371,7 +393,7 @@ export class WorkbenchQueueWindowHistory {
       state.addresses[state.index] !== cursorOf(search)
     )
       return undefined;
-    return state.addresses[state.index - 1];
+    return state.addresses[this.previousIndex(state, targetPage)];
   }
 
   beginRetry(input: {
@@ -722,7 +744,8 @@ export class WorkbenchQueueWindowHistory {
         if (pending.move === 'next')
           allowed = page.state === 'ready' && !!page.next && page.next.length <= 4096 && next!.cursor === page.next;
         else if (pending.move === 'previous')
-          allowed = state.index > 0 && (next!.cursor ?? null) === state.addresses[state.index - 1];
+          allowed =
+            pending.previousIndex !== undefined && (next!.cursor ?? null) === state.addresses[pending.previousIndex];
         else if (pending.move === 'first') allowed = next!.cursor === undefined;
         else if (pending.move === 'refresh') allowed = (next!.cursor ?? null) === address;
         else allowed = (next!.cursor ?? null) === (currentQueue ? cursorOf(currentQueue) : null);
@@ -796,6 +819,7 @@ export class WorkbenchQueueWindowHistory {
         fence,
         addresses: [],
         index: -1,
+        from: null,
         mode: input.search.history
           ? 'history'
           : input.page.state === 'ready'
@@ -869,13 +893,17 @@ export class WorkbenchQueueWindowHistory {
           if (cursor === null) break;
           const addresses = state.addresses.slice(0, state.index + 1);
           addresses.push(cursor);
-          if (addresses.length > WORKBENCH_WINDOW_LIMIT) addresses.shift();
+          if (addresses.length > WORKBENCH_WINDOW_LIMIT) {
+            addresses.shift();
+            if (state.from !== null) state.from++;
+          }
           state.addresses = addresses;
           state.index = addresses.length - 1;
           break;
         }
         case 'previous':
-          if (state.index > 0 && cursorOf(input.search) === state.addresses[state.index - 1]) state.index--;
+          if (pending.previousIndex !== undefined && cursorOf(input.search) === state.addresses[pending.previousIndex])
+            state.index = pending.previousIndex;
           else this.startChain(state, cursorOf(input.search));
           break;
         case 'first':
@@ -912,6 +940,7 @@ export class WorkbenchQueueWindowHistory {
   private startChain(state: WindowState, address: WorkbenchAddress) {
     state.addresses = [address];
     state.index = 0;
+    state.from = address === null ? 1 : null;
   }
 
   private consumeFocus(state: WindowState, pageState: WorkbenchQueuePage['state']): FocusResult | null {

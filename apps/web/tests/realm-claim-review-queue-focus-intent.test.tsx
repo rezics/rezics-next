@@ -1,3 +1,5 @@
+import { reviewRequest } from '../src/stories/staff/communities/review-workflow/example';
+import { pageButton } from './support/visited-page';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { RealmClaimReviewView } from '../src/community/realm-claim-review-page';
@@ -43,8 +45,11 @@ test('queue focus follows only a current keyboard activation', async () => {
   window.document.body.append(host, sentinel);
   const root = createRoot(host);
   const ready: RealmClaimReviewRead = { kind: 'ready', page: { claimRequests: [], next: null } };
-  const nextPage: RealmClaimReviewRead = { kind: 'ready', page: { claimRequests: [], next: 'opaque-next' } };
-  const realmId = '00000000-0000-4000-8000-000000000001';
+  const nextPage: RealmClaimReviewRead = {
+    kind: 'ready',
+    page: { claimRequests: [reviewRequest], next: 'opaque-next' },
+  };
+  const realmId = reviewRequest.realmId;
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   const adapter = (read: Promise<RealmClaimReviewRead>): RealmClaimReviewAdapter => ({
     read: async () => read,
@@ -120,7 +125,7 @@ test('queue focus follows only a current keyboard activation', async () => {
 
     const pointerNavigation = deferred<RealmClaimReviewRead>();
     await render(pointerNavigation.promise, nextPage);
-    const next = button(m.realm_review_next());
+    const next = pageButton(host as unknown as HTMLElement, 'next')!;
     next.focus();
     await act(async () => {
       next.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));

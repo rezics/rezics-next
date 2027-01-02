@@ -110,7 +110,7 @@ export function subjectLookupTools(host: AgentContext) {
           languages: t.Optional(t.Array(language, { minItems: 1, maxItems: 8, uniqueItems: true })),
           typeId: searchInput.properties.typeId,
           filter: subjectFilterInput(
-            'Native Subject condition in place of typeId or picker. For Collection, owner or inverse conditions use subject_search with the same filter.',
+            'Native Subject condition in place of typeId or picker. A Collection also needs Collection read access. For owner or inverse conditions use subject_search with the same filter.',
           ),
           limit: t.Optional(t.Integer({ minimum: 1, maximum: 10 })),
         },

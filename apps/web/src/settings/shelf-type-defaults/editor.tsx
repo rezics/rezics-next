@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -306,19 +307,18 @@ function OwnerShelfTypeDefaults({
           ) : null}
         </div>
       ) : null}
-      {page?.state === 'loaded' && page.next ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="ui-control-sm"
-          disabled={busy || !currentChoice()}
-          onClick={() => void read('next', page.next!)}
-        >
-          {m.library_types_next()}
-        </Button>
+      {page?.state === 'loaded' ? (
+        <VisitedPageNavigation
+          {...navigation.current.position}
+          offered={page.next}
+          locale={locale}
+          section={m.settings_shelf_types_heading()}
+          footer
+          busy={busy || !currentChoice()}
+          onSelect={(cursor, movement) => void read(movement, cursor)}
+        />
       ) : null}
-      {navigation.current.hasPrevious ? (
+      {page?.state !== 'loaded' && navigation.current.hasPrevious ? (
         <Button
           type="button"
           variant="outline"
@@ -330,7 +330,7 @@ function OwnerShelfTypeDefaults({
           {m.library_collections_previous()}
         </Button>
       ) : null}
-      {navigation.current.hasFirst ? (
+      {page?.state !== 'loaded' && navigation.current.hasFirst ? (
         <Button
           type="button"
           variant="outline"

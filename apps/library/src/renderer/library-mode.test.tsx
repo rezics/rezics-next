@@ -46,6 +46,48 @@ test('a Web handoff in offline mode contacts REZICS only after a one-link review
     expect(text()).toContain('Fixture release unavailable');
   }));
 
+test('a catalogue handoff lets the player choose a second exact local copy without online review', () =>
+  withDesktop(async ({ root, window, text, network }) => {
+    const { ReleaseActivation } = await import('./release-activation');
+    const subjectId = '781f9d29-d3f0-4e52-8555-b7f3c9b48c65';
+    const instances: Instance[] = [
+      { id: 'store-a', name: 'Harbour', kind: 'local', subjectId },
+      { id: 'store-b', name: 'Harbour', kind: 'local', subjectId },
+      { id: 'other-release', name: 'Harbour', kind: 'local', subjectId: '781f9d29-d3f0-4e52-8555-b7f3c9b48c66' },
+    ];
+    const unexpected = (): never => {
+      throw new Error('Unexpected release request.');
+    };
+    const api: ComponentProps<typeof ReleaseActivation>['api'] = {
+      onReleaseActivation(listener) {
+        listener({ kind: 'copies', subjectId });
+        return () => {};
+      },
+      resolveReleaseActivation: unexpected,
+      installReleaseActivation: unexpected,
+      readInstalledOpenSourceRelease: unexpected,
+      reviewOpenSourceRelease: unexpected,
+      installOpenSourceRelease: unexpected,
+      openOpenSourceCommit: unexpected,
+      cancelPackageInstall: unexpected,
+      onPackageInstallProgress: unexpected,
+    };
+    const openGame = mock((_game: Instance) => {});
+    await network(false);
+    await act(async () =>
+      root.render(<ReleaseActivation api={api} instances={instances} openGame={openGame} onInstalled={unexpected} />),
+    );
+    expect(openGame).not.toHaveBeenCalled();
+    expect(text()).toContain('store-a');
+    expect(text()).not.toContain('other-release');
+    const second = [...window.document.querySelectorAll('button')].find((node) =>
+      node.textContent?.includes('store-b'),
+    );
+    if (!second) throw new Error('Missing second local copy.');
+    await act(async () => second.click());
+    expect(openGame).toHaveBeenCalledWith(instances[1]!);
+  }));
+
 test('offline visual novel settings retain the Subject without attempting a public lookup', () =>
   withDesktop(async ({ root, click, text }) => {
     const { LibraryMode } = await import('./library-mode');

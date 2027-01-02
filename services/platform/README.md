@@ -67,7 +67,7 @@ disabled never supplies an absent participant's acknowledgement. See the
 
 ## Future Main admission
 
-Main remains closed. The [v1 private protocol](../kernel/src/composition/main-transport.ts)
+Main remains closed. The [v2 private protocol](../kernel/src/composition/main-transport.ts)
 supports isolated qualification of direct, own-account progress sessions and hosted reading
 checkpoints. It grants no other Main route or attributed command. Follow the
 [release sequence](../../tools/release/README.md#adding-main) for provider and consumer compatibility.
@@ -77,7 +77,7 @@ Vault entry and revocation during both a Main outage and independent schema main
 
 Use a private authenticated network and a different bearer secret from Vault. Main API and worker
 use only the Platform service origin. Main images require both the origin and secret.
-The listener mounts `POST /internal/main/authority/v1` alongside Vault with a separate pool, eight
+The listener mounts `POST /internal/main/authority/v2` alongside Vault with a separate pool, eight
 concurrent requests, a 512 KiB request bound for erasure evidence and a two-second deadline.
 Main checks a fresh nonce and a 32 KiB response limit. Missing, malformed or late responses withhold
 authorization. No decision contains an access token, caller key or progress value.
@@ -88,7 +88,9 @@ active, unfenced actor and its minimum authentication epoch. A valid delegation 
 assignment and principal. Progress additionally requires a direct actor, the current reading-progress
 opening or exact direct Global grant, and the original operation scope. Main's resource checks still
 run inside the native operation. A local lifecycle copy can refuse admission and cannot grant it.
-[The route and command lists](../kernel/src/command/main-protocol.ts) are deliberately finite.
+[The operation map](../kernel/src/command/main-operations.ts) binds each supported HTTP operation,
+method and action to its command when present. Other operations in the same exposure group stay closed.
+Use the [offline coverage report](../kernel/src/command/README.md#main-operation-coverage) before proposing a change.
 
 ### Ordering a progress save and suspension
 
@@ -96,8 +98,8 @@ run inside the native operation. A local lifecycle copy can refuse admission and
    partition position, event IDs, response and receipt. A per-actor transaction lock excludes other
    writes. Reads probe it outside their snapshots before reading and again before disclosure.
    [PREPARE TRANSACTION](https://www.postgresql.org/docs/current/sql-prepare-transaction.html) locks
-   the invisible result before any decision request. The name binds the home and attempt UUID to a
-   digest of identity, client, expiry, epoch, operation and effects. The receipt covers the HMAC
+   the invisible result before any decision request. The name binds the Platform installation, home
+   and attempt UUID to a digest of that installation, identity, client, expiry, epoch, operation and effects. The receipt covers the HMAC
    storage key and original request digest including the source revision.
 2. Platform orders the decision against [suspension](../kernel/src/access/accounts-contract.md#suspend-or-reinstate-access)
    under local row locks. Contention fails fast without recording a denial. Platform calls no other
@@ -122,11 +124,33 @@ writers and matching failover capacity. The API and recovery worker use the same
 role, which must own the preparations. Keep the `rzmain1:` namespace exclusive. Require an active
 recovery worker before admitting a writer. Main has no single-store fallback in a release image.
 
+Installation and authorized reads can proceed without an active worker. Set the same 40-character
+source commit in `MAIN_AUTHORITY_REVISION` on both Main processes. Use one active revision per
+database. The [active worker](../kernel/src/command/main-reconciliation.ts) probes the authenticated
+Platform listener every two seconds. It publishes a database-local observation only after both
+decision and delivery polls have succeeded in the last five seconds. A private binding covers the
+installation secret, service origin and revision. Each probe and actor vote also identifies the
+[enrolled installation](../kernel/src/access/main-authority-installation.sql) through its persisted
+history UUID. Platform checks that UUID inside each decision, resolution and acknowledgement so
+changing the configured origin cannot let a different installation settle a pending attempt.
+Credential or release rotation preserves the original obligation. Restored copies with the same UUID
+still require [isolated admission](../../docs/operations/database-restore.md).
+A drain never publishes. A clean stop withdraws
+only that worker's observation and a crash leaves at most ten seconds of validity.
+
+[Fresh staging](../kernel/src/command/main-delivery-insert.sql) checks this observation in the same
+statement that inserts the delivery marker. It must match the database, server start, role and
+private binding. Failure rolls back before PREPARE. Actor exclusion, current authorization and
+receipt replay remain independent of worker availability. A database restart requires a fresh poll.
+The writer reads one observation and at most 256 prepared slots. The worker samples both ends of
+the delivery time index in logarithmic work, keeping queue reads outside serializable writers.
+
 Watch [prepared transactions](https://www.postgresql.org/docs/current/view-pg-prepared-xacts.html)
 and pending deliveries independently. The worker revisits both queues in finite sweeps. It gives live
 senders five seconds, then seeks one decision per step under a three-second deadline. A preparation
-older than thirty seconds or a large backwards clock step blocks fresh staging. Alert on that condition,
-a growing delivery backlog or a stalled lifecycle home. Keep the recovery worker running, restore
+owned by another role blocks fresh staging. A preparation or observed delivery marker older than
+thirty seconds or more than five seconds in the future also blocks it. Marker age starts at insertion
+before PREPARE. Alert on those conditions or [stalled lifecycle homes](../kernel/docs/worker.md#relay-health). Keep the recovery worker running, restore
 connectivity and verify the correct issuer, timeline, role and slots. Outstanding preparations retain
 locks during a prolonged outage. Never force commit, roll back on age, drop a database or retire a
 decision to clear a queue. [Settlement](https://www.postgresql.org/docs/current/sql-commit-prepared.html)
@@ -142,8 +166,12 @@ Deployment rollback preserves the decision ledger, pending deliveries and perman
 
 [Lifecycle delivery](../kernel/src/access/main-lifecycle.ts) seeks the next 32 changes in one
 of 4096 homes by discovery revision, with one lookahead. A source epoch change restarts that home.
-The receiver compares its checkpoint and local epoch in the same transaction that projects the
-minimal account state. Each terminal row travels alone. Accepted effects awaiting installation hold
+The source limits serialized rows to 31 KiB within the 32 KiB reply. The receiver compares its
+checkpoint and local epoch while installing the minimal account state and the public attribution
+fields (handle, display name and automation indicator). It sends no operator identity or grant.
+Main derives [catalogue attribution](../kernel/src/semantic/docs/agents.md) from this exact delivery
+slot and the current locked account. Catalogue verification retains its own authority.
+Each terminal row travels alone. Accepted effects awaiting installation hold
 the original tombstone back. The receiver installs the original receipt, floor, version and PostgreSQL
 timestamp including microseconds, creates the native barrier and emits one tombstone event.
 A repeated barrier cannot recreate a retired receipt. The only historical omission is a deletion
@@ -165,9 +193,13 @@ work. The worker leaves installations to the operator and issues no participant 
 
 [Main evidence](../kernel/src/access/main-erasure.ts) identifies the exact barrier and all nine
 Main participants, including Main shared history. A positive observation requires the complete
-effects frontier and no earlier open locator or unresolved late item. Subsequent late work sends a
-negative observation, even while the frontier is blocked. Each resolution or late change advances the
-same account's queued revision. Older observations cannot replace newer evidence. An enrolled issuer
+effects frontier and no earlier open locator or unresolved late item. Main also checks the same
+[local Access proof](../kernel/src/access/native-erasure-proof.sql) as restore under the original
+barrier. Native completion and the Access acknowledgement wake a waiting delivery. Subsequent
+late work sends a negative observation even if the frontier or local cleanup is blocked. Only a
+positive reply for the current claim and revision ends Main's coordinator polling. A lost reply
+retries the same revision. New work and resolutions reopen delivery without changing global
+completion or issuing an Auth acknowledgement. Older observations cannot replace newer evidence. An enrolled issuer
 retains its original receipt until transfer and checks its own Access, Auth and shared-history proofs
 independently. Unavailable evidence keeps the deletion pending. See the
 [lifecycle](../kernel/test/access/main-lifecycle.test.ts) and

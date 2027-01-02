@@ -173,6 +173,9 @@ async function measure(pool, prefix, origin, fixture, rate) {
       'Product arrivals',
       JSON.stringify({
         rate,
+        required: report.required,
+        incomplete: report.incomplete,
+        ordered: report.ordered,
         complete: report.complete,
         occupancy: report.occupancy,
         milestones: report.milestones,
@@ -198,6 +201,7 @@ async function measure(pool, prefix, origin, fixture, rate) {
   });
   console.info('Product publication', JSON.stringify(window));
   return {
+    scheduleComplete: report.ordered && !report.incomplete.length,
     issued: report.rows.filter((row) => row.dispatchedMs !== null).length,
     correct: report.rows.filter((row) => row.completedMs !== null && row.error === undefined).length,
     timely: Object.values(report.complete).reduce((count, lane) => count + lane.timely, 0),

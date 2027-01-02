@@ -11,9 +11,24 @@ export type NativePageFailure = {
   retryAt?: number | undefined;
 };
 
+export function pageDeadline(failure: NativePageFailure) {
+  return failure.retryAt ?? parseRetryAfterDeadline(failure.retryAfter ?? null, Date.now());
+}
+
+/** A transport outage or a throttle alone never promises a future page. */
+export function preparingPage(failure: NativePageFailure) {
+  return (
+    failure.status === 202 ||
+    (failure.status === 503 &&
+      (failure.code === 'presentation_not_ready' ||
+        ((failure.code === 'index_not_ready' || failure.code === 'semantic_not_ready') &&
+          pageDeadline(failure) !== undefined)))
+  );
+}
+
 /** Native status is the authority; preparation is never a successful empty page. */
 export function nativePageState(failure: NativePageFailure) {
-  if (failure.status === 202 || failure.code === 'presentation_not_ready') return 'preparing';
+  if (preparingPage(failure)) return 'preparing';
   if (failure.status === 204) return 'unrequested';
   if (failure.status === 401 || failure.status === 403) return 'denied';
   if (failure.status === 404) return 'missing';
@@ -56,7 +71,7 @@ export function PageReadRetry({
   label: string;
 }) {
   // This component is keyed by its native reading, so rerenders never extend the deadline.
-  const [retryAt] = useState(() => failure.retryAt ?? parseRetryAfterDeadline(failure.retryAfter ?? null, Date.now()));
+  const [retryAt] = useState(() => pageDeadline(failure));
   const waiting = useRetryWait(retryAt);
   return waiting ? (
     <Button type="button" variant="link" size="sm" disabled aria-describedby={describedBy} className={actionClass}>

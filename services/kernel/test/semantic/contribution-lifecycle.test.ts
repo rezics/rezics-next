@@ -62,6 +62,42 @@ test('user-owned semantic records soft-delete and restore without resurrecting s
   expect(new Set(after.map((row) => row.revision)).size).toBe(after.length);
 });
 
+test('withdrawal invalidates an accepted replacement without changing the live adoption head', async () => {
+  const subject = await person();
+  const live = await proposal(subject);
+  const next = await proposal(subject);
+  await accept(live);
+  await accept(next);
+  const head = await adopt(live, null);
+  const replacement = {
+    context: GLOBAL_CONTEXT,
+    property: 'schema:url',
+    mode: 'replace',
+    selection: [{ candidate: next.candidate, rank: 'normal' }],
+    expected_head: head,
+  };
+  const endpoint = `/v1/subjects/${subject}:adopt`;
+  status(await call('DELETE', path(next), 'owner'), 200);
+  const before = await revisions(subject);
+  const failed = await call('POST', endpoint, 'editor', replacement);
+  status(failed, 409);
+  expect(failed.body.code).toBe('conflict');
+  expect(await revisions(subject)).toEqual(before);
+  expect(JSON.stringify(await current(subject))).toContain(live.payload);
+  status(await call('POST', `${path(next)}:restoreDeleted`, 'owner', {}), 200);
+  const restored = JSON.stringify(await current(subject));
+  expect(restored).toContain(live.payload);
+  expect(restored).not.toContain(next.payload);
+  const key = `"${randomUUID()}"`;
+  const applied = await call('POST', endpoint, 'editor', replacement, key);
+  status(applied, 200);
+  expect(applied.body.adoption.head).toBe(head + 1);
+  const replay = await call('POST', endpoint, 'editor', replacement, key);
+  status(replay, 200);
+  expect(replay.body.adoption).toEqual(applied.body.adoption);
+  expect(JSON.stringify(await current(subject))).toContain(next.payload);
+});
+
 test('owner restore expires at thirty days and cannot reverse current moderation', async () => {
   const record = await proposal(await person());
   const deletedAt = clock().getTime();

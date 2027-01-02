@@ -34,6 +34,7 @@ const edit = v.strictObject({
 
 export type SavedTarget =
   | FavoriteTarget
+  | { resourceKind: 'page'; resourceId: string; title: string | null }
   | {
       resourceKind: 'realm_category';
       resourceId: string;
@@ -91,6 +92,13 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
         const { resourceKind, resourceId, title } = item;
         if (resourceKind === 'realm_category' && 'realmId' in item && item.realmId && item.category)
           target = { resourceKind, resourceId, title, realmId: item.realmId, category: item.category };
+        else if (
+          data.kind === 'following' &&
+          resourceKind === 'page' &&
+          v.is(uuid, resourceId) &&
+          (publicView || ('id' in row && row.id === resourceId))
+        )
+          target = { resourceKind, resourceId, title };
         else if (resourceKind === 'collection') target = { ...libraryCollectionTarget(resourceId), title };
         else if (
           resourceKind === 'subject' ||

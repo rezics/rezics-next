@@ -1,3 +1,4 @@
+export const providerLabels = { steam: 'Steam', xbox: 'Xbox', playstation: 'PlayStation', epic: 'Epic Games' };
 export const subjectRoles = ['targetId', 'deviceId', 'softwareId', 'platformId'] as const;
 export type SubjectRole = (typeof subjectRoles)[number];
 export type FootprintScope = Partial<Record<SubjectRole, string>>;

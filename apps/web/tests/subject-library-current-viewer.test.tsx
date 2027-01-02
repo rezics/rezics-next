@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
@@ -743,7 +744,7 @@ test('Subject labels, picker and collection actions retire old continuations whe
       .at(-1)!
       .resolve({ ...page('A', '', 'signed-page'), provenance: { viewer: 'A', csrfToken: 'rotated', query: '' } });
   });
-  await click(m.library_label_more());
+  await act(async () => numberedPageButton(host.querySelector('[data-subject-label-picker]')!, 2).click());
   expect(pages[0]!.data).toEqual({ query: '', cursor: 'signed-page' });
   await act(async () => {
     // Both transitions are observed even though React can batch them into one render.
@@ -897,7 +898,7 @@ test('Correcting invalid Subject label input settles one search and fences earli
   );
   await act(async () => old.resolve(page('A', 'Recovered', 'old-cursor')));
   expect(host.textContent).not.toContain('A choice');
-  expect(host.textContent).not.toContain(m.library_label_more());
+  expect(host.querySelector('[data-subject-label-picker] nav [data-page-direction=next]')).toBeNull();
   await submit('[data-subject-label-picker]');
   expect(labels).toHaveLength(0);
   expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain('Recovered');

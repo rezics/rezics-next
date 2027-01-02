@@ -190,7 +190,7 @@ export function PrivateReading({
                 headers,
               })
             : await replaceStep({
-                data: { ...data, idempotencyKey, note: member?.note ?? null, destination: choice },
+                data: { ...data, idempotencyKey, destination: choice },
                 headers,
               });
         if (!admission.observed() || !allowed()) return;

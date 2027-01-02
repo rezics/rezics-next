@@ -79,17 +79,22 @@ export function createReportReviewAction(
       }
       return generation() === expected && admitted() ? refreshed : undefined;
     },
-    async refresh(read: () => Promise<void>): Promise<void> {
-      if (!current() || pending) return;
+    async refresh(
+      read: () => Promise<void>,
+      owner?: { canRetryRead: () => boolean; replacedPage: () => boolean },
+    ): Promise<boolean> {
+      if (retired || pending || !result || result.ok || result.state === 'uncertain') return false;
+      if (!current() && !owner?.canRetryRead()) return false;
       const expected = generation();
       pending = true;
       try {
         await read();
-        if (!current() || generation() !== expected) return;
+        if (!current() || (generation() !== expected && !owner?.replacedPage())) return false;
         identity.changed();
         last = undefined;
         sender = undefined;
         result = undefined;
+        return true;
       } finally {
         pending = false;
       }

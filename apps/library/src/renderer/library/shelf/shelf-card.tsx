@@ -31,7 +31,7 @@ export function ShelfCard({
   issue?: ReactNode;
 }) {
   return (
-    <li className="game-tile" aria-posinset={position} aria-setsize={total}>
+    <li data-controller-row="" className="game-tile" aria-posinset={position} aria-setsize={total}>
       <GameMenu tile {...(game && { game })} label={label} favorite={favorite} actions={actions}>
         <button className="game-card" id={id} title={label} onClick={(event) => open(event.currentTarget)}>
           <span className="game-symbol">{cover}</span>

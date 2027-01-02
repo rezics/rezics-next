@@ -250,6 +250,14 @@ test('a private target survives a stale transfer and moves to exactly one venue 
     noticeHours: 2,
   };
   const saved = await send(guest, { kind: 'saveStanding', preferences });
+  const collision = await send(guest, { kind: 'saveStanding', preferences: { ...preferences, region: ' SHANGHAI, CN ' } }, 409);
+  expect(collision).toMatchObject({ code: 'conflict', duplicateStandingId: saved.id });
+  expect(collision).not.toHaveProperty('preferences');
+  const another = await send(guest, { kind: 'saveStanding', preferences: { ...preferences, experienceVersion: 'Digital' } });
+  const change = { kind: 'saveStanding', preferences, standingId: another.id, revision: another.version } as const;
+  expect(await send(guest, change, 409)).toMatchObject({ duplicateStandingId: saved.id });
+  expect(await send(guest, { ...change, revision: another.version + 1 }, 409)).not.toHaveProperty('duplicateStandingId');
+  await send(guest, { kind: 'removeStanding', standingId: another.id, revision: another.version });
   const query = { view: 'standing', standingId: saved.id } as const;
   expect((await read(guest, query)).matches).toEqual([]);
   const personal = path + '?' + new URLSearchParams(query);

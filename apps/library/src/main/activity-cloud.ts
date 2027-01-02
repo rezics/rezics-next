@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ActivityView, CloudApi } from '../shared/activity-cloud';
+import type { ActivityResolution, ActivityView, CloudApi } from '../shared/activity-cloud';
 import type { CloudContext } from './cloud-context';
 import { readNative, RemoteFailure, sendNative, serviceRoot } from './activity-native';
 import {
@@ -22,11 +22,27 @@ type Review = {
   accountId: string;
   signal: AbortSignal;
   view: ActivityView;
+  cursor: string | null;
   next: string | null;
+  stale?: boolean;
 };
+
+function affectedView({ change }: Pending): ActivityView['kind'] {
+  switch (change.kind) {
+    case 'retire':
+    case 'upload':
+      return 'history';
+    case 'library':
+    case 'rating':
+      return change.kind;
+    default:
+      return 'progress';
+  }
+}
 
 export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
   let review: Review | undefined;
+  let reading = 0;
   let lifetime = new AbortController();
   let editing = false;
 
@@ -49,9 +65,14 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
     return outbox(ctx.dataDir, serviceRoot(ctx.catalogUrl), accountId);
   }
 
-  function previous(accountId: string, token: string) {
+  function previous(accountId: string, token: string, refresh = false) {
     requireActivity(
-      uuid(token) && review && review.id === token && !review.signal.aborted && review.accountId === accountId,
+      uuid(token) &&
+        review &&
+        review.id === token &&
+        !!review.stale === refresh &&
+        !review.signal.aborted &&
+        review.accountId === accountId,
       'This review expired. Read the selected activity again.',
     );
     return review;
@@ -82,31 +103,43 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
   }
 
   const handlers: CloudApi = {
-    reviewActivity(accountId, instanceId, subjectId, kind, after) {
+    reviewActivity(accountId, instanceId, subjectId, kind, position) {
       return safe(async () => {
         const signal = active(accountId);
         requireActivity(['runs', 'history', 'library', 'progress', 'rating'].includes(kind));
         let cursor: string | null = null;
-        if (after !== undefined) {
-          const page = previous(accountId, after);
-          requireActivity(
-            page.instanceId === instanceId && page.subjectId === subjectId && page.view.kind === kind && page.next,
-          );
-          cursor = page.next;
+        if (position !== undefined) {
+          requireActivity(position && (position.kind === 'next' || position.kind === 'refresh'));
+          const refresh = position.kind === 'refresh';
+          const page = previous(accountId, position.review, refresh);
+          requireActivity(page.instanceId === instanceId && page.subjectId === subjectId && page.view.kind === kind);
+          if (refresh) {
+            // A superseded review permits one replacement at its exact cursor, never a new queued change.
+            requireActivity(kind !== 'runs');
+            review = undefined;
+            cursor = page.cursor;
+          } else {
+            requireActivity(page.next);
+            cursor = page.next;
+          }
         }
+        const request = ++reading;
         requireActivity(
           await linked(instanceId, subjectId),
           'Link this installation to a REZICS Subject before reviewing activity.',
         );
         signal.throwIfAborted();
+        requireActivity(request === reading);
         const { view, next } =
           kind === 'runs'
             ? await localPage(ctx.dataDir, subjectId, cursor, signal)
             : await readNative(ctx, accountId, subjectId, kind, cursor, fetcher);
+        if (position?.kind === 'refresh') requireActivity(await linked(instanceId, subjectId));
         signal.throwIfAborted();
+        requireActivity(request === reading);
         requireActivity(next === null || (typeof next === 'string' && next.length > 0 && next.length <= 4096));
         const id = randomUUID();
-        review = { id, view, next, instanceId, subjectId, signal, accountId };
+        review = { id, view, cursor, next, instanceId, subjectId, signal, accountId };
         return { ...structuredClone(view), review: id, more: next !== null };
       });
     },
@@ -151,8 +184,9 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
         box.save(signal);
       });
     },
-    resolveActivity(accountId, key, action) {
-      return edit(accountId, async (signal) => {
+    async resolveActivity(accountId, key, action) {
+      const result: ActivityResolution = { items: [] };
+      result.items = await edit(accountId, async (signal) => {
         requireActivity(uuid(key) && (action === 'send' || action === 'discard'));
         const box = queue(accountId);
         const item = box.rows.find((row) => row.key === key);
@@ -162,7 +196,30 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
             item.status !== 'conflict' && item.status !== 'rejected',
             'Read the online value, discard the queued change and make a fresh decision.',
           );
+          const selected = review;
+          const invalidate = (refresh: boolean, all = false) => {
+            if (
+              !selected ||
+              selected !== review ||
+              selected.signal.aborted ||
+              selected.accountId !== accountId ||
+              selected.instanceId !== item.instanceId ||
+              selected.subjectId !== item.subjectId ||
+              (!all && affectedView(item) !== selected.view.kind)
+            )
+              return;
+            result.changed = { review: selected.id, refresh };
+            if (refresh) selected.stale = true;
+            else review = undefined;
+          };
           let dispatched = false;
+          let wait = false;
+          // The client can report a dropped reply and an HTTP error as the same uncertain delivery.
+          const attempt = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const reply = await fetcher(input, init);
+            if (reply.status === 429 || reply.headers.has('Retry-After')) wait = true;
+            return reply;
+          }) as typeof fetch;
           const moved = new ActivityError('The linked game changed.');
           try {
             await ctx.tasks.run({ kind: 'sync', signal }, async ({ commit }) => {
@@ -177,22 +234,24 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
               item.status = 'uncertain';
               box.save(signal);
               dispatched = true;
-              await sendNative(ctx, accountId, item, fetcher);
+              await sendNative(ctx, accountId, item, attempt);
             });
           } catch (error) {
             if (!dispatched) {
-              if (error === moved) return;
+              if (error === moved) return invalidate(false, true);
               throw error;
             }
             item.status = error instanceof RemoteFailure ? error.status : 'uncertain';
+            invalidate(!wait && (item.status === 'uncertain' || item.status === 'conflict'), item.status === 'denied');
             box.save(signal);
             return;
           }
-          review = undefined;
+          invalidate(!wait);
         }
         box.rows.splice(box.rows.indexOf(item), 1);
         box.save(signal);
       });
+      return result;
     },
   };
   return {

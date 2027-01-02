@@ -1,7 +1,7 @@
 # Library operation recovery
 
 The standalone operation address reads the native captured action, counts, phase, original execution and results
-deadlines, and at most twenty native outcomes at a time. Explicit recovery repeats the same operation and current
+deadlines, and at most twenty native outcomes at a time. Automatic observations use the same operation and current
 native cursor. GET never previews, confirms, cancels or schedules personal effects. Missing, forbidden, invalid and
 expired results remain distinct from a successful empty result page. A native expired phase remains visible with
 its original deadlines while results are still readable.
@@ -11,6 +11,33 @@ Collection whose occurrences were removed supplies a source list link. An add de
 inferred source. The link opens the current Collection without replaying a historical filter or command.
 Return links follow the existing pending command guard. A requested cancellation can still have pending
 work. A failed page read labels the retained results and keeps page retry separate from command retry.
+
+## Following an operation
+
+A filtered Collection preview may continue only when the native response is exactly a preparing receipt at HTTP 202.
+Use the captured key, viewer, predicate, destination, credential and headers. Permit six more calls, at least one
+second apart, backing off to fifteen seconds and honoring a longer Retry-After. An unacknowledged preview,
+confirmation, cancellation or restore never repeats on a timer. The add preview presents its first admitted page
+of matching items and preserves the destination audience before confirmation.
+
+After confirmation, read the current outcome page even for an immediately finished operation. While the operation
+is queued, discovering, expanding, applying or reconciling, follow it for up to twelve reads including the first.
+Wait at least a second between reads, increasing to fifteen seconds. A terminal reply stops observation.
+The report and Undo readers follow the same active phases. Cancel acceptance also refreshes the report page.
+A read of the original operation after a lost response cannot acknowledge or replace an uncertain write.
+Keep the same command for deliberate retry.
+
+Explicit Shelf selections read just the totals during active work. At completion, read the captured targets in
+pages of twenty, bounded by the native explicit selection limit. A changed or removed entry is a reason to observe
+the same Shelf page once. Keep command results visible even if their entries move beyond this page. A rejected
+removal preview also reads the current Shelf before the reader chooses a new preview. Observe no more than
+the admitted page and its ordinary cursor recovery. Neither a conflict nor a read grants another confirmation.
+
+Pause while hidden or offline and while the Collection disclosure is closed. Pause updates stops further checks
+without cancelling native work. Resume allows another bounded series. Never advance the results cursor to
+follow progress. A failed read stops automatic work and preserves the requested cursor for recovery.
+Receipt, source, destination, address and session guards apply on every request. A new action or lost
+admission retires prior callbacks.
 
 ## Collection audience
 
@@ -29,7 +56,7 @@ owns changes after preview and reports conflicts per occurrence or Subject.
 ## Results and cancellation
 
 The status filter counts only the currently admitted rows, keeping native states such as denied and failed
-distinct. It survives a failed read and resets on page replacement or a change of owner. An empty page can
+distinct. It survives a failed read and same-page observations while the selected state still applies. Moving to another page or owner resets it. An empty page can
 still have a next cursor. Operation totals remain independent of the visible rows. A missing component of
 a grouped total leaves that total unknown. The first issue shortcut focuses the first conflict, denial or
 failure in native order. Filtering, clearing and moving focus never load a page or issue a command.
@@ -42,7 +69,7 @@ Cancellation captures a separate request key, exact operation, original viewer, 
 result permits only explicit retry of that captured command. The server prepares a fresh request, matches the
 original viewer and CSRF, and sends complete native authorization and idempotency headers. Native admission owns
 all effects. Cancellation preserves already committed target counts and outcomes. Navigation, viewer replacement,
-locale retirement and observed exposure retirement reject late disclosure; there is no polling or persistence.
+locale retirement and observed exposure retirement reject late disclosure. Observation stays in the mounted reader.
 
 The authorized outcomes carry no title. Show the one-based native position across filters and pages,
 with the localized outcome and known reason. Expanding a row reveals its exact zero-based ordinal,
@@ -60,13 +87,15 @@ restores entries or infers receipts from applied outcomes.
 
 Decision: the mounted recovery route replaces one native page (at most 20 rows). It retains eight admitted
 predecessor coordinates, the current coordinate and one staged/failed target, each opaque cursor at most 4,096
-characters. History contains no outcomes, operation snapshots or commands. Previous rereads its predecessor;
-First omits cursor; Read more admits only native next and drops the former forward branch. Success, including
-empty success, commits movement. Failed read Retry repeats its exact target; Refresh uses the accepted coordinate.
+characters. History contains no outcomes, operation snapshots or commands. Numbered destinations reread a
+retained coordinate or follow the one native continuation. Page one omits the cursor. The
+[shared navigation](../../../../docs/design/lists.md) offers a manual jump only within the reachable range.
+Success, including empty success, commits movement and drops the former forward branch. Retry repeats the
+failed target. Refresh uses the accepted coordinate.
 Changed counts never identify a new snapshot. Native invalid-cursor retirement starts a fresh cursorless path.
 
 Initial and First reads cost one operation GET plus one bounded outcomes GET. Later movement and page Retry cost
-one outcomes GET. Explicit Refresh costs one operation GET plus one outcomes GET at the current coordinate, so
+one outcomes GET. A progress check costs one operation GET plus one outcomes GET at the current coordinate, so
 native progress and changed statuses become visible. Invalid later cursors add one fresh first-read pair. No total
 count causes further reads. Transient read failure preserves the separate uncertain cancellation capture.
 Navigation retires with the actual private origin, including address, reader, exposure, CSRF and locale replacement.
@@ -79,14 +108,14 @@ cursor invalidation, outcome facts and deletion evidence; applied outcomes alone
 
 The mounted Undo reader keeps eight predecessor opaque coordinates, the accepted current coordinate and one
 staged target, each cursor at most 4096 characters. History stores coordinates only. Native evidence is one replacing
-page of at most twenty outcomes. Previous rereads the exact predecessor; First omits cursor; Refresh rereads the
-accepted coordinate. More follows only the current native next, abandoning the forward branch. Successful empty
-pages commit movement, including terminal pages; failed movement retains its exact target for deliberate Retry.
-Invalid retired cursors use deliberate First recovery and a fresh admitted path. Movement commits only while its
+page of at most twenty outcomes. Numbered destinations use the same bounded coordinates as the report.
+Refresh rereads the accepted coordinate. Successful empty pages commit movement, including terminal pages.
+Failed movement retains its exact target for deliberate Retry. Selecting page one recovers from a retired cursor
+with a fresh admitted path. Movement commits only while its
 original private admission remains current. Address, locale, mounted reader and private authority replacement retire
 coordinates and failed targets through the existing origin; display rerenders retain them.
 
-Decision: use the existing localized window controls and render captured restore attempts separately from current
+Render captured restore attempts separately from current
 native evidence, preserving uncertain Retry and completed results when a row leaves the page. Native target results,
 deletion-receipt observation and restore-command outcomes remain distinct headings. No navigation creates,
 replaces or settles a restore command. Preparation and sending block movement. Refresh never follows an acknowledged

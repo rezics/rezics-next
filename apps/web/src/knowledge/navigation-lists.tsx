@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, type CursorPage } from '../search/visited-pages';
 import { placementLabels } from './placement-labels';
 import { NotebookClue, NotebookInformation, notebookChoices } from './notebook-identity';
 import { knowledgeControl } from './workspace';
@@ -58,24 +60,31 @@ function NavigationNotice({
   );
 }
 
-function Continuation({
+function PageChoices({
   locale,
+  section,
   next,
   busy,
-  onMore,
+  positions,
+  onPage,
 }: {
   locale: string;
+  section: string;
   next: string | null;
   busy: boolean;
-  onMore: () => void;
+  positions: readonly CursorPage[];
+  onPage: (pages: CursorPage[]) => void;
 }) {
-  const options = localeOptions(locale);
-  if (busy && !next) return <p role="status">{m.knowledge_private_preparing({}, options)}</p>;
-  if (!next) return null;
+  if (busy) return <p role="status">{m.knowledge_private_preparing({}, localeOptions(locale))}</p>;
   return (
-    <Button type="button" variant="outline" className={controlClass} disabled={busy} onClick={onMore}>
-      {busy ? m.knowledge_private_preparing({}, options) : m.knowledge_private_more({}, options)}
-    </Button>
+    <VisitedPageNavigation
+      locale={locale}
+      section={section}
+      {...cursorPageNavigation(positions, next, (pages, trigger) => {
+        trigger.closest('section')?.querySelector('h2')?.focus();
+        onPage(pages);
+      })}
+    />
   );
 }
 
@@ -85,7 +94,8 @@ export function KnowledgeOwnedNotebookList({
   page,
   busy,
   selectedId,
-  onMore,
+  positions,
+  onPage,
   onRetry,
   onSelect,
 }: {
@@ -94,7 +104,8 @@ export function KnowledgeOwnedNotebookList({
   page: KnowledgeOwnedNotebooksPage | null;
   busy: boolean;
   selectedId: string | null;
-  onMore: () => void;
+  positions: readonly CursorPage[];
+  onPage: (pages: CursorPage[]) => void;
   onRetry: () => void;
   onSelect: (row: KnowledgeOwnedNotebook, detail?: string) => void;
 }) {
@@ -103,7 +114,7 @@ export function KnowledgeOwnedNotebookList({
   const failed = !['idle', 'preparing', 'ready'].includes(state);
   return (
     <section className="min-w-0 space-y-4" aria-labelledby="knowledge-private-notebooks">
-      <h2 id="knowledge-private-notebooks" className="text-lg font-semibold">
+      <h2 tabIndex={-1} id="knowledge-private-notebooks" className="text-lg font-semibold">
         {m.knowledge_private_choose_notebook({}, options)}
       </h2>
       {failed ? (
@@ -151,7 +162,16 @@ export function KnowledgeOwnedNotebookList({
           })}
         </ul>
       ) : null}
-      <Continuation locale={locale} next={failed ? null : (page?.next ?? null)} busy={busy} onMore={onMore} />
+      {!failed && (
+        <PageChoices
+          locale={locale}
+          section={m.knowledge_private_choose_notebook({}, options)}
+          next={page?.next ?? null}
+          busy={busy}
+          positions={positions}
+          onPage={onPage}
+        />
+      )}
     </section>
   );
 }
@@ -183,7 +203,8 @@ export function KnowledgeOutlineList({
   page,
   busy,
   trail,
-  onMore,
+  positions,
+  onPage,
   onRetry,
   onOpenParent,
   onReturn,
@@ -194,7 +215,8 @@ export function KnowledgeOutlineList({
   page: KnowledgeOutlinePage | null;
   busy: boolean;
   trail: readonly KnowledgeBreadcrumb[];
-  onMore: () => void;
+  positions: readonly CursorPage[];
+  onPage: (pages: CursorPage[]) => void;
   onRetry: () => void;
   onOpenParent: (placement: KnowledgeOutlinePlacement) => void;
   onReturn: () => void;
@@ -206,7 +228,7 @@ export function KnowledgeOutlineList({
   const label = placementLabels(page?.placements ?? []);
   return (
     <section className="min-w-0 space-y-4" aria-labelledby="knowledge-private-outline">
-      <h2 id="knowledge-private-outline" className="text-lg font-semibold">
+      <h2 tabIndex={-1} id="knowledge-private-outline" className="text-lg font-semibold">
         {m.knowledge_private_destination({}, options)}
       </h2>
       <KnowledgeVisitedTrail locale={locale} trail={trail} />
@@ -248,7 +270,16 @@ export function KnowledgeOutlineList({
         </ul>
       ) : null}
       <div className="flex min-w-0 flex-wrap gap-3">
-        <Continuation locale={locale} next={failed ? null : (page?.next ?? null)} busy={busy} onMore={onMore} />
+        {!failed && (
+          <PageChoices
+            locale={locale}
+            section={m.knowledge_private_destination({}, options)}
+            next={page?.next ?? null}
+            busy={busy}
+            positions={positions}
+            onPage={onPage}
+          />
+        )}
         {opened ? (
           <Button type="button" className={controlClass} disabled={busy} onClick={onPlaceHere}>
             {m.knowledge_private_place_here({}, options)}

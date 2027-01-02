@@ -413,7 +413,7 @@ test('the first browser-prepared case enables review after connecting its admitt
     const dismiss = [...host.querySelectorAll('button')].find(
       (button) => button.textContent === m.moderation_dismiss(),
     );
-    expect(host.querySelector('textarea')).toBeNull();
+    expect(host.querySelector('textarea[name=reason]')).toBeNull();
     await act(async () => dismiss!.click());
     expect(onAction.mock.calls[0]?.[0]).toMatchObject({ action: 'dismiss', reportId });
     await act(async () => {

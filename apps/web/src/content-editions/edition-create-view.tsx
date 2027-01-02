@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { firstCursorPage } from '../search/visited-pages';
 import { websiteSignInHref } from '../session/return-target';
 import { EditionCandidateList, type CandidatePosition } from './edition-candidate-list';
 import type { ReadCandidates } from './edition-candidates';
@@ -183,7 +185,7 @@ export function EditionPublication({
   const session = useSession();
   const router = useRouter({ warn: false });
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
-  const [position, setPosition] = useState<CandidatePosition>({ kind: 'review', pages: [] });
+  const [position, setPosition] = useState<CandidatePosition>({ kind: 'review', pages: firstCursorPage() });
   const { previousSource } = state;
   const sourceLink = state.sourceLink ?? '';
   const sourceInput = useRef<HTMLInputElement>(null);
@@ -417,7 +419,27 @@ export function EditionPublication({
     if (state.intent && (state.busy || state.uncertain)) return;
     setConfirmed(false);
   }, [state.review, state.failure, state.busy, state.edition?.editionRevision, state.targetSubjectId]);
-  const { source, failure } = state;
+  const { source, failure, intent } = state;
+  const checked = useRef<EditionPublicationState['intent']>(null);
+  const credential = useMemo(() => session.csrfToken, [intent]);
+  const checking =
+    !!intent &&
+    checked.current !== intent &&
+    !state.busy &&
+    !state.review &&
+    !!failure &&
+    !failure.concealSource &&
+    failure.reason !== 'binding' &&
+    session.state === 'signed-in' &&
+    !!credential &&
+    credential === session.csrfToken &&
+    ((!state.uncertain && failure.kind === 'conflict') ||
+      (failure.kind === 'uncertain' && !!failure.receipt && (failure.status === 412 || failure.status >= 500)));
+  useVisibleRead(intent, checking ? (failure?.receipt ? 500 : 0) : null, () => {
+    if (!intent || controller.snapshot() !== state || checked.current === intent) return;
+    checked.current = intent;
+    void controller.refresh();
+  });
   const concealed =
     state.busy ||
     failure?.concealSource ||
@@ -600,8 +622,8 @@ export function EditionPublication({
               : m.edition_publication_heading()}
         </PageHeading>
       </header>
-      {state.busy ? <p role="status">{m.edition_publication_loading()}</p> : null}
-      {failure ? (
+      {state.busy || checking ? <p role="status">{m.edition_publication_loading()}</p> : null}
+      {failure && !state.busy && !checking ? (
         <section
           className="max-w-3xl space-y-4 border-s-2 border-destructive ps-4"
           aria-label={m.edition_publication_status_heading()}
@@ -612,7 +634,9 @@ export function EditionPublication({
                   revision: shortenIdentifier(failedReplacement.revisionId, comparing),
                 })
               : failure.receipt
-                ? m.edition_identity_recorded()
+                ? review
+                  ? m.edition_identity_changed({ revision: failure.receipt.editionRevision })
+                  : m.edition_identity_recorded()
                 : failure.kind === 'uncertain'
                   ? m.edition_publication_uncertain()
                   : failure.kind === 'conflict'
@@ -650,7 +674,8 @@ export function EditionPublication({
                   revision: shortenIdentifier(previousSource.revisionId, comparing),
                 })}
               </Button>
-            ) : (state.identity || state.resumeEditionId !== null) &&
+            ) : !review &&
+              (state.identity || state.resumeEditionId !== null) &&
               failure.status !== 400 &&
               state.sourceLink === null ? (
               <Button

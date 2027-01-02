@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { atlasDefinition } from '@rezics/document/atlas';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -589,12 +589,13 @@ test('a stale save can only use a reviewed baseline, and the next edit can still
   expect(visit.snapshot()).toMatchObject({ working: { body }, dirty: true, error: { kind: 'stale' }, review: null });
 
   const signal = new AbortController().signal;
-  const obsolete = await visit.compareLatest(visit.snapshot(), signal);
+  const compare = await visit.readComparison(visit.snapshot(), signal);
+  const obsolete = compare?.(visit.snapshot());
   expect(obsolete?.latest).toEqual(updated);
   visit.edit({ title: 'Second watch' });
   await obsolete?.keepWorking();
   expect(visit.canSave()).toBe(false);
-  const comparison = await visit.compareLatest(visit.snapshot(), signal);
+  const comparison = compare?.(visit.snapshot());
   await comparison?.keepWorking();
   expect(edits).toHaveLength(1);
   expect(visit.snapshot()).toMatchObject({ working: { body, title: 'Second watch' }, dirty: true, saved: updated });
@@ -616,7 +617,7 @@ test('a phone save between choosing a paragraph and staging it invalidates the e
   head = { ...updated, body: revise('Three bells.') };
   visit.observeHistoryHead(start, head.revisionId);
   const before = visit.snapshot();
-  const comparison = await visit.compareLatest(before, new AbortController().signal);
+  const comparison = (await visit.readComparison(before, new AbortController().signal))?.(before);
   expect(comparison?.changes?.map((row) => row.keep)).toEqual(['local', null]);
   expect(await comparison?.apply(new Map())).toBeNull();
   head = { ...head, revisionId: id(9), headRevisionId: id(9), title: 'Four bells' };
@@ -834,4 +835,283 @@ test('a historical scene cannot land in a gap after the working draft changes du
   expect(typing.working.body).toEqual(original.working.body);
   expect(unexpected).toEqual([]);
   visit.dispose();
+});
+
+test('a changed outline can be left behind to combine two edits in the same private chapter', async () => {
+  const body = (text: string) => {
+    let block = 90;
+    return fromPlainText(text, 'blocks', () => id(++block));
+  };
+  const start = { ...chapter, body: body('Fog.\nDawn.') };
+  const local = body('Mist.\nDawn.');
+  let head = start;
+  let revision = structure;
+  const saves: Parameters<ManuscriptNative['reviseDocument']>[0][] = [];
+  const { visit, unexpected } = setup(
+    placed,
+    {
+      readDocument: async () => ok(head),
+      reviseDocument: async (input) => {
+        saves.push(input);
+        head = { ...head, ...input.body, revisionId: id(12), headRevisionId: id(12) };
+        return ok(exactTarget(head));
+      },
+    },
+    { readOwn: async () => ok({ ...owner, item: { ...owner.item, headRevisionId: revision } }) },
+  );
+  await visit.open();
+  visit.edit({ body: local });
+  head = { ...updated, body: body('Fog.\nNoon.') };
+  visit.observeHistoryHead(start, head.revisionId);
+  const compare = async () => (await visit.readComparison(visit.snapshot(), visit.signal))?.(visit.snapshot()) ?? null;
+  const first = await compare();
+  revision = id(13);
+  await first?.apply(new Map());
+  expect(visit.snapshot()).toMatchObject({ outlineConflict: 'changed', working: { body: local }, dirty: true });
+  expect(visit.returnPlacement()).toBeNull();
+  expect(await compare()).toBeNull();
+  visit.continuePrivately(visit.snapshot());
+  const reviewed = await compare();
+  await reviewed?.apply(new Map());
+  expect(saves).toHaveLength(0);
+  await visit.save();
+  expect(saves).toMatchObject([
+    { documentId: chapter.documentId, expectedRevisionId: updated.revisionId, body: { body: body('Mist.\nNoon.') } },
+  ]);
+  await visit.review('Chapter one');
+  expect(visit.snapshot()).toMatchObject({ dirty: false, review: null, outlineConflict: 'detached' });
+  expect(unexpected).toEqual([]);
+});
+
+test('a first chapter resumes in the same tab without issuing a save, but a lost save stays review-only', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { protectChapter } = await import('./use-chapter-recovery');
+  const target = { kind: 'chapter', catalogueId } as const;
+  const open = () => chapterTab(viewer, target, null, 'tab', window.sessionStorage);
+  const draft = { title: 'Crossing', body: fromPlainText('Fog at dawn.', 'blocks') };
+  const first = setup(target);
+  const second = setup(target, { createDocument: async () => lost });
+  const third = setup(target);
+  try {
+    await first.visit.open();
+    const capture = protectChapter(first.visit, open(), true, () => {});
+    first.visit.edit(draft);
+    window.dispatchEvent(new Event('pagehide'));
+    capture.dispose();
+    expect(first.unexpected).toEqual([]);
+    await second.visit.open();
+    const successor = protectChapter(second.visit, open(), true, () => {});
+    expect(second.visit.snapshot()).toMatchObject({ dirty: true, working: draft });
+    expect(second.unexpected).toEqual([]);
+    await second.visit.save();
+    successor.dispose();
+    expect(second.visit.snapshot().phase).toBe('uncertain');
+    await third.visit.open();
+    const issues: unknown[] = [];
+    const recovery = protectChapter(third.visit, open(), true, (problem) => issues.push(problem));
+    expect(third.visit.snapshot().dirty).toBe(false);
+    expect(issues[0]).toMatchObject({ copy: { uncertain: true, writing: draft } });
+    expect(third.unexpected).toEqual([]);
+    recovery.dispose();
+  } finally {
+    for (const editor of [first, second, third]) editor.visit.dispose();
+    await dom.restore();
+  }
+});
+
+test('combining two edits and undoing the merge move the same tab copy with the reviewed baseline', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { protectChapter } = await import('./use-chapter-recovery');
+  const body = (text: string) => {
+    let block = 130;
+    return fromPlainText(text, 'blocks', () => id(++block));
+  };
+  const before = { ...chapter, body: body('Fog.\nDawn.') };
+  const after = { ...updated, body: body('Fog.\nNoon.') };
+  let head = before;
+  const { visit, unexpected } = setup(placed, { readDocument: async () => ok(head) });
+  const copy = () => chapterTab(viewer, placed, visit.snapshot().saved, 'tab', window.sessionStorage);
+  const issues: unknown[] = [];
+  const protect = () =>
+    protectChapter(visit, copy(), true, (issue) => {
+      if (issue) issues.push(issue);
+    });
+  let guard: ReturnType<typeof protect> | undefined;
+  try {
+    await visit.open();
+    guard = protect();
+    visit.edit({ body: body('Mist.\nDawn.') });
+    window.dispatchEvent(new Event('pagehide'));
+    expect(copy().copy?.same).toBe(true);
+    head = after;
+    visit.observeHistoryHead(before, after.revisionId);
+    const compare = await visit.readComparison(visit.snapshot(), visit.signal);
+    const result = await compare?.(visit.snapshot())?.apply(new Map());
+    if (!result) throw new Error('The independent paragraph edits should combine');
+    guard.dispose();
+    guard = protect();
+    expect(copy().copy).toMatchObject({ same: true, writing: { body: body('Mist.\nNoon.') } });
+    result.undo();
+    guard.dispose();
+    guard = protect();
+    expect(copy().copy).toMatchObject({ same: true, writing: { body: body('Mist.\nDawn.') } });
+    expect(issues).toEqual([]);
+    expect(unexpected).toEqual([]);
+  } finally {
+    guard?.dispose();
+    visit.dispose();
+    await dom.restore();
+  }
+});
+
+test('a chapter can use a released or expired slot without competing for another live draft', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { chapterSlots } = await import('../editor/browser-writing-preference');
+  try {
+    const storage = window.sessionStorage;
+    const open = (n: number) =>
+      chapterTab(
+        viewer,
+        { ...placed, placement: { ...placed.placement, occurrenceId: id(n) } },
+        chapter,
+        'tab',
+        storage,
+      );
+    const first = open(20);
+    const second = open(21);
+    expect(first.keep(chapter, false)).toBe(true);
+    expect(second.keep({ ...chapter, title: 'New moon' }, false)).toBe(true);
+    const original = storage.getItem(chapterSlots[0])!;
+    const waiting = open(22);
+    const earlier = storage.getItem(chapterSlots[1])!;
+    storage.setItem(
+      chapterSlots[1],
+      JSON.stringify({ ...JSON.parse(earlier), created: Date.now() - 8 * 60 * 60 * 1000 }),
+    );
+    expect(waiting.keep({ ...chapter, title: 'Ebb tide' }, false)).toBe(true);
+    expect(open(22).copy?.writing.title).toBe('Ebb tide');
+    expect(storage.getItem(chapterSlots[0])).toBe(original);
+    expect(second.owns()).toBe(false);
+    storage.setItem(chapterSlots[1], earlier);
+    second.clear();
+    expect(second.keep(chapter, false)).toBe(false);
+    expect(storage.getItem(chapterSlots[1])).toBe(earlier);
+  } finally {
+    await dom.restore();
+  }
+});
+
+test('elapsed time alone cannot reclaim a checkpoint while its editor still holds it', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const storage = window.sessionStorage;
+  const open = (n: number) =>
+    chapterTab(viewer, { ...placed, placement: { ...placed.placement, occurrenceId: id(n) } }, chapter, 'tab', storage);
+  const first = open(30);
+  const idle = open(31);
+  const releaseFirst = first.mount();
+  const releaseIdle = idle.mount();
+  const now = Date.now();
+  const clock = spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    expect(first.keep(chapter, false)).toBe(true);
+    expect(idle.keep(chapter, false)).toBe(true);
+    const waiting = open(32);
+    clock.mockReturnValue(now + 8 * 60 * 60 * 1000);
+    expect(waiting.keep(chapter, false)).toBe(false);
+    expect(open(33).keep(chapter, false)).toBe(false);
+    expect(first.keep({ ...chapter, title: 'Still open' }, false)).toBe(true);
+    releaseIdle();
+    expect(waiting.keep(chapter, false)).toBe(true);
+    expect(first.owns()).toBe(true);
+    expect(idle.owns()).toBe(false);
+  } finally {
+    clock.mockRestore();
+    releaseIdle();
+    releaseFirst();
+    await dom.restore();
+  }
+});
+
+test('unsupported changes keep the last recoverable prose for comparison without renewing or restoring it', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { protectChapter } = await import('./use-chapter-recovery');
+  const open = () => chapterTab(viewer, placed, chapter, 'tab', window.sessionStorage);
+  const first = setup(placed, { readDocument: async () => ok(chapter) });
+  const next = setup(placed, { readDocument: async () => ok(chapter) });
+  try {
+    await first.visit.open();
+    const capture = protectChapter(first.visit, open(), true, () => {});
+    first.visit.edit({ title: 'Across the water' });
+    window.dispatchEvent(new Event('pagehide'));
+    const saved = open().copy!;
+    expect(saved.same).toBe(true);
+    first.visit.edit({ licence: 'CC0-1.0', title: 'Ineligible' });
+    window.dispatchEvent(new Event('pagehide'));
+    capture.dispose();
+    expect(open().copy).toMatchObject({ same: false, created: saved.created, writing: { title: 'Across the water' } });
+    await next.visit.open();
+    const issues: unknown[] = [];
+    const guard = protectChapter(next.visit, open(), true, (issue) => issues.push(issue));
+    expect(next.visit.snapshot().dirty).toBe(false);
+    expect(issues[0]).toMatchObject({ copy: { same: false, writing: { title: 'Across the water' } } });
+    guard.dispose();
+  } finally {
+    first.visit.dispose();
+    next.visit.dispose();
+    await dom.restore();
+  }
+});
+
+test('the chapter, placement, language, baseline and permission govern a tab copy, even after another writer wins', async () => {
+  const { installPostReadingDom } = await import('../../tests/post-reading-dom');
+  const dom = installPostReadingDom();
+  const { chapterTab } = await import('./chapter-tab');
+  const { chapterSlots, setChapterRecovery, chapterPermission } = await import('../editor/browser-writing-preference');
+  try {
+    const storage = window.sessionStorage;
+    const placement = {
+      occurrenceId: id(18),
+      title: chapter.title,
+      language: 'en',
+      revisionId: structure,
+      target: exactTarget(chapter),
+    };
+    const target = { kind: 'chapter', catalogueId, documentId: chapter.documentId, placement } as const;
+    const read = () => chapterTab(viewer, target, chapter, 'tab', storage);
+    const older = read();
+    const replacement = read();
+    expect(replacement.keep({ ...chapter, title: 'Evening' }, false)).toBe(true);
+    expect(older.keep(chapter, false)).toBe(false);
+    older.clear();
+    expect(read().copy?.writing.title).toBe('Evening');
+    const changed = { ...chapter, revisionId: id(28) };
+    expect(chapterTab(viewer, target, changed, 'tab', storage).copy?.same).toBe(false);
+    const translated = { ...target, placement: { ...placement, language: 'es' } };
+    const other = chapterTab(viewer, translated, chapter, 'tab', storage);
+    expect(other.copy).toBeUndefined();
+    expect(other.keep(chapter, false)).toBe(true);
+    const third = { ...target, placement: { ...placement, occurrenceId: id(19) } };
+    const waiting = chapterTab(viewer, third, chapter, 'tab', storage);
+    expect(waiting.keep(chapter, false)).toBe(false);
+    other.clear();
+    expect(waiting.keep(chapter, false)).toBe(true);
+    const raw = storage.getItem(chapterSlots[0])!;
+    expect(setChapterRecovery(false)).toBe(true);
+    expect(storage.getItem(chapterSlots[0])).toBeNull();
+    expect(setChapterRecovery(true)).toBe(true);
+    storage.setItem(chapterSlots[0], raw);
+    expect(chapterTab(viewer, target, chapter, chapterPermission()!, storage).copy).toBeUndefined();
+  } finally {
+    await dom.restore();
+  }
 });

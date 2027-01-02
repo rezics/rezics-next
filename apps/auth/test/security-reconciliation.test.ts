@@ -27,6 +27,7 @@ let actor = account;
 let signedOut = false;
 let unavailable = false;
 let denied = false;
+let denyInventory = false;
 let mode: 'lost-applied' | 'lost-unchanged' | 'accepted' | 'last' = 'lost-applied';
 const writes: { path: string; body: unknown; cookie: string | null; origin: string | null }[] = [];
 const native = Bun.serve({
@@ -42,6 +43,7 @@ const native = Bun.serve({
       if (path === '/session')
         return json(nativeSignInProof({ client_id: current.client_id, scope: [] }, 'pwd', actor));
       if (unavailable) return json({ error: 'unavailable' }, 503);
+      if (path === '/security-page' && denyInventory) return json({ error: 'authentication_denied' }, 403);
       if (path === '/security-page') return json(securityEnvelope(actor, sessions, passkeys));
       if (path === '/sessions') return json({ sessions });
       if (path === '/passkeys') return json({ passkeys, truncated: false });
@@ -125,6 +127,7 @@ async function open(keys = [passkey]) {
   sessions = [current, other];
   passkeys = keys;
   mode = 'lost-applied';
+  denyInventory = false;
   writes.length = 0;
   const context = await browser.newContext({ locale: 'en' });
   await context.addCookies([{ name: 'auth_session', value: 'opaque-session', url: origin, httpOnly: true }]);
@@ -161,18 +164,15 @@ test('Recover uncertain credential and session actions with current native readb
   try {
     await confirm(page, false);
     expect(writes).toHaveLength(0);
+    unavailable = true;
     await confirm(page);
-    await check(page).waitFor();
+    await page.getByText(unavailableReadback, { exact: true }).waitFor();
     expect(writes.map(({ path, body }) => ({ path, body }))).toEqual([
       { path: '/sessions/revoke', body: { session_id: 'other' } },
     ]);
     expect(writes[0]!.cookie).toContain('auth_session=opaque-session');
     expect(writes[0]!.origin).toBe(origin);
     expect(await page.getByRole('button', { name: 'Sign out Unknown device', exact: true }).count()).toBe(2);
-    expect(await retry(page).count()).toBe(0);
-    unavailable = true;
-    await check(page).click();
-    await page.getByText(unavailableReadback, { exact: true }).waitFor();
     expect(await retry(page).count()).toBe(0);
     unavailable = false;
     await check(page).click();
@@ -189,7 +189,6 @@ test('unchanged readback allows only an explicitly confirmed exact-target retry;
   try {
     mode = 'lost-unchanged';
     await confirm(page);
-    await check(page).click();
     await retry(page).waitFor();
     await retry(page).click();
     await decide(page, false);
@@ -227,10 +226,8 @@ test('current account switch and denied readback clear private data without disp
     denied = false;
     await page.reload();
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    denyInventory = true;
     await confirm(page);
-    await check(page).waitFor();
-    denied = true;
-    await check(page).click();
     await page.getByText(unverifiedAction, { exact: true }).waitFor();
     expect(await page.getByLabel('New password', { exact: true }).count()).toBe(0);
     expect(writes).toHaveLength(1);
@@ -264,8 +261,7 @@ test('review distinguishes unnamed passkeys and sends only the selected ID befor
     expect(writes).toHaveLength(0);
     await remove.press('Enter');
     await dialog.getByRole('button', { name: `Confirm passkey removal · ${subject}`, exact: true }).click();
-    await check(page).waitFor();
-    await check(page).click();
+
     await page.getByText(unverifiedAction, { exact: true }).waitFor();
     expect(await page.getByText(selected, { exact: true }).count()).toBe(0);
     expect(await page.getByLabel('New password', { exact: true }).count()).toBe(0);
@@ -291,21 +287,11 @@ test('actual browser BFF waiting is finite and a late acknowledgement cannot rep
       await route.fulfill({ response }).catch(() => {});
     });
     await confirm(page);
-    await page.getByText('The session sign-out result is unknown.', { exact: false }).waitFor();
-    expect(requests).toBe(1);
-    expect(writes.map(({ body }) => body)).toEqual([{ session_id: 'other' }]);
-    await page.unroute('**/_serverFn/**');
-    const readRelease = Promise.withResolvers<void>();
-    await page.route('**/_serverFn/**', async (route) => {
-      const response = await route.fetch();
-      await readRelease.promise;
-      await route.fulfill({ response }).catch(() => {});
-    });
-    await check(page).click();
     await page.getByText(unavailableReadback, { exact: true }).waitFor();
+    expect(requests).toBe(2); // One command followed by one inventory read.
+    expect(writes.map(({ body }) => body)).toEqual([{ session_id: 'other' }]);
     expect(await retry(page).count()).toBe(0);
     release.resolve();
-    readRelease.resolve();
     await page.unroute('**/_serverFn/**');
     await check(page).click();
     await page.getByText(absentSession, { exact: true }).waitFor();

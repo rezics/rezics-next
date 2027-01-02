@@ -1,4 +1,5 @@
 import { UI_LOCALES } from '@rezics/composition';
+import { ArticleSlugSchema } from '@rezics/blog';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { BOOK_CHARACTER_BANDS, bookCharacterFilter } from '@rezics/filter';
 import { entryPaths } from '@rezics/operations/entries';
@@ -104,6 +105,8 @@ const target = t.Union([
   t.Object({ kind: t.Literal('bookmarks') }, closed),
   t.Object({ kind: t.Literal('journal') }, closed),
   t.Object({ kind: t.Literal('studio') }, closed),
+  t.Object({ kind: t.Literal('pages') }, closed),
+  t.Object({ kind: t.Enum(['page', 'blog']), pageId: id, slug: t.Optional(ArticleSlugSchema) }, closed),
 ]);
 
 function origin(value?: string) {
@@ -202,6 +205,14 @@ function destination(input: Static<typeof target>): View {
       return link(entryPaths.notes + '?view=journal', 'Pick saved memos and review the passages before drafting.');
     case 'studio':
       return link(entryPaths.studio, 'Choose the saved chapter and compare the returned copy before accepting edits.');
+    case 'pages':
+      return link(entryPaths.pages, 'Choose the current Page and review team access before editing.');
+    case 'page':
+    case 'blog':
+      return link(
+        (input.kind === 'blog' ? '/blogs/' : '/pages/') + input.pageId + (input.slug ? '/posts/' + input.slug : ''),
+        'Check the current publication and audience before sharing.',
+      );
   }
 }
 

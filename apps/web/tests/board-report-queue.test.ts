@@ -85,7 +85,7 @@ test('an empty native page keeps continuation while preparation states disclose 
       onAction: async () => {},
     }),
   );
-  expect(empty).toContain('Next page');
+  expect(empty).toContain('aria-label="Next · Page 2 · Reports"');
   expect(empty).toContain('There may be more reports on the next page.');
   expect(empty).not.toContain('sealed+continuation==');
   for (const state of ['loading', 'error'] as const) {
@@ -99,7 +99,7 @@ test('an empty native page keeps continuation while preparation states disclose 
       }),
     );
     expect(markup).not.toContain(report.evidence!);
-    expect(markup).not.toContain('Next page');
+    expect(markup).not.toContain('data-page-direction="next"');
     expect(markup).not.toContain('<textarea');
   }
 });
@@ -171,6 +171,12 @@ test('real stale conflict requires current-state recovery, keeps the reason and 
     expect(requests).toHaveLength(2);
   }
   expect(reportActionResult(412, { code: 'precondition_failed' })).toEqual({ ok: false, state: 'conflict' });
+  const wait = new Response(null, { status: 422, headers: { 'Retry-After': '60' } });
+  expect(reportActionResult(wait.status, { code: 'idempotency_conflict' }, wait)).toEqual({
+    ok: false,
+    state: 'conflict',
+    wait: true,
+  });
   expect(() => reportActionResult(422, { code: 'too_many_events' })).toThrow();
 });
 

@@ -1,3 +1,4 @@
+import { useGameText } from '../game-text';
 import {
   isLibraryScope,
   parseLibraryLink,
@@ -83,6 +84,7 @@ export function useResourceVisit({
   workspace,
   onSaved,
 }: Props) {
+  const t = useGameText();
   const query = useSearchTerm(text);
   // A target ID can recur in a personal copy of a local project.
   const owner = selected && selected.scope + '/' + selected.resourceId;
@@ -306,20 +308,22 @@ export function useResourceVisit({
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={picker.pending}
-          render={<ToolbarButton icon={<FolderSearch />} label="Find by" disclosure compact />}
+          render={
+            <ToolbarButton icon={<FolderSearch />} label={t('Find by', '查找方式', '搜尋方式')} disclosure compact />
+          }
         />
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuItem onClick={() => startLocation('folder')}>
             <FolderSearch />
-            Folder
+            {t('Folder', '文件夹', '資料夾')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => startLocation('file')}>
             <FileSearch />
-            File
+            {t('File', '文件', '檔案')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setModal('link')}>
             <Link2 />
-            Library link
+            {t('Library link', '库链接', '遊戲庫連結')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

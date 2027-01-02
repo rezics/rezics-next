@@ -1,6 +1,7 @@
 import type { PublishingAs } from '@rezics/access';
 import { publishingTools } from './publishing.ts';
 import { benchmarkTools } from './benchmarks.ts';
+import { blogTools } from './blog.ts';
 import { openingTools, type OpeningPreview, type OpeningSelection } from './openings.ts';
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
@@ -73,6 +74,7 @@ export const agentTopics = [
   'feeds',
   'publishing',
   'studio',
+  'blog',
   'collections',
   'community',
   'handoff',
@@ -238,6 +240,8 @@ export function rezicsAgent(settings: RezicsAgentOptions = {}) {
     // A token alone would still personalize Home. Require the full private grant for any account configuration.
     if (enabled('feeds')) tools.push(...feedTools(context, personal));
     if (options.topics?.includes('studio')) tools.push(...studioTools(context, options.dispatcherLifetime));
+    if (options.topics?.includes('blog'))
+      tools.push(...blogTools(context, personal, !!(options.host?.authorize || options.host?.policy), paired?.scopes));
     if (options.topics?.includes('collections')) tools.push(...collectionsTools(context));
     if (options.topics?.includes('community'))
       tools.push(...communityTools(context, options.origin, options.communitySelection, personal));

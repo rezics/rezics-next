@@ -162,6 +162,24 @@ const concepts = {
       'A changed or inaccessible reference does not prove the statement false. A private source may be unavailable to the publication audience.',
     readers: ['knowledge_reference', 'knowledge_public_reference', 'knowledge_backlinks', 'knowledge_prepare_repair'],
   },
+  page: {
+    fields: ['pageId', 'blogEnabled', 'classification', 'policyRevision'],
+    unit: 'One publisher and its audience, team and local classification. A Blog can be enabled on that Page.',
+    evidence:
+      'Use the Page ID to read its current fields. Match choices by option ID within that Page and recheck the policy revision before filing.',
+    unknown:
+      'A shared label cannot establish a shared option across publishers. A disabled Blog can still have a visible Page.',
+    readers: ['page_read', 'page_manage', 'page_mine'],
+  },
+  blog: {
+    fields: ['pageId', 'articleId', 'slug', 'headRevisionId', 'revisionId', 'current', 'scheduled'],
+    unit: 'One article or site page with immutable revisions and a separate publication decision.',
+    evidence:
+      'Read the intended revision in the desk. Compare its ID with the current or scheduled selection and the published response under the intended viewer.',
+    unknown:
+      'A saved draft can be newer than the public version. An unlisted article can be absent from the archive and readable at its exact address.',
+    readers: ['blog_entries', 'blog_entry', 'blog_articles', 'blog_revisions', 'blog_draft'],
+  },
   coverage: {
     fields: ['next', 'nextCursor', 'checkpoint', 'through', 'end'],
     unit: 'One scoped observation with a particular viewer, selection, order and continuation.',

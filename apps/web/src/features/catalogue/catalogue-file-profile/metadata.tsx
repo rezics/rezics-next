@@ -6,7 +6,7 @@ import { spoilerLevel } from '../../pages/shared';
 import { SpoilerBlur } from '../../pages/values';
 import { exactFileItem } from '../catalogue-file-reader/model';
 import { catalogueFileDestinationHref } from '../catalogue-file-reader/navigation';
-import { specialistLink, specialistRow } from '../specialist-profile';
+import { specialistLink, specialistRow } from '../specialist-layout';
 import { PartValue } from '../statement-editor-view';
 import { StatementReferenceGroups } from '../statement-reference-groups';
 import { hashProperty, historicalStatement, rawIdentifier } from './model';

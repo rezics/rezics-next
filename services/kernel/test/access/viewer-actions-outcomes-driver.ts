@@ -369,7 +369,7 @@ export async function createViewerActionsDriver(): Promise<NativeViewerActionsDr
                       return (
                         (
                           await tx.query(
-                            'SELECT 1 FROM public.viewer_fixture_item WHERE route=$1 AND id=$2 AND creator=$3 AND xmin::text=pg_current_xact_id_if_assigned()::text',
+                            'SELECT 1 FROM public.viewer_fixture_item WHERE route=$1 AND id=$2 AND creator=$3 AND xmin=pg_current_xact_id_if_assigned()::xid',
                             [target.route, target.id, actor.accountId],
                           )
                         ).rowCount === 1

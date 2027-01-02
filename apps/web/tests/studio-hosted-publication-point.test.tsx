@@ -203,13 +203,12 @@ function fixture(mixed?: { draft?: HostedTarget; released?: HostedTarget }) {
 async function prepare(f: ReturnType<typeof fixture>) {
   await f.visit.refresh();
   f.visit.observeDraft(part.occurrenceId);
-  f.visit.observeDraft(chapter.occurrenceId);
+  await f.visit.observeDraft(chapter.occurrenceId);
   f.visit.includeAncestor(part.occurrenceId, true);
   f.visit.destination(part.occurrenceId);
   f.visit.observePublic(ancestorBefore.occurrenceId, 'before');
   f.visit.observePublic(publicPart.occurrenceId, 'parent');
   f.visit.observePublic(before.occurrenceId, 'before');
-  await f.visit.readVersion();
   expect(publicationPointReady(f.state())).toBe(true);
   f.visit.review();
 }
@@ -239,9 +238,8 @@ test('add review freezes exact saved target, public anchors and explicitly revie
 test('replace reviews matching public occurrence and freezes no placement, title or sibling operands', async () => {
   const f = fixture();
   await f.visit.refresh();
-  f.visit.observeDraft(chapter.occurrenceId);
+  await f.visit.observeDraft(chapter.occurrenceId);
   f.visit.observePublic(chapter.occurrenceId, 'replacement');
-  await f.visit.readVersion();
   f.visit.review();
   expect(f.state().intent!.request).toMatchObject({
     kind: 'replace',
@@ -268,19 +266,18 @@ test('412 keeps choices but requires owner/snapshot/anchor and exact version obs
   const original = f.state().intent!.request.idempotencyKey;
   f.native.writePublicationPoint.mockImplementationOnce(async () => hostedFailure('stale', 'Changed'));
   await f.visit.submit();
-  expect(f.state().phase).toBe('stale');
-  await f.visit.refresh();
+  expect(f.state().phase).toBe('idle');
+  expect(f.native.writePublicationPoint).toHaveBeenCalledTimes(1);
   expect(f.state().chapter!.item).toEqual(chapter);
   expect(publicationPointReady(f.state())).toBe(false);
   f.visit.review();
   expect(f.state().intent).toBeNull();
   f.visit.observeDraft(part.occurrenceId);
-  f.visit.observeDraft(chapter.occurrenceId);
+  await f.visit.observeDraft(chapter.occurrenceId);
   f.visit.includeAncestor(part.occurrenceId, true);
   f.visit.observePublic(publicPart.occurrenceId, 'parent');
   f.visit.observePublic(before.occurrenceId, 'before');
-  expect(publicationPointReady(f.state())).toBe(false);
-  await f.visit.readVersion();
+  expect(publicationPointReady(f.state())).toBe(true);
   f.visit.review();
   expect(f.state().intent!.request.idempotencyKey).not.toBe(original);
   f.visit.dispose();
@@ -326,7 +323,7 @@ test('receipt survives failed metadata and one-window readback; reading retries 
   expect(f.admit.mock.calls).toHaveLength(1);
   expect(f.visit.readerLink.snapshot()).toEqual({ catalogueId: id(1), releaseRevisionId: id(9) });
   const window = f.state().publication!;
-  await window.next();
+  await window.move('next');
   expect(f.native.readOutlineWindow.mock.calls.at(-1)![0]).toMatchObject({
     revision: { revisionId: id(9) },
     cursor: 'opaque+/=next',
@@ -364,7 +361,6 @@ test('retirement fences late exact bodies, anonymous admissions and pending focu
   f.visit.dispose();
   const late = fixture();
   await late.visit.refresh();
-  late.visit.observeDraft(chapter.occurrenceId);
   let finish!: (result: StudioResult<StudioRevision>) => void;
   late.readVersion.mockImplementationOnce(
     () =>
@@ -372,7 +368,7 @@ test('retirement fences late exact bodies, anonymous admissions and pending focu
         finish = done;
       }),
   );
-  const reading = late.visit.readVersion();
+  const reading = late.visit.observeDraft(chapter.occurrenceId);
   late.retire();
   finish(ok(late.revision));
   await reading;
@@ -420,7 +416,6 @@ test('draft update preserves kind and Post, pins exact title/target, and invalid
     body: { expectedRevisionId: id(4), occurrenceId: id(21), title: 'Reviewed outline title', target },
   });
   await visit.submit();
-  await visit.refreshHead();
   expect(draftPointReady(state())).toBe(false);
   visit.observe(part.occurrenceId, 'update');
   visit.setTitle('Renamed part');
@@ -488,9 +483,8 @@ test('generated point transports POST receipt-only commands and metadata never d
 test('review shows saved bytes and public title/placement, focuses feedback, then exposes the anonymously admitted exact link', async () => {
   const f = fixture();
   await f.visit.refresh();
-  f.visit.observeDraft(chapter.occurrenceId);
+  await f.visit.observeDraft(chapter.occurrenceId);
   f.visit.observePublic(chapter.occurrenceId, 'replacement');
-  await f.visit.readVersion();
   f.visit.review();
   const host = document.createElement('div');
   document.body.append(host);
@@ -549,9 +543,8 @@ test('mixed outline routes consent only to the reviewed Post and publishes the e
     expect(f.readDocument).not.toHaveBeenCalled();
     await act(async () => {
       f.visit.cancelReview();
-      f.visit.observeDraft(original.occurrenceId);
+      await f.visit.observeDraft(original.occurrenceId);
       f.visit.root();
-      await f.visit.readVersion();
       f.visit.review();
       await f.visit.sourceConsent!.issue();
     });
@@ -600,9 +593,8 @@ test('replacement rejects another document, Book or Post even with the same occu
   for (const released of [target, { ...previous, documentId: id(99) }, { ...previous, catalogueId: id(99) }]) {
     const f = fixture({ released });
     await f.visit.refresh();
-    f.visit.observeDraft(original.occurrenceId);
+    await f.visit.observeDraft(original.occurrenceId);
     f.visit.observePublic(original.occurrenceId, 'replacement');
-    await f.visit.readVersion();
     f.visit.review();
     expect(f.state().intent).toBeNull();
     expect(f.readVersion).not.toHaveBeenCalled();
@@ -617,8 +609,7 @@ test('invalid chapter addresses and mismatched exact manuscript reads withhold b
   ]) {
     const f = fixture({ draft });
     await f.visit.refresh();
-    f.visit.observeDraft(original.occurrenceId);
-    await f.visit.readVersion();
+    await f.visit.observeDraft(original.occurrenceId);
     f.visit.review();
     expect(f.readDocument).not.toHaveBeenCalled();
     expect(f.readVersion).not.toHaveBeenCalled();
@@ -627,7 +618,6 @@ test('invalid chapter addresses and mismatched exact manuscript reads withhold b
   }
   const f = fixture({});
   await f.visit.refresh();
-  f.visit.observeDraft(original.occurrenceId);
   for (const change of [
     { authorId: id(99) },
     { documentId: id(99) },
@@ -636,7 +626,7 @@ test('invalid chapter addresses and mismatched exact manuscript reads withhold b
     { sha256: 'b'.repeat(64) },
   ]) {
     f.readDocument.mockImplementationOnce(async () => ok({ ...f.manuscript, ...change }));
-    await f.visit.readVersion();
+    await f.visit.observeDraft(original.occurrenceId);
     f.visit.review();
     expect(f.state()).toMatchObject({ phase: 'rejected', version: null, intent: null });
     expect(f.visit.sourceConsent!.snapshot().kind).toBe('inactive');
@@ -678,9 +668,8 @@ test('original outline title review preserves the pin, suppresses the Post picke
   try {
     await active().outline.load();
     expect(visit.chapterForEditor(original.occurrenceId)?.item.target).toEqual(pin);
-    visit.observe(original.occurrenceId, 'update');
+    await visit.observe(original.occurrenceId, 'update');
     await visit.readCurrentDraft();
-    await visit.readUpdateVersion();
     visit.setTitle('Public chapter title');
     await visit.review();
     expect(active().intent?.request).toMatchObject({
@@ -694,13 +683,12 @@ test('original outline title review preserves the pin, suppresses the Post picke
     expect(post).not.toHaveBeenCalled();
     await act(async () => {
       await visit.submit();
-      await visit.refreshHead();
-      visit.observe(original.occurrenceId, 'update');
-      await visit.review();
     });
     expect(active().intent).toBeNull();
     expect(active().choice.manuscript).toBeNull();
-    await act(async () => visit.readUpdateVersion());
+    await act(async () => {
+      await visit.observe(original.occurrenceId, 'update');
+    });
     expect(draftPointReady(active())).toBe(true);
     f.native.readOwn.mockImplementationOnce(async () => hostedFailure('denied', 'Unavailable'));
     await act(async () => visit.refresh());

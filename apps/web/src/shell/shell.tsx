@@ -1,3 +1,4 @@
+import { WishPolling } from '../library/wish-alerts/poll';
 import { FeedBrowsingMenu } from './feed-browsing-menu';
 import { WithinMain } from './page-content';
 import { StaffWorkspace } from '../staff/workspace';
@@ -6,6 +7,7 @@ import { siteNavigation } from './site-navigation';
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import './detail-layout.css';
 import { ProductHeader } from './product-header';
+import { DocumentBarHost, DocumentBarSlot } from './document-bar';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
@@ -727,6 +729,7 @@ function ShellContent({
   const product = useShellProduct();
   const workspace = useShellWorkspaceNavigation();
   const showNavigation = !product || workspace;
+  const [documentBar, setDocumentBar] = useState<HTMLDivElement | null>(null);
   const [railCollapsed, setRailCollapsed] = useState(false);
   useLayoutEffect(() => {
     setRailCollapsed(document.documentElement.dataset.nav === 'collapsed');
@@ -823,6 +826,7 @@ function ShellContent({
     <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
       <PhoneNavigationClearance tabs={!product}>
         <HeaderSearchFilterProvider>
+          {session === 'signed-in' && <WishPolling locale={visit.locale} />}
           <SidebarProvider
             style={{ '--sidebar-width': '17rem' } as CSSProperties}
             className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
@@ -837,6 +841,9 @@ function ShellContent({
           >
             <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
             <TopBar
+              documentSlot={
+                product === 'studio' && <DocumentBarSlot target={setDocumentBar} navigation={showNavigation} />
+              }
               skipNavigation={
                 <a href="#main-content" className={skipLink}>
                   {m.shell_skip_to_content()}
@@ -895,7 +902,9 @@ function ShellContent({
                         : 'max-w-5xl',
                   )}
                 >
-                  <WithinMain value>{children}</WithinMain>
+                  <DocumentBarHost.Provider value={documentBar}>
+                    <WithinMain value>{children}</WithinMain>
+                  </DocumentBarHost.Provider>
                 </div>
               </SidebarInset>
             </div>

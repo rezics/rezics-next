@@ -7,8 +7,9 @@ import { waitForSecurityReply } from './security-target-operation';
 
 export type OtherSessionsTarget = { accountId: string; sessionId: string };
 export type OtherSessionsResult =
-  | { kind: 'accepted'; revokedCount: number }
-  | { kind: 'unknown' | 'failure' | 'signed-out' | 'denied' | 'step-up' };
+  | { kind: 'accepted'; revokedCount: number; wait?: true }
+  | { kind: 'unknown'; wait?: true }
+  | { kind: 'failure' | 'signed-out' | 'denied' | 'step-up' };
 
 function exactFields(value: unknown, fields: string[]): value is Record<string, unknown> {
   return (
@@ -87,7 +88,17 @@ const revokeOthers = createServerFn({ method: 'POST' })
       return await readSecurityIssuerResponse(
         '/sessions/revoke-others',
         { current_session_id: data.sessionId },
-        receiveOtherSessionsResponse,
+        async (response, signal) => {
+          const result = await receiveOtherSessionsResponse(response, signal);
+          if (
+            (result.kind === 'accepted' || result.kind === 'unknown') &&
+            (response.headers.has('set-cookie') ||
+              [401, 403, 429].includes(response.status) ||
+              response.headers.has('retry-after'))
+          )
+            return { ...result, wait: true as const };
+          return result;
+        },
         () => {
           started = true;
         },
@@ -98,6 +109,15 @@ const revokeOthers = createServerFn({ method: 'POST' })
   });
 
 function parseOtherSessionsReply(value: unknown): OtherSessionsResult {
+  if (exactFields(value, ['kind', 'wait']) && value.kind === 'unknown' && value.wait === true)
+    return { kind: 'unknown', wait: true };
+  if (
+    exactFields(value, ['kind', 'revokedCount', 'wait']) &&
+    value.kind === 'accepted' &&
+    value.wait === true &&
+    revokedCount(value.revokedCount)
+  )
+    return { kind: 'accepted', wait: true, revokedCount: value.revokedCount };
   if (exactFields(value, ['kind', 'revokedCount']) && value.kind === 'accepted' && revokedCount(value.revokedCount))
     return { kind: 'accepted', revokedCount: value.revokedCount };
   if (exactFields(value, ['kind'])) {

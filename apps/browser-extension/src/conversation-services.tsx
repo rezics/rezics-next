@@ -8,6 +8,7 @@ import { sendToStudio } from './studio';
 
 export interface ConversationServices {
   listSaved: typeof listSaved;
+  observeSaved?: (update: () => void) => () => void;
   searchSaved: typeof searchSaved;
   loadSaved: typeof loadSaved;
   updateSaved(add: RecordItem[], remove: string[]): Promise<void>;

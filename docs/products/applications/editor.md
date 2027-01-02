@@ -16,6 +16,12 @@ your writing is saved and who can see it. For a Markdown file on your computer, 
 | A note about a character | [Knowledge](../personal/knowledge.md) | The document stays in its notebook. You can publish a selected revision separately. |
 | A reply to a reader | [Discussions](../community/posts.md) | A draft stays out of the thread until you post it. The destination controls who can read it. |
 
+## Format text on a phone
+
+Select a passage and tap **Aa** to choose a format, change the block style or undo an edit.
+If **Quote** or **Spoiler** appears in the row, you can tap it directly. When you type,
+the row moves above the keyboard. Tap the down arrow to put the keyboard away.
+
 ## Connect the text to a source
 
 In a discussion with Subject links, type `[[` and select the right work, edition or

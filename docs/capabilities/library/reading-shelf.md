@@ -88,7 +88,8 @@ Use the [mounted fixtures](../../../apps/web/src/stories/library/reading/reading
 at desktop and phone widths. Check the Japanese reread, both dated completions, two owned
 copies and a planned translation. Cancel clear with Escape and return to its trigger. Clear a
 single plan and check its neighbors. In Read next, move the first occurrence after the Korean
-translation on the second page and remove a different occurrence. In Retry, keep other writes
-disabled until the original addition is retried or current state is read again. Compare the
+translation on the second page and remove a different occurrence. In Retry, the open list refreshes automatically after an interrupted save.
+Keep other writes disabled until the person retries the original command or dismisses the retry.
+Even a matching plan or queue cannot prove that the command succeeded. Compare the
 [curator fixture](../../../apps/web/src/stories/lists/collections/library-collection.stories.tsx)
 with a regular private list. Only the ordinary list offers sharing or whole-list deletion.

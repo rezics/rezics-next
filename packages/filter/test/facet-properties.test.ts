@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   admitFilter,
+  directBookTagIds,
   facetProperties,
   searchCardProperties,
   workEditionSelection,
@@ -103,4 +104,26 @@ test('only editions of one required forward Work replace ordinary identity and c
   expect(workEditionSelection({ and: [edition, { statement: { ...work.statement, inverse: true } }] })).toBe(false);
   expect(workEditionSelection({ and: [edition, work, length] })).toBe(false);
   expect(workEditionSelection({ and: [{ type: { in: ['wd:Q20631656'] } }, work] })).toBe(false);
+});
+
+test('Book tag priority takes only required forward keywords, in selection order', () => {
+  const first = '0193cb00-0001-7000-8000-000000000001';
+  const second = '0193cb00-0001-7000-8000-000000000002';
+  const other = { property: 'schema:keywords', in: ['0193cb00-0001-7000-8000-000000000003'] };
+  const type = { type: { in: ['schema:Book'] } };
+  const scheme = '0193cb00-0001-7000-8000-000000000004';
+  expect(
+    directBookTagIds({
+      and: [
+        { not: { statement: other } },
+        { or: [type, { statement: other }] },
+        { statement: { ...other, inverse: true } },
+        { statement: { ...other, concept: { scheme, includeChildren: true } } },
+        { statement: { ...other, qualifiers: [{ property: 'rezics:spoilerLevel', in: ['0'] }] } },
+        { statement: { ...other, property: 'schema:genre' } },
+        { and: [type, { statement: { ...other, in: [second], concept: { scheme } } }] },
+        { statement: { ...other, in: [first, second] } },
+      ],
+    }),
+  ).toEqual([second, first]);
 });

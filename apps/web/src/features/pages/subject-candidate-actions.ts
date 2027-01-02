@@ -80,7 +80,7 @@ export const readSubjectCandidates = createServerFn({ method: 'POST', strict: fa
       const fields = Object.entries(release.properties)
         .flatMap(([id, definition]) => {
           if (!admitted.has(id)) return [];
-          if (!data.slot && relationHasTargetSlot(id, definition.relation)) return [];
+          if (!data.slot && relationHasTargetSlot(id, definition.relation, result.public.subject.type)) return [];
           const label = pickText(definition.labels ?? {}, locale).text;
           return label ? [{ id, label, multivalued: definition.multivalued === true }] : [];
         })

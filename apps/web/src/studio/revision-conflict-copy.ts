@@ -2,6 +2,8 @@ import type { Locale } from '../paraglide/runtime.js';
 
 const en = {
   review: 'Review revision conflict',
+  decision: 'Changes to different passages are combined. Choose which edits to keep where both versions changed.',
+  save: 'Save reviewed draft',
   retained: 'The saved draft changed. Your unsaved changes are still in the editor.',
   changedBlocks: 'Changed text blocks',
   blockAbsent: 'This block is absent from the saved draft.',
@@ -16,6 +18,8 @@ export const revisionConflictCopy: Record<Locale, typeof en> = {
   en,
   'zh-Hant': {
     review: '檢查版本衝突',
+    decision: '不同段落的修改會自動合併。若同一處有兩個版本，請選擇要保留的內容。',
+    save: '儲存核對後的草稿',
     retained: '已儲存的草稿有變更。尚未儲存的修改仍在編輯器中。',
     changedBlocks: '有變更的文字區塊',
     blockAbsent: '已儲存的草稿沒有這個區塊。',
@@ -27,6 +31,8 @@ export const revisionConflictCopy: Record<Locale, typeof en> = {
   },
   'zh-Hans': {
     review: '检查版本冲突',
+    decision: '不同段落的修改会自动合并。若同一处有两个版本，请选择要保留的内容。',
+    save: '保存核对后的草稿',
     retained: '已保存的草稿发生变化。尚未保存的修改仍在编辑器中。',
     changedBlocks: '有变化的文本块',
     blockAbsent: '已保存的草稿没有这个文本块。',
@@ -38,6 +44,8 @@ export const revisionConflictCopy: Record<Locale, typeof en> = {
   },
   ja: {
     review: '版の競合を確認',
+    decision: '別々の段落への変更はまとめて反映します。同じ箇所を編集した場合は、残す内容を選んでください。',
+    save: '確認した下書きを保存',
     retained: '保存済みの下書きが更新されました。未保存の変更はエディターに残っています。',
     changedBlocks: '変更のあったテキストブロック',
     blockAbsent: '保存済みの下書きにこのブロックはありません。',
@@ -49,6 +57,8 @@ export const revisionConflictCopy: Record<Locale, typeof en> = {
   },
   ko: {
     review: '버전 충돌 검토',
+    decision: '서로 다른 문단의 변경 사항은 합쳐집니다. 같은 곳을 수정한 경우 남길 내용을 선택하세요.',
+    save: '검토한 초안 저장',
     retained: '저장된 초안이 변경되었습니다. 저장하지 않은 변경 사항은 편집기에 남아 있습니다.',
     changedBlocks: '변경된 텍스트 블록',
     blockAbsent: '저장된 초안에 이 블록이 없습니다.',
@@ -60,6 +70,9 @@ export const revisionConflictCopy: Record<Locale, typeof en> = {
   },
   de: {
     review: 'Versionskonflikt prüfen',
+    decision:
+      'Änderungen an verschiedenen Stellen werden zusammengeführt. Wähle bei Überschneidungen aus, welche Fassung du behalten möchtest.',
+    save: 'Geprüften Entwurf speichern',
     retained: 'Der gespeicherte Entwurf wurde geändert. Deine ungespeicherten Änderungen sind noch im Editor.',
     changedBlocks: 'Geänderte Textblöcke',
     blockAbsent: 'Dieser Block fehlt im gespeicherten Entwurf.',
@@ -71,6 +84,9 @@ export const revisionConflictCopy: Record<Locale, typeof en> = {
   },
   fr: {
     review: 'Examiner le conflit de versions',
+    decision:
+      'Les modifications de passages distincts sont réunies. Si les deux versions modifient le même passage, choisissez le texte à garder.',
+    save: 'Enregistrer le brouillon vérifié',
     retained: 'Le brouillon enregistré a changé. Vos modifications non enregistrées sont toujours dans l’éditeur.',
     changedBlocks: 'Blocs de texte modifiés',
     blockAbsent: 'Ce bloc est absent du brouillon enregistré.',
@@ -82,6 +98,9 @@ export const revisionConflictCopy: Record<Locale, typeof en> = {
   },
   es: {
     review: 'Revisar el conflicto de versiones',
+    decision:
+      'Los cambios en pasajes distintos se combinan. Elige qué conservar si ambas versiones cambiaron el mismo pasaje.',
+    save: 'Guardar el borrador revisado',
     retained: 'El borrador guardado cambió. Tus cambios sin guardar siguen en el editor.',
     changedBlocks: 'Bloques de texto modificados',
     blockAbsent: 'Este bloque no aparece en el borrador guardado.',

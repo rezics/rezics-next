@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { WatchAction } from './watch-action';
@@ -58,8 +59,17 @@ export function ThreadWatch(props: ThreadWatchProps & { title?: string }) {
   const { visit, view } = useThreadWatchCurrent(props);
   const host = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
-  const busy = view.phase === 'checking' || view.phase === 'sending';
-  const adviceRefreshBusy = view.refreshingAdvice === true;
+  // A changed page-backed watch needs fresh permission before showing its inverse.
+  // A lost response only permits an observation, never a second write.
+  const readStatus = view.phase === 'unknown' && !!view.command && view.watching === undefined;
+  const updatePage = view.phase === 'confirmed' && !view.refreshingAdvice && visit.canRefreshAdvice();
+  useVisibleRead(view, readStatus || updatePage ? 0 : null, () => {
+    if (visit.snapshot() !== view) return;
+    if (readStatus) void visit.read();
+    else if (updatePage) void visit.refreshAdvice();
+  });
+  const busy = view.phase === 'checking' || view.phase === 'sending' || readStatus;
+  const adviceRefreshBusy = updatePage || view.refreshingAdvice === true;
   const signedIn = props.sessionKnown && props.session === 'signed-in';
   const canRecover =
     view.phase === 'read-failed' ||
@@ -69,11 +79,15 @@ export function ThreadWatch(props: ThreadWatchProps & { title?: string }) {
 
   useLayoutEffect(() => {
     const element = host.current;
-    if (!element || !hadFocus.current || busy) return;
+    if (!element || !hadFocus.current || busy || adviceRefreshBusy) return;
     // Keep keyboard recovery reachable when a pending button becomes a different deliberate action.
-    if (document.activeElement === document.body || element.contains(document.activeElement))
+    if (
+      document.activeElement === document.body ||
+      element.contains(document.activeElement) ||
+      document.activeElement === element.closest('[role="dialog"]')
+    )
       element.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-  }, [busy, view.phase, visit]);
+  }, [busy, adviceRefreshBusy, view.phase, visit]);
 
   return (
     <div
@@ -84,7 +98,12 @@ export function ThreadWatch(props: ThreadWatchProps & { title?: string }) {
         hadFocus.current = true;
       }}
       onBlurCapture={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) hadFocus.current = false;
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget as Node) &&
+          event.relatedTarget !== event.currentTarget.closest('[role="dialog"]')
+        )
+          hadFocus.current = false;
       }}
     >
       {!props.sessionKnown || (signedIn && !props.viewerId) ? <p role="status">{m.thread_watch_checking()}</p> : null}
@@ -118,35 +137,33 @@ export function ThreadWatch(props: ThreadWatchProps & { title?: string }) {
           {visit.ready && view.command && canRecover ? (
             <WatchRequest action={view.command.watching ? m.thread_watch_watch() : m.thread_watch_stop()} />
           ) : null}
-          {visit.ready && view.command && (canRecover || busy) ? (
-            <Button type="button" size="sm" className={actionClass} disabled={busy} onClick={visit.retry}>
+          {visit.ready && view.command && canRecover && !busy ? (
+            <Button type="button" size="sm" className={actionClass} onClick={visit.retry}>
               {m.thread_watch_retry_exact()}
             </Button>
           ) : null}
-          {visit.ready && view.command && canRecover && props.allowDiscard ? (
+          {visit.ready && view.command && canRecover && !busy && props.allowDiscard ? (
             <Button type="button" variant="ghost" size="sm" className={actionClass} onClick={visit.discard}>
               {m.reaction_discard()}
             </Button>
           ) : null}
-          {visit.ready && (canRecover || (busy && !view.command)) ? (
+          {visit.ready && canRecover && !busy ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
               className={`${actionClass} transition-colors`}
-              disabled={busy}
               onClick={() => void visit.read()}
             >
               {m.thread_watch_check_again()}
             </Button>
           ) : null}
-          {visit.ready && props.refreshAdvice && visit.canRefreshAdvice() ? (
+          {visit.ready && props.refreshAdvice && !adviceRefreshBusy && visit.canRefreshAdvice() ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
               className={actionClass}
-              disabled={busy || adviceRefreshBusy}
               onClick={() => void visit.refreshAdvice()}
             >
               {m.thread_watch_refresh_advice()}

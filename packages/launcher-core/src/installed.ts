@@ -1,7 +1,7 @@
 import type {
   InstalledPackage,
   MinecraftModStatePreview,
-  ModInstallSpace,
+  PackageInstallSpace,
   OverlayPanel,
   PackageInstallControl,
   PackageInstallProgress,
@@ -132,7 +132,7 @@ export function verifyInstalled(packages: Installed[]) {
 
 type ReadVolumeSpace = (path: string) => Promise<{ bsize: bigint; bavail: bigint }>;
 
-async function volumeDirectory(path: string) {
+export async function volumeDirectory(path: string) {
   let info = await fileInfo(path);
   while (!info) {
     const parent = dirname(path);
@@ -157,7 +157,7 @@ export class InstalledStore {
     this.stage = join(root, 'install-staging');
   }
 
-  async modInstallSpace(artifactBytes: number): Promise<ModInstallSpace | undefined> {
+  async modInstallSpace(artifactBytes: number): Promise<PackageInstallSpace | undefined> {
     if (!this.mods) return;
     try {
       const [stage, target] = await Promise.all([volumeDirectory(this.stage), volumeDirectory(this.mods)]);

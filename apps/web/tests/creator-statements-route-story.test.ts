@@ -59,13 +59,13 @@ test('An empty continuation offers restart and next without claiming there are n
       }),
     );
     expect(firstHtml).toContain('-$3.15');
-    expect(firstHtml).toContain(m.statements_next());
+    expect(firstHtml).toContain(m.library_window_number({ page: 2 }));
     expect(firstHtml).not.toContain(m.statements_page_empty());
-    expect(firstHtml).not.toContain(m.statements_restart());
+    expect(firstHtml).not.toContain(m.library_collections_first_page());
     expect(laterHtml).toContain(m.statements_page_empty());
     expect(laterHtml).not.toContain(m.statements_empty());
-    expect(laterHtml).toContain(m.statements_restart());
-    expect(laterHtml).toContain(m.statements_next());
+    expect(laterHtml).toContain(m.library_collections_first_page());
+    expect(laterHtml).toContain(m.prq_next());
     expect(laterHtml).toContain('cursor=story-statements-later');
     expect(laterHtml).not.toContain('href="/creator/statements?cursor=story-statements-next"');
   } finally {

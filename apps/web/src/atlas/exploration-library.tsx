@@ -130,7 +130,13 @@ export function ExplorationGroup({
       </div>
       <ul className="divide-y">
         {runs.map((run) => (
-          <RunRow key={run.id} run={run} session={session} href={address(run)} />
+          <RunRow
+            key={run.id}
+            run={run}
+            session={session}
+            href={address(run)}
+            location={resume || (source && map) ? { detail, map } : undefined}
+          />
         ))}
       </ul>
     </section>

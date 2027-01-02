@@ -126,7 +126,11 @@ focus locator. The reader checks the route and reopens the page under current au
 
 On a [visual novel release list](zone-membership.md#games-and-linked-releases), the next window
 can contain a match even if every release in the current window belongs to another kind of Game.
-Keep **Next** available whenever the slot supplies a continuation, including on an empty window.
+When every active list is empty and the unfinished slots agree on one successor, follow up to
+three more addresses through the visible route. Replace empty history entries. Preserve the
+selection and use the admitted address for Subject return. Keep a populated sibling, unresolved
+read, exact row return or restarted window in place. Keep **Next** for further valid windows
+and for readers without scripting. A repeated cursor stops the chain.
 
 On Back, prefer the link or heading the reader just left over an older focus in the address.
 Resolve a row only in its own mounted section. Repeated editorial items also require the
@@ -182,9 +186,13 @@ selection and reader authority on download. Disclosed routes can provide
 [Static pages](../../../services/kernel/test/zones/static-page-runtime.test.ts) have no planned
 data reads. Resolve current `zone:read`, the exact head, selected document, safe shell and
 Zone partition observation in one authoritative repeatable-read snapshot. Hide withheld
-documents, blank covered text and omit covered appearance tokens. Release the Zone connection
-before looking up the active immutable profile. Recheck current route and document after
-resolution. Record actual session progress. A complete static page returns 200.
+documents. Blank covered display text and individual translations. Omit covered appearance
+tokens, optional panel preferences and section links. Withholding a component type, node ID,
+source parameter or other structural value makes that page unavailable before read planning.
+Exclude it from navigation and section destinations. Other pages of the Zone remain
+independently readable. Release the Zone connection before looking up the active immutable
+profile. Recheck current route and document after resolution. Record actual session
+progress. A complete static page returns 200.
 
 Budget the exact `(route, zone_id)` head and Access checks, one partition observation,
 up to 16 pages for selection and navigation, and the selected document copy within
@@ -239,8 +247,12 @@ continuation across unfinished slots. `202 {next}` represents retained progress.
 `503` Problem with `Retry-After` means the service cannot produce a safe page or make progress.
 Neither outcome contains a partial document. Keep responses private and uncached.
 The [Web reader](../../../apps/web/src/zones/zone-read.ts) follows at most four preparation
-continuations per read before returning a preparing state. A changed target, revision or
-viewer must retire previous in-flight work.
+continuations on the server. A future `Retry-After` hands the wait and any unused steps
+to the browser. While visible and online, check one response at a time for at most four
+more steps plus those handed off. Stop and resume at the same address. A repeated
+preparation cursor is an error. An unavailable page remains a deliberate retry after
+its delay. If that retry reaches preparation, finish it under a fresh bounded allowance.
+A changed target, revision or viewer must retire previous in-flight work.
 
 Keep a TypeList on the same localized Zone route. Its `list` identity selects just that list.
 A sibling never inherits the cursor. A change of classification, tab or other selection clears
@@ -314,6 +326,39 @@ not become public Zone metadata or open a gated catalogue.
 A [preview](../../../apps/web/src/zones/previews/README.md#navigation) can own a complete local catalogue.
 The sample encyclopedia links Entries to the directory's unique articles and timeline events. Its guides,
 categories and separate series record stay outside the count.
+
+## Event timelines
+
+On a [configured timeline](configuration.md#add-an-event-timeline), select a calendar interval
+or the last episode, chapter or part you completed. The story order can follow the events or
+their first disclosure. Only events revealed by your selected point are eligible. Suggestions
+come from the visible page. Opening a full Subject, citation or another Zone page can reveal
+additional information. Returning from an Event restores the selection, page and focus.
+
+Call `POST /v1/zones/{id}:readPage` with the configured path and optional `selection.events`.
+For example, include uncertain dates overlapping the seventeenth century.
+
+```json
+{
+  "target": { "route": "timeline" },
+  "selection": {
+    "events": { "range": { "gte": "1601", "lte": "1700" }, "includeApproximate": true, "direction": "asc" }
+  }
+}
+```
+
+For a story, use e.g. `{"through":4,"order":"reveal"}` as the events selection. The default
+progress is one and the default order is `chronology`. Both axes accept `text`, `direction`
+and `relations`. Each relation requires one of the targets in its `in` list. All relation
+conditions apply together, including the owner's. See [Event search](../../../services/kernel/src/search/docs/events.md)
+for date precision, roles and classification. A visitor cannot replace the source, Work,
+Context or axis, exceed the progress ceiling or combine this selection with another list.
+
+Find the timeline read by its node key, for example `reads.r0.body`. A ready `events-v1`
+page includes `events`, `as_of` and `next` (null at the end). A preparing response is
+`202 {next}` without partial results. To continue either, URL-encode `next` as the query
+parameter `cursor` and repeat the same request as the same reader. Start again when changing
+any filter or progress. A missing source or revoked permission cannot fall back to global results.
 
 ## Geographic TypeLists
 

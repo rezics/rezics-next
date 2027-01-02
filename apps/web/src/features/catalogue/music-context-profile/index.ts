@@ -10,7 +10,7 @@ import { isMusicContextCursor, isMusicContextStream } from './navigation';
 
 export const musicContextRequested = {
   place: ['schema:Place', 'schema:MusicVenue'] as const,
-  event: ['schema:Event', 'schema:MusicEvent'] as const,
+  event: ['schema:MusicEvent'] as const,
   area: ['schema:AdministrativeArea'] as const,
   instrument: ['wd:Q34379'] as const,
 } as const;

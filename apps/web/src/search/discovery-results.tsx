@@ -1,4 +1,3 @@
-import type { FilterRange } from '@rezics/filter';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { revealFocusedResult } from './search-window/result-return';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -24,8 +23,9 @@ import {
   type DiscoveryState,
   type DiscoveryHit,
 } from './discovery';
-import { useAssetInspection } from './asset-result';
+import type { useAssetInspection } from './asset-result';
 import { FeedRows } from '../features/feed/feed-results';
+import { isBookShelf } from '../features/feed/home-work-library/action';
 import { AccountResultRow } from './discovery-account-row';
 import { DiscoveryPublicRow } from './discovery-public-rows';
 import { RealmEntryControls } from './realm-entry/controls';
@@ -66,17 +66,22 @@ function OmittedKindsNotice({
 }
 
 function ViewerFactsRow({
+  showEntry,
   type,
   row,
   question,
   locale,
 }: {
   type: string;
+  showEntry: boolean;
   row: DiscoveryViewerFact;
   question: DiscoveryViewerQuestion | null;
   locale: string;
 }) {
-  const state = row.entry.state === 'present' ? readerStateText(type, row.entry.entryState ?? '', locale) : null;
+  const state =
+    showEntry && !isBookShelf(type) && row.entry.state === 'present'
+      ? readerStateText(type, row.entry.entryState ?? '', locale)
+      : null;
   const score = row.vote.state === 'present' && question ? displayRating(row.vote.units, question.scale) : null;
   if (!state && score === null) return null;
   return (
@@ -177,8 +182,9 @@ export function discoverySubjects(page: DiscoveryPage) {
 
 export function DiscoveryResults({
   analysis,
-  assetRelease,
-  triangleRange,
+  inspect,
+  playCheck,
+  hidePlayed,
   headingLevel = 3,
   state,
   locale,
@@ -189,16 +195,23 @@ export function DiscoveryResults({
   renderPersonal,
   librarySignedIn,
   publicationRange,
+  ratingOrder,
+  matchedBookTagIds,
+  peerHits,
   scopeType,
   creditRoleLabels,
   emptyAction,
 }: {
   analysis?: boolean;
-  assetRelease?: string | undefined;
-  triangleRange?: FilterRange | undefined;
+  hidePlayed?: boolean | undefined;
+  playCheck?: ((id: string) => ReactNode) | undefined;
+  inspect?: NonNullable<ReturnType<typeof useAssetInspection>>['inspect'] | undefined;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
   publicationRange?: boolean | undefined;
+  ratingOrder?: boolean | undefined;
+  matchedBookTagIds?: readonly string[] | undefined;
+  peerHits?: readonly ResultHit[] | undefined;
   scopeType?: string | undefined;
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
@@ -212,12 +225,6 @@ export function DiscoveryResults({
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const inspect = useAssetInspection(
-    assetRelease,
-    state.status === 'ready' ? state.page : undefined,
-    locale,
-    triangleRange,
-  );
   const viewer = state.status === 'ready' ? state.page.viewerFacts : undefined;
   useLayoutEffect(() => {
     if (viewer && list.current) revealFocusedResult(list.current);
@@ -260,7 +267,7 @@ export function DiscoveryResults({
     );
   }
   const { hits: subjects, hitTypes: kinds } = discoverySubjects(state.page);
-  const titles = resultTitles(subjects, { locale, yearProperties, factDefinitions });
+  const titles = resultTitles(peerHits ?? subjects, { locale, yearProperties, factDefinitions });
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
   return (
@@ -342,6 +349,15 @@ export function DiscoveryResults({
           }
           const summary = hit.summary.value;
           const facts = viewerRows.get(discoveryKey(hit));
+          const release = hit.key.kind === 'wd:Q20631656';
+          if (
+            hidePlayed &&
+            release &&
+            facts?.subjectId === hit.key.id &&
+            facts.entry.state === 'present' &&
+            ['in_progress', 'completed', 'paused'].includes(facts.entry.entryState ?? '')
+          )
+            return null;
           const contextLists = hit.contexts
             ? [
                 { key: 'credits', label: m.subject_credits({}, messageOptions(locale)), value: hit.contexts.credits },
@@ -359,12 +375,12 @@ export function DiscoveryResults({
                 titles={titles}
                 librarySignedIn={librarySignedIn}
                 publicationRange={publicationRange}
+                ratingOrder={ratingOrder}
+                matchedBookTagIds={matchedBookTagIds}
                 scopeType={scopeType}
-                entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
+                entry={facts?.subjectId === hit.key.id ? facts.entry : undefined}
                 hit={subjectRow(hit)}
-                inspectAsset={
-                  inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href, subjects))
-                }
+                inspectAsset={inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href))}
                 locale={locale}
                 hitTypes={kinds}
                 yearProperties={yearProperties}
@@ -383,6 +399,7 @@ export function DiscoveryResults({
                     : undefined
                 }
               />
+              {release && playCheck?.(hit.key.id)}
               {hit.creditMatch ? (
                 <CreditMatchRow
                   match={hit.creditMatch}
@@ -392,7 +409,13 @@ export function DiscoveryResults({
                 />
               ) : null}
               {facts ? (
-                <ViewerFactsRow type={hit.key.kind} row={facts} question={viewerQuestion} locale={locale} />
+                <ViewerFactsRow
+                  showEntry={!librarySignedIn || hit.key.kind !== 'schema:VideoGame'}
+                  type={hit.key.kind}
+                  row={facts}
+                  question={viewerQuestion}
+                  locale={locale}
+                />
               ) : null}
               {renderPersonal ? (
                 <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 pb-2 empty:hidden sm:ms-6">

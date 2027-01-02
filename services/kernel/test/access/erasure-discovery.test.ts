@@ -597,8 +597,8 @@ for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
       ]);
       if (store !== 'private_file_identity')
         await db.admin.query(
-          `INSERT INTO access.private_file(route,account_id,snapshot_id,profile_id,kind,size_bytes,sha256,created_at,state,generation)
-           SELECT $1,n,n,'vn','vn-save',1,$3,now(),'uploading',1 FROM unnest($2::uuid[]) n`,
+          `INSERT INTO access.private_file(route,account_id,snapshot_id,profile_id,kind,size_bytes,sha256,created_at,saved_at,source_device,state,generation)
+           SELECT $1,n,n,'vn','vn-save',1,$3,now(),now(),repeat('a',12),'uploading',1 FROM unnest($2::uuid[]) n`,
           [routeOf(id), neighbors, digest],
         );
       if (store === 'private_file_chunk')

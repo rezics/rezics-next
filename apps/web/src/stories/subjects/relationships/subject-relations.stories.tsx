@@ -92,6 +92,8 @@ function continuationFixture() {
       const key = plan.nodes[node];
       const read = key && plan.reads[key];
       if (!key || !read || read.kind !== 'links') throw new Error(`Expected the default ${node} relation stream.`);
+      const hidden =
+        (node === 'adaptations' && !supplied.continuation) || supplied.continuation?.cursor === 'undisclosed';
       const later = supplied.continuation?.cursor === 'accessible-next';
       const last = supplied.continuation?.cursor === 'accessible-end';
       const row = (added: boolean) => ({
@@ -111,15 +113,14 @@ function continuationFixture() {
         status: 200,
         body: {
           // A hidden row and repeated holders must not inflate the visible completion count.
-          links:
-            node === 'adaptations' && supplied.continuation
-              ? []
-              : later
-                ? [row(false), row(true), row(true), { subject: 'withheld', label: 'Withheld title', summary: null }]
-                : last
-                  ? [row(true)]
-                  : [row(false)],
-          next: last ? null : later ? 'accessible-end' : 'accessible-next',
+          links: hidden
+            ? []
+            : later
+              ? [row(false), row(true), row(true), { subject: 'withheld', label: 'Withheld title', summary: null }]
+              : last
+                ? [row(true)]
+                : [row(false)],
+          next: last ? null : later ? 'accessible-end' : hidden ? 'accessible-next' : 'undisclosed',
         },
       };
     }
@@ -136,6 +137,9 @@ function ContinuationPage() {
 
 async function continueSideStories(context: { canvasElement: HTMLElement }, exhausted = false) {
   await pageReady(context);
+  await expect(
+    await within(context.canvasElement).findByRole('link', { name: 'Harbor lights · Radio drama' }, { timeout: 5000 }),
+  ).toBeVisible();
   const more = await waitFor(() => {
     const anchor = context.canvasElement.querySelector<HTMLAnchorElement>(
       '[data-node="side-stories"] [data-slot="continue-group"]',

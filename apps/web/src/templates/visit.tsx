@@ -151,7 +151,8 @@ export function useTemplateWrite() {
     } catch (error) {
       if (current()) {
         setFailure(error);
-        if (error instanceof TemplateError && error.status < 500) previous.current = null;
+        if (error instanceof TemplateError && error.status >= 400 && error.status < 500 && error.status !== 408)
+          previous.current = null;
         if (error instanceof TemplateError && (error.status === 409 || error.status === 410 || error.status === 503))
           void client.invalidateQueries({ queryKey: ['template-library-capabilities'] });
       }

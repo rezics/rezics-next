@@ -1,5 +1,6 @@
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -26,10 +27,14 @@ export function HostedReleaseActivationView({
   const copy = activationCopy[locale];
   const preparation = releaseCopy[locale];
   const feedback = useRef<HTMLParagraphElement>(null);
-  const phase = state.kind === 'active' ? state.phase : 'ended';
-  useEffect(() => {
-    if (state.kind === 'active' && !state.busy && visit.isCurrent()) feedback.current?.focus();
-  }, [visit, phase, state.kind === 'active' && state.paused, state.kind === 'active' && state.readback]);
+  const focus = usePageResultFocus(visit);
+  const pause = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (state.kind !== 'active' || !visit.isCurrent()) return;
+    if (state.phase === 'checking') {
+      if (state.continuous || state.paused) focus.settle(pause.current);
+    } else if (!state.busy) focus.settle(feedback.current);
+  });
   if (state.kind === 'ended')
     return <p role="alert">{state.reason === 'denied' ? preparation.denied : preparation.ended}</p>;
   const { review, progress, receipt } = state;
@@ -140,7 +145,7 @@ export function HostedReleaseActivationView({
           role={['unknown', 'blocked', 'restart'].includes(state.phase) ? 'alert' : 'status'}
           className="max-w-prose rounded-sm text-pretty outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {state.busy && state.readback !== 'reading' ? preparation.working : status}
+          {state.busy && !state.continuous && state.readback !== 'reading' ? preparation.working : status}
         </p>
         {readback ? (
           <p
@@ -150,7 +155,13 @@ export function HostedReleaseActivationView({
             {readback}
           </p>
         ) : null}
-        <div className="flex flex-wrap items-start gap-3">
+        <div
+          className="flex flex-wrap items-start gap-3"
+          onClickCapture={(event) => {
+            const button = event.target instanceof Element && event.target.closest('button');
+            if (button && event.detail === 0) focus.capture(button);
+          }}
+        >
           {openingBookHref ? (
             <a
               className="ui-control inline-flex items-center underline underline-offset-4"
@@ -166,19 +177,15 @@ export function HostedReleaseActivationView({
               {copy.start}
             </Button>
           ) : null}
-          {state.phase === 'checking' && !state.paused ? (
-            <>
-              <Button className={control} disabled={state.busy} onClick={() => void visit.checkNext()}>
-                {copy.next}
-              </Button>
-              <Button className={control} variant="outline" onClick={visit.pause}>
-                {copy.pause}
-              </Button>
-            </>
-          ) : null}
-          {state.phase === 'checking' && state.paused ? (
-            <Button className={control} disabled={state.busy} onClick={visit.resume}>
-              {copy.resume}
+          {state.phase === 'checking' ? (
+            <Button
+              ref={pause}
+              className={control}
+              disabled={state.paused && state.busy}
+              focusableWhenDisabled
+              onClick={state.paused ? visit.resume : visit.pause}
+            >
+              {state.paused ? copy.resume : copy.pause}
             </Button>
           ) : null}
           {state.phase === 'ready' ? (
@@ -196,7 +203,7 @@ export function HostedReleaseActivationView({
               {copy.retry}
             </Button>
           ) : null}
-          {['unknown', 'activated'].includes(state.phase) ? (
+          {['unavailable', 'different', 'not-public'].includes(state.readback) ? (
             <Button
               className={control}
               variant="outline"

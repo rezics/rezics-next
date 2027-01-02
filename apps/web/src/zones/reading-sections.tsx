@@ -18,6 +18,7 @@ import { TypeListContext } from '../features/pages/type-list-context';
 import type { readingSections } from './reading-layout';
 export { readingSections, zoneReadingLayout } from './reading-layout';
 import { GuideFinder, GuideReading } from './guide-finder';
+import { ZoneEventTimeline } from './event-window';
 import { mountedReadingEntries, type ReadingEntry } from './reading-index';
 import {
   listNode,
@@ -29,7 +30,7 @@ import {
   type ListOrigin,
 } from './reading-origin';
 import { PageReadState } from '../features/pages/page-read-state';
-import { useZoneWithdrawal } from './use-zone-withdrawal';
+import { useDocumentWithdrawal } from '../shell/use-document-withdrawal';
 import type { ReceivedZonePage } from './receive';
 import { listTabHref, zoneListHref, zoneListMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
 
@@ -43,7 +44,7 @@ export function ZoneReadingPage({
   visit: ZoneVisit;
   children: ReactNode;
 }) {
-  const withdrawn = useZoneWithdrawal(page);
+  const withdrawn = useDocumentWithdrawal(page);
   return withdrawn ? (
     <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />
   ) : (
@@ -191,6 +192,11 @@ function ListTabs(props: Record<string, unknown>) {
 // Section already supplies a heading ID. A stand-alone Heading needs an anchor of its own.
 export const readingComponents = {
   ListTabs,
+  EventTimeline(props: Record<string, unknown>) {
+    const source = useContext(MixedLists);
+    if (!source) return null;
+    return <ZoneEventTimeline page={source.page} visit={source.visit} node={String(props.id)} title={props.title} />;
+  },
   TypeList(props: Record<string, unknown>) {
     return <ZoneListWindow list={props} />;
   },

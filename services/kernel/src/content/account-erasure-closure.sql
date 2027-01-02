@@ -1,4 +1,9 @@
 SELECT
+  EXISTS(SELECT FROM content.page WHERE route=:route::integer AND owner_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.page_team WHERE account_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.blog_comment WHERE author_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.blog_article WHERE author_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.blog_revision WHERE editor_id=:account_id::uuid) OR
   EXISTS(SELECT 1 FROM content.manuscript WHERE route=:route::integer AND author_account_id=:account_id::uuid
     AND (NOT author_erased OR availability<>'erased')) OR
   EXISTS(SELECT 1 FROM content.manuscript_title_locator WHERE route=:route::integer AND editor_id=:account_id::uuid) OR
@@ -31,6 +36,7 @@ SELECT
   EXISTS(SELECT FROM content.notice WHERE route=:route::integer AND recipient_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.notice_finalization WHERE route=:route::integer AND recipient_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.notice_seen WHERE route=:route::integer AND account_id=:account_id::uuid) OR
+  EXISTS(SELECT FROM content.notice_seen_command WHERE route=:route::integer AND account_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.thread_watch WHERE route=:route::integer AND watcher_account_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.publication_watch WHERE route=:route::integer AND watcher_account_id=:account_id::uuid) OR
   EXISTS(SELECT FROM content.publication_watch_choice WHERE route=:route::integer AND watcher_account_id=:account_id::uuid) OR

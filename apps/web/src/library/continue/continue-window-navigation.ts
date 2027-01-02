@@ -1,9 +1,9 @@
+import { acceptPath, retainedTrail } from '../retained-path';
 import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryKey } from '../../session/browser-state';
 
 export const CONTINUE_WINDOW_QUERY_KEY = ['library-continue-window-navigation'] as const;
 export const CONTINUE_WINDOW_MAX_PREDECESSORS = 8;
-const MAX_PATH_LENGTH = CONTINUE_WINDOW_MAX_PREDECESSORS + 1;
 
 export type ContinueCursor = string | null;
 export type ContinueWindowDirection = 'next' | 'previous' | 'first';
@@ -28,10 +28,9 @@ export type ContinueWindowVisit = {
   owner: ContinueWindowOwner;
   /** Accepted coordinates in native order, with the current or most recent coordinate last. */
   path: ContinueCursor[];
+  firstRank?: number | null;
   staged: ContinueWindowStage | null;
 };
-
-export type ContinueWindowTarget = { target: ContinueCursor };
 
 function sessionVersion(client: QueryClient) {
   return {
@@ -65,15 +64,6 @@ export function continueWindowVisit(
   return visit?.visitId === visitId && sameContinueWindowOwner(visit.owner, owner) ? visit : undefined;
 }
 
-export function continueWindowPrevious(
-  visit: ContinueWindowVisit | undefined,
-  current: ContinueCursor,
-): ContinueWindowTarget | undefined {
-  if (!visit) return undefined;
-  const index = visit.path.lastIndexOf(current);
-  return index > 0 ? { target: visit.path[index - 1]! } : undefined;
-}
-
 export function stageContinueWindow(
   client: QueryClient,
   input: {
@@ -91,12 +81,12 @@ export function stageContinueWindow(
       ? saved
       : { visitId: input.visitId, owner: input.owner, path: [input.current], staged: null };
   if (visit.staged) return false;
-  const index = visit.path.lastIndexOf(input.current);
-  const path = index < 0 ? [input.current] : visit.path.slice(0, index + 1);
+  if (input.direction === 'first' && input.target !== null) return false;
+  if (input.direction === 'previous' && !retainedTrail(visit, input.current).prior.includes(input.target ?? undefined))
+    return false;
   client.setQueryData<ContinueWindowVisit>(CONTINUE_WINDOW_QUERY_KEY, {
     ...visit,
     owner: input.owner,
-    path,
     staged: {
       from: input.current,
       target: input.target,
@@ -122,22 +112,9 @@ export function acceptContinueWindow(
   if (!visit || !stage || !input.loaded || stage.target !== input.current)
     return { committed: false, restoreHeadingFocus: false };
 
-  let path: ContinueCursor[];
-  if (stage.direction === 'first') {
-    path = [null];
-  } else if (stage.direction === 'previous') {
-    const targetIndex = visit.path.lastIndexOf(stage.target);
-    path = visit.path.slice(0, targetIndex + 1);
-  } else {
-    const fromIndex = visit.path.lastIndexOf(stage.from);
-    const prefix = fromIndex < 0 ? [stage.from] : visit.path.slice(0, fromIndex + 1);
-    const existingTargetIndex = prefix.lastIndexOf(stage.target);
-    path = existingTargetIndex < 0 ? [...prefix, stage.target] : prefix.slice(0, existingTargetIndex + 1);
-  }
-  if (path.length > MAX_PATH_LENGTH) path = path.slice(path.length - MAX_PATH_LENGTH);
   client.setQueryData<ContinueWindowVisit>(CONTINUE_WINDOW_QUERY_KEY, {
     ...visit,
-    path,
+    ...acceptPath(visit, stage, CONTINUE_WINDOW_MAX_PREDECESSORS),
     staged: null,
   });
   return { committed: true, restoreHeadingFocus: stage.restoreHeadingFocus };

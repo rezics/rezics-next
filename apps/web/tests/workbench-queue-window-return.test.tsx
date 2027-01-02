@@ -92,8 +92,10 @@ test('admitted native movement retains eight prior addresses and Refresh and Fir
   history.admitQueue({ visitId, page: currentPage, search: currentSearch, locale: 'en', admitted: true });
   expect(history.previousAddress(visitId, currentSearch)).toBe('cursor-9');
 
-  for (let index = 0; index < WORKBENCH_PRIOR_WINDOW_LIMIT; index++) {
-    const previous = history.previousAddress(visitId, currentSearch);
+  expect(history.view(visitId, currentSearch, 'ready').position).toEqual({ from: 3, page: 11 });
+  expect(history.previousAddress(visitId, currentSearch, 2)).toBeUndefined();
+  for (const targetPage of [7, 6, 5, 4, 3]) {
+    const previous = history.previousAddress(visitId, currentSearch, targetPage);
     expect(previous).toBeDefined();
     const previousSearch = queue(previous ?? undefined);
     expect(
@@ -102,11 +104,12 @@ test('admitted native movement retains eight prior addresses and Refresh and Fir
         search: currentSearch,
         fence: workbenchReaderFence(currentPage, 'en'),
         move: 'previous',
+        targetPage,
         keyboard: false,
       }),
     ).toBe(true);
     expect(history.navigate(visitId, target(previousSearch), currentSearch, currentPage)).toBe(true);
-    visitId = `previous-${index}`;
+    visitId = `previous-${targetPage}`;
     currentSearch = previousSearch;
     currentPage = page();
     history.admitQueue({ visitId, page: currentPage, search: currentSearch, locale: 'en', admitted: true });
@@ -207,6 +210,7 @@ test('direct canonical deep links have no invented predecessors and a changed re
   const direct = queue('canonical-cursor');
   const directPage = page('ready', 'next-cursor');
   history.admitQueue({ visitId: 'direct', page: directPage, search: direct, locale: 'en', admitted: true });
+  expect(history.view('direct', direct, 'ready').position).toBeUndefined();
   expect(history.view('direct', direct, 'ready')).toMatchObject({ previous: false, refresh: true, first: true });
 
   const first = queue();

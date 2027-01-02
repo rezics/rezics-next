@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../../search/visited-pages';
 import { useNativeReleaseReturn } from '../native-release-visit';
 import { CorrectionSubject } from '../correction-subject';
 import { CorrectionContext } from '../correction-context';
@@ -174,8 +176,7 @@ function ReleaseFidelityLive({
   }>();
   const sliceRevision = useRef(0);
   const readSequence = useRef(0);
-  const [history, setHistory] = useState<import('./reading/state').ReleasePageAddress[]>([]);
-  const movingBack = useRef(false);
+  const [trail, setTrail] = useState<PageTrail>(() => startTrail(undefined));
   const heading = useRef<HTMLHeadingElement>(null);
   const readFailure = useRef<HTMLParagraphElement>(null);
   const sliceStatus = useRef<HTMLParagraphElement>(null);
@@ -233,7 +234,7 @@ function ReleaseFidelityLive({
   const blocker = useCatalogueEditorNavigation(() => !!draft);
   async function startRead(
     intent: ReleaseReadIntent,
-    event?: MouseEvent<HTMLButtonElement>,
+    event?: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
     keepPage?: NonNullable<typeof admitted>,
     visit?: ReleaseVisit,
   ) {
@@ -317,7 +318,7 @@ function ReleaseFidelityLive({
         revision,
       );
       if (visit) {
-        setHistory([]);
+        setTrail(startTrail(fresh.address.cursor));
         restoredFocus.current = visit;
         setReturnNotice(value.returned !== 'restored');
         setReader(restoredReading(fresh, value, visit));
@@ -329,13 +330,16 @@ function ReleaseFidelityLive({
           prior.read.digest === value.digest &&
           prior.read.public.subject.revision === value.public.subject.revision &&
           prior.address.stream === fresh.address.stream;
-        if (!same || !request.cursor) setHistory([]);
-        else if (!movingBack.current && prior.address.cursor !== request.cursor)
-          setHistory((items) => {
-            const { session: _session, ...address } = prior.address;
-            return [...items, address].slice(-8);
-          });
-        movingBack.current = false;
+        if (!same || !request.cursor) setTrail(startTrail(fresh.address.cursor));
+        else if (prior.address.cursor !== request.cursor)
+          setTrail((current) =>
+            advanceTrail(
+              current,
+              prior.address.cursor,
+              request.cursor,
+              current.prior.includes(request.cursor) ? 'previous' : 'next',
+            ),
+          );
         setReader({ kind: 'page', admitted: fresh });
         return;
       }
@@ -395,7 +399,7 @@ function ReleaseFidelityLive({
   function restart(event?: MouseEvent<HTMLButtonElement>) {
     outgoing.current = undefined;
     setReturnNotice(false);
-    setHistory([]);
+    setTrail(startTrail(undefined));
     if (typeof window !== 'undefined')
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
     const current = readerRef.current;
@@ -1314,53 +1318,26 @@ function ReleaseFidelityLive({
                     );
                   })}
                 </ul>
-                {history.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={actionClass}
-                    disabled={!!draft || busy}
-                    onClick={(event) => {
-                      const previous = history.at(-1)!;
-                      movingBack.current = true;
-                      setHistory((items) => items.slice(0, -1));
-                      void startRead(
-                        {
-                          kind: 'page',
-                          ...(previous.stream ? { stream: previous.stream } : {}),
-                          ...(previous.cursor ? { cursor: previous.cursor } : {}),
-                          ...(admitted?.address.session ? { session: admitted.address.session } : {}),
-                        },
-                        event,
-                        admitted,
-                      );
-                    }}
-                  >
-                    {m.prq_previous({}, o)}
-                  </Button>
-                )}
-                {read.next && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={actionClass}
-                    disabled={!!draft || reader.kind === 'loading-page'}
-                    onClick={(event) =>
-                      void startRead(
-                        {
-                          kind: 'page',
-                          ...(read.stream?.key ? { stream: read.stream.key } : {}),
-                          ...(read.next ? { cursor: read.next } : {}),
-                          ...(admitted?.address.session ? { session: admitted.address.session } : {}),
-                        },
-                        event,
-                        admitted,
-                      )
-                    }
-                  >
-                    {m.release_fidelity_next({}, o)}
-                  </Button>
-                )}
+                <VisitedPageNavigation
+                  section={m.release_fidelity_title({}, o)}
+                  locale={locale}
+                  current={admitted?.address.cursor}
+                  trail={trail}
+                  offered={read.next}
+                  busy={!!draft || busy}
+                  onSelect={(cursor, _action, trigger, fromKeyboard) =>
+                    void startRead(
+                      {
+                        kind: 'page',
+                        ...(read.stream?.key ? { stream: read.stream.key } : {}),
+                        ...(cursor ? { cursor } : {}),
+                        ...(admitted?.address.session ? { session: admitted.address.session } : {}),
+                      },
+                      { currentTarget: trigger, detail: fromKeyboard ? 0 : 1 },
+                      admitted,
+                    )
+                  }
+                />
                 {!detailRow && selectedPanel}
               </section>
               {!fileProfileReleased(read.release) && (

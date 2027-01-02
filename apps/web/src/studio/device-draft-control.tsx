@@ -24,8 +24,10 @@ export function DeviceDraftControl({
   controller,
   viewer,
   selected,
+  onNotice,
 }: {
   controller: StudioController;
+  onNotice: (message: string | null) => void;
   viewer: StudioDeviceDraftViewer;
   selected: WorkingDocument | null;
 }) {
@@ -42,19 +44,21 @@ export function DeviceDraftControl({
       key={JSON.stringify(scope)}
       granted={admission === 'available'}
       denied={admission === 'denied'}
-      {...{ controller, scope, selected }}
+      {...{ controller, scope, selected, onNotice }}
     />
   );
 }
 
 function DeviceDraftSelection({
   controller,
+  onNotice,
   granted,
   denied,
   scope,
   selected,
 }: {
   controller: StudioController;
+  onNotice: (message: string | null) => void;
   granted: boolean;
   denied: boolean;
   scope: DeviceDraftScope;
@@ -92,8 +96,18 @@ function DeviceDraftSelection({
     return () => request.abort();
   }, [accountId, authorizationEpoch, controller, denied, offlineAttempt, postId, visit]);
 
-  if (!granted && !visit) return null;
   const copy = deviceDraftCopy[getLocale()];
+  // Recovery and access failures must stay visible even after the author closes Draft actions.
+  const warning =
+    status && (granted || visit) && ['unavailable', 'changed', 'offline', 'denied', 'rechecking'].includes(status)
+      ? copy[status]
+      : null;
+  useEffect(() => {
+    if (!warning) return;
+    onNotice(warning);
+    return () => onNotice(null);
+  }, [warning, onNotice]);
+  if (!granted && !visit) return null;
   const actionClass = 'ui-control h-auto min-h-10 w-fit max-w-full whitespace-normal py-2';
   const offlineStatus =
     offlineAvailable && offlinePreparation !== 'ready'

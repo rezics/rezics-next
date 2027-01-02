@@ -79,13 +79,50 @@ Stored source originals never change when Semantic identity moves. Exact authori
 target failure; replay/no-op emits no new invalidation or replacement. Explicit removal remains negative across
 later Library/membership intent.
 
-- Touches: An account admit, then a target resolve. A subject uses `subject:read`. A Collection is one primary-key read and must be active and public, unlisted, or curated by the actor. A Realm uses `realm:read` and one Realm read. The command then upserts one `follow` primary key and reads it back. An unchanged row aborts before the receipt. The event subject is the account id. Follows are not counted in public.
+- Touches: An account admit, then a target resolve. A subject uses `subject:read`. A Collection is one primary-key read and must be active and public, unlisted, or curated by the actor. A Realm uses `realm:read` and one Realm read. The command then upserts one `follow` primary key and reads it back. An unchanged row normally aborts before the receipt. Typed Page operations retain the no-effect receipt. The event subject is the account id. Follows are not counted in public.
 - Bound: The follow body is `R` `O(1)`, `B` `O(L(N))`, `S` 2, plus the admit, the target resolve, authorization and the envelope. The Realm and subject resolves add their own Access and semantic bounds.
 - Growth check: `test/library/follows.test.ts`: `statements per follow, membership step and page stay equal as unrelated follows grow`. Explicit Collection follows keep statement counts equal as unrelated follows grow. Blocks are not classified. `test/library/follow-store.test.ts`: `apply and page statement counts and examined rows stay constant as unrelated follows grow` applies intent `follow` as unrelated follows grow: one statement, one `library.follow` row, no sequential scan, constant rows and logarithmic blocks. `test/library/page-growth.test.ts` measures the Library Follow HTTP command and the in-progress entry follow branch, including native authorization and subject resolution, across the documented history axes.
 
+## Page follows
+
+The [Page adapter](adapters/page-follow-target.ts) registers `page` with the native Follow engine.
+The [Page owner](../content/pages/follow-target.sql) checks the Page and publisher by ID. Public and unlisted
+Pages admit readers with their address. Private Pages never admit a new follow, including from the team.
+Each observation uses one partition-coverage point, one Page, one owner and one erasure fence.
+FULL verifies the Page version, visibility and name again before returning its label and
+`destination: {kind: "page", pageId}`. Loss of disclosure preserves the personal edge and yields
+`target: null` with an unavailable destination. Public profile records omit unlisted Pages as well.
+Names, destinations and previews are resolved live. The edge contains no copy of them.
+
+`PUT /v1/follows/{pageId}?pageSubscription=yes` creates or updates an explicit follow with priority
+and a [recent article preview](../content/pages/social/README.md#follow-a-page). Choose `no` to keep
+the follow and stop previews. Omitting the option preserves an existing choice. Audience defaults to
+private on creation and keeps its current value on updates. The subscription itself is private.
+`DELETE /v1/follows/{pageId}?targetType=page` clears both choices. If absent, the typed removal
+acknowledges the supplied ID without reading the Page or inserting an edge. A typed Page no-op
+retains its command receipt so retrying it after a later change cannot undo that change.
+Ordinary Library removal also clears any subscription. Each changed intent uses the existing Follow
+event, personal history, source replacement and terminal follower erasure. The Page has no activity
+backfill. Its internal target total starts at first inverse delivery, as for a Zone.
+
+Publisher analytics answer how many readers have saved the Page and how many of those selected previews.
+The existing asynchronous inverse answers current delivery eligibility, can lag a committed write and
+has no subscription information. The [Library baseline](../../db/library/migrations/20261225185307_library_baseline.sql)
+therefore derives both stored-choice totals from `library.follow` inside the source transaction.
+Suspending a reader preserves saved choices. Erasing the reader removes them. Each write updates a
+single aggregate keyed by Page and follower partition and can delete it on the last removal.
+This costs at most two point statements, including during [account cleanup](erasure-follow-counts.ts).
+The [mutation plan](follow-operation-bounds.ts) reserves those points and Page priority index maintenance.
+A role-gated [analytics read](adapters/page-follow-counts.sql) verifies complete partition coverage
+and sums at most 4,096 aggregates in one Page range, independent of audience size.
+The [personal list](adapters/followed-pages.sql) seeks one owner range in subscription, update time
+and ID order, reading ten choices plus one witness. The cursor keeps PostgreSQL microseconds.
+[The lifecycle test](../../test/content/page-following.test.ts) crosses both read paths, preview,
+visibility change, no-effect replay and removal.
+
 ## Unfollow
 
-- Touches: Current own-account `follow:delete` uses the native scope/principal/grant/denial formula before receipt replay. An existing own edge supplies its immutable original target identity/type; removal never resolves that target or reads its private payload, including after hiding, deletion or unavailability. An absent own edge conveys no target-type authority and still requires the ordinary current target resolution. An explicit unfollow is not overridden by a later implied follow. The event subject is the account id.
+- Touches: Current own-account `follow:delete` uses the native scope/principal/grant/denial formula before receipt replay. An existing own edge supplies its immutable original target identity/type; removal never resolves that target or reads its private payload, including after hiding, deletion or unavailability. An untyped request without an own edge requires ordinary current target resolution. The typed Page acknowledgment is described above. An explicit unfollow is not overridden by a later implied follow. The event subject is the account id.
 - Bound: `R` `O(1)`, `B` `O(L(N))`; one own-edge read before preparation, one recheck, one upsert and one read-back, plus current own-account admission and the envelope. A stored removal has no target-home read. Only absence adds target resolution.
 - Growth check: `test/library/growth-personal-writes.test.ts`: `Unfollow has constant rows and statements as follows grow` checks the whole command at scales 1, 4 and 16 while the owner's follows, other accounts' follows in the same and another partition, Collection targets, Access accounts, receipts, outbox events and write-basis rows grow by 500 × scale per relation.
 
@@ -228,7 +265,7 @@ The serializable command checks the audience on its existing owner point read af
 This adds no target read to stored removals. Retry with the same key and condition. Changing or
 dropping the condition on a committed key returns `422 idempotency_conflict`. A private request on
 an already unfollowed edge keeps a receipt without an event or a count update, so a lost response
-cannot remove a later refollow. The unconditional unchanged case still aborts before receipt creation.
+cannot remove a later refollow. The untyped unconditional unchanged case still aborts before receipt creation.
 
 `GET /v1/followRecords` supports an optional private or public audience filter under the ordinary owner
 admission. `GET /v1/publicFollowRecords?accountId=…` always selects public rows, including when an owner

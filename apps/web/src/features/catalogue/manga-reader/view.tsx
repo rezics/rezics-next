@@ -101,7 +101,7 @@ function MangaRows({
   empty: ReactNode;
   next: ReactNode;
 }) {
-  const { rows, footer, inline, listId } = useNativeContents({
+  const { rows, footer, inline, listId, exhausted } = useNativeContents({
     native,
     rows: initial,
     locale,
@@ -128,7 +128,13 @@ function MangaRows({
   return (
     <>
       {!rows.length ? (
-        empty
+        exhausted ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {statusText('empty-exhausted', locale)}
+          </p>
+        ) : (
+          empty
+        )
       ) : preview ? (
         <SubjectListPreview
           key={String(reveal)}

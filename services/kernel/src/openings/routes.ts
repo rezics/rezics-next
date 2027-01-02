@@ -69,6 +69,7 @@ export function openingRoutes(app: ReturnType<typeof createApp>, config: Opening
         response: {
           200: t.Unsafe<OpeningReceipt>(openingReceiptSchema),
           ...failures,
+          409: problemSchema('conflict', { duplicateStandingId: t.Optional(t.String({ format: 'uuid' })) }),
           410: problemSchema('command_result_erased'),
           413: problemSchema('content_too_large'),
           422: problemSchema('idempotency_conflict'),

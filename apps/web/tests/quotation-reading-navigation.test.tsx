@@ -1,4 +1,5 @@
 import { installWindowGlobals } from './support/dom-globals.ts';
+import { pageButton } from './support/visited-page';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query';
@@ -95,8 +96,12 @@ test('mounted reader owns later-page selection, explicit recovery, return and re
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const calls: Parameters<QuotationTransport['read']>[0][] = [];
-  let answer: QuotationTransport['read'] = async (input) =>
-    input.cursor ? page([later, first], input.quote ?? later) : page([first], input.quote ?? first, 'native-page-two');
+  let answer: QuotationTransport['read'] = async (input) => {
+    if (input.cursor === 'native-page-four') return page([later]);
+    if (input.cursor === 'native-page-three') return page([], undefined, 'native-page-four');
+    if (input.cursor === 'native-page-two') return page([later, first], input.quote ?? later, 'native-page-three');
+    return page([first], input.quote ?? first, 'native-page-two');
+  };
   const transport: QuotationTransport = {
     read: async (input) => {
       calls.push(input);
@@ -119,10 +124,13 @@ test('mounted reader owns later-page selection, explicit recovery, return and re
       ),
     );
   }
-  async function click(label: string) {
-    const button = [...host.querySelectorAll('button')].find(
-      (node) => (node.getAttribute('aria-label') ?? node.textContent) === label,
-    )!;
+  async function click(label: string | number) {
+    const button =
+      typeof label === 'number' || label === 'first'
+        ? pageButton(host, label)!
+        : [...host.querySelectorAll('button')].find(
+            (node) => (node.getAttribute('aria-label') ?? node.textContent) === label,
+          )!;
     expect(button).toBeTruthy();
     await act(async () => {
       button.focus();
@@ -132,7 +140,18 @@ test('mounted reader owns later-page selection, explicit recovery, return and re
   try {
     await mount(undefined, page([first], first, 'native-page-two'));
     expect(calls).toHaveLength(0); // Native initial data does not refetch on mount.
-    await click(m.quotation_more());
+    await click(2);
+    await click(3);
+    expect(host.textContent).toContain(m.quotation_empty());
+    await click(4);
+    expect(pageButton(host, 2)).toBeUndefined();
+    await click(3);
+    expect(calls.at(-1)?.cursor).toBe('native-page-three');
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('3');
+    expect(pageButton(host, 2)).toBeUndefined();
+    await click('first');
+    expect(calls.at(-1)).toEqual({ context: candidateContext });
+    await click(2);
     await click(m.quotation_open({ number: 2 }));
     expect(calls.at(-1)).toEqual({
       cursor: 'native-page-two',
@@ -184,6 +203,7 @@ test('mounted reader owns later-page selection, explicit recovery, return and re
       session: 'private-session',
       context: candidateContext,
     });
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toBe('2');
     // A consumed/lost receipt does not guess which page held a quotation.
     await act(async () => root.render(null));
     const before = calls.length;

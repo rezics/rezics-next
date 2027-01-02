@@ -19,8 +19,10 @@ workspace dependencies. Ship `contracts/actions.json` alongside the matching ser
    URLs with explicit database names and appropriate TLS settings. Allow schema setup and use separate
    owner roles, with direct connections for DBOS and session advisory locks. Back up both stores and
    protect the Auth signing material. Keep the Main application database separate from both.
-2. Run the migration job once per release before admitting traffic. It applies the Platform migrations
-   and then Auth's migrations. It reads only the database URLs and production mode. Both `serve` and
+2. For hosted releases use the [release plan](../../tools/release/README.md#daily-use) and its
+   [interruption procedure](../../tools/release/README.md#interrupted-migration). The tool invokes
+   `migrate platform` then `migrate auth` with a separate read-only `ledger` query for each. The standalone
+   `migrate` command below runs both in order. It reads only the database URLs and production mode. Both `serve` and
    `provision` require the singleton installation marker in `platform_control.installation` before any
    client registration or workflow starts. Keep the prior revision in service on failure.
 3. Produce public bindings from this revision's compact action declarations. This step requires only

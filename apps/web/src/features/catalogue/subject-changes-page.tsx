@@ -1,3 +1,6 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
 import { useCatalogueLifetime, type CandidateSessionLease } from '../../subject/candidate-lifetime';
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,6 +14,7 @@ import { RelationHistorySelectionView, type RelationHistorySelection } from '../
 import type { CurrentCandidateAddress, CurrentCorrectionAddress } from './subject-changes-navigation';
 import {
   appendChangePage,
+  changePageHistoryLimit,
   firstChangePage,
   saveSubjectChangesReturn,
   subjectRevisionHref,
@@ -22,6 +26,7 @@ import { m } from '../../paraglide/messages.js';
 import {
   changesState,
   type ChangesFailure,
+  type ChangesRead,
   type ChangesState,
   type ChangesTransport,
   type RevisionRow,
@@ -47,7 +52,8 @@ type Props = {
   state: ChangesState;
   exact?: SubjectRevisionAddress;
   currentPageHasAdoptions?: boolean | undefined;
-  onFilterChange?: () => void;
+  onFilterChange?: (filter: EventFilter) => void;
+  cycle?: boolean;
   locale: string;
   guest?: boolean;
   currentHref?: string;
@@ -172,6 +178,7 @@ function RevisionFilters({
             aria-controls={listId}
             aria-pressed={filter === value}
             disabled={busy}
+            focusableWhenDisabled
             tabIndex={tabStop === value ? 0 : -1}
             onFocus={() => setTabStop(value)}
             onClick={() => onChange(filter === value ? 'all' : value)}
@@ -211,6 +218,7 @@ export function SubjectChangesPage({
   exact,
   currentPageHasAdoptions,
   onFilterChange,
+  cycle,
   locale,
   currentHref,
   guest = false,
@@ -318,6 +326,27 @@ export function SubjectChangesPage({
       )}
     </div>
   );
+  const restart = (returnUnavailable || historyTruncated || cycle) && (
+    <div className="space-y-2" role="status">
+      {cycle && <p>{m.search_window_repeated({}, o)}</p>}
+      {(returnUnavailable || historyTruncated) && (
+        <p>{returnUnavailable ? m.changes_return_unavailable({}, o) : m.changes_history_truncated({}, o)}</p>
+      )}
+      {onStartOver && (
+        <Button
+          variant="outline"
+          className={actionClassName}
+          disabled={busy}
+          onClick={() => {
+            setFilter('all');
+            onStartOver();
+          }}
+        >
+          {m.changes_start_over({}, o)}
+        </Button>
+      )}
+    </div>
+  );
   if (relationSelection)
     return (
       <section ref={rootRef} aria-busy={busy}>
@@ -326,7 +355,7 @@ export function SubjectChangesPage({
           locale={locale}
           returned={page?.revisions.length ?? 0}
           {...(page ? { revisions: page.revisions } : {})}
-          hasMore={!busy && !state.failure && !!page?.next}
+          hasMore={!busy && !cycle && !state.failure && !!page?.next}
           onMoreHistory={onMore}
           revisionLabel={(row) => (
             <>
@@ -336,7 +365,8 @@ export function SubjectChangesPage({
         >
           {busy && <p role="status">{m.changes_loading({}, o)}</p>}
           {listFailure}
-          {page && !busy && !state.failure && !page.revisions.length && (
+          {restart}
+          {page && !busy && !cycle && !state.failure && !page.revisions.length && (
             <p className="text-muted-foreground">
               {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
             </p>
@@ -454,24 +484,7 @@ export function SubjectChangesPage({
       )}
       {state.loading === 'list' && <p role="status">{m.changes_loading({}, o)}</p>}
 
-      {(returnUnavailable || historyTruncated) && (
-        <div className="space-y-2" role="status">
-          <p>{returnUnavailable ? m.changes_return_unavailable({}, o) : m.changes_history_truncated({}, o)}</p>
-          {onStartOver && (
-            <Button
-              variant="outline"
-              className={actionClassName}
-              disabled={busy}
-              onClick={() => {
-                setFilter('all');
-                onStartOver();
-              }}
-            >
-              {m.changes_start_over({}, o)}
-            </Button>
-          )}
-        </div>
-      )}
+      {restart}
       {(!page || exact) && listFailure}
       {page && exact && showSelection && explanation}
       {page && !exact && (
@@ -492,7 +505,7 @@ export function SubjectChangesPage({
                 filter={activeFilter}
                 onChange={(next) => {
                   setFilter(next);
-                  onFilterChange?.();
+                  onFilterChange?.(next);
                 }}
                 busy={busy}
                 locale={locale}
@@ -502,17 +515,17 @@ export function SubjectChangesPage({
               />
             )}
             {!!revisions.length && selected === undefined && explanation}
-            {!page.revisions.length && (
+            {!busy && !cycle && !page.revisions.length && (
               <p className="text-muted-foreground">
                 {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
               </p>
             )}
-            {page.revisions.length > 0 && !revisions.length && !adoptionsOnly && (
+            {!busy && page.revisions.length > 0 && !revisions.length && !adoptionsOnly && (
               <p role="status" className="text-sm text-muted-foreground">
                 {m.wikitimeline_empty({}, o)}
               </p>
             )}
-            {!batch && adoptionStatus && (
+            {!busy && !batch && adoptionStatus && (
               <p role="status" className="text-sm text-muted-foreground">
                 {adoptionStatus}
               </p>
@@ -569,7 +582,7 @@ export function SubjectChangesPage({
             {batch && !batchInList && batchBoundary}
             {listFailure}
             <div className="flex flex-wrap items-center gap-2">
-              {!state.failure && page.next !== null && onMore && (
+              {!state.failure && !cycle && page.next !== null && onMore && (
                 <Button variant="outline" className={actionClassName} disabled={busy} onClick={onMore}>
                   {m.changes_more({}, o)}
                 </Button>
@@ -652,6 +665,10 @@ function SubjectChangesReader({
   const retryCursor = useRef<string | undefined>(undefined);
   const historyRef = useRef<ChangePageHistory>(initialReturn?.history ?? firstChangePage());
   const [historyTruncated, setHistoryTruncated] = useState(historyRef.current.truncated);
+  const [cycle, setCycle] = useState(false);
+  const visited = useRef<CursorHistory | undefined>(undefined);
+  const following = useRef<EventFilter>('all');
+  const controller = useRef<AbortController | null>(null);
   const [returnUnavailable, setReturnUnavailable] = useState(false);
   const latest = useRef(state);
   latest.current = state;
@@ -714,8 +731,10 @@ function SubjectChangesReader({
     }
     const operation = ++sequence.current;
     running.current = operation;
+    controller.current = new AbortController();
     setFocusResult(undefined);
     return {
+      signal: controller.current.signal,
       current: () => active() && running.current === operation,
       finish: () => {
         if (running.current === operation) running.current = null;
@@ -729,6 +748,7 @@ function SubjectChangesReader({
     return () => {
       mounted.current = false;
       running.current = null;
+      controller.current?.abort();
     };
   }, [work]);
   async function load(cursor?: string, explicit = cursor !== undefined, event?: ChangeAction) {
@@ -737,13 +757,18 @@ function SubjectChangesReader({
     const operation = begin(event);
     if (!operation) return;
     setReturnUnavailable(false);
-    retryCursor.current = cursor;
-    const previous = new Set(latest.current.page?.revisions.map((row) => row.revision));
+    let attempt = cursor;
+    const previous = new Set(cursor !== undefined ? latest.current.page?.revisions.map((row) => row.revision) : []);
+    if (cursor === undefined) {
+      visited.current = undefined;
+      setCycle(false);
+    }
     dispatch({ type: 'list-start', more: cursor !== undefined });
     const finish = (result: Parameters<typeof changesState>[1] & { type: 'list' }) => {
       dispatch(result);
       const page =
-        result.result.kind === 'ready' && (!latest.current.page || result.result.page.id === latest.current.page.id)
+        result.result.kind === 'ready' &&
+        (!result.more || !latest.current.page || result.result.page.id === latest.current.page.id)
           ? result.result.page
           : undefined;
       if (page) setCurrentPageHasAdoptions(page.revisions.some(isAdoption));
@@ -758,8 +783,46 @@ function SubjectChangesReader({
       setFocusResult({ kind: 'batch', rows, next: page.next });
     };
     try {
-      const result = await currentTransport.current.list(cursor, session.current);
+      let id = cursor === undefined ? undefined : latest.current.page?.id;
+      let held: ChangesRead | undefined;
+      const turn = await readSparseWindows<ChangesRead>({
+        cursor: cursor ?? null,
+        signal: operation.signal,
+        current: operation.current,
+        history: visited.current,
+        // A filter may reveal earlier rows but must not evict a selected explanation.
+        limit:
+          !explicit && cursor !== undefined
+            ? Math.min(4, changePageHistoryLimit - historyRef.current.addresses.length)
+            : 4,
+        read: async (position) => {
+          if (held) {
+            dispatch({ type: 'list', result: held, more: attempt !== undefined });
+            dispatch({ type: 'list-start', more: true });
+          }
+          attempt = position ?? undefined;
+          retryCursor.current = attempt;
+          const result = await currentTransport.current.list(attempt, session.current);
+          if (!operation.current() || result.kind !== 'ready' || exact) return result;
+          if (id && id !== result.page.id) return { kind: 'unavailable', scope: 'subject' };
+          id = result.page.id;
+          session.current = result.session ?? session.current;
+          historyRef.current =
+            attempt === undefined ? firstChangePage() : appendChangePage(historyRef.current, attempt);
+          setHistoryTruncated(historyRef.current.truncated);
+          if (position !== null) visited.current = rememberCursor(visited.current, position);
+          held = result;
+          return result;
+        },
+        next: (result) =>
+          !exact &&
+          result.kind === 'ready' &&
+          !matchingRows(result.page.revisions, following.current).some((row) => !previous.has(row.revision))
+            ? result.page.next
+            : null,
+      });
       if (!operation.current()) return;
+      const result = turn.value;
       if (exact && result.kind === 'ready') {
         // A linked revision can predate this window. Never follow private cursors to locate it.
         if (!subjectRevisionHref(result.page, locale, exact)) {
@@ -771,19 +834,10 @@ function SubjectChangesReader({
         await readDetail(exact.revision, operation, explicit);
         return;
       }
-      if (result.kind === 'ready') {
-        session.current = result.session ?? session.current;
-        if (cursor === undefined) {
-          historyRef.current = firstChangePage();
-          setHistoryTruncated(false);
-        } else {
-          historyRef.current = appendChangePage(historyRef.current, cursor);
-          setHistoryTruncated(historyRef.current.truncated);
-        }
-      }
-      finish({ type: 'list', result, more: cursor !== undefined });
+      if (result.kind === 'ready' && result.page.next) setCycle(seenCursor(visited.current, result.page.next));
+      finish({ type: 'list', result, more: attempt !== undefined });
     } catch {
-      if (operation.current()) finish({ type: 'list', result: { kind: 'unavailable' }, more: cursor !== undefined });
+      if (operation.current()) finish({ type: 'list', result: { kind: 'unavailable' }, more: attempt !== undefined });
     } finally {
       operation.finish();
     }
@@ -826,8 +880,13 @@ function SubjectChangesReader({
       if (!visit.lease.current() || visit.subject !== visit.id || visit.revision < 1)
         throw new Error('Expired history visit');
       historyRef.current = firstChangePage();
+      visited.current = undefined;
       for (let index = 0; index < history.addresses.length; index++) {
-        if (index > 0 && cursor === undefined) throw new Error('History frontier ended');
+        if (index > 0) {
+          if (!cursor || seenCursor(visited.current, cursor)) throw new Error('History frontier ended');
+          await nextVisibleRead(operation.signal);
+          if (!operation.current() || !visit.lease.current()) return;
+        }
         retryCursor.current = cursor;
         dispatch({ type: 'list-start', more: index > 0 });
         const result = await currentTransport.current.list(cursor, session.current);
@@ -842,7 +901,11 @@ function SubjectChangesReader({
           return;
         }
         session.current = result.session ?? session.current;
-        if (index > 0) historyRef.current = appendChangePage(historyRef.current, cursor!);
+        if (cursor) {
+          historyRef.current = appendChangePage(historyRef.current, cursor);
+          visited.current = rememberCursor(visited.current, cursor);
+        }
+        setCycle(!!result.page.next && seenCursor(visited.current, result.page.next));
         setHistoryTruncated(historyRef.current.truncated || history.truncated);
         found ||= result.page.revisions.some((row) => row.revision === visit.revision);
         setCurrentPageHasAdoptions(result.page.revisions.some(isAdoption));
@@ -876,6 +939,7 @@ function SubjectChangesReader({
     if (!active()) return;
     historyRef.current = firstChangePage();
     setHistoryTruncated(false);
+    following.current = 'all';
     void load(undefined, false);
   }
   function saveReturn(address: CurrentCandidateAddress | CurrentCorrectionAddress, href: string, revision: number) {
@@ -904,7 +968,21 @@ function SubjectChangesReader({
       rootRef={focusRoot}
       guest={guest}
       focusResult={focusResult}
-      onFilterChange={() => setFocusResult(undefined)}
+      cycle={cycle}
+      onFilterChange={(next) => {
+        setFocusResult(undefined);
+        following.current = next;
+        const { page, failure } = latest.current;
+        if (
+          next !== 'all' &&
+          page?.next &&
+          !failure &&
+          !cycle &&
+          historyRef.current.addresses.length < changePageHistoryLimit &&
+          !matchingRows(page.revisions, next).length
+        )
+          void load(page.next, false);
+      }}
       state={state}
       {...(exact ? { exact } : {})}
       currentPageHasAdoptions={currentPageHasAdoptions}
@@ -918,7 +996,13 @@ function SubjectChangesReader({
       {...(relationSelection ? { relationSelection } : {})}
       onMore={(event) => {
         const cursor = state.page?.next;
-        if (cursor !== null && cursor !== undefined && cursor === latest.current.page?.next)
+        if (
+          !cycle &&
+          cursor !== null &&
+          cursor !== undefined &&
+          cursor === latest.current.page?.next &&
+          !seenCursor(visited.current, cursor)
+        )
           void load(cursor, true, event);
       }}
       onRetry={(event) => {

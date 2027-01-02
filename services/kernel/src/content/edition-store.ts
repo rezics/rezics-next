@@ -111,7 +111,7 @@ export async function editionRow(client: AccessClient, id: string): Promise<Edit
         `SELECT route, edition_id, creator_account_id, target_subject_id, thread_id, post_id, revision_id,
        encode(body_sha256,'hex') AS sha256, licence, state, security_revision::text,
        recorded_transaction_id, created_at::text,
-       xmin::text = pg_current_xact_id_if_assigned()::text AS inserted_here
+       xmin = pg_current_xact_id_if_assigned()::xid AS inserted_here
      FROM content.edition WHERE route=$1 AND edition_id=$2`,
         [route, id],
       )

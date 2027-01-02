@@ -1,13 +1,15 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { createReportsBulkAction, type ReportsBulkAction, type BulkItem } from './reports-bulk-action';
+import { createReportsBulkAction, type ReportsBulkAction, type BulkOutcome } from './reports-bulk-action';
 import {
   ReportsBulkControls,
-  ReportsBulkRefreshFailure,
+  ReportsBulkReceipt,
   reportReviewDepartureMessages,
   reportReviewNavigationContext,
 } from './reports-bulk-controls';
@@ -26,6 +28,7 @@ export type ReportQueueProps = {
   targets: ResolvedReportTarget[];
   revisions?: ReportedRevision[];
   onAction: ReportQueueAction;
+  cursor?: string | undefined;
   next?: string | null;
   onNext?: (cursor: string) => void;
   state?: ReportReadState;
@@ -51,7 +54,7 @@ function ReportQueue(props: ReportQueueProps) {
   const generation = useRef<{
     props: ReportQueueProps;
     controller: ReportsBulkAction;
-    receipt: readonly BulkItem[] | undefined;
+    receipt: readonly BulkOutcome[] | undefined;
   } | null>(null);
   const previous = generation.current;
   if (
@@ -63,13 +66,14 @@ function ReportQueue(props: ReportQueueProps) {
     previous.props.queueIdentity !== props.queueIdentity ||
     previous.props.bulkEnabled !== props.bulkEnabled ||
     previous.props.state !== props.state ||
+    previous.props.cursor !== props.cursor ||
     previous.props.next !== props.next
   ) {
     const old = previous?.controller.getSnapshot();
     const receipt =
       previous?.props.queueIdentity === props.queueIdentity && (props.state === 'error' || props.state === 'loading')
-        ? old?.hideCards && old.items.some((item) => item.state === 'dismissed')
-          ? old.items
+        ? old?.hideCards && old.items.length
+          ? old.items.map(({ position, state }) => ({ position, state }))
           : previous?.receipt
         : undefined;
     previous?.controller.retire();
@@ -86,7 +90,7 @@ function ReportQueue(props: ReportQueueProps) {
   }, [current]);
   return (
     <>
-      {props.state === 'error' && current.receipt ? <ReportsBulkRefreshFailure items={current.receipt} /> : null}
+      {props.state === 'error' && current.receipt ? <ReportsBulkReceipt stale items={current.receipt} /> : null}
       <QueueGeneration key={props.queueIdentity} {...props} controller={current.controller} />
     </>
   );
@@ -98,6 +102,8 @@ function QueueGeneration({
   targets,
   revisions = emptyRevisions,
   onAction,
+  queueIdentity,
+  cursor,
   next,
   onNext,
   state = 'ready',
@@ -110,6 +116,18 @@ function QueueGeneration({
 }: ReportQueueProps & { controller: ReportsBulkAction }) {
   const selectionId = useId();
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  const trail = useAdmittedPageTrail(
+    queueIdentity ?? '',
+    cursor,
+    next ?? null,
+    !queueIdentity || snapshot.retired
+      ? 'reset'
+      : state === 'loading'
+        ? 'pending'
+        : state === 'ready'
+          ? 'ready'
+          : 'reset',
+  );
   const { requestNavigation } = useAuthoringDeparture(
     controller.needsDecision,
     controller.unresolved,
@@ -180,7 +198,17 @@ function QueueGeneration({
           {reports.map((report, index) => {
             const key = `${report.target.kind}:${report.target.id}`;
             return (
-              <li key={report.id} className="flex flex-col gap-2">
+              <li
+                key={JSON.stringify([
+                  cursor,
+                  report.id,
+                  report.target.kind,
+                  report.target.id,
+                  report.revisionId,
+                  report.createdAt,
+                ])}
+                className="flex flex-col gap-2"
+              >
                 {bulkEnabled && !report.outcome && index < 20 ? (
                   <Field orientation="horizontal" data-disabled={!controller.selectable(report.id)}>
                     <Checkbox
@@ -200,6 +228,7 @@ function QueueGeneration({
                   revision={takenDown.has(key) ? null : (revisionByReport.get(report.id) ?? null)}
                   takenDown={takenDown.has(key)}
                   onAction={onAction}
+                  refreshScope={reports.length === 1 ? 'report' : 'queue'}
                   intentOwner={controller}
                   bulkBlocked={controller.individualBlocked(report.id)}
                   {...(onRefresh ? { onRefresh: () => controller.read(onRefresh, report.id) } : {})}
@@ -217,18 +246,19 @@ function QueueGeneration({
           {next ? <p className="text-sm text-muted-foreground">{m.moderation_queue_empty_next()}</p> : null}
         </ContentItemFrame>
       )}
-      {next && !snapshot.retired ? (
+      {!snapshot.retired && (next || (cursor && onRestart)) ? (
         <div className="flex flex-wrap justify-end">
-          <Button
-            className="ui-control"
-            variant="outline"
-            onClick={() => {
+          <VisitedPageNavigation
+            current={cursor}
+            trail={trail}
+            offered={next}
+            section={m.moderation_reports_tab()}
+            busy={(!onNext && !!next) || (!!cursor && !onRestart)}
+            onSelect={(target) => {
               if (!controller.isCurrent()) return;
-              requestNavigation(() => onNext?.(next));
+              requestNavigation(() => (target === undefined ? onRestart?.() : onNext?.(target)));
             }}
-          >
-            {m.threads_next_page()}
-          </Button>
+          />
         </div>
       ) : null}
     </section>

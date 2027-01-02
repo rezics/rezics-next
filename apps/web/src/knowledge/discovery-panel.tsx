@@ -1,3 +1,7 @@
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { SearchProgress } from '../search/search-window/progress';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -118,8 +122,8 @@ export type KnowledgeDiscoveryPanelProps = {
   returnTo: string;
   snapshot: KnowledgeDiscoverySnapshot;
   noteAction?: ReactNode;
-  onMore?: (() => void) | undefined;
-  onContinue?: (() => void) | undefined;
+  onPage?: ((positions: CursorPage[]) => void) | undefined;
+  onAdvance?: (() => void) | undefined;
   onRetry?: (() => void) | undefined;
   onRestart?: (() => void) | undefined;
 };
@@ -131,8 +135,8 @@ export function KnowledgeDiscoveryPanel({
   returnTo,
   snapshot,
   noteAction,
-  onMore,
-  onContinue,
+  onPage,
+  onAdvance,
   onRetry,
   onRestart,
 }: KnowledgeDiscoveryPanelProps) {
@@ -141,11 +145,15 @@ export function KnowledgeDiscoveryPanel({
   const descriptionId = useId();
   const documents = snapshot.state === 'ready' ? (snapshot.page?.documents ?? []) : [];
   const next = snapshot.state === 'ready' ? (snapshot.page?.next ?? null) : null;
-  const atEnd = snapshot.state === 'ready' && snapshot.cursor !== null && next === null && documents.length > 0;
+  const positions = snapshot.positions ?? firstCursorPage(snapshot.cursor ?? undefined);
+  const laterPage = !!positions.at(-1)?.cursor;
+  const atEnd = snapshot.state === 'ready' && laterPage && next === null && documents.length > 0;
   const sparse = snapshot.state === 'ready' && documents.length === 0 && next !== null;
   const empty = snapshot.state === 'ready' && documents.length === 0 && next === null;
-  const preparingContinuation = snapshot.state === 'preparing' && !!snapshot.frontier;
-  const initialPreparing = snapshot.state === 'preparing' && !snapshot.frontier;
+  const preparingContinuation = snapshot.state === 'preparing' && snapshot.frontier !== undefined;
+  const initialPreparing = snapshot.state === 'preparing' && snapshot.frontier === undefined;
+  const checking = preparingContinuation || sparse;
+  const waiting = useRetryWait(checking ? undefined : snapshot.retryAt);
   const replacing = initialPreparing && snapshot.cursor !== null;
   const boundaryRef = useRef<HTMLElement>(null);
   const keyboardActivation = useRef<{ kind: string; key: string; button: HTMLButtonElement } | null>(null);
@@ -205,7 +213,7 @@ export function KnowledgeDiscoveryPanel({
         type="button"
         variant="outline"
         className={controlClass}
-        disabled={snapshot.busy}
+        disabled={snapshot.busy || waiting}
         {...(describedBy ? { 'aria-describedby': describedBy } : {})}
         onKeyDown={(event) => {
           if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
@@ -271,7 +279,7 @@ export function KnowledgeDiscoveryPanel({
 
     const currentBoundary =
       snapshot.state === 'ready' ||
-      (snapshot.state === 'preparing' && !!snapshot.frontier) ||
+      (snapshot.state === 'preparing' && snapshot.frontier !== undefined) ||
       snapshot.state === 'denied' ||
       snapshot.state === 'unavailable' ||
       snapshot.state === 'restart';
@@ -300,10 +308,14 @@ export function KnowledgeDiscoveryPanel({
     empty ||
     sparse ||
     atEnd;
-  const restart = snapshot.cursor !== null && snapshot.state !== 'restart' && canRestartKnowledgeDiscovery(snapshot);
+  const restart =
+    snapshot.cursor !== null &&
+    snapshot.state !== 'restart' &&
+    snapshot.state !== 'ready' &&
+    canRestartKnowledgeDiscovery(snapshot);
   let presentationState: string;
   if (snapshot.state === 'preparing') {
-    presentationState = snapshot.frontier
+    presentationState = preparingContinuation
       ? 'preparing-frontier'
       : replacing
         ? 'replacing-results'
@@ -377,27 +389,30 @@ export function KnowledgeDiscoveryPanel({
           action={actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null, descriptionId)}
         />
       ) : null}
-      {preparingContinuation ? (
+      {checking ? (
         <DiscoveryNotice
-          message={m.knowledge_discovery_preparing({}, options)}
+          message={sparse ? m.knowledge_discovery_sparse({}, options) : m.knowledge_discovery_preparing({}, options)}
           descriptionId={descriptionId}
-          action={actionButton(
-            'continue',
-            onContinue,
-            m.knowledge_discovery_continue({}, options),
-            snapshot.frontier ?? null,
-            descriptionId,
-          )}
+          action={
+            onAdvance && (
+              <SearchProgress
+                key={JSON.stringify([locale, returnTo, positions.at(-1)?.cursor])}
+                receipt={snapshot}
+                limit={32}
+                delay={(checks) => ((checks + 1) % 8 === 0 ? 1000 : 150)}
+                locale={locale}
+                retryAt={snapshot.retryAt}
+                suspended={snapshot.busy}
+                read={onAdvance}
+                describedBy={descriptionId}
+              />
+            )
+          }
         />
       ) : null}
       {empty ? (
         <p id={descriptionId} role="status" className="text-sm text-muted-foreground">
-          {snapshot.cursor === null ? m.knowledge_discovery_empty({}, options) : m.knowledge_discovery_end({}, options)}
-        </p>
-      ) : null}
-      {sparse ? (
-        <p id={descriptionId} role="status" className="text-sm text-muted-foreground">
-          {m.knowledge_discovery_sparse({}, options)}
+          {!laterPage ? m.knowledge_discovery_empty({}, options) : m.knowledge_discovery_end({}, options)}
         </p>
       ) : null}
       {documents.length > 0 ? (
@@ -418,20 +433,19 @@ export function KnowledgeDiscoveryPanel({
           {m.knowledge_discovery_end({}, options)}
         </p>
       ) : null}
-      {(next && onMore) || (restart && onRestart) ? (
-        <div className="flex flex-wrap gap-2">
-          {next
-            ? actionButton(
-                'more',
-                onMore,
-                m.knowledge_discovery_more({}, options),
-                next,
-                sparse ? descriptionId : undefined,
-              )
-            : null}
-          {restart && actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null)}
-        </div>
-      ) : null}
+      {snapshot.state === 'ready' && !sparse && onPage && (
+        <VisitedPageNavigation
+          section={m.knowledge_discovery_heading({}, options)}
+          locale={locale}
+          busy={snapshot.busy || waiting}
+          {...cursorPageNavigation(positions, next, (pages, trigger, keyboard) => {
+            if (keyboard && trigger === document.activeElement) requestOrientation(pages.at(-1)?.cursor ?? null);
+            else cancelOrientation();
+            onPage(pages);
+          })}
+        />
+      )}
+      {restart && actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null)}
     </section>
   );
 }
@@ -475,15 +489,22 @@ export function KnowledgeDiscoveryCaller({
       binding,
       () => live.current(),
     );
+    let refresh: (() => void) | undefined;
     const onPageHide = (event: PageTransitionEvent) => {
-      if (event.persisted) instance.requireRestart();
+      if (event.persisted) refresh = instance.requireRestart();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh?.();
+      refresh = undefined;
     };
     window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
     setReading(instance);
     // Wait for the owner's layout effect to bind this visit. A replaced instance rejects the deferred open.
     queueMicrotask(() => void instance.open(null));
     return () => {
       window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       instance.retire();
       setReading((currentReading) => (currentReading === instance ? null : currentReading));
     };
@@ -496,8 +517,8 @@ export function KnowledgeDiscoveryCaller({
       returnTo={returnTo}
       snapshot={snapshot}
       noteAction={noteAction}
-      onMore={actions?.more}
-      onContinue={actions?.continuePreparation}
+      onPage={actions?.turnPage}
+      onAdvance={actions?.advance}
       onRetry={actions?.retry}
       onRestart={actions?.restart}
     />

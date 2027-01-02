@@ -99,6 +99,7 @@ export function prepareAssetSearch({
   interrupted = false,
   partialSheet = false,
   revisedModels = false,
+  splitModels = false,
 } = {}) {
   const ids = [400, 401, 414, 411, 424, 425];
   if (includeBeacon) ids.push(435, 437);
@@ -125,6 +126,10 @@ export function prepareAssetSearch({
             ? id
             : 'unexpected request',
         );
+        if (splitModels && id === gameId(461) && inspectionReads.filter((item) => item === id).length > 1) {
+          const read = gameSubjectRead(id);
+          return Response.json({ ...read, subject: { ...read.subject, revision: read.subject.revision + 1 } });
+        }
         if (revisedModels) {
           const firstRead = inspectionReads.filter((item) => item === id).length === 1;
           if (id === gameId(462) && firstRead) return Response.json({}, { status: 503 });
@@ -175,7 +180,8 @@ export function prepareAssetSearch({
     if (origin !== storyKernelOrigin || !['/v1/subjects:search', '/v1/subjects:facets'].includes(pathname))
       return previous(input, init);
     const request = new Request(input instanceof Request ? input.clone() : input, init);
-    if (request.method !== 'POST' || request.headers.has('authorization')) return previous(input, init);
+    // Public result facts are identical under either Search admission. Only inspection is anonymous.
+    if (request.method !== 'POST') return previous(input, init);
     const body = (await request.json()) as DiscoveryRequest | FacetRequest;
     if (!body.filter || (!('facets' in body) && (body.representation !== 'discovery-v1' || body.prepareShare)))
       return previous(input, init);
@@ -212,7 +218,7 @@ export function prepareAssetSearch({
     const page = fixtureWindow(
       { key: 'quay-assets', size: rows.length },
       body.cursor ?? null,
-      body.limit ?? 10,
+      splitModels ? 1 : (body.limit ?? 10),
       (index) => hit(rows[index]!, body.languages[0] ?? 'en'),
     );
     if (!page) return Response.json({ code: 'search_restart_required' }, { status: 409 });

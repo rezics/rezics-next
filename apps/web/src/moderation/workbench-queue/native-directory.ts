@@ -29,9 +29,13 @@ export function nativeModerationDirectory(
           : [401, 403, 404].includes(result.status)
             ? 'denied'
             : 'unavailable';
+      if (state === 'stale' && input.cursor && !new Headers(result.headers).has('retry-after'))
+        return { state, items: [], next: null, rejectedCursor: true };
       return { state, items: [], next: null };
     }
     // The existing readWorkbench boundary validates and copies the native page.
+    // A ready HTTP response can never attest to an invalid cursor, including a stale authority observation.
+    if (result.data?.state === 'stale') return { state: 'stale', items: [], next: null };
     return result.data ?? { state: 'unavailable', items: [], next: null };
   };
 }

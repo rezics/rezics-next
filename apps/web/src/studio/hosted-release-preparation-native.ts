@@ -99,8 +99,11 @@ export function createReleaseCommand(client: KernelClient): ReleaseCommand {
     // A wrong-mode response or missing batch acknowledgement cannot resolve an append.
     if (
       (expectedMode && parsed.output.stage.mode !== expectedMode) ||
+      (input.kind === 'freeze' && parsed.output.stage.inputCount !== input.body.expectedInputCount) ||
       (input.kind === 'append' &&
-        (!parsed.output.batch || parsed.output.batch.itemCount !== input.body.occurrenceIds.length))
+        (!parsed.output.batch ||
+          parsed.output.batch.itemCount !== input.body.occurrenceIds.length ||
+          parsed.output.batch.firstInputPosition !== input.body.expectedInputCount))
     )
       return releaseUnknown();
     if (parsed.output.stage.mode !== 'selection' || hasPinnedBinding(parsed.output))

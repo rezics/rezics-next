@@ -128,38 +128,38 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     expect((await startRead(0)).cursor).toBeUndefined();
     await settleRead(0, ready(reviewerA, 'cursor-1'));
     expect(host.textContent).toContain(m.av_empty());
-    expect(hasButton(m.av_previous_page())).toBe(false);
+    expect(hasButton('1')).toBe(false);
 
-    await keyClick(button(m.av_next_page()));
+    await keyClick(button('2'));
     expect((await startRead(1)).cursor).toBe('cursor-1');
     await settleRead(1, ready(reviewerA, 'cursor-2'));
     expect(document.activeElement).toBe(host.querySelector('[role="region"]'));
-    expect(button(m.av_previous_page())).toBeTruthy();
+    expect(button('1')).toBeTruthy();
 
     await click(button(m.av_refresh()));
     expect((await startRead(2)).cursor).toBe('cursor-1');
     await settleRead(2, ready(reviewerA, 'cursor-2'));
-    await keyClick(button(m.av_previous_page()));
+    await keyClick(button('1'));
     expect((await startRead(3)).cursor).toBeUndefined();
     await settleRead(3, ready(reviewerA, 'cursor-1'));
     expect(document.activeElement).toBe(host.querySelector('[role="region"]'));
-    expect(hasButton(m.av_previous_page())).toBe(false);
+    expect(hasButton('1')).toBe(false);
 
     for (let page = 1; page <= 10; page++) {
-      await keyClick(button(m.av_next_page()));
+      await keyClick(button(String(page + 1)));
       const { index, read } = await nextRead();
       expect(read.cursor).toBe(`cursor-${page}`);
       await settleRead(index, ready(reviewerA, `cursor-${page + 1}`));
     }
-    for (let previousPage = 9; previousPage >= 2; previousPage--) {
-      await click(button(m.av_previous_page()));
-      const { index, read } = await nextRead();
-      expect(read.cursor).toBe(`cursor-${previousPage}`);
-      await settleRead(index, ready(reviewerA, `cursor-${previousPage + 1}`));
-    }
-    expect(hasButton(m.av_previous_page())).toBe(false);
+    // Page 11 retains 3–10. Choosing 3 takes one read and cannot resurrect page 2.
+    expect(hasButton('2')).toBe(false);
+    await click(button('3'));
+    const { index: returnedIndex, read: returnedRead } = await nextRead();
+    expect(returnedRead.cursor).toBe('cursor-2');
+    await settleRead(returnedIndex, ready(reviewerA, 'cursor-3'));
+    expect(hasButton('2')).toBe(false);
 
-    await click(button(m.av_next_page()));
+    await click(button('4'));
     const { index: failedIndex, read: failedRead } = await nextRead();
     expect(failedRead.cursor).toBe('cursor-3');
     await settleRead(failedIndex, unavailable(reviewerA));
@@ -168,12 +168,12 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     expect(retryRead.cursor).toBe('cursor-3');
     await settleRead(retryIndex, ready(reviewerA, 'cursor-4'));
     expect(document.activeElement).toBe(host.querySelector('[role="region"]'));
-    await click(button(m.av_previous_page()));
+    await click(button('3'));
     const { index: preservedIndex, read: preservedRead } = await nextRead();
     expect(preservedRead.cursor).toBe('cursor-2');
     await settleRead(preservedIndex, ready(reviewerA, 'cursor-3'));
 
-    await keyClick(button(m.av_next_page()));
+    await keyClick(button('4'));
     const { index: focusIndex, read: focusRead } = await nextRead();
     expect(focusRead.cursor).toBe('cursor-3');
     const accountsLink = host.querySelector<HTMLAnchorElement>('a[href$="/accounts"]')!;
@@ -181,7 +181,7 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     await settleRead(focusIndex, ready(reviewerA, 'cursor-4'));
     expect(document.activeElement).toBe(accountsLink);
 
-    await keyClick(button(m.av_first_page()));
+    await keyClick(button('1'));
     const { index: firstFailureIndex, read: firstFailure } = await nextRead();
     expect(firstFailure.cursor).toBeUndefined();
     await settleRead(firstFailureIndex, unavailable(reviewerA));
@@ -190,9 +190,9 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     expect(firstRetry.cursor).toBeUndefined();
     await settleRead(firstRetryIndex, ready(reviewerA, 'cursor-1'));
     expect(document.activeElement).toBe(host.querySelector('[role="region"]'));
-    expect(hasButton(m.av_previous_page())).toBe(false);
+    expect(hasButton('1')).toBe(false);
 
-    await keyClick(button(m.av_next_page()));
+    await keyClick(button('2'));
     const { index: detachedIndex, read: detachedRead } = await nextRead();
     expect(detachedRead.cursor).toBe('cursor-1');
     await act(async () => {
@@ -208,7 +208,7 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     expect(host.textContent).not.toContain('Obsolete reader data');
     await settleRead(replacementIndex, ready(reviewerB, 'cursor-b1'));
     expect(host.textContent).not.toContain('Obsolete reader data');
-    expect(hasButton(m.av_previous_page())).toBe(false);
+    expect(hasButton('1')).toBe(false);
 
     await act(async () => {
       setSession(reviewerA, 'token-a2');
@@ -217,17 +217,17 @@ test('review windows browse only admitted targets, retry exact failures, cap his
     const { index: returningIndex, read: returningRead } = await nextRead();
     expect(returningRead.cursor).toBeUndefined();
     await settleRead(returningIndex, ready(reviewerA, 'cursor-a1'));
-    await click(button(m.av_next_page()));
+    await click(button('2'));
     const { index: localeSourceIndex, read: localeSourceRead } = await nextRead();
     expect(localeSourceRead.cursor).toBe('cursor-a1');
     await settleRead(localeSourceIndex, ready(reviewerA, 'cursor-a2'));
-    expect(button(m.av_previous_page())).toBeTruthy();
+    expect(button('1')).toBeTruthy();
     overwriteGetLocale(() => 'fr');
     await render();
     const { index: localeIndex, read: localeRead } = await nextRead();
     expect(localeRead.cursor).toBeUndefined();
     await settleRead(localeIndex, ready(reviewerA, 'cursor-fr1'));
-    expect(hasButton(m.av_previous_page())).toBe(false);
+    expect(hasButton('1')).toBe(false);
   } finally {
     await act(async () => root.unmount());
     queryClient.clear();

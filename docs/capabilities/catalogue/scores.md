@@ -51,8 +51,9 @@ use that criterion again. See [personal questions](../../../services/kernel/src/
 To compare scores across books, open **My ratings → My questions**. The same link is available
 under **Ratings** in your Library records. Pick active or retired questions and search by the start
 of the name. Read the meaning before choosing between two questions called *Characterization*.
-You see your highest scores first. The count covers the answers shown on this page. Keep going if
-a page is empty and offers **Next page**.
+You see your highest scores first. The count covers the answers shown on this page. Book questions
+and score comparisons skip empty windows, checking up to four at a time. **Next page** continues
+a longer search.
 
 If a book becomes a series or merges into another book, the original answer stays separate. For
 example, a merged book can still have your 0 while the destination has your 8. Check the date,
@@ -68,8 +69,14 @@ Open **Reviews → Advanced ratings** to explore other points of view.
   or follows, or search public communities by name or address. Use the introduction to identify
   a community. Compare its overall rating with Global, expand the distribution or browse its questions.
 
+[Compare two Pacing questions](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--similar-rating-questions)
+or [find one across communities](../../journeys/ratings.md#try-find-a-rating-question-across-communities).
 Each list keeps its own search and page when you open a question and go back.
-If a page has no visible results and offers **Next page**, keep going or narrow your search.
+Question lists, community pickers and your own reviews skip empty pages, checking up to four
+windows at a time within the chosen source and search. Stop on a partial result. **Next page**
+continues after the limit, **Previous page** returns to the last visible group, and Retry resumes
+at the failed window. Repeated positions offer a restart. Selecting a question or another source
+remains a separate choice.
 
 Open a question to read your answer for that exact work. Use the same star control as the
 overall rating on a scale it can represent. A zero on a scale that includes zero is a score.
@@ -85,25 +92,26 @@ ISBN or Subject identifier. For games and applications, open the precise version
 version number and choose **Rate this release**. A named game edition has its own edition question.
 The game and its genre views keep the same work rating.
 Use the current Realm or choose a community you have joined. Select an active release question
-whose wording fits this version. A page can have no matching questions even when another page follows.
+whose wording fits this version. **Next page** can continue a longer search.
 Realm managers maintain these questions under Publishing. The directory can span books, games and applications.
 Return to the same edition or release, community and question to reopen the answer. A title match
 never transfers a vote between versions.
 
 The question under **Filters** in Reviews selects published citations. It grants no permission to vote.
-If a save conflicts with another edit, reload the question and your own rating. Reloading sends no vote.
+After a conflict, the editor checks the exact question and your own rating once automatically.
 Compare the score and visibility, then keep the current answer or explicitly save your choice against
-the refreshed revision. A changed question or scale requires a fresh choice. If another tab changes
-an answer before you clear it, check the latest score and visibility. Clearing that answer needs a new
-confirmation, even if only its visibility changed.
+the refreshed revision. A changed question or scale requires a fresh choice. When another tab changes
+an answer before you clear it, the comparison includes the latest score and visibility. Confirming
+the clear there applies only to that reviewed revision, even if only its visibility changed.
 
 An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer
-observations change; a new choice creates a new intent. Reloading the current answer preserves the unresolved request
-and useful private draft, labels the reading separately and never confirms the command. Reader retirement releases
-private intent and callbacks, including account/credential replacement and A-to-B-to-A. Each explicit action sends
-one original command with only its existing exact readback, or one current-answer read; there is no polling,
-persistence, per-row hydration or shared private intent cache.
+observations change. A new choice creates a new intent. After an uncertain command, check the current answer
+once automatically while the same authorized reader and exact question remain active. Label that observation
+separately and preserve the unresolved request and private draft even on an exact match. Offer a deliberate
+recheck and explicit replay of the original command. Reader retirement releases private intent and callbacks,
+including account/credential replacement and A-to-B-to-A. Avoid polling, persistence, per-row hydration and
+shared private intent caches.
 
 The compact headline uses the standard question's eligible Global figure. Show the public 0–10 value to two
 decimal places. The accessible name includes the
@@ -158,9 +166,11 @@ eligibility and matching count continue to constrain the distribution. No bucket
 
 For a multi-community comparison in **Source details**, a reader opens the installed
 `GET /v1/subjects/:id/ratings/populations` directory for the exact Subject
-and question. One native page examines at most twenty candidates. It may be sparse or empty while carrying `next`;
-the consumer preserves that cursor opaquely and offers explicit Next, Start again and Retry, with no automatic
-refill, text search, membership enumeration or history accumulation. Global is explicit and read separately.
+and question. One native page examines at most twenty candidates. The mounted directory follows
+opaque continuations through empty pages, with four reads per turn. Stop at a disclosed result, a
+partial or refused reading, a wait, an error or a repeated cursor. Next continues after the limit.
+Retry uses the last attempted position, and Previous returns to the preceding visible group.
+Global is explicit and read separately. Avoid membership enumeration and unbounded history.
 A pending or failed transport read, including an explicit first-page restart, keeps the currently disclosed directory
 window. A current refusal removes it. Keep bounded evidence of recent cursors and cycles. A repeated
 cursor offers a fresh traversal. Successful forward progress has no page ceiling. Directory moves and
@@ -195,8 +205,9 @@ notifications preserve current work. Ownership is checked before reads, completi
 retry; late responses or queued callbacks cannot revive the old visit. Private payloads/provenance never enter
 public aggregate caches, loader head operands or JSON-LD.
 
-Cost: four independent anonymous source reads, one per requested source; targeted retry touches one. A private page
-uses one native directory call and at most twenty exact Realm reads. A selected batch uses at most twenty aggregate
+Use four independent anonymous source reads, one per requested source. Targeted retry touches one.
+A private turn uses at most four native directory calls and twenty exact Realm reads in total,
+because only windows with no candidates can advance automatically. A selected batch uses at most twenty aggregate
 operands and twenty exact Realm reads concurrently, with no per-render requests or hidden page loop. Global has its
 own call. Mounted metadata retains only current/selected keys; unrelated members, votes or imported history do not
 increase the request count. Native examined-work and physical cost remain the producer's verification obligation.
@@ -258,8 +269,9 @@ Show the saved vote and flag together. Changing Support to Oppose or vice versa 
 false-positive flag. Point out the retained flag beside its checkbox so the reader can remove it
 without withdrawing the vote. Show both draft values before saving. Discarding restores both saved values.
 Confirm withdrawal of the whole answer. Keep an interrupted request distinct from the last read and
-retry only the original request. After a successful request on the work page, read the current slot
-and aggregate once.
+retry only the original request. After a successful request or a conflicting edit on the work page,
+read the current slot and aggregate once. Compare a conflicting vote and flag with the retained draft.
+A conflicting withdrawal never establishes who removed a ballot.
 A disclosed retained answer links to its original pair in My classification assessments when the
 private inventory is available. After a confirmed withdrawal and a fresh absent result, link to the
 inventory without selecting the former slot. Keep a pending withdrawal distinct from an absent answer.

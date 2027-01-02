@@ -87,6 +87,18 @@ function wire(respond: (request: Request) => Response) {
   return { client, calls };
 }
 
+test('only an expired history position can renew the selected reading', async () => {
+  for (const [status, code, wait, state] of [
+    [400, 'invalid_cursor', false, 'stale'],
+    [400, 'invalid_request', false, 'unavailable'],
+    [409, 'media_unavailable', false, 'unavailable'],
+    [409, 'stale_cursor', true, 'unavailable'],
+  ] as const) {
+    const { client } = wire(() => Response.json({ code }, { status, headers: wait ? { 'Retry-After': '20' } : {} }));
+    expect(await readKnowledgeHistory(client, { ...input, cursor: 'expired' })).toMatchObject({ state, status });
+  }
+});
+
 test('generated history reads one bounded metadata page, native order and opaque continuation without row requests', async () => {
   const cursor = 'opaque +/= token';
   const dto = { documentId, revisions: [row(rightRevisionId), row(leftRevisionId)], next: cursor };
@@ -172,7 +184,9 @@ test('history and comparison refuse malformed external identities, bounds, diges
     [409, 'stale'],
     [503, 'unavailable'],
   ] as const) {
-    const { client, calls } = wire(() => Response.json({ code: 'native_refusal' }, { status }));
+    const { client, calls } = wire(() =>
+      Response.json({ code: status === 409 ? 'stale_cursor' : 'native_refusal' }, { status }),
+    );
     expect(await readKnowledgeHistory(client, { ...input, cursor: null })).toMatchObject({ state, status });
     expect(await readKnowledgeHistoryComparison(client, input)).toMatchObject({ state, status });
     expect(calls).toHaveLength(2);

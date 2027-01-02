@@ -27,6 +27,8 @@ bun "$tool" inspect --api "$API" --subject "$SUBJECT"
 
 [Acquisition](../src/on-demand/acquire.ts) returns the record ID, UTF-8 text, citation and SHA-256.
 Use one HTTPS URL or `--file PATH --cite HTTPS_URL` for one regular file. The limit is 1 MiB.
+Public acquisition, lookup, inspection and status reads keep cancellation and the 120-second
+request deadline active through the last response byte.
 The public citation must omit credentials and fit 1,500 UTF-8 bytes.
 
 Compare work, printing and publication details. Leave `SUBJECT` set to the chosen Edition.
@@ -73,7 +75,9 @@ For an existing Subject, use [`submitImageProposal`](../src/on-demand/image.ts) 
 Supply a [MediaImportRequest](../../../packages/definitions/src/media-import.ts) file with the exact Subject UUID in
 `containerId`, a source image on a permitted HTTPS host, independent image credit and licence, and the original
 source provenance with `field_group: "cover"`. Include an HTTPS `schema:url` reference for the evidence. The
-request must fit 64 KiB with at most 16 references of up to 16 parts each. Replace the example
+request must fit 64 KiB with at most 16 references of up to 16 parts each. The candidate command
+including its wrapper, key, citations and framing must independently fit 64 KiB. The tool checks
+both before reserving an image. Correct a local input error before submitting again. Replace the example
 identifiers, credit, licence and source digest with verified values.
 
 ```json

@@ -332,8 +332,15 @@ test('a filtered Subject Reviews region requires the native acknowledgement and 
   const sortedLinks = communityRegionLinks({ href, paged: true, node: 'reviews', region: sorted });
   const changed = new URL(sortedLinks.ordered('newest'), 'https://rezics.invalid');
   expect(Object.fromEntries(changed.searchParams)).toEqual({ ...reviewQuery, stars: '4', sort: 'newest' });
-  expect(subjectVisitReturn(sortedLinks.next, 'en')).toBe(sortedLinks.next);
-  const next = new URL(links.next, 'https://rezics.invalid');
+  if (region.state !== 'ready' || !region.next || sorted.state !== 'ready' || !sorted.next)
+    throw new Error('Expected a continuation');
+  const sortedNext = sortedLinks.page(sorted.next);
+  expect(subjectVisitReturn(sortedNext, 'en')).toBe(sortedNext);
+  const first = new URL(sortedLinks.page(), 'https://rezics.invalid');
+  expect(Object.fromEntries(first.searchParams)).toEqual({ ...reviewQuery, stars: '4', sort: 'oldest' });
+  expect(first.hash).toBe('#subject-community-reviews');
+  const nextHref = links.page(region.next);
+  const next = new URL(nextHref, 'https://rezics.invalid');
   expect(Object.fromEntries(next.searchParams)).toEqual({
     ...reviewQuery,
     stars: '4',
@@ -342,8 +349,8 @@ test('a filtered Subject Reviews region requires the native acknowledgement and 
   });
   const restart = new URL(links.restart, 'https://rezics.invalid');
   expect(Object.fromEntries(restart.searchParams)).toEqual({ ...reviewQuery, stars: '4' });
-  expect(subjectVisitReturn(links.next, 'en')).toBe(links.next);
-  expect(subjectVisitReturn(links.next.replace('/reviews?', '/discussion?'), 'en')).toBeUndefined();
+  expect(subjectVisitReturn(nextHref, 'en')).toBe(nextHref);
+  expect(subjectVisitReturn(nextHref.replace('/reviews?', '/discussion?'), 'en')).toBeUndefined();
 });
 
 test('the Web Reviews page keeps filters off its Overview framing request', async () => {

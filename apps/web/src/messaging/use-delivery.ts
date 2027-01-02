@@ -82,6 +82,7 @@ export function useMessagingDelivery({
       if (visit.saving) return 'unavailable';
       const { controller } = visit;
       visit.saving = true;
+      let dispatched = false;
       try {
         if (enabled) {
           if (typeof Notification === 'undefined') return 'blocked';
@@ -89,6 +90,7 @@ export function useMessagingDelivery({
             return 'blocked';
         }
         if (controller.signal.aborted) return 'closed';
+        dispatched = true;
         const result = await visit.port.setNotificationPreference(enabled, controller.signal);
         if (controller.signal.aborted) return 'closed';
         if (result.kind === 'closed' || result.kind === 'denied') {
@@ -97,13 +99,15 @@ export function useMessagingDelivery({
           return 'closed';
         }
         if (result.kind !== 'ready') return 'unavailable';
-        visit.notificationRevision++;
         visit.notificationsEnabled = result.data.enabled;
         setNotification({ port: visit.port, enabled: visit.notificationsEnabled });
         return 'ready';
       } catch {
         return controller.signal.aborted ? 'closed' : 'unavailable';
       } finally {
+        // Even a lost reply may have changed alert delivery. Ignore reads begun
+        // before it settled and let the next live observation reconcile the switch.
+        if (dispatched) visit.notificationRevision++;
         visit.saving = false;
       }
     },

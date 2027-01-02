@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -120,6 +122,7 @@ function Comparison({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [cursor, setCursor] = useState<string>();
+  const [trail, setTrail] = useState<PageTrail>(() => startTrail(undefined));
   const [differences, setDifferences] = useState(false);
   useEffect(() => () => request.current?.abort(), []);
   const { locale, realm } = address;
@@ -141,6 +144,11 @@ function Comparison({
       if (controller.signal.aborted || !current()) return;
       if (!body) throw new Error('Comparison unavailable');
       setResult(distinguish(body, result));
+      setTrail(
+        page
+          ? advanceTrail(trail, cursor, page, trail.prior.includes(page) ? 'previous' : 'next')
+          : startTrail(undefined),
+      );
       setCursor(page);
     } catch {
       if (!controller.signal.aborted && current()) {
@@ -160,6 +168,7 @@ function Comparison({
     request.current = null;
     setResult(undefined);
     setCursor(undefined);
+    setTrail(startTrail(undefined));
     setDifferences(false);
     setLoading(false);
     setFailed(false);
@@ -301,30 +310,15 @@ function Comparison({
                     </Button>
                   </>
                 )}
-                {cursor && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className={button}
-                    disabled={loading}
-                    onClick={() => void read(ids)}
-                  >
-                    {m.asset_versions_first({}, o)}
-                  </Button>
-                )}
-                {result.next && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className={button}
-                    disabled={loading}
-                    onClick={() => void read(ids, result.next)}
-                  >
-                    {m.subject_connections_next({}, o)}
-                  </Button>
-                )}
+                <VisitedPageNavigation
+                  section={title}
+                  locale={locale}
+                  current={cursor}
+                  offered={result.next}
+                  trail={trail}
+                  busy={loading}
+                  onSelect={(target) => void read(ids, target)}
+                />
               </div>
               {paired && (
                 <>

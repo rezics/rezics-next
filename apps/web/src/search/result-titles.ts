@@ -1,4 +1,5 @@
 import { pickText } from '@rezics/composition';
+import { EDITION_CARD_PROPERTIES } from '@rezics/filter';
 import { metaText } from '@rezics/ui/meta-line';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { editionCues } from '../features/pages/catalogue-list-context/editions';
@@ -7,7 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { assetIdentity } from './asset-result';
 import { releaseDateText } from './release-search-date';
 import type { ResultHit, ResultPresentation } from './results';
-import { resultPreview } from './work-context/facts';
+import { gameIdentity, resultPreview } from './work-context/facts';
 
 export function isDistributionResult(type: string) {
   return type === 'wd:Q20631656' || type === 'rezics:SoftwareRelease';
@@ -40,13 +41,18 @@ export function resultTitles(
     seen.add(title);
     const asset = assetIdentity(hit);
     if (asset) assets.push({ ...asset, title });
-    if (isDistributionResult(hit.type)) {
-      const { dateFact } = resultPreview(hit, title, presentation);
+    if (isDistributionResult(hit.type) || gameIdentity(hit.type)) {
+      const { dateFact, facts } = resultPreview(hit, title, presentation);
       distributions.push({
         id: hit.id,
         title,
         type: hit.type,
-        date: dateFact && releaseDateText(dateFact.date, locale),
+        cue: metaText([
+          dateFact && releaseDateText(dateFact.date, locale),
+          ...facts
+            .filter((fact) => fact.property === 'wdt:P178' || fact.property === 'schema:gamePlatform')
+            .map((fact) => fact.text),
+        ]),
       });
       continue;
     }
@@ -68,11 +74,17 @@ export function resultTitles(
         note: note && note !== title ? catalogueText(note) : '',
       });
     } else {
+      const imprint = metaText(
+        EDITION_CARD_PROPERTIES.flatMap((property) =>
+          preview.facts.filter((fact) => fact.property === property).map((fact) => fact.text),
+        ),
+      );
       editions.push({
         id: hit.id,
         title,
         date,
         author,
+        imprint,
         preview,
         description: (description.lang ?? locale) === (label.lang ?? locale) ? description.text : undefined,
       });
@@ -102,10 +114,13 @@ export function resultTitles(
   );
   const cues = editionCues(editions);
   const printings = new Map(
-    editions.map(({ id, title, author, date, preview }) => {
+    editions.map(({ id, title, author, date, preview, imprint }) => {
       const target = sharedTitles.has(title) ? m.content_edition_heading({}, options) : undefined;
       const { cue: description, short } = cues.get(id)!;
-      return [id, { preview, description, cue: metaText([date, description, author, short]), short, target }] as const;
+      return [
+        id,
+        { preview, description, cue: metaText([date, description, imprint, author, short]), short, target },
+      ] as const;
     }),
   );
   const assetPeers = identityPeers(
@@ -116,7 +131,11 @@ export function resultTitles(
   const releasePeers = identityPeers(
     distributions,
     (row) => row.id,
-    (row) => [row.title, row.type, row.date ?? ''],
+    (row) => [row.title, row.type, row.cue],
   );
-  return { repeated, editions: printings, works, assetPeers, releasePeers };
+  // Independent pages cannot tell whether another page contains the same sparse game.
+  for (const row of distributions)
+    if (!row.cue && gameIdentity(row.type) && !releasePeers.has(row.id)) releasePeers.set(row.id, [row.id]);
+  const releases = new Map(distributions.map(({ id, cue }) => [id, cue]));
+  return { repeated, editions: printings, works, assetPeers, releasePeers, releases };
 }

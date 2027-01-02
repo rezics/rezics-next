@@ -22,6 +22,7 @@ export function reviewQuestionGrain(subjectType: string | undefined) {
 /** The caller keys the mounted page by audience, source, target and committed prefix. */
 export function useReviewQuestions({
   enabled,
+  excludeStandard,
   locale,
   expectedReader,
   realmId,
@@ -29,6 +30,7 @@ export function useReviewQuestions({
   prefix,
 }: {
   enabled: boolean;
+  excludeStandard?: boolean;
   locale: Locale;
   expectedReader: string | null;
   realmId: string;
@@ -38,12 +40,14 @@ export function useReviewQuestions({
   return useReviewPage(
     enabled,
     useCallback(
-      (cursor, signal) =>
-        readReviewQuestions({
+      async (cursor, signal) => {
+        const page = await readReviewQuestions({
           data: { locale, expectedReader, ...(realmId ? { realmId } : {}), grain, cursor, prefix },
           signal,
-        }),
-      [locale, expectedReader, realmId, grain, prefix],
+        });
+        return excludeStandard ? { ...page, rows: page.rows.filter((q) => q.id !== STANDARD_QUESTION_ID) } : page;
+      },
+      [locale, expectedReader, realmId, grain, prefix, excludeStandard],
     ),
   );
 }

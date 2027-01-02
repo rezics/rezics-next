@@ -522,7 +522,11 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
     )
   ).rows;
   expect(accountNotices).toHaveLength(103);
-  await acknowledgeNotice(db.pool, account.accountId, accountNotices.at(-1)!.notice_id);
+  await acknowledgeNotice(db.pool, account.accountId, accountNotices.at(-1)!.notice_id, {
+    idempotencyKey: crypto.randomUUID(),
+    deadline: Date.now() + 3_000,
+    at: new Date(),
+  });
   expect(accountNotices.filter((notice) => notice.kind === 'reply')).toHaveLength(102);
   expect(accountNotices.filter((notice) => notice.kind === 'mention')).toHaveLength(1);
   expect(
@@ -596,18 +600,25 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
     } finally {
       await trace.close();
     }
-    expect(trace.records.length).toBeLessThanOrEqual(6);
+    const stage = after ? JSON.parse(after).stage : 'notices';
+    expect(trace.records.length).toBeLessThanOrEqual(stage === 'discussion-positions' ? 10 : 6);
     if (result.found > 0) sizes.push(result.found);
     const marker = await db.admin.query('SELECT 1 FROM content.notice_seen WHERE route=$1 AND account_id=$2', [
       route,
       account.accountId,
     ]);
-    expect(marker.rows).toHaveLength(result.next === null ? 0 : 1);
+    const nextStage = result.next && JSON.parse(result.next).stage;
+    expect(marker.rows).toHaveLength(['notices', 'finalizations', 'watches'].includes(nextStage) ? 1 : 0);
     if (result.next === null) break;
     expect(result.pending).toBeGreaterThan(0);
     after = result.next;
   }
-  expect(sizes).toEqual([50, 50, 3]);
+  expect(sizes).toEqual([50, 50, 3, 2]);
+  const receipts = await db.admin.query('SELECT 1 FROM content.notice_seen_command WHERE route=$1 AND account_id=$2', [
+    route,
+    account.accountId,
+  ]);
+  expect(receipts.rows).toHaveLength(0);
   expect(
     (
       await db.admin.query('SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2', [
@@ -640,11 +651,14 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
       ])
     ).rows,
   ).toEqual(otherFinalizationsBefore);
-  expect(await eraseAccountNoticesPage({ pool: db.pool }, account.accountId, null)).toEqual({
-    next: null,
-    found: 0,
-    pending: 0,
-  });
+  // An empty restart still visits board watches and the remaining position and command owners.
+  let restart = await eraseAccountNoticesPage({ pool: db.pool }, account.accountId, null);
+  for (const stage of ['board-watches', 'discussion-positions']) {
+    expect(restart.found).toBe(0);
+    expect(JSON.parse(restart.next!).stage).toBe(stage);
+    restart = await eraseAccountNoticesPage({ pool: db.pool }, account.accountId, restart.next);
+  }
+  expect(restart).toEqual({ next: null, found: 0, pending: 0 });
   // A lost response may redrive a cursor whose selected keys have already gone.
   expect(await eraseAccountNoticesPage({ pool: db.pool }, account.accountId, after)).toEqual({
     next: null,

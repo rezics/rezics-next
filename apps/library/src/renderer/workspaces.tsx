@@ -1,3 +1,4 @@
+import { useGameText } from './game-text';
 import type { WorkspaceKey } from '@rezics/launcher-contract';
 import type { LibraryResourceKind } from '@rezics/library-contract';
 import { toast } from '@rezics/ui/toaster';
@@ -231,6 +232,13 @@ function WorkspaceIcon({ space }: { space: Workspace }) {
 
 export function WorkspaceSwitcher({ state }: { state: WorkspaceState }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const t = useGameText();
+  function label(space: Workspace) {
+    if (space.id === 'games' && space.name === 'Games') return t('Games', '游戏', '遊戲');
+    if (space.id === 'all' && space.name === 'All') return t('All', '全部', '全部');
+    if (space.id === 'work' && space.name === 'Work') return t('Work', '工作', '工作');
+    return space.name;
+  }
   const { active, dialog } = state;
   return (
     <>
@@ -241,14 +249,14 @@ export function WorkspaceSwitcher({ state }: { state: WorkspaceState }) {
               ref={trigger}
               className="workspace-trigger"
               variant="ghost"
-              aria-label="Switch workspace"
-              aria-description={active.name}
-              title={active.name}
+              aria-label={t('Switch workspace', '切换工作区', '切換工作區')}
+              aria-description={label(active)}
+              title={label(active)}
             />
           }
         >
           <WorkspaceIcon space={active} />
-          <span>{active.name}</span>
+          <span>{label(active)}</span>
           <ChevronDown aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="workspace-menu" finalFocus={!dialog}>
@@ -261,16 +269,16 @@ export function WorkspaceSwitcher({ state }: { state: WorkspaceState }) {
                 onClick={() => state.switchTo(space.id)}
               >
                 <WorkspaceIcon space={space} />
-                <span>{space.name}</span>
+                <span>{label(space)}</span>
                 {space.id === active.id && <Check aria-hidden="true" />}
               </DropdownMenuItem>
             ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={state.create}>
-            <Plus aria-hidden="true" /> New workspace
+            <Plus aria-hidden="true" /> {t('New workspace', '新工作区', '新增工作區')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={state.manage}>
-            <Settings2 aria-hidden="true" /> Manage workspaces
+            <Settings2 aria-hidden="true" /> {t('Manage workspaces', '管理工作区', '管理工作區')}
           </DropdownMenuItem>
           {state.temporary && <p role="status">{warning}</p>}
         </DropdownMenuContent>

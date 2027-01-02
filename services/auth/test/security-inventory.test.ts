@@ -39,6 +39,10 @@ function request(path: string, session = cookie, additions: Record<string, strin
   for (const [key, value] of Object.entries(additions)) h.set(key, value);
   return service.handler(new Request(`${issuer}${path}`, { headers: h }));
 }
+const post = (path: string, body: object, session = cookie) =>
+  service.handler(
+    new Request(issuer + path, { method: 'POST', headers: headers(session), body: JSON.stringify(body) }),
+  );
 async function signin(accountId: string, client_id = web, scope = ['read']) {
   const response = await service.handler(
     new Request(`${issuer}/signin`, {
@@ -203,6 +207,13 @@ test('cursor account session view limit integrity and exact route/query isolatio
     expect(await response.json()).toEqual({ error: 'authentication_denied' });
   }
   const replacement = await signin(person);
+  for (const [path, body] of [
+    ['/security-activity', {}],
+    ['/connect/sharing', { action: 'list' }],
+  ] as const) {
+    const { viewer } = await (await post(path, body)).json();
+    expect((await post(path, { ...body, viewer }, replacement)).status).toBe(409);
+  }
   expect((await request(`/clients?limit=1&cursor=${token}`, replacement)).status).toBe(400);
   clockOffset = 901_000;
   try {
@@ -311,10 +322,6 @@ test('native session account epoch consent fence and origin denial or unavailabl
 });
 
 test('a reviewed app signs in with a pairwise subject and disconnects without retiring other sessions', async () => {
-  const post = (path: string, body: object, session = cookie) =>
-    service.handler(
-      new Request(issuer + path, { method: 'POST', headers: headers(session), body: JSON.stringify(body) }),
-    );
   const redirect_uri = 'https://reader.example.test/callback';
   const registration = { account_id: person, action: 'create', platform: 'web', name: 'Lumi Reader', redirect_uri };
   expect((await post('/developer/apps', registration, otherCookie)).status).toBe(409);
@@ -477,6 +484,8 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
     events: [{ kind: 'app_disconnected' }, { kind: 'app_connected' }, { kind: 'sign_in' }],
   });
   expect((await post('/security-activity', { account_id: other })).status).toBe(400);
+  expect(snapshot.viewer).toMatch(/^[a-zA-Z0-9_-]{43}$/);
+  expect((await post('/security-activity', { viewer: snapshot.viewer })).status).toBe(409);
   const mark = { account_id: other, revision: snapshot.revision };
   const pendingActivity = async () =>
     (await (await post('/account-identity', { activity: true }, otherCookie)).json()).unreviewed;
@@ -486,7 +495,7 @@ test('a reviewed app signs in with a pairwise subject and disconnects without re
   const reviewed = await post('/security-activity/review', mark, otherCookie);
   expect(await reviewed.json()).toEqual({ ...mark, unreviewed: false });
   expect(await pendingActivity()).toBe(false);
-  const retained = await (await post('/security-activity', {}, otherCookie)).json();
+  const retained = await (await post('/security-activity', { viewer: snapshot.viewer }, otherCookie)).json();
   expect(retained).toEqual({ ...snapshot, unreviewed: false });
   const owner = await (await post('/security-activity', {})).json();
   expect(owner.events.some((event: { kind: string }) => event.kind === 'app_connected')).toBe(false);
@@ -668,10 +677,6 @@ test('private files page exact viewer grants without exporting continuation, cre
 });
 
 test('Connect shares only reviewed values and withdraws fields without ending sign-in', async () => {
-  const post = (path: string, body: object, session = cookie) =>
-    service.handler(
-      new Request(issuer + path, { method: 'POST', headers: headers(session), body: JSON.stringify(body) }),
-    );
   const redirect_uri = 'https://preview.example.test/callback';
   const create = { action: 'create', name: 'Profile preview', platform: 'web', redirect_uri, account_id: person };
   expect((await post('/developer/apps', { ...create, claims: ['email', 'email'] })).status).toBe(400);
@@ -751,11 +756,21 @@ test('Connect shares only reviewed values and withdraws fields without ending si
   expect(await list()).toEqual([grant]);
   const check = { action: 'check', account_id: person, client_id };
   expect((await post('/connect/sharing', check, otherCookie)).status).toBe(409);
-  expect(await (await post('/connect/sharing', check)).json()).toEqual({ account_id: person, client_id, grant });
+  const { viewer } = await (await post('/connect/sharing', { action: 'list' })).json();
+  expect(viewer).toMatch(/^[a-zA-Z0-9_-]{43}$/);
+  expect((await post('/security-activity', { viewer })).status).toBe(409);
+  expect((await post('/connect/sharing', { action: 'list', viewer }, otherCookie)).status).toBe(409);
+  expect(await (await post('/connect/sharing', { ...check, viewer })).json()).toEqual({
+    account_id: person,
+    client_id,
+    grant,
+    viewer,
+  });
   const other = { ...check, client_id: 'app-00000000-0000-4000-8000-000000000001' };
   expect(await (await post('/connect/sharing', other)).json()).toEqual({
     account_id: person,
     client_id: other.client_id,
+    viewer,
     grant: null,
   });
   const change = { action: 'revoke', account_id: person, client_id, revision: grant.revision, retain: ['profile'] };
@@ -801,14 +816,6 @@ test('one reviewed reading snapshot needs fresh private preview, survives later 
     firstParty: true,
     scopes: [...AUTH_READING_PREVIEW_SCOPES],
   });
-  const post = (path: string, body: object, session = cookie) =>
-    service.handler(
-      new Request(issuer + path, {
-        method: 'POST',
-        headers: headers(session),
-        body: JSON.stringify(body),
-      }),
-    );
   const redirect_uri = 'https://status.example.test/callback';
   const create = {
     action: 'create',

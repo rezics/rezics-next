@@ -10,7 +10,7 @@ Use the shared account companion for identity and sync. Keep cookies and server 
 responsive dialog, form controls and lists for new actions. Limit local styles to layout and content
 such as the file viewer, excerpts and terminal.
 
-Start with the [interactive research workspace](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--research-desk).
+Start with the [interactive research workspace](https://storybook.rezics.dev/browser/?path=/story/workspace-new-tab--research-desk).
 The [Browser catalogue](../browser-extension/README.md#storybook) mounts these components inside an offline
 window with sample files, sites and connections. [Reference decisions](../../ref/browser/workspace.md)
 map each journey to its sources and remaining platform checks.
@@ -38,7 +38,7 @@ in Web with and without a compact Zone header when changing its slots.
 
 On a fresh workspace, pin a site or open a file from Home. Once there is work to resume, open
 **Add** by **Saved resources** for those actions. The narrow view puts recent notes directly
-after the open tabs. Open [a hundred tabs](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--hundred-tabs),
+after the open tabs. Open [a hundred tabs](https://storybook.rezics.dev/browser/?path=/story/workspace-new-tab--hundred-tabs),
 choose **All 100** and filter for *Bridge count*. Two tabs share a title and visible path.
 Their numbers are positions in the window. Choose tab 95, return and check that the same
 filter remains. **Save tabs** opens a separate review across the workspace, starting with

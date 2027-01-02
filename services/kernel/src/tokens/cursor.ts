@@ -59,6 +59,19 @@ export function encodeCursor(ring: KeyRing, binding: CursorBinding, cursor: Curs
 }
 
 export function decodeCursor(ring: KeyRing, binding: CursorBinding, token: string, now = Date.now()): CursorResult {
+  return decodeCheckpoint(ring, binding, token, now, 15 * 60_000);
+}
+
+/** A durable operation can retain a sealed position for its own fixed lifetime.
+ * Its caller must revalidate the underlying selection and expiry on every read. */
+export function decodeCheckpoint(
+  ring: KeyRing,
+  binding: CursorBinding,
+  token: string,
+  now: number,
+  lifetimeMs: number,
+): CursorResult {
+  if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs <= 0) throw new TypeError('Invalid checkpoint lifetime');
   let scope: string;
   try {
     scope = cursorScope(binding);
@@ -81,6 +94,6 @@ export function decodeCursor(ring: KeyRing, binding: CursorBinding, token: strin
 
   const issuedAt = value.t as number;
   if (issuedAt - now > 60_000) return { ok: false, reason: 'invalid' };
-  if (now - issuedAt > 15 * 60_000) return { ok: false, reason: 'expired' };
+  if (now - issuedAt > lifetimeMs) return { ok: false, reason: 'expired' };
   return { ok: true, epoch: value.e as number, after: value.a };
 }

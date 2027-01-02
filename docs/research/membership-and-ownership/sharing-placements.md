@@ -81,7 +81,7 @@ Profile Collections URL and continuation before the owner hides the listing. Bac
 withhold withdrawn rows and actions, preserve the account and keep the exact previously copied public member
 address readable. Record whether Back restored a cached document. In a separate current Collection privacy
 change, revisit the same member and context addresses and verify concealed refusal without the old note.
-[Settings fixture](https://storybook.rezics.com/?path=/story/pages-settings-profile--self) ·
+[Settings fixture](https://storybook.rezics.dev/?path=/story/pages-settings-profile--self) ·
 [Native profile-list distinction](../../../services/kernel/test/library/account-collections.test.ts#L180)
 
 [hyp-context]: https://hyp.is/AVPhgv-YH9ZO4OKSljNu/www.dougengelbart.org/site/colloquium/forum/ohs-lc/msg00001.html

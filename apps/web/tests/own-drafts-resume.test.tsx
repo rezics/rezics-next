@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -123,7 +124,7 @@ test('mounted inventory bounds selected reads and retires bodies, advice and lat
       expect(host.textContent).toContain('Private selected bytes');
       await click(m.own_drafts_return({}, { locale: identity.locale }));
       expect(window.document.activeElement?.textContent).toBe(m.own_drafts_inspect({}, { locale: identity.locale }));
-      await click(m.own_drafts_continue({}, { locale: identity.locale }));
+      await act(async () => pageButton(host, 'next', { locale: identity.locale })!.click());
       expect(host.querySelectorAll('li')).toHaveLength(0);
       expect(host.textContent).not.toContain('Private selected bytes');
       expect(reads).toBe(before + 1);

@@ -192,6 +192,16 @@ export function narrataReaderCopy(locale: Locale) {
       'Ajoutez un signet pour retrouver une visite ici.',
       'Marca una visita para encontrarla aquí.',
     ),
+    saveMark: t(
+      'Save bookmark',
+      '保存书签',
+      '儲存書籤',
+      'しおりを保存',
+      '책갈피 저장',
+      'Lesezeichen speichern',
+      'Enregistrer le signet',
+      'Guardar marcador',
+    ),
     markSaved: t(
       'Bookmark saved',
       '已保存书签',

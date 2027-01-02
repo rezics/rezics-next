@@ -237,8 +237,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
       await router.navigate({ to: '/library', search: value as never });
     });
   };
-  const follow = async (label: string) => {
-    const link = Array.from(host.querySelectorAll<HTMLAnchorElement>('a')).find((node) => node.textContent === label)!;
+  const follow = async (link: HTMLAnchorElement) => {
     expect(link).toBeDefined();
     await go(Object.fromEntries(new URL(link.href, 'https://site.test').searchParams));
   };
@@ -354,10 +353,14 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(search().get('columns')).toBe('title,status,finished');
     expect(search().get('orderBy')).toBe('finishedAt');
     expect(search().has('cursor')).toBe(false);
-    await follow(m.library_next_page());
+    await follow(host.querySelector<HTMLAnchorElement>('nav[data-slot=pagination] a[rel=next]')!);
     expect(search().get('cursor')).toBe('native-next');
     expect(search().get('columns')).toBe('title,status,finished');
-    await follow(m.library_clear_state());
+    await follow(
+      Array.from(host.querySelectorAll<HTMLAnchorElement>('a')).find(
+        (node) => node.textContent === m.library_clear_state(),
+      )!,
+    );
     expect(search().has('state')).toBe(false);
     expect(search().has('cursor')).toBe(false);
     expect(search().get('columns')).toBe('title,status,finished');

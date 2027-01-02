@@ -167,7 +167,7 @@ reach, public/anonymous floor, page authority or another target's permission.
 Ordinary public/free and explicit/Global rules retain their existing behavior.
 
 Content independently checks the current selected revision, availability, rights,
-source and full current parent/thread/board/Realm/Space authority before preparation
+source and full current parent, thread, board and Realm authority before preparation
 and immediately before every byte or conditional response. The Post buyer operand
 does not override a per-version denial, draft, takedown, target readiness or native
 container action. Sale capture separately requires current `post:sell`, `post:revise`,

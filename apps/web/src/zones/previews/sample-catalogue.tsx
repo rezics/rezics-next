@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type ComponentType } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { sampleHomeLink } from './address';
 import { catalogueScopeLabel, distinctWorks } from './catalogue-population';
 import { useCriteriaQuery } from '../../search/header-search/criteria-query';
@@ -150,6 +151,7 @@ export function SampleResultPages({
   summary?: ReactNode;
   children: ReactNode;
 }) {
+  const router = useRouter();
   const start = useRef<HTMLDivElement>(null);
   const previous = useRef(page);
   useLayoutEffect(() => {
@@ -157,9 +159,7 @@ export function SampleResultPages({
     previous.current = page;
     const top = start.current;
     if (!top) return;
-    const current = Array.from(top.querySelectorAll<HTMLElement>('[aria-current="page"]')).find(
-      (item) => item.getClientRects().length > 0,
-    );
+    const current = top.querySelector<HTMLElement>('[aria-current="page"]');
     (current ?? top).focus({ preventScroll: true });
     // Settle after the route's scroll reset. A page change should land at the rows, below the Zone header.
     const frame = requestAnimationFrame(() => top.scrollIntoView({ block: 'start' }));
@@ -170,6 +170,7 @@ export function SampleResultPages({
       page={page}
       pages={pages}
       hrefForPage={hrefForPage}
+      onPageChange={(target) => void router.navigate({ href: hrefForPage(target) })}
       className="justify-center sm:justify-end"
       labels={{
         navigation: name,

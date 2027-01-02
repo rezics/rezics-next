@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CatalogInstallReview } from './package-install-review';
 
 type ReviewApi = ComponentProps<typeof CatalogInstallReview>['api'];
@@ -174,7 +174,7 @@ export const CancelDownloadWithKeyboard: Story = {
     const confirm = canvas.getByRole('button', { name: 'Confirm install' });
     confirm.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('progressbar', { name: 'Package download progress' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('progressbar', { name: 'Package download progress' })).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await expect(canvas.getByRole('button', { name: 'Cancel installation' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');

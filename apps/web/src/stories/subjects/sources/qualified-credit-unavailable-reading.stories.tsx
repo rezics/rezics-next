@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { useEffect } from 'react';
@@ -89,6 +90,9 @@ function readingPage() {
 
 function Reading({ enlarged = false, rtl = false }: { enlarged?: boolean; rtl?: boolean }) {
   const { page } = readingPage();
+  page.document.content = page.document.content.filter(
+    (node) => node.type === 'Credits' || node.type === 'SubjectHeader',
+  );
   const locale = getLocale();
   useEffect(() => {
     if (!enlarged) return;
@@ -103,6 +107,7 @@ function Reading({ enlarged = false, rtl = false }: { enlarged?: boolean; rtl?: 
       <main lang={locale} dir={rtl ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-4xl px-4 py-8">
         <SubjectPage
           page={page}
+          view="credits"
           locale={locale}
           messages={subjectPageMessages()}
           relations={relationDefinitions(definitions.release, pageRelationProperties(page), locale)}
@@ -164,7 +169,15 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
   const links = within(credit).getAllByRole('link');
   const primary = `${subjectHref({ id: person, label: personLabel }, locale).href}?realm=${qualifiedRealm}`;
   const secondary = `${subjectHref({ id: role, label: roleLabel }, locale).href}?realm=${qualifiedRealm}`;
-  await expect(links.map((link) => link.getAttribute('href'))).toEqual([primary, secondary, secondary]);
+  const targets = links.map((link) => link.getAttribute('href')!);
+  for (const [index, target] of targets.entries()) {
+    const url = new URL(target, window.location.href);
+    const via = new URL(url.searchParams.get('via')!, window.location.href);
+    await expect(via.pathname).toMatch(/\/credits$/u);
+    await expect(via.searchParams.get('realm')).toBe(qualifiedRealm);
+    url.searchParams.delete('via');
+    await expect(url.href).toBe(new URL(index === 0 ? primary : secondary, window.location.href).href);
+  }
   const destinations: string[] = [];
   const observeNavigation = (event: Event) => {
     const anchor = (event.target as Element).closest('a');
@@ -180,7 +193,7 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
       if (index > 0) await userEvent.tab();
       await expect(document.activeElement).toBe(links[index]);
       await userEvent.keyboard('{Enter}');
-      await expect(destinations.pop()).toBe(index === 0 ? primary : secondary);
+      await expect(destinations.pop()).toBe(targets[index]);
       const target = links[index]!.getBoundingClientRect();
       await expect(target.width).toBeGreaterThanOrEqual(44);
       await expect(target.height).toBeGreaterThanOrEqual(44);
@@ -195,7 +208,7 @@ const readingJourney: Story['play'] = async ({ canvasElement }) => {
   for (const fact of facts) await expect(fact.scrollHeight).toBeLessThanOrEqual(fact.clientHeight + 1);
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth + 1);
   const more = within(list.closest('section')!).getByRole('link', {
-    name: m.subject_connections_next({}, options),
+    name: visitedPageName('next', options),
   });
   const continuation = new URL(more.getAttribute('href')!, window.location.href);
   await expect(continuation.searchParams.get('node')).toBe('cast');

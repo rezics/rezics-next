@@ -75,7 +75,7 @@ function requireValue<T>(result: HostedRead<T>): T {
 function requireCondition(condition: unknown): asserts condition {
   if (!condition) throw new FailedRead({ state: 'unavailable' });
 }
-function sameRevision(a: HostedRevision, b: HostedRevision) {
+export function sameRevision(a: HostedRevision, b: HostedRevision) {
   return (
     a.catalogueId === b.catalogueId &&
     a.revisionId === b.revisionId &&

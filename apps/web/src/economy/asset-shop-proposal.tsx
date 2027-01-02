@@ -165,12 +165,14 @@ export function SaleTerms({
 }
 
 export function ProposalForm({
+  initial,
   AccountPicker,
   subject,
   locale,
   currency,
   review,
 }: ShopCreatorPicker & {
+  initial?: ShopProposal | undefined;
   locale: string;
   subject: string;
   currency: { assetId: string; scale: number };
@@ -202,39 +204,65 @@ export function ProposalForm({
       }}
     >
       <div className="grid gap-3 @2xl:grid-cols-2">
-        {input('title', m.collection_review_title())}
+        {input('title', m.collection_review_title(), { defaultValue: initial?.title })}
         {input('id', m.economy_shop_code_name(), {
           maxLength: 64,
           placeholder: 'quay-lights-1.0',
+          defaultValue: initial?.id,
           pattern: '[a-z0-9][a-z0-9._\\-]{0,63}',
         })}
-        <SubjectField name="productId" labelName="productIdLabel" label={m.economy_shop_product()} />
-        <SubjectField name="targetId" labelName="targetIdLabel" label={m.economy_shop_target()} />
-        {input('version', m.definition_publication_version())}
+        <SubjectField
+          {...(initial ? { initial: { id: initial.productId, label: initial.productId } } : {})}
+          name="productId"
+          labelName="productIdLabel"
+          label={m.economy_shop_product()}
+        />
+        <SubjectField
+          {...(initial ? { initial: { id: initial.targetId, label: initial.targetId } } : {})}
+          name="targetId"
+          labelName="targetIdLabel"
+          label={m.economy_shop_target()}
+        />
+        {input('version', m.definition_publication_version(), { defaultValue: initial?.version })}
         <ChoiceField
           label={m.home_kind_label()}
           name="kind"
+          defaultValue={initial?.kind}
           items={Object.entries(kinds).map(([value, label]) => ({ value, label: label() }))}
         />
         {input('price', m.economy_asking_price({ asset: currency.assetId }), {
+          defaultValue: initial ? economyAmountInput(locale, initial.price, currency.scale) : undefined,
           inputMode: currency.scale ? 'decimal' : 'numeric',
           placeholder: economyAmountInput(locale, '1', currency.scale),
         })}
-        {input('requires', m.economy_shop_prerequisites(), { required: false, maxLength: 520 })}
-        {input('license', m.creator_licence())}
-        {input('seats', m.economy_shop_seats(), { type: 'number', defaultValue: '1', min: 1, max: 10000 })}
+        {input('requires', m.economy_shop_prerequisites(), {
+          required: false,
+          maxLength: 520,
+          defaultValue: initial?.requires.join(', '),
+        })}
+        {input('license', m.creator_licence(), { defaultValue: initial?.license.name })}
+        {input('seats', m.economy_shop_seats(), {
+          type: 'number',
+          defaultValue: initial?.license.seats ?? '1',
+          min: 1,
+          max: 10000,
+        })}
       </div>
       <FieldLabel htmlFor={prefix + 'terms'}>{m.economy_shop_license_text()}</FieldLabel>
-      <Textarea name="terms" id={prefix + 'terms'} required maxLength={2048} />
+      <Textarea defaultValue={initial?.license.terms} name="terms" id={prefix + 'terms'} required maxLength={2048} />
       <div className="flex flex-wrap gap-4">
         {Object.entries(permissions).map(([name, label]) => (
           <FieldLabel key={name} htmlFor={prefix + name}>
-            <Checkbox name={name} id={prefix + name} />
+            <Checkbox
+              defaultChecked={Boolean(initial?.license[name as keyof typeof permissions])}
+              name={name}
+              id={prefix + name}
+            />
             {label}
           </FieldLabel>
         ))}
       </div>
-      <ShopCreatorFields subject={subject} AccountPicker={AccountPicker} />
+      <ShopCreatorFields initial={initial?.creators} locale={locale} subject={subject} AccountPicker={AccountPicker} />
       <FieldLabel htmlFor={prefix + 'files'}>{m.economy_shop_pins()}</FieldLabel>
       <Input type="file" id={prefix + 'files'} name="files" multiple required />
       <Button size="sm" type="submit" className="ui-control-sm">

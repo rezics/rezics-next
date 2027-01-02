@@ -51,11 +51,21 @@ test('additional private reads and edit advice follow independent approvals on t
   const day = 'library_reading_day.list';
   expect(personalAgentActions(progress, day)).not.toContain('progress_session:update');
   expect(personalAgentActions([...progress, 'agent_progress:write'], day)).toContain('progress_session:update');
-  for (const id of ['subject.get', 'subject.members']) {
+  for (const id of ['subject.get', 'subject.members', 'subject.suggest']) {
     expect(personalAgentActions(subjects, id)).toEqual(['subject:read']);
     expect(personalAgentActions([...subjects, ...collections], id)).toContain('collection:read');
   }
-  expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'subject.suggest')).toEqual(['subject:read']);
+  for (const operation of ['subject.search', 'subject.suggest', 'subject.facets']) {
+    expect(personalAgentActions(['agent_community:read'], operation)).toBeUndefined();
+    expect(personalAgentActions(subjects, operation)).toEqual(['subject:read']);
+    expect(personalAgentActions([...subjects, 'agent_community:read'], operation)).toEqual([
+      'board:read',
+      'post:read',
+      'realm:read',
+      'subject:read',
+      'thread:read',
+    ]);
+  }
   const marker = 'collection_member.update';
   expect(personalAgentActions(['agent_collections:write'], marker)).toEqual(['collection:update']);
   expect(personalAgentActions([...collections, 'agent_collections:write'], marker)).toContain('collection:read');
@@ -130,19 +140,24 @@ test('private Collection populations require explicit family reads even for unfi
   const both = [...library, 'agent_progress:read'];
   expect(personalAgentActions(library, 'library_record.list')).not.toContain('progress_session:list');
   expect(personalAgentActions(both, 'library_record.list')).toContain('progress_session:list');
-  const facets = 'subject.facets';
   const subjects = ['agent_subjects:read'];
-  expect(personalAgentActions([...subjects, ...library], facets)).not.toContain('progress_session:list');
-  expect(personalAgentActions([...subjects, 'agent_library:read', 'agent_progress:read'], facets)).not.toContain(
-    'copy:list',
-  );
-  expect(personalAgentActions([...subjects, ...both], facets)).toEqual([
-    'collection:read',
-    'copy:list',
-    'library_entry:list',
-    'progress_session:list',
-    'subject:read',
-  ]);
+  for (const operation of ['subject.facets', 'subject.suggest']) {
+    expect(personalAgentActions([...subjects, ...library], operation)).not.toContain('progress_session:list');
+    expect(personalAgentActions([...subjects, 'agent_library:read', 'agent_progress:read'], operation)).not.toContain(
+      'copy:list',
+    );
+    expect(personalAgentActions([...subjects, 'agent_collections:read'], operation)).toEqual([
+      'collection:read',
+      'subject:read',
+    ]);
+    expect(personalAgentActions([...subjects, ...both], operation)).toEqual([
+      'collection:read',
+      'copy:list',
+      'library_entry:list',
+      'progress_session:list',
+      'subject:read',
+    ]);
+  }
   expect(personalAgentActions(PERSONAL_AGENT_SCOPES, 'subject.search')).not.toContain('progress_session:list');
 });
 

@@ -192,6 +192,7 @@ afterEach(async () => {
 
 function fixturePort(overrides: Partial<GoodreadsPort> = {}): GoodreadsPort {
   return {
+    status: async ({ targetId }) => ({ kind: 'ok', value: { targetId, state: 'reading' } }),
     preview: async ({ after }) => ({ kind: 'ok', value: after === 2 ? lastPage : firstPage }),
     review: async ({ targetId, state }) => ({
       kind: 'ok',
@@ -204,6 +205,8 @@ function fixturePort(overrides: Partial<GoodreadsPort> = {}): GoodreadsPort {
     ...overrides,
   };
 }
+
+const { awaitVisibleRead } = await import('./support/await-visible-read');
 
 test('an unreadable CSV is described by the file field and a replacement can load', async () => {
   const preview = mock(fixturePort().preview);
@@ -268,7 +271,10 @@ test('preview and pagination read only, then one exact edition and independently
   await click(m.library_goodreads_review_choice(), rows[0]);
   expect(review.mock.calls[0]?.[0]).toEqual({ rowToken: 'first-row', targetId: editionTwo, state: 'reading' });
   expect(apply).not.toHaveBeenCalled();
-  await click(m.library_goodreads_next());
+  const navigation = [...host().querySelectorAll<HTMLElement>('nav')].find(
+    (nav) => nav.getAttribute('aria-label') === m.library_import_page_navigation(),
+  )!;
+  await click(m.prq_next(), navigation);
   expect(button(m.library_goodreads_reviewed(), rows[0]).disabled).toBe(true);
   await click(m.library_import_page_retry());
   expect(host().textContent).toContain(m.library_goodreads_duplicate());
@@ -294,10 +300,15 @@ test('preview and pagination read only, then one exact edition and independently
 
 test('an uncertain confirmation freezes the original command until the same retry is acknowledged', async () => {
   const base = fixturePort();
+  const status = mock<GoodreadsPort['status']>(async ({ targetId }) => ({
+    kind: 'ok',
+    value: { targetId, state: 'paused' },
+  }));
+  const preview = mock(base.preview);
   const apply = mock<GoodreadsPort['apply']>(async (body, visit) =>
     apply.mock.calls.length === 1 ? { kind: 'uncertain' } : base.apply(body, visit),
   );
-  await mount(fixturePort({ apply }), session());
+  await mount(fixturePort({ apply, status, preview }), session());
   await upload();
   const row = host().querySelector<HTMLElement>('li[aria-labelledby]')!;
   await chooseEdition(row, editionTwo);
@@ -308,12 +319,16 @@ test('an uncertain confirmation freezes the original command until the same retr
   expect(host().textContent).toContain(m.library_goodreads_apply_uncertain());
   expect(host().querySelector('footer')).toBeNull();
   expect(() => button(m.library_anilist_return_review())).toThrow();
+  expect(status).not.toHaveBeenCalled();
   await click(m.library_anilist_retry_command());
   expect(apply.mock.calls.map(([body]) => body)).toEqual([
     { rows: [{ reviewToken: 'selected-one' }] },
     { rows: [{ reviewToken: 'selected-one' }] },
   ]);
   expect(apply.mock.calls[0]?.[0]).toBe(apply.mock.calls[1]?.[0]);
+  await awaitVisibleRead(() => host().textContent?.includes('paused') === true);
+  expect(status.mock.calls.map(([body]) => body)).toEqual([{ targetId: editionTwo }]);
+  expect(preview).toHaveBeenCalledTimes(1);
   expect(host().textContent).toContain(m.library_goodreads_applied());
 });
 
@@ -359,7 +374,7 @@ test('two source rows cannot confirm the same exact edition together', async () 
   expect(current?.querySelectorAll('li')).toHaveLength(1);
 });
 
-test('a conflict on retry requires a fresh preview of the same page before reviewing again', async () => {
+test('a conflict on retry observes the same page once and offers recovery on read failure', async () => {
   let calls = 0;
   const apply = mock<GoodreadsPort['apply']>(async () =>
     ++calls === 1 ? { kind: 'uncertain' } : { kind: 'refused', status: 409 },
@@ -386,10 +401,8 @@ test('a conflict on retry requires a fresh preview of the same page before revie
   await click(m.library_anilist_continue_confirm());
   await click(m.library_goodreads_apply());
   await click(m.library_anilist_retry_command());
-  expect(host().textContent).toContain(m.library_goodreads_apply_conflict());
+  await awaitVisibleRead(() => reads === 2);
   expect(() => button(m.library_anilist_retry_command())).toThrow();
-
-  await click(m.library_goodreads_refresh());
   expect(host().textContent).toContain(m.library_goodreads_apply_conflict());
   expect(() => button(m.library_anilist_return_review())).toThrow();
   await click(m.library_goodreads_refresh());

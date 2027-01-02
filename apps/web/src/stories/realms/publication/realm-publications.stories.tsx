@@ -1,5 +1,5 @@
 import type { PublicationPrepare, PublicationPresentation } from '../../../community/realm-publication-preparation';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { sessionQuery } from '../../../session/query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -42,7 +42,17 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Mode = 'ready' | 'empty' | 'denied' | 'unavailable' | 'stale' | 'loading' | 'conflict' | 'uncertain' | 'authority';
+type Mode =
+  | 'ready'
+  | 'sparse'
+  | 'empty'
+  | 'denied'
+  | 'unavailable'
+  | 'stale'
+  | 'loading'
+  | 'conflict'
+  | 'uncertain'
+  | 'authority';
 
 const subjects = classicBooks.map((book, index) => {
   const { types, label, cover } = classicSummary(book.id);
@@ -98,6 +108,7 @@ function PublicationStory({ children, signedOut = false }: { children: ReactNode
 const sendUnavailable = async () => ({ kind: 'unavailable' as const });
 
 function BookShelves() {
+  const preparing = useRef(true);
   const book = subjects[0]!;
   return (
     <PublicationStory>
@@ -109,6 +120,14 @@ function BookShelves() {
             inventory: async (work, _signal, cursor) => {
               if (work !== book.id) return { kind: 'denied' };
               if (cursor !== undefined && cursor !== 'later-shelves') return { kind: 'stale' };
+              if (preparing.current) {
+                preparing.current = false;
+                return {
+                  kind: 'read',
+                  reader: 'story-viewer',
+                  value: { scope: 'same-home', allRealms: 'preparing', state: 'preparing' },
+                };
+              }
               return {
                 kind: 'read',
                 reader: 'story-viewer',
@@ -144,28 +163,46 @@ async function findBookShelves(canvasElement: HTMLElement) {
   const view = within(canvasElement);
   const heading = m.realm_publication_same_home_heading();
   const shelf = within(await view.findByRole('region', { name: heading }));
-  await userEvent.click(shelf.getByRole('button', { name: m.realm_publication_same_home_read() }));
-  await expect(await shelf.findByText(m.realm_shelf_sparse({ shelf: heading }))).toBeVisible();
-  await expect(shelf.queryByText(m.realm_publication_same_home_empty())).toBeNull();
-  await userEvent.tab();
-  await expect(shelf.getByRole('button', { name: m.realm_publication_same_home_next() })).toHaveFocus();
-  return { view, shelf };
+  const destination = view.getByRole('textbox', { name: m.realm_publication_destination() });
+  return { view, shelf, destination };
 }
 
+export const BookById: Story = {
+  tags: ['interaction', '!dev'],
+  render: () => <BookShelves />,
+  play: async ({ canvasElement }) => {
+    const { view, destination } = await findBookShelves(canvasElement);
+    await userEvent.type(destination, realm.realmId);
+    await expect(await view.findByRole('button', { name: m.realm_publication_withdraw() })).toBeEnabled();
+    await expect(destination).toHaveFocus();
+    await userEvent.clear(destination);
+    await expect(view.queryByRole('button', { name: m.realm_publication_withdraw() })).toBeNull();
+  },
+};
 export const BookSameHomeSparse: Story = {
   render: () => <BookShelves />,
   play: async ({ canvasElement }) => {
-    await findBookShelves(canvasElement);
+    const { view, shelf, destination } = await findBookShelves(canvasElement);
+    await userEvent.click(await shelf.findByRole('button', { name: m.search_collection_check_stop() }));
+    await userEvent.type(destination, 'another-realm');
+    await userEvent.click(shelf.getByRole('button', { name: m.search_collection_check_start() }));
+    const current = await shelf.findByRole('button', { name: realm.title }, { timeout: 6000 });
+    await expect(current).toBeEnabled();
+    await expect(current).toHaveFocus();
+    await expect(destination).toHaveValue('another-realm');
+    await expect(view.queryByRole('button', { name: m.realm_publication_withdraw() })).toBeNull();
+    await expect(shelf.queryByText(m.realm_publication_same_home_empty())).toBeNull();
   },
 };
 
 export const BookSameHomeReview: Story = {
   render: () => <BookShelves />,
   play: async ({ canvasElement }) => {
-    const { view, shelf } = await findBookShelves(canvasElement);
-    await userEvent.keyboard('{Enter}');
-    await expect(await shelf.findByRole('button', { name: realm.title })).toHaveFocus();
+    const { view, shelf, destination } = await findBookShelves(canvasElement);
+    const choice = await shelf.findByRole('button', { name: realm.title }, { timeout: 6000 });
+    await expect(destination).toHaveValue('');
     await expect(shelf.queryByRole('button', { name: m.realm_publication_same_home_next() })).toBeNull();
+    choice.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('button', { name: m.realm_publication_withdraw() })).toBeEnabled();
     await expect(view.getByRole('textbox', { name: m.realm_publication_destination() })).toHaveValue(realm.realmId);
@@ -232,6 +269,8 @@ function Example({
       return { kind: 'ready', preparation };
     },
     publications: async ({ cursor }) => {
+      if (mode === 'sparse' && cursor === 'publications-next')
+        return { kind: 'page', items: [], next: 'further', unavailable: 1 };
       if (mode === 'loading') return new Promise(() => {});
       if (mode === 'denied' || mode === 'unavailable' || mode === 'stale') return { kind: mode };
       return { kind: 'page', items: cursor ? admitted().slice(-1) : admitted(), next: null, unavailable: 0 };
@@ -287,7 +326,7 @@ function Example({
     visibility: 'public',
     viewer: null,
     boards: [],
-    published: paged ? admitted().slice(0, -1) : admitted(),
+    published: mode === 'sparse' ? [] : paged ? admitted().slice(0, -1) : admitted(),
     publicationNext: paged ? 'publications-next' : null,
   };
   return (
@@ -368,6 +407,15 @@ export const PreparationUnavailable: Story = {
   play: ({ canvasElement }) => selectWork(canvasElement),
 };
 export const Rest: Story = { render: () => <Example signedOut /> };
+export const Sparse: Story = {
+  render: () => <Example mode="sparse" signedOut />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(
+      await view.findByRole('link', { name: pickText(subjects.at(-1)!.labels, getLocale()).text }),
+    ).toBeVisible();
+  },
+};
 export const LaterItems: Story = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
@@ -446,8 +494,7 @@ export const Conflict: Story = {
     const view = within(canvasElement);
     await withdraw(canvasElement);
     await view.findByText(m.realm_publication_conflict());
-    await userEvent.click(view.getByRole('button', { name: m.realm_publication_review() }));
-    await userEvent.click(view.getByRole('button', { name: m.realm_publication_withdraw() }));
+    await userEvent.click(await view.findByRole('button', { name: m.realm_publication_withdraw() }));
     await view.findByText(m.realm_publication_removed());
   },
 };
@@ -457,6 +504,7 @@ export const Uncertain: Story = {
     const view = within(canvasElement);
     await withdraw(canvasElement);
     await view.findByText(m.realm_publication_uncertain());
+    await expect(await view.findByText(m.realm_publication_current_adopted())).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.realm_publication_retry() }));
     await view.findByText(m.realm_publication_removed());
   },

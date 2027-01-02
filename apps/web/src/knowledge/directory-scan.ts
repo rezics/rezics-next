@@ -12,6 +12,7 @@ type BookPosition = Pick<KnowledgeNotebookRow, 'notebookId' | 'structureRevision
 type Place = { directory: string | null; book?: BookPosition; skipped?: boolean };
 export type DirectoryPosition = {
   q: string;
+  page: number;
   here: Place;
   previous: readonly Place[];
 };
@@ -32,11 +33,16 @@ type Group = {
 type Outcome = Group | { state: 'unavailable' | 'changed' | 'denied' | 'signed-out' | 'retired' };
 
 export function startDirectoryScan(q: string): DirectoryPosition {
-  return { q, here: { directory: null }, previous: [] };
+  return { q, page: 1, here: { directory: null }, previous: [] };
 }
 
 export function advanceDirectoryScan(position: DirectoryPosition, next: Place): DirectoryPosition {
-  return { ...position, here: next, previous: [...position.previous, position.here].slice(-8) };
+  return {
+    ...position,
+    page: position.page + 1,
+    here: next,
+    previous: [...position.previous, position.here].slice(-8),
+  };
 }
 
 function locate(notebook: KnowledgeNotebookRow, cursor: string | null = null): BookPosition {
@@ -56,7 +62,7 @@ export async function scanDirectory(
   restore: boolean,
   progress: (step: DirectoryProgress) => void,
 ): Promise<Outcome> {
-  const { q, previous } = initial;
+  const { q, previous, page } = initial;
   let { here } = initial;
   let examined = 0;
   const directories = new Set(previous.map((place) => place.directory));
@@ -67,7 +73,7 @@ export async function scanDirectory(
     signal.throwIfAborted();
     const cursor = here.directory;
     const skipped = here.skipped ? { skipped: true } : {};
-    progress({ position: { q, previous, here }, examined });
+    progress({ position: { q, page, previous, here }, examined });
     const listing = await readWithin(
       (abort) =>
         directory({ kind: 'owned', ...(subjectId ? { subjectId } : {}), ...(cursor ? { cursor } : {}) }, abort),
@@ -100,7 +106,7 @@ export async function scanDirectory(
         const place = { directory: cursor, book, ...skipped };
         if (reads === limit) return { ...empty, next: place };
         signal.throwIfAborted();
-        progress({ position: { q, previous, here: place }, examined, notebook, peers });
+        progress({ position: { q, page, previous, here: place }, examined, notebook, peers });
         const result = await readWithin(
           (abort) => find({ notebookId: book.notebookId, q, cursor: book.cursor }, abort),
           signal,
@@ -112,7 +118,7 @@ export async function scanDirectory(
         if (result.structureRevisionId !== book.structureRevisionId || (result.next && windows.has(result.next)))
           return changed;
         examined += result.examined;
-        progress({ position: { q, previous, here: place }, examined, notebook, peers });
+        progress({ position: { q, page, previous, here: place }, examined, notebook, peers });
         const more = result.next ? locate(notebook, result.next) : undefined;
         if (result.rows.length || restore || reads === limit) {
           return {

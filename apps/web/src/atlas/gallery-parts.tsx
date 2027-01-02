@@ -1,8 +1,10 @@
-import type { AtlasCard } from '@rezics/document/atlas';
+import type { AtlasCard, AtlasList, AtlasQuery } from '@rezics/document/atlas';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useEffect, useState } from 'react';
+import { useAdmittedWindow } from '../search/use-admitted-page-trail';
+import { firstPage } from './gallery-model';
 import { m } from '../paraglide/messages.js';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { atlasHref } from './address';
@@ -15,6 +17,34 @@ export const control = 'ui-control';
 export const link = 'text-sm underline underline-offset-4 wrap-anywhere';
 
 type Status = Remote<unknown>['status'];
+
+/** Gallery and embed visits already key the reader. Their eligible rows differ. */
+export function useGalleryWindow(
+  query: AtlasQuery,
+  remote: Remote<AtlasList> | null,
+  empty: boolean,
+  replace: (next: AtlasQuery) => void,
+  visit?: string,
+) {
+  // A picker under its configuration step keeps addresses only. Reauthorize on return.
+  const next = remote?.data?.next ?? null;
+  const status = remote?.status ?? 'loading';
+  const admission = useAdmittedWindow(
+    JSON.stringify([visit, firstPage(query)]),
+    query.cursor,
+    next,
+    status === 'ready' ? 'ready' : status === 'unavailable' || status === 'idle' ? 'reset' : 'pending',
+    visit ? 'atlas-gallery' : undefined,
+    empty ? (cursor) => replace({ ...query, cursor }) : undefined,
+  );
+  const invalid =
+    next !== null && (!next || next === query.cursor || admission.trail.prior.includes(next) || admission.cycle);
+  return {
+    trail: admission.trail,
+    offered: invalid ? null : next,
+    status: admission.pending ? ('loading' as const) : invalid && empty ? ('error' as const) : status,
+  };
+}
 
 // Callers key the entire window by visitor and disclosure scope. A denial clears the previous page too.
 export function usePageWindow<T>(status: Status, data: T | null) {

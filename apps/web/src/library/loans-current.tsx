@@ -1,14 +1,16 @@
+import { advanceTrail, startTrail, type PageTrail, type PageMove } from '../search/visited-pages';
 import type { Locale } from '../paraglide/runtime.js';
 import { LibraryPageStatus, LibrarySignInLink } from './page-status';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useSession } from './application';
 import { useLibraryWorkspaceAdmission } from './workspace/library-workspace-admission';
 import { SessionRecoveryPage } from '../session';
 import { personalRead } from '../session/reading-policy';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import type { RecordedLoan } from './loan-receipt';
 import { LoansPage, type LoansOrigin } from './loans-page';
 import { useManagementCurrentOrigin } from './management-current-origin';
 import {
@@ -23,6 +25,11 @@ import { readLoansCurrent, type LoansCurrentRead } from './loans-actions';
 import { loansFilterCopy } from './loans-filter-copy';
 
 const subscribe = () => () => {};
+// Keep private coordinates in the admitted browser reader. History carries only a visit identifier.
+type LoanVisit = { id: string; address: LoansAddress; trail: PageTrail };
+const visits = new WeakMap<object, LoanVisit[]>();
+const restarts = new WeakMap<object, { id: string; address: LoansAddress; receipt: RecordedLoan }>();
+type LoanPages = { trail: PageTrail; stage: (target: string | undefined, move: PageMove) => string | undefined };
 const closed: LoansOrigin = { isCurrent: () => false, headers: () => null };
 const operations = ['copy.list', 'copy.get', 'copy.create', 'copy.update'] as const;
 
@@ -54,6 +61,7 @@ export function LoansCurrent({
     () => false,
   );
   const session = useSession();
+  const navigate = useNavigate();
   const { value } = useLibraryWorkspaceAdmission(operations);
   const subject = hydrated ? value.subject : initial.sessionSubject;
   const allowed = !hydrated || value.allowed[0] === true;
@@ -63,6 +71,35 @@ export function LoansCurrent({
   if (scope.id !== origin.id)
     setScope({ id: origin.id, seed: scope.seed && !scope.hydrated && !!subject && allowed, hydrated });
   else if (scope.hydrated !== hydrated) setScope({ ...scope, hydrated });
+  const visitId = useLocation({ select: (location) => (location.state as { loanVisit?: string }).loanVisit });
+  const reader = allowed ? value.observation : undefined;
+  const visit =
+    reader && visitId
+      ? visits.get(reader)?.find((entry) => entry.id === visitId && sameLoansAddress(address, entry.address))
+      : undefined;
+  // A confirmed change invalidates every cursor. Hand its receipt to this one replacement only.
+  const restart = reader && restarts.get(reader);
+  const carried =
+    restart && visitId === restart.id && sameLoansAddress(address, restart.address) ? restart.receipt : undefined;
+  useEffect(() => {
+    if (reader && restarts.get(reader) === restart) restarts.delete(reader);
+  }, [origin.id]);
+  const cursor = address.cursor ?? undefined;
+  const trail = visit?.trail ?? startTrail(cursor);
+  const pages: LoanPages = {
+    trail,
+    stage: (target, move) => {
+      if (!origin.isCurrent() || !reader) return;
+      const id = crypto.randomUUID();
+      const next = {
+        id,
+        address: { ...address, cursor: target ?? null },
+        trail: advanceTrail(trail, cursor, target, move),
+      };
+      visits.set(reader, [...(visits.get(reader) ?? []).slice(-8), next]);
+      return id;
+    },
+  };
   const shown = useRef<string | null>(null);
   if (allowed) shown.current = origin.id;
   if (hydrated && (session.state === 'unknown' || session.state === 'unavailable'))
@@ -102,11 +139,25 @@ export function LoansCurrent({
       ) : null}
       <div hidden={!allowed}>
         <CurrentLoansRead
+          pages={pages}
           key={origin.id}
           subject={subject}
           address={address}
           initial={initial}
-          seed={scope.seed}
+          seed={scope.seed || !!carried}
+          carried={carried}
+          restart={async (receipt) => {
+            if (!reader || !origin.isCurrent()) return;
+            const id = crypto.randomUUID();
+            restarts.set(reader, { id, receipt, address: { ...address, cursor: null } });
+            await navigate({
+              to: '/library/loans',
+              search: loansFirstSearch(address),
+              replace: true,
+              resetScroll: false,
+              state: (previous) => ({ ...previous, loanVisit: id }),
+            });
+          }}
           hydrated={hydrated}
           origin={origin}
         />
@@ -116,17 +167,23 @@ export function LoansCurrent({
 }
 
 function CurrentLoansRead({
+  pages,
   subject,
   address,
   initial,
   seed,
+  carried,
+  restart,
   hydrated,
   origin,
 }: {
   subject: string;
+  pages: LoanPages;
   address: LoansAddress;
   initial: LoansCurrentRead;
   seed: boolean;
+  carried: RecordedLoan | undefined;
+  restart: (receipt: RecordedLoan) => Promise<void>;
   hydrated: boolean;
   origin: ReturnType<typeof useManagementCurrentOrigin>;
 }) {
@@ -204,10 +261,24 @@ function CurrentLoansRead({
     );
   return (
     <LoansPage
+      pages={pages}
       key={origin.id}
       page={page}
       address={address}
       originating={operand ?? closed}
+      carried={carried}
+      recheck={async (receipt, signal) => {
+        if (!guard?.isCurrent('copy.list')) return;
+        if (address.cursor) {
+          await restart(receipt);
+          return;
+        }
+        const value = await readLoansCurrent({ data: input, signal });
+        if (!guard.isCurrent('copy.list')) return;
+        if (!matches(value, subject, address))
+          return { ...page, inventoryState: 'forbidden', boundary: null, items: [], next: null };
+        return value.page;
+      }}
       refreshing={query.isFetching}
       onRefresh={() => {
         if (origin.isCurrent()) void query.refetch();

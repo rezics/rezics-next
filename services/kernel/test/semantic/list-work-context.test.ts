@@ -175,13 +175,21 @@ test('native disclosed lookahead, exact source fences and changed identity retir
   try {
     const creators: string[] = [];
     for (let i = 0; i < 4; i++) creators.push(await f.create('schema:Person', {}, { en: `Creator ${i}` }));
-    const work = await f.create('schema:Book', { 'schema:author': creators });
+    const tag = await f.create('skos:Concept', {}, { en: 'History' });
+    const work = await f.create('schema:Book', { 'schema:author': creators, 'schema:keywords': tag });
     const read = async (ids: string[]) =>
       readListPresentationFacts(await f.deps(), ids, { languages: ['en'], workContext: true });
     const context = (await read([work])).get(work)!.workContext as CurrentWorkContext;
     expect(context.creators).toMatchObject({ state: 'current', overflow: true });
     expect(entries(context.creators)).toHaveLength(3);
     expect(context.creators).not.toHaveProperty('more');
+    // Home cannot replace the fourth author with a topic or open a fifth selected slot.
+    const home = await readListPresentationFacts(await f.deps(), [work], {
+      recommendation: 'authors',
+      languages: ['en'],
+    });
+    expect(home.get(work)?.workContext).toMatchObject({ creators: context.creators });
+    expect(home.get(work)?.facts['schema:keywords']).toBeUndefined();
     const imported = await f.imported('schema:datePublished', date('+2022-00-00T00:00:00Z', 9));
     expect(
       entries(((await read([imported.id])).get(imported.id)!.workContext as CurrentWorkContext).dates),

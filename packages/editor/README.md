@@ -17,6 +17,30 @@ Hosts supply document identity, authorization, media, mentions, saving and publi
 The static reader never imports the editing entry. Editor depends on UI primitives and Document; UI has no
 editor dependency or re-exports. Preference consumers may import the pure leaf without React or browser APIs.
 
+## Place the writing controls
+
+Use the [shared writing controls](../../docs/capabilities/creation/editor.md#complete-authoring) with one
+mounted editor per draft. Embedded editors render their controls in place. Full pages pass a stable
+`toolbarHost` above the writing surface. Give its container the `rezics-editor` class and keep it
+mounted when preview hides the draft. `toolbarStart` and `toolbarEnd` hold document menus and inspector
+triggers. Alt+F10 reaches the same controls when the strip is outside the draft.
+
+Set `toolbarPlacement="bottom"` for a field that supplies its own border around the text and controls.
+The shared strip measures the available width after host controls. In a narrow pane, **Aa** contains
+formatting and history. The complete strip moves above the touch keyboard. Use
+**Editor/Writing/Touch Bar → Embedded Writing** to try the same field at both widths.
+
+For local recovery on departure, call `flushSnapshotRef.current?.()` while the editor is mounted.
+This publishes pending text through `onChange` synchronously and returns true when the current document
+has a validated snapshot. If it returns false, keep the last recoverable copy. The host owns storage
+and decides which fields to recover.
+
+Return `EditorExtensionAction` from `renderExtensionTools` for each host picker. Use a stable ID,
+localized label, icon and optional shortcut hint. The default group is **Insert**. Set `group="tools"`
+for an operation on the current text. The palette and menus share each registered action. Keep the
+dialog and its selection with the editing visit so closing a menu cannot discard work. Keep metadata,
+version IDs and recovery actions in the host's document controls.
+
 ## Find in the open draft
 
 By default, Ctrl/Cmd+F opens **Find and replace** without scrolling the draft. Enter and Shift+Enter move
@@ -92,11 +116,11 @@ selected. One undo removes the batch. Saving follows the note’s usual settings
 
 ## Inline spoilers
 
-Open [Inline Spoiler in Rich Text Editor](https://storybook.rezics.com/ui/?path=/story/editor-writing-rich-text-editor--inline-spoiler)
+Open [Inline Spoiler in Rich Text Editor](https://storybook.rezics.dev/ui/?path=/story/editor-writing-rich-text-editor--inline-spoiler)
 to edit a book review and see the reading preview update. The draft and preview each start with the same phrase
 blurred. Click the phrase in either view to reveal it independently. Select text in the draft and choose
 **Spoiler** from **Commands** to change the mark. A
-[reading example](https://storybook.rezics.com/ui/?path=/story/editor-reading-document-body--inline-spoiler)
+[reading example](https://storybook.rezics.dev/ui/?path=/story/editor-reading-document-body--inline-spoiler)
 shows the same passage on its own. Focus the phrase and press Enter or Space to reveal it.
 
 In an editable draft, moving the caret into a supplied spoiler also reveals it. New marks stay readable
@@ -214,7 +238,7 @@ styling, media and opaque components fall outside the editable projection.
 
 Run `bun run storybook` to use the existing shared UI Storybook on port 6007. Follow the shared
 [sidebar](../../apps/web/.storybook/README.md#sidebar-organization) and [source layout](../../apps/web/.storybook/README.md#source-layout) conventions.
-The [Editor overview](https://storybook.rezics.com/ui/?path=/story/editor-overview--catalogue) links concrete
+The [Editor overview](https://storybook.rezics.dev/ui/?path=/story/editor-overview--catalogue) links concrete
 writing, reading and preferences examples. Open `Editor/Writing/Rich Text Editor` for the component.
 In `Editor/Writing/Presets`, try Writing, Knowledge, Compact or Read-only. Narrow Notes puts the notes
 in a small column with **Find and replace** and **Bold** pinned. Use Tab to move between pinned
@@ -222,7 +246,7 @@ commands and Escape to return to the note. **More tools** opens the other utilit
 New Reply starts empty. Custom bold shortcut binds Bold to Ctrl/Cmd+Shift+9 and
 disables the Italic shortcut. Save draft and Ctrl/Cmd+S keep a snapshot for this visit only.
 
-In [Block Markdown](https://storybook.rezics.com/ui/?path=/story/editor-writing-block-markdown--field-notes),
+In [Block Markdown](https://storybook.rezics.dev/ui/?path=/story/editor-writing-block-markdown--field-notes),
 place the caret in the sample paragraph and choose **More tools** → **Edit block Markdown**.
 Add `# ` at the start and choose **Apply**. The draft stays available for correction. Cancel and reopen
 to see the original, or remove the heading marker, change the emphasis and apply again. Undo restores

@@ -1,3 +1,5 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { AuthoringStory } from '../authoring/authoring-story';
 import { coverSrc } from '../../../media/cover-src';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -242,7 +244,7 @@ export const ImageFailure: Story = {
   },
 };
 
-const processingId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+const processingId = '0192f3a0-6c1e-7b2a-9d4e-000000000005';
 const unusableId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 const initialBody: DocumentSnapshot = {
   version: 'rezics-document-v1',
@@ -251,8 +253,8 @@ const initialBody: DocumentSnapshot = {
     type: 'doc',
     content: [
       { type: 'paragraph', attrs: { id: 'reply-text' }, content: [{ type: 'text', text: 'Keep this reply draft.' }] },
-      { type: 'image', attrs: { id: 'processing-image', src: processingId, alt: 'Processing image' } },
-      { type: 'image', attrs: { id: 'unusable-image', src: unusableId, alt: 'Unusable image' } },
+      { type: 'image', attrs: { id: 'processing-image', src: processingId, alt: 'Illustration of a fox' } },
+      { type: 'image', attrs: { id: 'unusable-image', src: unusableId, alt: 'Sketch of the rose' } },
     ],
   },
 };
@@ -260,31 +262,40 @@ const initialBody: DocumentSnapshot = {
 export const ReplyMediaUnavailable: Story = {
   tags: ['interaction'],
   name: 'Reply draft with unavailable images',
+  beforeEach: () => prepareStoryServerRequests(),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.thread_edit_save() }));
     await waitFor(async () => expect(await canvas.findByText(m.thread_media_processing())).toBeVisible());
-    await canvas.findByText(m.thread_media_unusable());
+    await expect(canvas.queryByRole('button', { name: m.thread_media_check_again() })).toBeNull();
+    await expect(await canvas.findByText(m.thread_media_rejected())).toBeVisible();
+    await waitFor(() => expect(canvas.queryByText(m.thread_media_processing())).toBeNull(), { timeout: 6_000 });
+    await expect(canvas.getByRole('button', { name: m.thread_edit_save() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.thread_media_remove() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.thread_edit_save() })).toBeEnabled());
   },
   render: () => (
-    <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <InlinePostEditor
-        initialBody={initialBody}
-        revisionId="revision-1"
-        idempotencyKey="0192f3a0-6c1e-7b2a-9d4e-000000000003"
-        containerId="thread-1"
-        onSubmit={async () => ({
-          ok: false,
-          reason: 'media-unavailable',
-          media: [
-            { id: processingId, state: 'uploaded' },
-            { id: unusableId, state: 'rejected' },
-          ],
-        })}
-        onCancel={() => undefined}
-        onSuccess={() => undefined}
-      />
-    </main>
+    <AuthoringStory>
+      <main className="mx-auto max-w-3xl p-4 sm:p-8">
+        <InlinePostEditor
+          initialBody={initialBody}
+          initialMediaIds={[processingId, unusableId]}
+          revisionId="revision-1"
+          idempotencyKey="0192f3a0-6c1e-7b2a-9d4e-000000000003"
+          containerId={recordedThread.thread.id}
+          onSubmit={async () => ({
+            ok: false,
+            reason: 'media-unavailable',
+            media: [
+              { id: processingId, state: 'uploaded' },
+              { id: unusableId, state: 'rejected' },
+            ],
+          })}
+          onCancel={() => undefined}
+          onSuccess={() => undefined}
+        />
+      </main>
+    </AuthoringStory>
   ),
 };
 
@@ -300,11 +311,11 @@ export const ReplyMediaUnknown: Story = {
     await expect(canvas.getByRole('textbox', { name: m.thread_reply_body_label() })).toHaveTextContent(
       'Keep this reply draft.',
     );
-    await expect(canvas.getByRole('img', { name: 'Processing image' })).toBeVisible();
+    await expect(canvas.getByRole('img', { name: 'Illustration of a fox' })).toBeVisible();
   },
   render: () => (
-    <PatternStory visitor="Signed In">
-      <AppShell>
+    <AuthoringStory>
+      <main className="mx-auto max-w-3xl p-4 sm:p-8">
         <InlinePostEditor
           initialBody={{ ...initialBody, doc: { ...initialBody.doc, content: initialBody.doc.content!.slice(0, 2) } }}
           initialMediaIds={[processingId]}
@@ -319,8 +330,8 @@ export const ReplyMediaUnknown: Story = {
           onCancel={() => undefined}
           onSuccess={() => undefined}
         />
-      </AppShell>
-    </PatternStory>
+      </main>
+    </AuthoringStory>
   ),
 };
 

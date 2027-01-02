@@ -1,3 +1,4 @@
+import type { WritingDialog } from './manuscript-controls';
 import { freshBlock } from './manuscript-prose';
 import { normalizeDocument, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,7 +10,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useEffect, useRef, useState } from 'react';
@@ -36,21 +36,22 @@ function readBody(source: string): DocumentSnapshot | null {
 }
 
 export function ManuscriptPaste({
+  dialog,
   visit,
   state,
   locale,
 }: {
+  dialog: WritingDialog;
   visit: ManuscriptEditorVisit;
   state: ReturnType<ManuscriptEditorVisit['snapshot']>;
   locale: Locale;
 }) {
   const options = { locale };
-  const [origin, setOrigin] = useState<typeof state>();
+  const { open, close, target } = dialog;
   const [preview, setPreview] = useState<DocumentSnapshot | null>();
   const input = useRef<HTMLTextAreaElement>(null);
   const review = useRef<HTMLDivElement>(null);
   const current = () => visit.snapshot() === state && visit.canCopyVersion();
-  const open = origin === state;
   const label = m.arc_author_paste_open({}, options);
 
   useEffect(() => {
@@ -62,14 +63,12 @@ export function ManuscriptPaste({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        setOrigin(next && current() ? state : undefined);
+        if (!next) close();
         setPreview(undefined);
       }}
     >
-      <DialogTrigger render={<Button type="button" className={writingActionClass} variant="outline" />}>
-        {label}
-      </DialogTrigger>
       <DialogContent
+        finalFocus={target}
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] overflow-auto wrap-anywhere sm:max-w-2xl"
         data-private-writing

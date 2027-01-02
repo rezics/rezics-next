@@ -309,6 +309,7 @@ test('managed Subject and Collection conditions need both existing reads while o
   for (const name of ['subject_inspect', 'subject_members'])
     await expect(restricted.agent.call(name, query)).rejects.toThrow('Collection read');
   await expect(restricted.agent.call('subject_search', { filter })).rejects.toThrow('Collection read');
+  await expect(restricted.agent.call('subject_suggest', { text: 'Night', filter })).rejects.toThrow('Collection read');
   await expect(restricted.agent.call('subject_facets', { filter, propertyId: 'type' })).rejects.toThrow(
     'Collection read',
   );
@@ -327,12 +328,10 @@ test('managed Subject and Collection conditions need both existing reads while o
     [...subjects, 'agent_collections:read'],
     json(200, { subject: { ...subject, type: collection.type }, collection }),
     json(200, { collection, members: [], next: 'continue' }),
+    json(200, { as_of: '2026-03-01T00:00:00.000Z', subjects: [] }),
   );
-  for (const condition of [
-    filter,
-    { owner: { presence: true } },
-    { statement: { property: propertyId, inverse: true, in: [target] } },
-  ])
+  const inverse = { statement: { property: propertyId, inverse: true, in: [target] } };
+  for (const condition of [{ and: [filter, inverse] }, { owner: { presence: true } }, inverse])
     await expect(admitted.agent.call('subject_suggest', { text: 'Night', filter: condition })).rejects.toThrow(
       'subject_search',
     );
@@ -342,6 +341,11 @@ test('managed Subject and Collection conditions need both existing reads while o
     'library',
     'library',
   ]);
+  const scoped = { and: [filter, { type: { in: [typeId] } }] };
+  expect(await admitted.agent.call('subject_suggest', { text: 'Night', filter: scoped })).toMatchObject({ items: [] });
+  const parameters = new URL(admitted.sent[2]!.url).searchParams;
+  expect(JSON.parse(parameters.get('filter')!)).toEqual(scoped);
+  expect(parameters.has('picker')).toBeFalse();
 });
 
 test('a changed active pin and an unrelated Type frame cannot reinterpret reviewed Chapter kinds', async () => {

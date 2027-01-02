@@ -123,7 +123,7 @@ test('one report, one author and one watcher follow only actual, readable decisi
     // The author never watched. Watching later cannot duplicate this notice.
     for (const reader of [author, watcher])
       expect(await notices(reader, 'answer_change')).toMatchObject([
-        { postId: post.id, actions: { open: { kind: 'thread_post', postId: post.id } } },
+        { postId: post.id, actions: { open: { kind: 'thread_post', postId: post.id, revisionId: post.revisionId } } },
       ]);
     expect(await w.checked('GET', path + '/watch', undefined, 200, { bearer: author.bearer })).toMatchObject({
       watching: false,

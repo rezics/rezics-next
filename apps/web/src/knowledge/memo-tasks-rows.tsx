@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -234,34 +235,49 @@ function Source({
               );
             })}
           </ol>
-          {(page.offset > 0 || end < visibleCount) && (
-            <div className="flex items-center justify-between">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ui-touch-target"
-                aria-label={m.notes_unchecked_previous()}
-                disabled={!page.offset || save.busy}
-                onClick={() => move(Math.max(0, page.offset - taskPageSize))}
-              >
-                <ChevronLeft aria-hidden className="rtl:rotate-180" />
-              </Button>
-              <bdi dir="ltr" className="text-muted-foreground tabular-nums">
-                {page.offset + 1}–{end} / {visibleCount}
-              </bdi>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ui-touch-target"
-                aria-label={m.notes_unchecked_next()}
-                disabled={end >= visibleCount || save.busy}
-                onClick={() => move(end - completedHere)}
-              >
-                <ChevronRight aria-hidden className="rtl:rotate-180" />
-              </Button>
-            </div>
+          {/* Completed rows stay available for undo until a move. The next slice then starts between page boundaries. */}
+          {completedHere === 0 &&
+          page.offset % taskPageSize === 0 &&
+          (page.items.length === taskPageSize || end === visibleCount) ? (
+            <OffsetPageNavigation
+              locale={locale}
+              label={title}
+              offset={page.offset}
+              size={taskPageSize}
+              total={visibleCount}
+              onOffsetChange={move}
+              disabled={save.busy}
+            />
+          ) : (
+            (page.offset > 0 || end < visibleCount) && (
+              <div className="flex items-center justify-between">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="ui-touch-target"
+                  aria-label={m.notes_unchecked_previous()}
+                  disabled={!page.offset || save.busy}
+                  onClick={() => move(Math.max(0, page.offset - taskPageSize))}
+                >
+                  <ChevronLeft aria-hidden className="rtl:rotate-180" />
+                </Button>
+                <bdi dir="ltr" className="text-muted-foreground tabular-nums">
+                  {page.offset + 1}–{end} / {visibleCount}
+                </bdi>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="ui-touch-target"
+                  aria-label={m.notes_unchecked_next()}
+                  disabled={end >= visibleCount || save.busy}
+                  onClick={() => move(end - completedHere)}
+                >
+                  <ChevronRight aria-hidden className="rtl:rotate-180" />
+                </Button>
+              </div>
+            )
           )}
         </>
       )}

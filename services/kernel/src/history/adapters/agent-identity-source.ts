@@ -138,10 +138,10 @@ export async function recordAgentIdentityCopy(
      WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch=$7 AND p.position=$8 AND d.singleton
        AND EXISTS (SELECT 1 FROM core.receipt r WHERE r.partition_no=$1 AND r.transaction_id=$9
          AND r.epoch=$7 AND r.position=$8 AND r.principal_kind=$12 AND r.principal_id=$13
-         AND r.command_kind=$14 AND r.idempotency_key=$15 AND r.xmin::text=pg_current_xact_id()::text)
+         AND r.command_kind=$14 AND r.idempotency_key=$15 AND r.xmin=pg_current_xact_id()::xid)
        AND ($10='command-receipt/v1' OR EXISTS (SELECT 1 FROM core.outbox o
          WHERE o.partition_no=$1 AND o.epoch=$7 AND o.position=$8 AND o.event_seq=$16
-           AND o.xmin::text=pg_current_xact_id()::text))`,
+           AND o.xmin=pg_current_xact_id()::xid))`,
     [
       command.partition,
       original.key.route,

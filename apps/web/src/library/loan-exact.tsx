@@ -1,5 +1,7 @@
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { LoanReceipt, type RecordedLoan } from './loan-receipt';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -105,6 +107,7 @@ function ExactLoanRead({
   onSaved: () => void;
   focusResult: () => void;
 }) {
+  const [recorded, setRecorded] = useState<RecordedLoan>();
   const [invalidVersion, setInvalidVersion] = useState<number | null>(null);
   const [queryKey] = useState(() => ['loan-exact', origin.id, crypto.randomUUID()] as const);
   const queryClient = useQueryClient();
@@ -119,10 +122,15 @@ function ExactLoanRead({
       if (
         value.id !== loanId ||
         value.locale !== locale ||
-        value.sessionSubject !== subject ||
         (value.result.state === 'ready' && value.result.item.loan.id !== loanId)
       )
         return { state: 'unavailable' };
+      if (value.sessionSubject !== subject) return { state: 'forbidden' };
+      if (recorded && value.result.state === 'ready') {
+        const { loan } = value.result.item;
+        if (loan.copyId !== recorded.saved.loan.copyId || loan.revision < recorded.saved.loan.revision)
+          return { state: 'unavailable' };
+      }
       return value.result;
     },
     staleTime: Infinity,
@@ -136,6 +144,9 @@ function ExactLoanRead({
     ? origin.accept(queryKey, (value) => (value as ExactLoanReadResult | undefined)?.state === 'ready', operations)
     : null;
   const readVersion = queryClient.getQueryState(queryKey)?.dataUpdateCount;
+  useVisibleRead(recorded, recorded ? 0 : null, () => {
+    if (origin.isCurrent()) void query.refetch({ cancelRefetch: false });
+  });
   useLayoutEffect(() => {
     const trigger = refreshFocus.current;
     if (!trigger || query.isFetching) return;
@@ -149,46 +160,65 @@ function ExactLoanRead({
     void query.refetch({ cancelRefetch: false });
   }
 
-  if (ready && guard?.isCurrent()) {
-    return (
-      <div className="group/loan space-y-4" aria-busy={query.isFetching}>
-        <div className="@container/loan border-y border-border py-5 group-has-[[data-slot=loan-receipt]]/loan:hidden group-has-[[data-slot=loan-command-form]]/loan:hidden">
-          <div className="grid min-w-0 gap-4 @min-[34rem]/loan:grid-cols-2">
-            {invalidVersion === readVersion ? (
-              <LoanReferences loan={ready.item.loan} />
-            ) : (
-              <LoanIdentity exact item={ready.item} reviewed={guard.isCurrent('copy.get')} />
-            )}
-            <div className="min-w-0">
-              <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
-            </div>
-          </div>
-        </div>
-        {query.isFetching ? <p role="status">{m.library_loan_exact_loading()}</p> : null}
-        <LoanControls
-          key={readVersion}
-          item={ready.item}
-          cutoff={cutoff}
-          onSaved={onSaved}
-          today={ready.boundary.today}
-          originating={{ ...guard, viewer: subject }}
-          disabled={query.isFetching}
-          onInvalidHolding={() => setInvalidVersion(readVersion ?? null)}
-          onRefresh={refresh}
-          exactRefresh={{ label: m.library_loan_exact_refresh(), receiptHelp: m.library_loan_exact_receipt_help() }}
-        />
-      </div>
-    );
-  }
-  if (query.isPending || query.isFetching) return <p role="status">{m.library_loan_exact_loading()}</p>;
   if (query.data?.state === 'forbidden') return <p role="status">{m.library_loan_exact_forbidden()}</p>;
   if (query.data?.state === 'closed') return <p role="status">{m.library_loans_closed()}</p>;
+  const awaiting = !!recorded && recorded.previous === ready?.item;
+  const known = !!ready && !!guard && guard.isCurrent();
+  const same = recorded && ready?.item.loan.revision === recorded.saved.loan.revision;
   return (
-    <div className="space-y-3">
-      <p role="alert">{m.library_loans_unavailable()}</p>
-      <Button className="ui-control" type="button" variant="outline" onClick={(event) => refresh(event.currentTarget)}>
-        {m.subject_view_retry()}
-      </Button>
+    <div className="group/loan space-y-4" aria-busy={query.isFetching}>
+      {recorded && (
+        <LoanReceipt recorded={recorded} item={known && invalidVersion !== readVersion ? ready.item : undefined} />
+      )}
+      {query.isPending || query.isFetching || awaiting ? <p role="status">{m.library_loan_exact_loading()}</p> : null}
+      {known && !awaiting ? (
+        <>
+          {!same && (
+            <div className="@container/loan border-y border-border py-5 group-has-[[data-slot=loan-command-form]]/loan:hidden">
+              <div className="grid min-w-0 gap-4 @min-[34rem]/loan:grid-cols-2">
+                {invalidVersion === readVersion ? (
+                  <LoanReferences loan={ready.item.loan} />
+                ) : (
+                  <LoanIdentity exact item={ready.item} reviewed={guard.isCurrent('copy.get')} />
+                )}
+                <div className="min-w-0">
+                  <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
+                </div>
+              </div>
+            </div>
+          )}
+          {(!same || (ready.item.loan.state !== 'returned' && ready.item.loan.state !== 'voided')) && (
+            <LoanControls
+              key={readVersion}
+              item={ready.item}
+              cutoff={cutoff}
+              onSaved={(receipt) => {
+                onSaved();
+                setRecorded(receipt);
+              }}
+              today={ready.boundary.today}
+              originating={{ ...guard, viewer: subject }}
+              disabled={query.isFetching}
+              onInvalidHolding={() => setInvalidVersion(readVersion ?? null)}
+              onRefresh={refresh}
+              exactRefresh
+              hasReceipt={!!same}
+            />
+          )}
+        </>
+      ) : !query.isPending && !query.isFetching && !awaiting ? (
+        <div className="space-y-3">
+          <p role="alert">{m.library_loans_unavailable()}</p>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={(event) => refresh(event.currentTarget)}
+          >
+            {m.subject_view_retry()}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

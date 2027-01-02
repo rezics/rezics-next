@@ -16,7 +16,7 @@ import { captureProductBooks, seedProductBooks } from './support/product-books.t
 import { settleJourneyEffects } from './support/settle-journey-effects.ts';
 import { observeProductReads } from './support/product-reads.ts';
 
-type Summary = { issued: number; correct: number; timely: number; published: boolean; continued: boolean };
+type Summary = { scheduleComplete: boolean; issued: number; correct: number; timely: number; published: boolean; continued: boolean };
 
 // Explicit performance run only. One isolated database and Search prefix per offered block.
 const offer = process.env.REZICS_PRODUCT_RATE;
@@ -144,7 +144,7 @@ for (const rate of (offer ?? '0').split(',').map(Number))
         }
         // Score both orders even when the first arm loses an arrival or a publication.
         expect(scores).toEqual(
-          arms.map(() => ({ issued: 100, correct: 100, timely: 100, published: true, continued: true })),
+          arms.map(() => ({ scheduleComplete: true, issued: 100, correct: 100, timely: 100, published: true, continued: true })),
         );
       } finally {
         await closeCommunityDrivers();

@@ -1,4 +1,7 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Download } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -64,7 +67,9 @@ export function ReviewCopyDialog(props: Props) {
   );
 }
 
-type Visit = { source: Source; previous: (string | null)[]; seek: boolean };
+type Visit = { source: Source; trail: PageTrail; seek: boolean };
+type Lookup = Visit & { delay: number; seen: string[]; skipped: boolean };
+const searchLimit = 4;
 function Picker({
   locale,
   audience,
@@ -79,9 +84,13 @@ function Picker({
   const labels = reviewCopyLabels(locale);
   const [choices, setChoices] = useState<Choice[]>([]);
   const [term, setTerm] = useState('');
-  const [visit, setVisit] = useState<Visit>({ source: first, previous: [], seek: false });
+  const [visit, setVisit] = useState<Visit>({ source: first, trail: startTrail(undefined), seek: false });
   const [page, setPage] = useState<Window>();
-  const [busy, setBusy] = useState(false);
+  const [transferring, setTransferring] = useState(false);
+  const [lookup, setLookup] = useState<Lookup>();
+  const [interrupted, setInterrupted] = useState<Lookup>();
+  const busy = transferring || !!lookup;
+  const composing = useRef(false);
   const [notice, setNotice] = useState<TransferNotice>('');
   const suggestCopy = typeof notice !== 'string';
   const [failed, setFailed] = useState(false);
@@ -89,59 +98,112 @@ function Picker({
   const output = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<AbortController | null>(null);
   const list = useRef<HTMLDivElement>(null);
-  const { source, previous } = visit;
+  const { source, trail } = visit;
   const query = term.trim().toLocaleLowerCase(locale);
-  const matches = (item: Item) => copyText({ source, item }).toLocaleLowerCase(locale).includes(query);
-  const options = page?.rows.filter(matches) ?? [];
+  const matches = (item: Item, address: Source, text: string) =>
+    copyText({ source: address, item }).toLocaleLowerCase(locale).includes(text);
+  const options = page?.rows.filter((item) => matches(item, source, query)) ?? [];
   const selected = new Set(choices.map(({ item }) => item.key));
 
   function begin() {
     pending.current?.abort();
     pending.current = new AbortController();
-    setManual(undefined);
-    setBusy(true);
-    setNotice('');
-    setFailed(false);
     return pending.current.signal;
   }
 
-  async function move(request: Visit) {
+  function move(request: Visit, delay = 0) {
+    if (!current()) return;
+    pending.current?.abort();
+    setNotice('');
+    setFailed(false);
+    setInterrupted(undefined);
+    if (!request.seek) {
+      setPage(undefined);
+      setVisit(request);
+    }
+    setLookup({ ...request, delay, seen: [], skipped: false });
+  }
+
+  function nextPage(cursor: string, seek: boolean): Visit {
+    return {
+      source: { ...source, cursor },
+      trail: advanceTrail(trail, source.cursor ?? undefined, cursor, 'next'),
+      seek,
+    };
+  }
+
+  function filter(value: string) {
+    setTerm(value);
+    if (!page || !current()) return;
+    pending.current?.abort();
+    setLookup(undefined);
+    setInterrupted(undefined);
+    setFailed(false);
+    const text = value.trim().toLocaleLowerCase(locale);
+    if (composing.current || !text || page.rows.some((item) => matches(item, source, text))) return;
+    // A different term may match a window the previous search passed over.
+    if (source.cursor) move({ source: { ...source, cursor: null }, trail: startTrail(undefined), seek: true }, 350);
+    else if (page.next) move(nextPage(page.next, true), 350);
+  }
+
+  function stop(request: Lookup) {
+    pending.current?.abort();
+    setLookup(undefined);
+    setInterrupted(request);
+  }
+
+  async function readWindow(request: Lookup) {
+    if (!current()) return;
     const signal = begin();
-    setPage(undefined);
-    setVisit(request);
-    let address = request.source;
-    let skipped = false;
-    let kept = choices;
+    const { source: address, seen } = request;
     try {
-      for (let n = 1; n <= 4; n++) {
-        if (signal.aborted || !current()) return;
-        const result = await read(address, signal);
-        if (signal.aborted || !current()) return;
-        if (result === 'denied') return changeStep(undefined);
-        if (result === 'unavailable' || (result.next && result.next === address.cursor)) throw new Error();
-        skipped ||= result.skipped;
-        const stale = staleChoices(kept, address, result);
-        if (stale.size) {
-          kept = kept.filter(({ item }) => !stale.has(item.key));
-          setChoices(kept);
-          setNotice(labels.changed);
-        }
-        if (!request.seek || !result.next || n === 4 || result.rows.some(matches)) {
-          setVisit({ ...request, source: address, seek: false });
-          setPage({ ...result, skipped });
-          return;
-        }
-        address = { ...address, cursor: result.next };
+      const result = await read(address, signal);
+      if (signal.aborted || !current()) return;
+      if (result === 'denied') return changeStep(undefined);
+      if (
+        result === 'unavailable' ||
+        (result.next &&
+          (result.next === address.cursor || seen.includes(result.next) || request.trail.prior.includes(result.next)))
+      )
+        throw new Error();
+      const skipped = result.skipped || request.skipped;
+      const stale = staleChoices(choices, address, result);
+      if (stale.size) {
+        setChoices(choices.filter(({ item }) => !stale.has(item.key)));
+        setNotice(labels.changed);
       }
+      if (
+        request.seek &&
+        result.next &&
+        seen.length + 1 < searchLimit &&
+        !result.rows.some((item) => matches(item, address, query))
+      ) {
+        setLookup({
+          ...request,
+          source: { ...address, cursor: result.next },
+          seen: [...seen, address.cursor ?? ''],
+          delay: 0,
+          skipped,
+        });
+        return;
+      }
+      // The visible return addresses may no longer be consecutive.
+      setVisit({ source: address, trail: seen.length ? { ...request.trail, page: null } : request.trail, seek: false });
+      setPage({ ...result, skipped });
+      setLookup(undefined);
     } catch {
-      if (!signal.aborted && current()) setFailed(true);
-    } finally {
-      if (!signal.aborted && current()) setBusy(false);
+      if (!signal.aborted && current()) {
+        setFailed(true);
+        stop(request);
+      }
     }
   }
 
+  useVisibleRead(lookup, lookup?.delay ?? null, () => {
+    if (lookup) void readWindow(lookup);
+  });
   useLayoutEffect(() => {
-    void move({ source: first, previous: [], seek: false });
+    move({ source: first, trail: startTrail(undefined), seek: false });
     return () => pending.current?.abort();
   }, []);
 
@@ -152,7 +214,7 @@ function Picker({
 
   function scope(kind: Source['kind'], target: string | null = null) {
     setTerm('');
-    void move({ source: { kind, target, cursor: null }, previous: [], seek: false });
+    move({ source: { kind, target, cursor: null }, trail: startTrail(undefined), seek: false });
   }
   function toggle(item: Item) {
     if (!current() || busy) return;
@@ -161,7 +223,7 @@ function Picker({
       setChoices(choices.filter((choice) => choice.item.key !== item.key));
       if (preview && choices.length === 1) {
         changeStep('choose');
-        if (!page) void move(visit);
+        if (!page) move(visit);
       }
     } else if (choices.length < copyLimit) setChoices([...choices, { source, item }]);
   }
@@ -178,6 +240,11 @@ function Picker({
   async function transfer(action: 'select' | 'download') {
     if (busy || !choices.length || !current()) return;
     const signal = begin();
+    setTransferring(true);
+    setInterrupted(undefined);
+    setManual(undefined);
+    setNotice('');
+    setFailed(false);
     try {
       const changed = await changedChoices(choices, read, signal);
       if (signal.aborted || !current()) return;
@@ -199,7 +266,7 @@ function Picker({
         setNotice(labels.failed);
       }
     } finally {
-      if (!signal.aborted && current()) setBusy(false);
+      if (!signal.aborted && current()) setTransferring(false);
     }
   }
 
@@ -231,11 +298,19 @@ function Picker({
           <Input
             type="search"
             value={term}
-            disabled={busy}
+            disabled={!page || (busy && !lookup?.seek)}
             maxLength={120}
             aria-label={labels.search}
             placeholder={labels.search}
-            onChange={(event) => setTerm(event.target.value)}
+            onCompositionStart={() => {
+              composing.current = true;
+              filter(term);
+            }}
+            onCompositionEnd={(event) => {
+              composing.current = false;
+              filter(event.currentTarget.value);
+            }}
+            onChange={(event) => filter(event.target.value)}
           />
         </>
       )}
@@ -275,16 +350,23 @@ function Picker({
           )
         ) : (
           <>
-            {failed && (
-              <div role="alert">
-                {labels.failed}{' '}
-                <Button className={control} onClick={() => void move(visit)}>
-                  {m.library_collections_retry()}
+            {interrupted && (
+              <div role={failed ? 'alert' : 'status'}>
+                {failed && labels.failed}{' '}
+                <Button
+                  className={control}
+                  onClick={() => {
+                    setFailed(false);
+                    setLookup({ ...interrupted, delay: 0 });
+                    setInterrupted(undefined);
+                  }}
+                >
+                  {failed ? m.library_collections_retry() : labels.continue}
                 </Button>
               </div>
             )}
             {page?.skipped && <p>{labels.skipped}</p>}
-            {page && options.length === 0 && <p role="status">{labels.none}</p>}
+            {page && !busy && !interrupted && options.length === 0 && <p role="status">{labels.none}</p>}
             <ul className="divide-y">
               {options.map((item) => (
                 <li key={item.key} className="py-2">
@@ -342,54 +424,81 @@ function Picker({
         )}
       </div>
       {manual && <p role="status">{m.library_report_manual()}</p>}
-      {busy && <p role="status">{m.library_bangumi_label_loading()}</p>}
-      {notice && <p role="status">{suggestCopy ? notice.manual : notice}</p>}
-      {!preview && (
-        <div className="flex flex-wrap items-center gap-1">
-          {source.cursor && (
-            <Button
-              className={control}
-              variant="ghost"
-              disabled={busy}
-              onClick={() => scope(source.kind, source.target)}
-            >
-              {m.library_archive_recovery_first_page()}
-            </Button>
-          )}
-          {!!previous.length && (
-            <Button
-              className={control}
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void move({
-                  source: { ...source, cursor: previous.at(-1)! },
-                  previous: previous.slice(0, -1),
-                  seek: false,
-                })
-              }
-            >
-              {m.library_label_previous_page()}
-            </Button>
-          )}
-          {page?.next && (
-            <Button
-              className={control}
-              variant="outline"
-              disabled={busy}
-              onClick={() =>
-                void move({
-                  source: { ...source, cursor: page.next },
-                  previous: [...previous, source.cursor].slice(-8),
-                  seek: !!query,
-                })
-              }
-            >
-              {query ? labels.more : m.library_next_page()}
-            </Button>
-          )}
+      {lookup?.seek ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span role="status">{m.library_copy_lookup_loading()}</span>
+          <Button variant="outline" className={control} onClick={() => stop(lookup)}>
+            {labels.pause}
+          </Button>
         </div>
+      ) : (
+        busy && <p role="status">{m.library_bangumi_label_loading()}</p>
       )}
+      {notice && <p role="status">{suggestCopy ? notice.manual : notice}</p>}
+      {!preview &&
+        !interrupted &&
+        !lookup?.seek &&
+        (page && !query && trail.page !== null ? (
+          <VisitedPageNavigation
+            section={labels.start}
+            locale={locale}
+            current={source.cursor ?? undefined}
+            offered={page.next}
+            trail={trail}
+            busy={busy}
+            onSelect={(cursor, movement) => {
+              if (!current() || busy) return;
+              if (movement === 'first') return scope(source.kind, source.target);
+              move({
+                source: { ...source, cursor: cursor ?? null },
+                trail: advanceTrail(trail, source.cursor ?? undefined, cursor, movement),
+                seek: false,
+              });
+            }}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-1">
+            {source.cursor && (
+              <Button
+                className={control}
+                variant="ghost"
+                disabled={busy}
+                onClick={() => scope(source.kind, source.target)}
+              >
+                {m.library_archive_recovery_first_page()}
+              </Button>
+            )}
+            {trail.prior.at(-1) && (
+              <Button
+                className={control}
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  move({
+                    source: { ...source, cursor: trail.prior.at(-1) ?? null },
+                    trail:
+                      trail.prior.at(-1) === undefined
+                        ? startTrail(undefined)
+                        : advanceTrail(trail, source.cursor ?? undefined, trail.prior.at(-1), 'previous'),
+                    seek: false,
+                  })
+                }
+              >
+                {m.library_label_previous_page()}
+              </Button>
+            )}
+            {page?.next && (
+              <Button
+                className={control}
+                variant="outline"
+                disabled={busy}
+                onClick={() => page.next && move(nextPage(page.next, !!query))}
+              >
+                {query ? (options.length ? labels.more : labels.continue) : m.library_next_page()}
+              </Button>
+            )}
+          </div>
+        ))}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         {preview && (
           <Button
@@ -404,7 +513,7 @@ function Picker({
               }
               changeStep('choose');
               setNotice('');
-              if (!page) void move(visit);
+              if (!page) move(visit);
             }}
           >
             {m.contribute_back()}

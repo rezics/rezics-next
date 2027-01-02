@@ -29,7 +29,7 @@ export async function savedSubjects(ids: string[], signal: AbortSignal, authoriz
 }
 
 export async function presentSavedTargets(
-  entries: readonly { target: FavoriteTarget | { resourceKind: 'realm_category' } | null }[],
+  entries: readonly { target: FavoriteTarget | { resourceKind: 'realm_category' | 'page' } | null }[],
   signal: AbortSignal,
   authorization?: string,
 ) {

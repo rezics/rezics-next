@@ -171,4 +171,27 @@ test('owners move and reorder stable placements, reload exact structure and body
     },
   );
   expect(cycle.status).toBe(400);
+
+  // Force native seek and presentation to agree across 9/10 and 99/100.
+  for (let i = 8; i <= 101; i++) await create('More ' + i, null);
+  const path = `/v1/accounts/${accountId}/knowledge/notebooks/${notebook.notebookId}/history`;
+  for (const limit of [20, 1]) {
+    let cursor: string | null = null;
+    for (let high = 101; high > 0; high -= limit) {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (cursor) query.set('cursor', cursor);
+      const page = await fixture.call('GET', `${path}?${query}`);
+      expect(page.status).toBe(200);
+      const { revisions, next } = page.value;
+      expect(revisions.map((row: { revisionNumber: string }) => row.revisionNumber)).toEqual(
+        Array.from({ length: Math.min(limit, high) }, (_, index) => String(high - index)),
+      );
+      if (high > limit) expect(next).toBeString();
+      else {
+        expect(revisions.at(-1).structureRevisionId).toBe(notebook.structureRevisionId);
+        expect(next).toBeNull();
+      }
+      cursor = next;
+    }
+  }
 });

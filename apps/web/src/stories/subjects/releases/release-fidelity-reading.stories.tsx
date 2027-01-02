@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
@@ -94,12 +95,12 @@ type Story = StoryObj<typeof meta>;
 async function laterReleases(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await chooseSelectOptionByName(await canvas.findByRole('combobox', { name: m.work_parts_relation() }), 'based on');
-  const next = await canvas.findByRole('button', { name: m.release_fidelity_next() });
+  const next = await canvas.findByRole('button', { name: visitedPageName('next') });
   const related = within(next.closest<HTMLElement>('[data-slot="release-related"]')!);
   await userEvent.click(next);
   // A pending read retains the previous rows. Wait for the admitted page before picking an occurrence.
-  await expect(await related.findByRole('button', { name: m.prq_previous() })).toBeEnabled();
-  await expect(related.queryByRole('button', { name: m.release_fidelity_next() })).toBeNull();
+  await expect(await related.findByRole('button', { name: visitedPageName('previous') })).toBeEnabled();
+  await expect(related.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   const repeated = related.getAllByRole('button', { name: m.release_fidelity_select_detail() });
   await expect(repeated).toHaveLength(2);
   for (const button of repeated) await expect(button.closest('li')).toHaveTextContent('Repeated hardcover');

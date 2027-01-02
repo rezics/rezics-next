@@ -17,7 +17,8 @@ WITH input AS NOT MATERIALIZED (
     AND cardinality(input.media_ids) <= 32 AND cardinality(revision.media_ids) <= 32
     AND revision.media_ids @> input.media_ids AND input.media_ids @> revision.media_ids
     AND content.knowledge_document_eligible(document.route, document.document_id)
-  FOR UPDATE OF notebook
+  -- The caller holds the document head. Keep its lifecycle fence shared through the last write.
+  FOR SHARE OF notebook
 ), locked AS MATERIALIZED (
   SELECT media.route, media.media_id, media.container_id, media.uploader_id, media.purpose,
          media.state, media.erased, media.collection_pending, media.taken_down, media.claimed_at,

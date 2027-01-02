@@ -160,7 +160,14 @@ current projection coverage. Continuations bind the current viewer, source, Cont
 cursor codec; a continuation conveys no authorization. Neither operation grants Subject visibility or adoption.
 
 The page distinguishes loading, missing preparation, preparing, complete empty, denied, invalid/stale and
-unavailable/retry outcomes. Prepare, retry and continuation are explicit interactions, with no empty polling loop.
+unavailable/retry outcomes. An unproved read can also mean an unavailable source, so only
+the reviewer starts the preparation command. Once accepted, follow the same scope with
+read-only checks while visible and online. Honor the receipt's delay. A named readiness
+wait after admission permits at most eight checks with backoff. An advancing preparation
+or a page of deleted rows can use up to sixteen total checks per turn. Stop and resume
+without resending the command. A repeated cursor, loss of authority, rate limit or
+ordinary failure stops the chain. Keep an exact return where a suggestion disappeared
+until the reviewer chooses to move on.
 Authenticated queue data stays in the private session BFF and browser state, outside public SSR/query caches.
 Rows use emitted definition labels and native values/evidence, link to the ordinary Subject journey and retain
 the selected Context. The existing visible-row toolbar seals at most 20 explicitly checked suggestions; changing
@@ -169,7 +176,8 @@ heads and original idempotency keys on uncertain retries. The mounted route read
 the original Context before rereading the queue. Individual outcomes survive refresh failure. Selection
 requires its independent `context:adopt` authority and exact slot workflow.
 
-The queue keeps up to five opaque page addresses in the current private visit. Previous, next, retry-current-page
+The queue keeps up to five opaque page addresses in the current private visit.
+Preparation replaces the unfinished address, keeping Previous on the last usable page. Previous, next, retry-current-page
 and start-over actions reread native twenty-row pages under the current session; older addresses are explicitly
 truncated. Opening an exact candidate review keeps the source, Context, status, page and candidate address in
 memory. Returning rereads that page and highlights the candidate only if it is still there. A moved candidate is
@@ -195,10 +203,11 @@ acceptance of the served `/imports/review` BFF is `apps/web/tests/native/catalog
 Story and visual review remain separate from source/type verification.
 
 Use **Staff → Imports → Review Queue** in Storybook to
-[compare a publication date](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--publication-date),
-[recover a failed selection check](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--interrupted-read)
-or [return from the exact proposal](https://storybook.rezics.com/?path=/story/pages-imports-review-queue--exact-return).
+[compare a publication date](https://storybook.rezics.dev/?path=/story/pages-imports-review-queue--publication-date),
+[recover a failed selection check](https://storybook.rezics.dev/?path=/story/pages-imports-review-queue--interrupted-read)
+or [return from the exact proposal](https://storybook.rezics.dev/?path=/story/pages-imports-review-queue--exact-return).
 These use the signed-in route and subject editor with recorded data. **Review Decisions** covers selection,
 confirmation, partial results and explicit retries. **Person Comparison** follows Bangumi and VNDB claim choices,
-independent evidence, reviewer consent and a separate publication read. Use the locale toolbar to review translated
+independent evidence and reviewer consent. An admitted operation checks publication automatically, then verifies
+both public records. Stop and resume these checks without issuing another merge. Use the locale toolbar to review translated
 labels in the same canvas. The older locale-specific review links remain available for repeatable checks.

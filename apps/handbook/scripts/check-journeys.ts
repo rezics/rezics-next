@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
+import { handbookOrigin, journeyPath } from '../../../scripts/journeys/index.ts';
+import { readJourneyDirectory } from '../../../scripts/journeys/read.ts';
 
 // Inspect the actual rendered anchors. Markdown headings and raw task anchors take
 // different routes through the renderer and an address can still load when one is lost.
 const root = resolve(import.meta.dir, '../../..');
-const { journeys } = readJourneyDirectory(root);
+const { journeys, journeyTopics } = readJourneyDirectory(root);
 const pages = new Map<string, Set<string>>();
 function check(url: string, from: string) {
   const { pathname, hash } = new URL(url);
@@ -17,7 +18,8 @@ function check(url: string, from: string) {
   if (hash && !pages.get(file)!.has(decodeURIComponent(hash.slice(1))))
     throw new Error(`Missing Handbook anchor for ${from}: ${url}`);
 }
-check('https://handbook.rezics.com/journeys/#large-collections', 'Journeys');
+check(handbookOrigin + journeyPath(), 'Reader journeys');
+for (const { id, title } of journeyTopics) check(handbookOrigin + journeyPath(id), title);
 for (const { source, url, owner, evidence } of journeys) {
   for (const target of [url, owner.url, evidence.url]) check(target, source);
 }

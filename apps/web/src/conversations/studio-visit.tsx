@@ -1,6 +1,6 @@
 import { Link, useLocation, useRouter, useSearch, type AnyRouter } from '@tanstack/react-router';
 import { ArrowLeft, LogIn } from 'lucide-react';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { readDraft, readPublication, type Viewer } from './actions';
 import { studioHref } from './addresses';
 import { layout, Loading, Read, row, textLink } from './common';
@@ -24,6 +24,11 @@ export type DraftFinders = WeakMap<
 
 export function ConversationWorkspace({ finders }: { finders: DraftFinders }) {
   const session = useSession();
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
   const current = useLocation({ select: (location) => location.publicHref });
   const search = useSearch({ from: '/studio_/conversations' });
   // An account check in another tab must not take over an open local copy.
@@ -80,7 +85,11 @@ export function ConversationWorkspace({ finders }: { finders: DraftFinders }) {
       </div>
     );
   return (
-    <Desk key={session.subject} finders={finders} viewer={{ accountId: session.subject, csrf: session.csrfToken }} />
+    <Desk
+      key={JSON.stringify([session.subject, owner.revision])}
+      finders={finders}
+      viewer={{ accountId: session.subject, csrf: session.csrfToken }}
+    />
   );
 }
 

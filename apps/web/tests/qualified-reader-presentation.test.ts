@@ -1,3 +1,4 @@
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -10,7 +11,6 @@ import { createFakeKernelFetch } from '../src/kernel/fake';
 import fixtures from '../src/kernel/fixtures.json';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { relationDefinitions } from '../src/subject/relations';
-import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 const {
@@ -84,6 +84,7 @@ test('qualified reader journey keeps complete statement fields and presentation-
         client: new QueryClient(),
         children: createElement(SubjectPage, {
           page: current,
+          ...(current.document.content.some((node) => node.type === 'Credits') ? { view: 'credits' as const } : {}),
           locale,
           renderJsonLd: false,
           relations: relationDefinitions(traversalRelease, pageRelationProperties(current), locale),
@@ -146,7 +147,7 @@ test('qualified reader journey keeps complete statement fields and presentation-
       expect(anchor.getAttribute('href')).toContain(`realm=${qualifiedRealm}`);
     }
     const more = section.querySelector('[data-slot="continue-group"]')!;
-    expect(more.textContent).toBe('Next page');
+    expect(visitedPageName('next', { locale: 'en' })(more.getAttribute('aria-label')!)).toBe(true);
     const url = new URL(more.getAttribute('href')!, window.location.href);
     expect(url.searchParams.get('node')).toBe('cast');
     expect(url.searchParams.get('cursor')).toBe('cast-next');
@@ -209,9 +210,11 @@ test('qualified reader journey keeps complete statement fields and presentation-
       host.innerHTML = render(page, locale);
       const stream = host.querySelector('[data-node="cast"]')!;
       expect(stream.querySelector('h2')!.textContent).toBe(label);
-      expect(stream.querySelector('[data-slot="continue-group"]')!.textContent).toBe(
-        m.subject_connections_next({}, { locale: locale as never }),
-      );
+      expect(
+        visitedPageName('next', { locale: locale as never })(
+          stream.querySelector('[data-slot="continue-group"]')!.getAttribute('aria-label')!,
+        ),
+      ).toBe(true);
       expect(stream.textContent).toContain(creditedAs);
     }
     for (const [scenario, node, label] of [

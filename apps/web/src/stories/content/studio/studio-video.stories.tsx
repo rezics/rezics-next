@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { videoCopy } from '../../../studio/video/copy';
 import { useState } from 'react';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -36,17 +36,19 @@ function Example({
   start,
   interrupt = false,
   moderatorOnly = false,
-  savedTransfer = false,
+  savedWithoutRecord = false,
   contributor = false,
+  localClip = false,
 }: {
   start: VideoAddress;
   interrupt?: boolean;
   moderatorOnly?: boolean;
-  savedTransfer?: boolean;
+  savedWithoutRecord?: boolean;
   contributor?: boolean;
+  localClip?: boolean;
 }) {
   const [services] = useState(() => ({
-    client: videoExample({ interrupt, moderatorOnly, savedTransfer, contributor }),
+    client: videoExample({ interrupt, moderatorOnly, savedWithoutRecord, contributor, localClip }),
     searchWorks,
     realms,
     releaseRealm,
@@ -64,6 +66,9 @@ function Example({
   );
 }
 
+export const LocalClip: Story = {
+  render: () => <Example start={{ queue: 'mine', submissionId: videoId(7) }} localClip />,
+};
 export const Queue: Story = { render: () => <Example start={{}} /> };
 export const Intake: Story = { render: () => <Example start={{ create: '1' }} /> };
 async function galleryReady({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -135,8 +140,8 @@ export const ExistingCuts: Story = {
   render: () => <Example start={{ subjectId: videoId(55), create: '1' }} />,
 };
 export const SavedTransfer: Story = {
-  name: 'Refresh after a saved transfer start and seal',
-  render: () => <Example start={{ subjectId: videoId(55), create: '1' }} savedTransfer />,
+  name: 'Continue after a saved transfer start and seal',
+  render: () => <Example start={{ subjectId: videoId(55), create: '1' }} savedWithoutRecord />,
 };
 export const DropRetention: Story = {
   render: () => <Example start={{ submissionId: videoId(7) }} />,
@@ -185,6 +190,28 @@ export const MatchExternalCut: Story = {
     await expect(await page.findByText(festivalCut)).toBeVisible();
   },
 };
+export const SavedReview: Story = {
+  render: () => <Example start={{ submissionId: videoId(3) }} savedWithoutRecord />,
+};
+export const ReviewReadInterrupted: Story = {
+  render: () => <Example start={{ submissionId: videoId(3) }} savedWithoutRecord interrupt />,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvasElement }) => {
+    const copy = videoCopy(getLocale());
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('button', { name: copy.approve }));
+    await userEvent.type(page.getByRole('textbox', { name: copy.reason }), 'Verified the caption licence.');
+    await userEvent.click(page.getByRole('button', { name: copy.confirm + ' · ' + copy.approve }));
+    const retry = await page.findByRole('button', { name: copy.retry });
+    await expect(page.queryByRole('button', { name: copy.retryWrite })).toBeNull();
+    await expect(page.getByText(copy.success)).toBeVisible();
+    await userEvent.click(retry);
+    await expect(await page.findByRole('button', { name: copy.publish })).toBeEnabled();
+  },
+};
+export const Verification: Story = {
+  render: () => <Example start={{ submissionId: videoId(12) }} />,
+};
 export const LostReview: Story = {
   render: () => <Example start={{ submissionId: videoId(3) }} interrupt />,
   tags: ['interaction', '!dev'],
@@ -201,6 +228,8 @@ export const LostReview: Story = {
     const confirm = canvas.getByRole('button', { name: copy.confirm + ' · ' + copy.approve });
     await userEvent.click(confirm);
     const replay = await canvas.findByRole('button', { name: copy.retryWrite });
+    await expect(await canvas.findByText(copy.current)).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: copy.reason })).toHaveValue(reason);
     await expect(confirm).toBeDisabled();
     await expect(canvas.queryByRole('button', { name: copy.publish })).toBeNull();
     await userEvent.click(replay);
@@ -242,6 +271,37 @@ export const AfterErasure: Story = {
 export const RealmScope: Story = {
   name: 'Publish in the Cinema Context',
   render: () => <Example start={{ queue: 'managed', submissionId: videoId(6) }} />,
+};
+export const ReplacementReadInterrupted: Story = {
+  name: 'Retry the previous release after a scheduled switch',
+  render: () => <Example start={{ submissionId: videoId(2) }} interrupt />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const copy = videoCopy(getLocale());
+    await userEvent.click(await page.findByRole('button', { name: copy.replace }));
+    const choice = await waitFor(() => {
+      const action = page
+        .getAllByRole('button', { name: copy.replace })
+        .find((button) => !button.hasAttribute('disabled'));
+      if (!action) throw new Error('Waiting for a replacement target');
+      return action;
+    });
+    await userEvent.click(choice);
+    const field = canvasElement.querySelector('input[name="startsAt"]')!;
+    const date = new Date();
+    date.setUTCFullYear(date.getUTCFullYear() + 1);
+    date.setUTCMonth(8, 18);
+    date.setUTCHours(12, 0, 0, 0);
+    const switchTime = date.toISOString().slice(0, 19);
+    await fireEvent.change(field, { target: { value: switchTime } });
+    await userEvent.click(page.getByRole('button', { name: copy.check }));
+    await userEvent.click(await page.findByRole('button', { name: copy.schedule }));
+    const review = within(await page.findByRole('region', { name: copy.replace }));
+    await userEvent.click(await review.findByRole('button', { name: copy.retry }));
+    await expect(await review.findByText(copy.active)).toBeVisible();
+    await expect(review.getByText(copy.scheduled)).toBeVisible();
+    await expect(review.getAllByText(switchTime.replace('T', ' '), { selector: 'time' })).toHaveLength(2);
+  },
 };
 export const Replace: Story = { render: () => <Example start={{ submissionId: videoId(2) }} /> };
 export const Appeal: Story = { render: () => <Example start={{ submissionId: videoId(5) }} /> };

@@ -169,7 +169,7 @@ test('a window retries the exact failed cursor and retires retained and late pag
             finish = resolve;
           });
         }
-        return { ok: true, value: page };
+        return { ok: true, value: input.cursor ? { ...page, nextCursor: 'after-retry' } : page };
       },
     },
     historicalReaderSource(client),
@@ -179,12 +179,13 @@ test('a window retries the exact failed cursor and retires retained and late pag
   try {
     await window.load();
     expect(window.snapshot()).toMatchObject({ kind: 'ready', page });
-    await window.next();
+    await window.move('next');
     expect(window.snapshot()).toMatchObject({ kind: 'failed', cursor, error: { kind: 'stale' } });
     await window.load();
     expect(calls).toEqual([null, cursor, cursor]);
-    const pending = window.next();
-    expect(window.snapshot()).toEqual({ kind: 'loading', cursor });
+    expect(window.navigation.trail.page).toBe(2);
+    const pending = window.move('next');
+    expect(window.snapshot()).toEqual({ kind: 'loading', cursor: 'after-retry' });
     client.setQueryData(['session'], { ...session });
     expect(pendingSignal.aborted).toBe(true);
     expect(window.snapshot()).toEqual({ kind: 'ended' });

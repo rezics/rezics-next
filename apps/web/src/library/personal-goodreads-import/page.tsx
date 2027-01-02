@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { bookTransferBytes, libraryCsvRecords, parseBookTransfer } from '@rezics/client/book-transfer';
 import { BookTransfer } from './books/transfer';
 import { CustomShelves } from './custom-shelves';
@@ -124,7 +125,9 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const [evidence, setEvidence] = useState<ReturnType<typeof sourceEvidence> | null>(null);
   const [savingFollowup, lockFollowup] = useState(false);
   const reading = useRef(false);
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState<{ page: GoodreadsPreview; focus: number | null } | null>(null);
+  const busy = sending || !!refresh;
   const [stage, setStage] = useState<Stage>('upload');
   const [page, setPage] = useState<GoodreadsPreview | null>(null);
   const [revision, setRevision] = useState(0);
@@ -168,6 +171,11 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     if (failed) recovery.current?.querySelector('button')?.focus();
   }, [failed]);
 
+  useVisibleRead(refresh, refresh && !sending ? 0 : null, () => {
+    setRefresh(null);
+    if (refresh && refresh.page === page && visit.current()) read(refresh.page.after, refresh.focus);
+  });
+
   async function run(task: () => Promise<void>) {
     if (!visit.current() || reading.current) return;
     reading.current = true;
@@ -194,6 +202,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
 
   function closeSource() {
     source.current = null;
+    setRefresh(null);
     setBooks(null);
     setEvidence(null);
     positions.retire();
@@ -322,6 +331,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       ) {
         focusRow.current = focus;
         if (mustRefresh) {
+          setNotice('conflict');
           setConfirmation(null);
           setMustRefresh(false);
           setUncertain(false);
@@ -382,7 +392,13 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         result.value.targetId !== body.targetId ||
         result.value.state !== body.state
       ) {
-        setNotice('review');
+        if (result.kind === 'refused' && result.status === 409 && page) {
+          setDecisions((current) => {
+            const saved = current.get(row.ordinal);
+            return saved?.kind === 'draft' ? new Map(current).set(row.ordinal, { ...saved, recheck: true }) : current;
+          });
+          setRefresh({ page, focus: row.ordinal });
+        } else setNotice('review');
         return;
       }
       const reviewed: Reviewed = {
@@ -432,6 +448,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       if (result.kind === 'refused') {
         if (result.status === 409) {
           setMustRefresh(true);
+          if (page) setRefresh({ page, focus: null });
           setNotice('conflict');
         } else {
           setNotice(uncertain ? 'uncertain' : 'apply');
@@ -616,8 +633,8 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           ) : position.canFirst || page.next !== null ? (
             <ImportPageNavigation
               position={position}
-              hasNext={page.next !== null}
-              nextLabel={m.library_goodreads_next()}
+              coordinate={page.after}
+              next={page.next}
               help={m.library_goodreads_page_help()}
               busy={busy}
               onFirst={() => read(positions.first)}
@@ -782,6 +799,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           <TransferBatch
             items={confirmation.items}
             outcomes={outcomes}
+            visit={visit}
             dateReview={dateReview}
             busy={busy}
             onLocate={null}

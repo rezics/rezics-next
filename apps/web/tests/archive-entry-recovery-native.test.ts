@@ -169,6 +169,9 @@ test('Independent reader paths commit empty successes, retry exact failures and 
     expect(visit.state?.page?.rows).toEqual([]);
     expect(visit.state?.pageNavigation).toMatchObject({ current: 10, previous: [2, 3, 4, 5, 6, 7, 8, 9] });
 
+    const jump = visit.startPage(4, 'previous');
+    expect(visit.admitPage(jump, page([]))).toBe(true);
+    expect(visit.state?.pageNavigation).toMatchObject({ current: 4, position: 6, previous: [2, 3] });
     const previewPath = visit.state?.pageNavigation;
     const resultFirst = visit.startResults(-1, 'first');
     expect(visit.admitResults(resultFirst, page([]))).toBe(true);

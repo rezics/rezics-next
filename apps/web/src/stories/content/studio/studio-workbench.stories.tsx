@@ -82,6 +82,10 @@ export const ColumnNewDraft: Story = {
   play: newDraft,
 };
 export const BookDirtyReview: Story = { args: { profile: 'book', scenario: 'dirty' } };
+export const ConcurrentDraft: Story = {
+  name: 'Edit a column after a phone save',
+  args: { profile: 'column', scenario: 'concurrent' },
+};
 export const ColumnDirtyReview: Story = { args: { profile: 'column', scenario: 'dirty' } };
 export const BookRevisionComparison: Story = { args: { profile: 'book', scenario: 'comparison' } };
 export const ColumnRevisionComparison: Story = { args: { profile: 'column', scenario: 'comparison' } };

@@ -165,7 +165,7 @@ remain explicit author actions; every published selection retains its exact froz
 ## Interactive chapter choices
 
 Open an original manuscript chapter or an editable Post chapter in a Book. Put the caret in a top-level
-paragraph and choose **Reader choice** beside Atlas, or type `/choice`. A choice between two sentences
+paragraph and choose **Insert** → **Reader choice** or type `/choice`. A choice between two sentences
 splits the paragraph. An existing selection, list, quote or table cannot be replaced with a choice.
 
 Write each option in the chapter language. Open the next step under the option to choose what follows.
@@ -215,7 +215,7 @@ throughout the story and start at zero.
 
 ### Write a conditional passage
 
-Choose **Conditional passage** or type `/variant` at the caret. Selecting plain paragraphs first
+Choose **Insert** → **Conditional passage** or type `/variant` at the caret. Selecting plain paragraphs first
 uses them as the default text. Write each alternative and its conditions. Leave a blank line
 between paragraphs. Put the most specific alternative first. The reader sees the first alternative
 whose conditions all hold, or the default when none match.
@@ -369,7 +369,7 @@ govern direct, prepared and single-chapter changes.
 
 ### Walk through a new Book
 
-In [Author with no books](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--empty-author),
+In [Author with no books](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--empty-author),
 create a Book, save a chapter and add it to the outline. Open **Edit outline**, edit that chapter
 and insert a choice. Choose **Go to a chapter** and create a destination for the first option.
 Leave **Keep reading** on the second. Apply the choice, play both paths, save the chapter and use
@@ -382,7 +382,7 @@ In [NewChapter and Translation](../stories/content/studio/narrata-author.stories
 option a condition remembers after duplicating a choice and after translating it.
 The [draft stories](../stories/content/studio/narrata-trial.stories.tsx) also cover two routes through
 a shared chapter, a
-[delayed opening](https://storybook.rezics.com/?path=/story/connected-studio-narrata-trial--delayed-opening)
+[delayed opening](https://storybook.rezics.dev/?path=/story/connected-studio-narrata-trial--delayed-opening)
 at the third placement, an interrupted read, a blocked return, an unlinked appendix, a loop and a
 bilingual release with an omitted destination and a changed rule.
 

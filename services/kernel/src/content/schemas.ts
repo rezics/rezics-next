@@ -2190,6 +2190,7 @@ export const MediaReservationInputSchema = t.Union([
       purpose: t.Union([
         t.Literal('post-image'),
         t.Literal('knowledge-image'),
+        t.Literal('blog-image'),
         t.Literal('manuscript-image'),
         t.Literal('avatar'),
       ]),
@@ -2259,6 +2260,7 @@ export const MediaReservationResponseSchema = t.Object(
           ...mediaReservationMetadata.properties,
           purpose: t.Union([
             t.Literal('knowledge-image'),
+            t.Literal('blog-image'),
             t.Literal('manuscript-image'),
             t.Literal('avatar'),
             t.Literal('realm-icon'),
@@ -2347,6 +2349,7 @@ export const OwnMediaInventoryEntrySchema = t.Object(
     purpose: t.Union([
       t.Literal('post-image'),
       t.Literal('knowledge-image'),
+      t.Literal('blog-image'),
       t.Literal('manuscript-image'),
       t.Literal('avatar'),
       t.Literal('realm-icon'),

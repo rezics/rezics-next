@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import type { Transaction } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { CheckSquare, Square } from 'lucide-react';
@@ -6,7 +7,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Toggle } from '@rezics/ui/shadcn/toggle';
-import { PassageNavigation } from './passage-navigation.tsx';
 import { PassageSearch, queryLimit, pageSize } from './passage-search.ts';
 import { useManuscriptList } from './manuscript-list.ts';
 import { ReplacementReview } from './replacement-review.tsx';
@@ -379,14 +379,13 @@ export function FindDialog({
             <DialogFooter className="flex-row flex-wrap items-center justify-end">
               {total > pageSize && (
                 <div className="me-auto basis-full min-[34rem]:basis-auto">
-                  <PassageNavigation
-                    previous="Previous matches"
-                    next="Next matches"
-                    onPrevious={start ? () => move(start - pageSize) : undefined}
-                    onNext={start + pageSize < total ? () => move(start + pageSize) : undefined}
-                  >
-                    {start + 1}–{start + offsets.length} of {total}
-                  </PassageNavigation>
+                  <OffsetPageNavigation
+                    label="Matches"
+                    offset={start}
+                    size={pageSize}
+                    total={total}
+                    onOffsetChange={move}
+                  />
                 </div>
               )}
               <Button className="ui-control" variant="outline" onClick={close}>

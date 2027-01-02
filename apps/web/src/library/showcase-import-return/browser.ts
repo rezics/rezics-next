@@ -9,6 +9,7 @@ export type ImportLibraryIntent = {
   previous?: string | null | undefined;
 };
 export type ImportLibrarySnapshot = {
+  rank?: number | undefined;
   visible: CurrentImportLibraryRead | null;
   cursor: string | null;
   previous?: string | null | undefined;
@@ -73,6 +74,13 @@ export function createImportLibraryBrowser(options: {
     if (result.state === 'current') {
       publish({
         visible: result,
+        rank: !intent.cursor
+          ? 1
+          : intent.kind === 'next'
+            ? (original.rank ?? 1) + 1
+            : intent.kind === 'previous' && original.rank
+              ? original.rank - 1
+              : original.rank,
         cursor: intent.cursor,
         ...(intent.previous === undefined ? {} : { previous: intent.previous }),
         pending: null,
@@ -85,7 +93,7 @@ export function createImportLibraryBrowser(options: {
       const close = result.state === 'closed' || result.state === 'denied' || result.state === 'signed-out';
       publish({
         ...original,
-        ...(close ? { visible: null, cursor: null, previous: undefined } : {}),
+        ...(close ? { visible: null, cursor: null, previous: undefined, rank: undefined } : {}),
         pending: null,
         failed: { intent, result },
         revision: value.revision + 1,

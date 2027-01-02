@@ -75,6 +75,7 @@ export function FollowTargetControl({
   following,
   idempotencyKey,
   menuTitle,
+  removalLabel,
   renderAction,
   onFollowingChange,
   onRemoved,
@@ -94,6 +95,7 @@ export function FollowTargetControl({
   following?: boolean | null;
   idempotencyKey?: string;
   menuTitle?: string;
+  removalLabel?: string | undefined;
   renderAction?: FollowControlProps['renderAction'];
   onFollowingChange?: (following: boolean) => void;
   onRemoved?: () => void;
@@ -208,6 +210,7 @@ export function FollowTargetControl({
         ready={!disabled && !!origin.session.csrfToken && (origin.allowed[1] === true || origin.allowed[2] === true)}
         {...(idempotencyKey ? { idempotencyKey } : {})}
         intentOwner={intentOwner}
+        removalLabel={removalLabel}
         {...(menuTitle ? { menuTitle } : {})}
         {...(renderAction ? { renderAction } : {})}
         {...(onRemovalUnsettledChange

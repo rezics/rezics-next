@@ -33,6 +33,10 @@ export const PERSONAL_AGENT_SCOPES = Object.freeze([
   'agent_subjects:read',
   'agent_studio:read',
   'agent_studio:write',
+  'agent_blog:read',
+  'agent_blog:draft',
+  'agent_blog:publish',
+  'agent_blog:manage',
   'agent_community:read',
   'agent_community:write',
   'agent_chats:read',
@@ -348,6 +352,7 @@ allow(
   catalogueOwner,
   'hosted_catalogue.history',
   'hosted_catalogue.outline',
+  'hosted_catalogue.chapter_window',
   // Progress can persist stage expiry. Only comparison is a release read.
   'hosted_catalogue.prepare_release_comparison',
 );
@@ -419,6 +424,38 @@ allow('agent_community:write', ['follow:delete'], 'follow.delete');
 // The bulk frontier also covers older notifications outside the selected page.
 allow('agent_community:write', ['account:read'], 'notifications.mark_one_seen');
 
+// Both Page endpoints multiplex operations. Keep the reviewed Blog markers only on
+// their matching operation so the Kernel can check the exact selector before replay.
+allow('agent_blog:read', ['account:read', 'agent_blog:read', 'page:read'], 'page.read');
+allow('agent_blog:draft', ['account:update', 'agent_blog:draft'], 'page.change');
+
+export function personalAgentPageQueryAllowed(scopes: readonly string[], op: string): boolean {
+  return (
+    scopes.includes('agent_blog:read') &&
+    ['page', 'mine', 'manage', 'articles', 'draft', 'revisions', 'entries', 'entry'].includes(op)
+  );
+}
+
+export function personalAgentPageCommandAllowed(scopes: readonly string[], op: string): boolean {
+  if (!scopes.includes('agent_blog:draft')) return false;
+  switch (op) {
+    case 'createArticle':
+    case 'saveArticle':
+      return true;
+    case 'publish':
+    case 'withdraw':
+    case 'cancelSchedule':
+      return scopes.includes('agent_blog:publish');
+    case 'createPage':
+    case 'updatePage':
+    case 'setTheme':
+    case 'setFields':
+      return scopes.includes('agent_blog:manage');
+    default:
+      return false;
+  }
+}
+
 allow('agent_feeds:read', ['account:read'], 'account.read_preferences');
 allow(['agent_feeds:read', 'agent_feeds:write'], ['account:update'], 'account.set_preferences');
 allow(
@@ -444,6 +481,11 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     return [...actions].sort();
   }
   const actions = new Set(operations.get(operation)!.actions);
+  if (operation === 'page.change') {
+    for (const grant of ['agent_blog:publish', 'agent_blog:manage'] as const) {
+      if (scopes.includes(grant)) actions.add(grant);
+    }
+  }
   // Optional source filters and edit advice are also bounded by explicit approvals.
   if (
     scopes.includes('agent_subjects:read') &&
@@ -485,6 +527,12 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     ['rating.question_list', 'rating.question_get', 'rating.populations_get', 'rating.aggregate_get'].includes(operation)
   )
     actions.add('realm:read');
+  // Realm filters recheck the discussion through its Post, Thread, board and Realm.
+  if (
+    scopes.includes('agent_community:read') &&
+    ['subject.search', 'subject.facets', 'subject.suggest'].includes(operation)
+  )
+    for (const action of discussionReader) actions.add(action);
   // Both score readers need the session history. The native vote action on these
   // reads is never a grant for the distinct shared vote commands.
   if (
@@ -504,6 +552,7 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
       'subject.get',
       'subject.members',
       'subject.search',
+      'subject.suggest',
       'subject.facets',
     ].includes(operation)
   )
@@ -524,9 +573,13 @@ export function personalAgentActions(scopes: readonly string[], operation: strin
     }
     if (scopes.includes('agent_progress:read')) actions.add('progress_session:read');
   }
-  // Facets can use a private Collection population. Direct Subject search excludes private dynamic lists.
-  if (operation === 'subject.facets' && scopes.includes('agent_collections:read')) {
-    if (scopes.includes('agent_library:read')) actions.add('copy:list');
+  // Facets and prefix membership may use a private Collection population.
+  // Direct Subject search still excludes private dynamic lists.
+  if ((operation === 'subject.facets' || operation === 'subject.suggest') && scopes.includes('agent_collections:read')) {
+    if (scopes.includes('agent_library:read')) {
+      actions.add('library_entry:list');
+      actions.add('copy:list');
+    }
     if (scopes.includes('agent_progress:read')) actions.add('progress_session:list');
   }
   // Owner filters and report cohorts can consult independent lists. Neither implies permission to read scores.

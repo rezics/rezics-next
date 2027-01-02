@@ -21,7 +21,7 @@ properties:
   rezics:culturalImpact: 'Impacto cultural'
   wdt:P840: 'Lugar de la acción'
   wdt:P166: 'Premio recibido'
-  wdt:P585: 'Fecha del premio'
+  wdt:P585: "Fecha del acontecimiento"
   rezics:editorialNote: 'Nota editorial'
   schema:citation: 'Obra citada'
   schema:pagination: 'Páginas'
@@ -94,7 +94,7 @@ properties:
   wdt:P725: 'actor de voz'
   schema:contributor: 'colaborador'
   wdt:P1932: 'citado como'
-  wdt:P3831: 'valor de la declaración tiene el rol de'
+  wdt:P3831: "Papel"
   wdt:P453: 'papel del personaje'
   schema:character: 'personajes'
   wdt:P179: 'serie'
@@ -185,7 +185,7 @@ propertyDescriptions:
   rezics:culturalImpact: 'Describe su recepción e influencia con referencias.'
   wdt:P840: 'Lugar real o ficticio donde transcurre la historia.'
   wdt:P166: 'Distinción otorgada a este tema. Añade la fecha si se conoce.'
-  wdt:P585: 'Fecha en que se recibió el premio, con la precisión de la fuente.'
+  wdt:P585: "Cuándo ocurrió el acontecimiento, con la precisión de la fuente."
   rezics:editorialNote: 'Aclara un detalle sobre este tema en un solo idioma y cita las fuentes.'
   schema:citation: 'Obra o edición citada. Para respaldar un dato concreto, añade una referencia a ese dato.'
   schema:pagination: 'Página o intervalo de páginas de la edición citada, por ejemplo 38–39.'
@@ -254,7 +254,7 @@ propertyDescriptions:
   wdt:P725: 'Un intérprete de voz acreditado; el calificador de personaje indica a quién interpreta.'
   schema:contributor: 'Una persona u organización acreditada en otro trabajo; un concepto de función detallada especifica cuál.'
   wdt:P1932: 'La forma exacta con la que la fuente nombra el objeto de la declaración, como un nombre en los créditos.'
-  wdt:P3831: 'Un concepto que especifica el puesto del equipo o el papel de una aparición; no un nombre de crédito en texto libre.'
+  wdt:P3831: "Concepto que indica un puesto en el equipo, un papel interpretado o una función en un acontecimiento."
   wdt:P453: 'El personaje interpretado en esta actuación o doblaje.'
   schema:character: 'Un personaje que aparece en esta obra; se puede precisar su papel, nombre acreditado, spoiler, parte, edad y referencias.'
   wdt:P3629: 'La edad del personaje en esta aparición concreta, como cantidad no negativa en años (wd:Q577); una edad de toda la fuente no es este calificador.'

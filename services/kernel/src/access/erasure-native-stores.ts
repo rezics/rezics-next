@@ -107,6 +107,7 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['trash_item', 'owner_id'],
   ['trash_recovery', 'owner_id'],
   ['trash_recovery', 'actor_id'],
+  ['launcher_studio_member', 'account_id'],
 ] as const;
 
 export function nativeErasureTable(store: string): string {
@@ -115,6 +116,7 @@ export function nativeErasureTable(store: string): string {
   if (store === 'application_record') return 'application_data.record';
   if (store === 'footprint_entry') return 'footprint.entry';
   if (store === 'footprint_provider_total') return 'footprint.provider_total';
+  if (store === 'launcher_studio_member') return 'launcher.studio_member';
   if (store === 'launcher_report') return 'launcher.report';
   if (store === 'launcher_submission') return 'launcher.submission';
   if (store === 'launcher_publisher') return 'launcher.publisher';
@@ -386,9 +388,7 @@ async function ratingCounterBlocker(
   // This verification does not wait for the Access or Community ACK.
   if (subject.platform)
     return (await platformRatingReleased(tx, key[0]!, row.subject)) ? null : 'rating-controller-projection-custody';
-  return (await lockMainCounterCustody(tx, row.subject))
-    ? null
-    : 'rating-controller-projection-custody';
+  return (await lockMainCounterCustody(tx, row.subject)) ? null : 'rating-controller-projection-custody';
 }
 
 /** Refusal markers survive without creator/bootstrap attribution. Resource ids
@@ -420,7 +420,7 @@ export function nativeResiduePredicate(store: string, role?: string): string {
     AND registration_id IS NULL AND registration_expires_at IS NULL AND operator_account_id IS NULL AND controller_id IS NULL
     AND operator_reservation_id IS NULL AND handle_operation_id IS NULL AND handle_change_times='{}'::timestamptz[]
     AND links='[]'::jsonb AND public_views='{"posts":false,"reviews":false,"collections":false,"realms":false}'::jsonb
-    AND NOT speakers_listed AND NOT agent_verified AND agent_subject_id IS NULL AND agent_verification_receipt_id IS NULL
+    AND NOT main_automated AND NOT speakers_listed AND NOT agent_verified AND agent_subject_id IS NULL AND agent_verification_receipt_id IS NULL
     AND pending_agent_subject_id IS NULL AND pending_agent_receipt_id IS NULL AND created_at IS NULL
     AND public_changed_at IS NULL AND membership_time IS NULL AND rate_tier='ordinary' AND operator_relation_version=0)`;
 
@@ -436,6 +436,6 @@ export const TERMINAL_ACCOUNT_MINIMIZATION = `handle=NULL,display_name=NULL,avat
   registration_id=NULL,registration_expires_at=NULL,operator_account_id=NULL,controller_id=NULL,
   operator_reservation_id=NULL,handle_operation_id=NULL,handle_change_times='{}'::timestamptz[],
   links='[]'::jsonb,public_views='{"posts":false,"reviews":false,"collections":false,"realms":false}'::jsonb,
-  speakers_listed=false,agent_verified=false,agent_subject_id=NULL,agent_verification_receipt_id=NULL,
+  main_automated=false,speakers_listed=false,agent_verified=false,agent_subject_id=NULL,agent_verification_receipt_id=NULL,
   pending_agent_subject_id=NULL,pending_agent_receipt_id=NULL,created_at=NULL,public_changed_at=NULL,
   membership_time=NULL,rate_tier='ordinary',operator_relation_version=0`;

@@ -26,7 +26,14 @@ export type ReporterStatusRead = PrivateReaderRead & {
     | { state: 'loaded'; report: ReporterStatus; nativeSourceFingerprint?: string }
     | { state: 'unavailable' | 'concealed' | 'closed' };
 };
-export type ReporterStatusReader = (input: { id: string; generation: string }) => Promise<ReporterStatusRead>;
+export type ReporterStatusReader = (
+  input: { id: string; generation: string },
+  context?: {
+    origin: PrivateReaderOrigin;
+    confirmed: boolean;
+    isCurrent: () => boolean;
+  },
+) => Promise<ReporterStatusRead>;
 export type ReporterStatusNavigation = PrivateReaderNavigation;
 const concealed = { state: 'concealed' } as const;
 const unavailable = { state: 'unavailable' } as const;
@@ -69,7 +76,7 @@ export async function prepareReporterStatusRead(
       : prepared;
 }
 
-/** One mounted journey; no page mutation, successor cleanup, expected-viewer stamping or automatic read. */
+/** Every reread stays inside this mounted visit and its original viewer. */
 export function createReporterStatusJourney(
   cache: QueryClient,
   initial: ReporterStatusRead,
@@ -138,7 +145,17 @@ export function createReporterStatusJourney(
     const requestGeneration = crypto.randomUUID();
     publish({ state: 'loading' });
     try {
-      const next = await read({ id: initial.id, generation: requestGeneration });
+      const origin = resultOrigin ?? initial.readerOrigin;
+      const next = await read(
+        { id: initial.id, generation: requestGeneration },
+        origin
+          ? {
+              origin,
+              confirmed: withdrawalConfirmed,
+              isCurrent: () => healthy() && owner.owns(ticket) && attempt === generation,
+            }
+          : undefined,
+      );
       if (!healthy() || !owner.owns(ticket) || attempt !== generation) return;
       if (next.id !== initial.id || next.generation !== requestGeneration || !own(next)) return owner.retire();
       if (!next.readerOrigin && next.result.state === 'unavailable') publish(unavailable);
@@ -152,7 +169,7 @@ export function createReporterStatusJourney(
             if (!afterWithdrawal && source !== undefined && source !== nextSource) return owner.retire();
             source = nextSource;
           }
-          // A lagging pending report has not observed the confirmed write yet. The next explicit
+          // A lagging pending report has not observed the confirmed write yet. The next scoped
           // read can still receive its new native position under this same reader and report.
           if (next.result.state !== 'unavailable')
             withdrawalReadback =

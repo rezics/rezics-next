@@ -71,7 +71,7 @@ to saved values and pending requests before the diff. Compare current site selec
 selection again at the action. A site absent from the new release and a site left unchecked both mean
 lost access for this installation. The manager has no inventory of stored values.
 
-Try [two scripts named Reading time](https://storybook.rezics.com/browser/?path=/story/scripts-manager--same-name).
+Try [two scripts named Reading time](https://storybook.rezics.dev/browser/?path=/story/scripts-manager--same-name).
 In **Installed**, search for `journals.example` to find the saved sites for the disabled
 archive.example 1.9.0. In **Catalogue**, search for `reviews.example` to see what 1.10.0 requests.
 Searching for `1.9.0 reviews.example` gives no match. Review 1.10.0 with only books.example
@@ -101,7 +101,7 @@ These decisions draw on public documentation and UI source. No peer extension wa
 Run `bun run build` from this workspace after installing the repository dependencies. In Chrome
 138 or newer, open `chrome://extensions`, enable developer mode to load an unpacked extension,
 choose this workspace's `dist/` folder and enable **Allow User Scripts** in extension Details.
-Choose **Check again** in the manager after changing the toggle. Reload the extension if user scripts remain unavailable.
+Returning to the manager checks availability without starting a script. Reload the extension if user scripts remain unavailable.
 
 1. Open **Reading time** in Catalogue. Select version 1.0.0 and read the source. Choose
    en.wikipedia.org, install it and open an article. Reload an existing article to see the estimate.

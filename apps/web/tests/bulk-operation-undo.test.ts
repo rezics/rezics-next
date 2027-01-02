@@ -62,7 +62,7 @@ test('GET captures nothing; each chosen restore retains its own sender, full hea
   const calls: { data: LibraryRestoreInput; headers: Headers }[] = [];
   let sender = async (input: { data: LibraryRestoreInput; headers: Headers }) => {
     const before = reads;
-    await model.first();
+    await model.selectPage(undefined, 'first');
     expect(reads).toBe(before);
     calls.push(input);
     return { ok: false as const, reason: 'unavailable' as const };
@@ -84,7 +84,7 @@ test('GET captures nothing; each chosen restore retains its own sender, full hea
       },
       prepare: async (target) => {
         const before = reads;
-        await model.more();
+        await model.selectPage('next', 'next');
         await model.read();
         expect(reads).toBe(before);
         prepares++;
@@ -277,11 +277,11 @@ test('coordinates commit only admitted success, retain eight predecessors and re
   await model.read();
   for (let index = 1; index <= 10; index++) {
     result = { ...ready, page: { outcomes: [], next: String(index + 1) } };
-    await model.more();
+    await model.selectPage(String(index), 'next');
   }
   expect(model.state.cursor).toBe('10');
   result = { state: 'invalid' };
-  await model.previous();
+  await model.selectPage('9', 'previous');
   expect(model.state.cursor).toBe('10');
   expect(calls.at(-1)?.cursor).toBe('9');
   result = { ...ready, page: { outcomes: [], next: null } };
@@ -290,15 +290,16 @@ test('coordinates commit only admitted success, retain eight predecessors and re
   expect(model.state.cursor).toBe('9');
   await model.read();
   expect(calls.at(-1)?.cursor).toBe('9');
-  for (let index = 0; index < 7; index++) await model.previous();
+  await model.selectPage('2', 'previous');
+  expect(model.state.trail?.page).toBe(3);
   expect(model.state.cursor).toBe('2');
-  expect(model.state.previous).toBe(false);
+  expect(model.state.trail?.prior).toEqual([]);
   const count = calls.length;
-  await model.previous();
+  await model.selectPage('1', 'previous');
   expect(calls).toHaveLength(count);
-  await model.first();
+  await model.selectPage(undefined, 'first');
   expect(calls.at(-1)).not.toHaveProperty('cursor');
-  expect(model.state.previous).toBe(false);
+  expect(model.state.trail?.prior).toEqual([]);
   release = () => {};
   const pending = model.read();
   generation++;

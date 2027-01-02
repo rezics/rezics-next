@@ -1,3 +1,6 @@
+import { emptyPartNext, readPartWindows } from '../part-windows';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../../search/visited-pages';
 import { IdentifierDetail, ResourceIdentifier } from '../../../resource-identifier';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
@@ -103,7 +106,7 @@ export function AlbumTrackWindow({
     initial?.ok ? initial.stream?.key : undefined,
   );
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [previousCount, setPreviousCount] = useState(0);
+  const [trail, setTrail] = useState<PageTrail>(() => startTrail(undefined));
   const inspectionId = useId();
   const inspectionHeading = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
@@ -118,17 +121,12 @@ export function AlbumTrackWindow({
   };
   const acceptedAddress = useRef<AlbumTrackAddress>(initialAddress);
   const hasAcceptedAddress = useRef(!!initial?.ok);
-  const priorAddresses = useRef<AlbumTrackAddress[]>([]);
   const pending = useRef<AlbumTrackAddress>(initialAddress);
   const pendingIsPrevious = useRef(false);
+  const pendingFirst = useRef(false);
+  const active = useRef<AbortController | null>(null);
   const keyboardSelection = useRef(false);
   const inspectionHeadingId = `${inspectionId}-heading`;
-
-  const sameAddress = (left: AlbumTrackAddress, right: AlbumTrackAddress) =>
-    left.id === right.id &&
-    left.context === right.context &&
-    left.stream === right.stream &&
-    left.cursor === right.cursor;
 
   const committedAddress = (address: AlbumTrackAddress, result: Ready): AlbumTrackAddress => ({
     id: address.id,
@@ -142,17 +140,41 @@ export function AlbumTrackWindow({
     trigger?: HTMLButtonElement,
     keyboard = false,
     isPrevious = false,
+    seed?: AlbumTrackRead,
   ) => {
     if (!mounted.current || !current() || inFlight.current) return;
     inFlight.current = true;
     const turn = ++sequence.current;
+    const first = !address.cursor || (address === pending.current && pendingFirst.current);
+    pendingFirst.current = first;
     pending.current = address;
     pendingIsPrevious.current = isPrevious;
     setBusy(true);
     setFailure(undefined);
     let result: AlbumTrackRead;
     try {
-      result = await transport(address);
+      active.current = new AbortController();
+      const batch = await readPartWindows({
+        start: address,
+        seed,
+        signal: active.current.signal,
+        current: () => mounted.current && current() && turn === sequence.current,
+        exact:
+          isPrevious ||
+          (route.address.expectedRevision !== undefined &&
+            route.address.cursor === address.cursor &&
+            address.expectedRevision === route.address.expectedRevision),
+        prior: address.cursor && !isPrevious ? [...trail.prior, acceptedAddress.current.cursor] : [],
+        read: transport,
+        matches: (page, address) =>
+          !page.ok ||
+          (page.album.id === address.id &&
+            (address.expectedRevision === undefined ||
+              (address.expectedRevision === page.album.revision && address.expectedDigest === page.album.digest))),
+        pin: (page) => (page.ok ? { expectedRevision: page.album.revision, expectedDigest: page.album.digest } : {}),
+      });
+      result = batch.value;
+      pending.current = address = batch.address;
     } catch {
       result = { ok: false, reason: 'unavailable' };
     }
@@ -161,17 +183,19 @@ export function AlbumTrackWindow({
     setBusy(false);
     if (result.ok) {
       const nextAddress = committedAddress(address, result);
-      if (isPrevious) {
-        const last = priorAddresses.current.at(-1);
-        if (last && sameAddress(last, address)) priorAddresses.current = priorAddresses.current.slice(0, -1);
-      } else if (hasAcceptedAddress.current && !sameAddress(acceptedAddress.current, nextAddress)) {
-        priorAddresses.current = [...priorAddresses.current, acceptedAddress.current].slice(-8);
-      }
+      const previous = acceptedAddress.current;
+      const sameStream = hasAcceptedAddress.current && previous.stream === nextAddress.stream;
+      setTrail((trail) =>
+        first && !isPrevious
+          ? startTrail(undefined)
+          : sameStream && nextAddress.cursor
+            ? advanceTrail(trail, previous.cursor, nextAddress.cursor, isPrevious ? 'previous' : 'next')
+            : startTrail(nextAddress.cursor),
+      );
       acceptedAddress.current = nextAddress;
       hasAcceptedAddress.current = true;
       pending.current = nextAddress;
       pendingIsPrevious.current = false;
-      setPreviousCount(priorAddresses.current.length);
       setStreams(result.streams);
       setSelectedStream(result.stream?.key);
       const returned =
@@ -200,8 +224,11 @@ export function AlbumTrackWindow({
   useEffect(() => {
     mounted.current = true;
     if (!initial) void read(route.address);
+    else if (route.address.expectedRevision === undefined && emptyPartNext(initial))
+      void read(initialAddress, undefined, false, false, initial);
     return () => {
       mounted.current = false;
+      active.current?.abort();
       inFlight.current = false;
       sequence.current++;
     };
@@ -396,7 +423,7 @@ export function AlbumTrackWindow({
     page.caughtUp &&
     !page.rows.length &&
     !page.next &&
-    !previousCount &&
+    !trail.prior.length &&
     !busy &&
     !failure
   );
@@ -532,28 +559,36 @@ export function AlbumTrackWindow({
           {m.album_tracks_complete({}, o)}
         </p>
       ) : null}
-      <div
-        className={
-          previousCount || page?.next || failure || acceptedAddress.current.cursor ? 'flex flex-wrap gap-3' : 'hidden'
-        }
-      >
-        <button
-          type="button"
-          disabled={previousCount === 0}
-          aria-disabled={busy || undefined}
-          className={cn(buttonVariants({ variant: 'outline' }), action)}
-          onClick={request(priorAddresses.current.at(-1) ?? base, true)}
-        >
-          {m.album_tracks_previous({}, o)}
-        </button>
-        <button
-          type="button"
-          aria-disabled={busy}
-          className={cn(buttonVariants({ variant: 'outline' }), action)}
-          onClick={request({ ...base, ...(selectedStream ? { stream: selectedStream } : {}) })}
-        >
-          {m.work_parts_restart({}, o)}
-        </button>
+      <div className="flex flex-wrap gap-3 empty:hidden">
+        {page?.stream && (
+          <VisitedPageNavigation
+            section={m.album_tracks_title({}, o)}
+            locale={locale}
+            current={acceptedAddress.current.cursor}
+            busy={busy}
+            trail={trail}
+            offered={failure ? undefined : page.next}
+            onSelect={(cursor, direction, trigger, fromKeyboard) => {
+              if (!page.stream) return;
+              void read(
+                { ...base, stream: page.stream.key, ...(cursor ? { cursor } : {}) },
+                trigger,
+                fromKeyboard,
+                direction === 'previous',
+              );
+            }}
+          />
+        )}
+        {failure && !page?.stream && (
+          <button
+            type="button"
+            disabled={busy}
+            className={cn(buttonVariants({ variant: 'outline' }), action)}
+            onClick={request({ ...base, ...(selectedStream ? { stream: selectedStream } : {}) })}
+          >
+            {m.work_parts_restart({}, o)}
+          </button>
+        )}
         {failure ? (
           <button
             type="button"
@@ -564,16 +599,6 @@ export function AlbumTrackWindow({
             }
           >
             {m.album_tracks_retry({}, o)}
-          </button>
-        ) : null}
-        {page?.next && !failure ? (
-          <button
-            type="button"
-            aria-disabled={busy}
-            className={cn(buttonVariants({ variant: 'outline' }), action)}
-            onClick={request({ ...base, stream: page.stream!.key, cursor: page.next })}
-          >
-            {m.work_parts_more({}, o)}
           </button>
         ) : null}
       </div>

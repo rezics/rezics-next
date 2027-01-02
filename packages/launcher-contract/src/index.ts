@@ -1,6 +1,30 @@
 import type { PublishedArtifact } from '@rezics/distribution/published-artifact';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
+
+export const gamePackFolders = { factorio: 'mods', mindustry: 'mods', terraria: 'ResourcePacks' } as const;
+export type PackGame = keyof typeof gamePackFolders;
+export function gamePackVersion(game: PackGame, value: string) {
+  switch (game) {
+    case 'factorio':
+      return /^\d{1,5}\.\d{1,5}\.\d{1,5}$/u.test(value);
+    case 'mindustry':
+      return /^\d{3,5}(?:\.\d{1,4})?$/u.test(value);
+    case 'terraria':
+      return /^1\.4\.\d{1,4}(?:\.\d{1,4})?$/u.test(value) && Number(value.split('.')[2]) >= 2;
+  }
+}
+
+/** A ZIP within budget still needs a local manifest, game and destination review. */
+export const GAME_PACK_FILE_LIMIT = 128 * 1024 ** 2;
+
+export function gamePackCandidate(file: { name: string; size: number }) {
+  return (
+    /\.zip$/i.test(file.name) && Number.isSafeInteger(file.size) && file.size > 0 && file.size <= GAME_PACK_FILE_LIMIT
+  );
+}
+
+export * from './game-clip.ts';
 import type {
   MinecraftDownloadSource,
   MinecraftInPlaceUpgradeBlocker,
@@ -108,7 +132,23 @@ export const overlayShortcutLabels = {
   'ctrl-shift-f10': 'Ctrl+Shift+F10',
 } as const;
 export type OverlayShortcut = keyof typeof overlayShortcutLabels;
-export type OverlayPreferences = { enabled: boolean; shortcut: OverlayShortcut };
+export type ControllerPreferences = { primary: 'south' | 'east'; large: boolean; overlay: boolean };
+export type OverlayPreferences = { enabled: boolean; shortcut: OverlayShortcut; controller?: ControllerPreferences };
+
+export function isControllerPreferences(value: unknown): value is ControllerPreferences {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    Object.keys(value).length === 3 &&
+    'primary' in value &&
+    (value.primary === 'south' || value.primary === 'east') &&
+    'large' in value &&
+    typeof value.large === 'boolean' &&
+    'overlay' in value &&
+    typeof value.overlay === 'boolean'
+  );
+}
+
 export const defaultOverlayShortcut: OverlayShortcut = 'ctrl-shift-space';
 export function isOverlayShortcut(value: unknown): value is OverlayShortcut {
   return typeof value === 'string' && Object.hasOwn(overlayShortcutLabels, value);
@@ -315,7 +355,26 @@ export type ModrinthPackPreview = {
   update?: ModrinthPackUpdatePreview;
 };
 
+export type GameTracking = 'direct' | 'handoff' | 'confirm';
+
+export type GameStorageAction = 'unlink' | 'move' | 'export' | 'uninstall' | 'cleanup';
+export type GameStorageReview = {
+  instanceId: string;
+  title: string;
+  action: GameStorageAction;
+  source: string;
+  destination?: string;
+  copyBytes?: number;
+  allocatedBytes: number;
+  revision: string;
+};
+
 export type Instance = {
+  storageCleanup?: boolean;
+  removed?: 'unlinked' | 'uninstalled';
+  updateChannel?: GameUpdateChannel;
+  /** Omitted for direct process tracking. */
+  tracking?: Exclude<GameTracking, 'direct'>;
   modProfile?: import('./thunderstore.ts').ActiveThunderstoreProfile;
   installSource?: InstallSource;
   id: string;
@@ -405,10 +464,11 @@ export type CatalogPackage = {
 export type ReleaseRef = { packageId: string; releaseId: string };
 type CatalogReleaseIdentity = { id: string; packageId: string; version: string };
 
+export type WorkshopDetails = { license: string; changes: string };
 export type AddonCatalogRelease = CatalogReleaseIdentity & {
   compatibility:
     | { kind: 'overlay-panel'; launcherRange: string }
-    | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric' };
+    | { kind: 'minecraft-mod'; gameVersion: string; loader: 'fabric'; workshop?: WorkshopDetails };
   artifact: PublishedArtifact;
   requires: ReleaseRef[];
 };
@@ -423,36 +483,121 @@ export const openSourceLicenses = [
   'MPL-2.0',
 ] as const;
 
+/** Relative to the managed game folder. Only one portable child name is allowed. */
+export const nativeSaveDirectory =
+  /^saves(?:\/(?!(?:[Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])(?![\s\S]))[A-Za-z0-9][A-Za-z0-9_-]{0,63})?(?![\s\S])/u;
+export const nativeSaveFormat = /^[a-z0-9][a-z0-9._-]{0,63}(?![\s\S])/u;
+export type NativeSaveDeclaration = { directory: string; format: string; portable: boolean };
+
 export type OpenSourceArtifact = AddonCatalogRelease['artifact'] & {
   platform: 'linux' | 'win32';
   arch: 'x64' | 'arm64';
+  saves?: NativeSaveDeclaration;
+
+  /** When present, the build is a stored ZIP and this file indexes its members and reusable byte ranges. */
+  payload?: PublishedArtifact;
 };
+/** Maximum UTF-8 JSON metadata for a four-target game proposal, including ZIP indexes and mirrors. */
+export const maxGameSubmissionBytes = 128 * 1024;
+export const gameChannels = ['stable', 'preview', 'test'] as const;
+export type GameChannel = (typeof gameChannels)[number];
+export type GameUpdateChannel = GameChannel | 'pinned';
 export type OpenSourceRelease = CatalogReleaseIdentity & {
+  channel?: GameChannel;
+  changes?: string;
   compatibility: { kind: 'native-game' };
   provenance: { repository: string; commit: string; license: (typeof openSourceLicenses)[number] };
   artifacts: OpenSourceArtifact[];
   requires: [];
 };
 export type CatalogRelease = AddonCatalogRelease | OpenSourceRelease;
-export type OpenSourceInstallation = ReleaseRef & { version: string };
+export type OpenSourceInstallation = ReleaseRef & { version: string; saves?: NativeSaveDeclaration };
 export type OpenSourceReleaseReview = {
+  local?: 'archived' | 'uninstalled' | 'cleanup';
+  /** The original managed location for a reinstall with retained saves. */
+  restoreDirectory?: string;
   revision: string;
   package: CatalogPackage;
   release: OpenSourceRelease;
   artifact: OpenSourceArtifact;
+  /** Local observations are independent of the publisher's release revision. */
+  retainedBytes?: number;
+  retainedIndexBytes?: number;
+  space: PackageInstallSpace;
 };
 
-export type OpenSourceArtifactIdentity = Omit<OpenSourceArtifact, 'url' | 'mirrors'>;
-export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance'> & {
+export type OpenSourceArtifactIdentity = Pick<OpenSourceArtifact, 'platform' | 'arch' | 'size' | 'sha256'> & {
+  payload?: Pick<PublishedArtifact, 'size' | 'sha256'>;
+};
+
+export type GameFileCheck = 'verified' | 'missing' | 'changed' | 'blocked';
+export type GameVerificationProgress = {
+  phase: 'index' | 'files' | 'recovery';
+  checked: number;
+  total: number;
+  problems: number;
+};
+export type GameVerificationControl = {
+  signal?: AbortSignal | undefined;
+  report?: (progress: GameVerificationProgress) => void;
+};
+export type GameVerification = ReleaseRef & {
+  instanceId: string;
+  version: string;
+  artifact: OpenSourceArtifactIdentity;
+  /** Installed file counts exclude the recovery artifact and its optional index. */
+  checked: number;
+  missing: number;
+  changed: number;
+  blocked: number;
+  examples: { path: string; status: Exclude<GameFileCheck, 'verified'> }[];
+  index?: GameFileCheck;
+  recovery: GameFileCheck;
+  next: 'none' | 'repair-local' | 'repair-online' | 'check-access';
+};
+
+export function nativeBuildIdentity({
+  platform,
+  arch,
+  size,
+  sha256,
+  payload,
+}: OpenSourceArtifactIdentity): OpenSourceArtifactIdentity {
+  return { platform, arch, size, sha256, ...(payload && { payload: { size: payload.size, sha256: payload.sha256 } }) };
+}
+
+export function sameNativeBuild(left: OpenSourceArtifactIdentity, right: OpenSourceArtifactIdentity) {
+  return (
+    left.platform === right.platform &&
+    left.arch === right.arch &&
+    left.size === right.size &&
+    left.sha256 === right.sha256 &&
+    left.payload?.size === right.payload?.size &&
+    left.payload?.sha256 === right.payload?.sha256
+  );
+}
+/** A local partial has no download location, activation ticket or authority to publish. */
+export type OpenSourceDownload = OpenSourceInstallation & {
+  key: string;
+  revision: string;
+  title: string;
+  artifact: OpenSourceArtifactIdentity;
+  bytes: number;
+  /** Bytes present in the separately resumable file list. */
+  indexBytes?: number;
+  repairInstanceId?: string;
+};
+export type OpenSourceReplacement = Pick<OpenSourceRelease, 'id' | 'version' | 'provenance' | 'channel' | 'changes'> & {
   publisher: CatalogPackage['publisher'];
   artifact: OpenSourceArtifactIdentity;
 };
 export type InstalledOpenSourceRelease = {
   installed: OpenSourceInstallation & { artifact: OpenSourceArtifactIdentity };
-} & (
-  | { status: 'published' | 'metadata-changed' | 'unknown' }
-  | { status: 'unavailable'; replacements: Page<OpenSourceReplacement> | null }
-);
+  status: 'published' | 'metadata-changed' | 'unknown' | 'unavailable';
+  updateChannel: GameUpdateChannel;
+  recommendation?: { releaseId: string; notes: string };
+  replacements: Page<OpenSourceReplacement> | null;
+};
 
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
@@ -466,19 +611,29 @@ export type PackageInstallProgress =
       bytes: number;
       totalBytes: number;
       sourceOrigin?: string;
+      reusedBytes?: number;
     };
 export type PackageInstallControl = {
+  /** A host-selected export folder. Valid only for the current confirmed native install. */
+  gameSourceFolder?: string;
+  /** Host backpressure for bytes from game download responses, before writing or comparing them. */
+  receiveBytes?: (bytes: number) => Promise<void>;
   signal?: AbortSignal;
   beginCommit?: () => void;
   report?: (progress: PackageInstallProgress) => void;
 };
 export type CatalogInstallReview = PackageInstallControl & { revision: string };
-export type ModInstallSpace =
-  | { status: 'ready' | 'insufficient'; requiredBytes: string; availableBytes: string }
-  | { status: 'unavailable' | 'different-volume' };
+export type PackageInstallSpace =
+  | {
+      status: 'ready' | 'insufficient';
+      requiredBytes: string;
+      availableBytes: string;
+      destination?: { requiredBytes: string; availableBytes: string };
+    }
+  | { status: 'unavailable' | 'different-volume' | 'disconnected' };
 export type CatalogInstallPreview = ReleaseRef & {
   instanceId?: string;
-  space?: ModInstallSpace;
+  space?: PackageInstallSpace;
   revision: string;
   changes: (ReleaseRef & {
     title: string;
@@ -490,6 +645,7 @@ export type CatalogInstallPreview = ReleaseRef & {
     sha256: string;
     /** In attempt order, without URL paths, signed query strings or redirect targets. */
     sourceOrigins: string[];
+    workshop?: WorkshopDetails;
     requires: ReleaseRef[];
   })[];
 };
@@ -505,7 +661,7 @@ export type ModrinthVersion = {
 };
 export type ModrinthInstallPreview = {
   revision: string;
-  space?: ModInstallSpace;
+  space?: PackageInstallSpace;
   release: ModrinthVersion;
   changes: (ModrinthVersion & {
     action: 'install' | 'replace' | 'enable' | 'reinstall';
@@ -629,7 +785,8 @@ export type LaunchSummary = {
 };
 
 export type LaunchReport = {
-  visualNovelSetup?: { presetId: string | null; outputSuppressed: boolean };
+  visualNovelSetup?: { presetId: string | null };
+  outputSuppressed?: 'launch-arguments';
   state: 'running' | 'exited' | 'failed';
   output: string;
   truncated: boolean;
@@ -643,13 +800,18 @@ export type LaunchReport = {
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
 
+export type FootprintExport = { manifest: string; volumes: number; records: number };
+
 export interface LauncherApi
   extends GameAtlasApi, LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
   footprintStatus(): Promise<{ enabled: boolean; error: string | null }>;
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
-  exportFootprints(destination: string, replace?: boolean): Promise<void>;
+  exportFootprints(destination: string, replace?: boolean): Promise<FootprintExport>;
   listInstances(): Promise<Instance[]>;
+  restoreInstallationRecord(instanceId: string, revision: string): Promise<Instance>;
   listArchivedInstances(): Promise<ArchivedInstance[]>;
+  reviewGameStorage(id: string, action: GameStorageAction, directory?: string): Promise<GameStorageReview>;
+  applyGameStorage(review: GameStorageReview): Promise<void>;
   setLocalGameArchived(instanceId: string, archived: boolean): Promise<LocalGameArchiveChange>;
   importInstance(input: LocalInstanceInput): Promise<Instance>;
   inspectVisualNovel(input: VisualNovelInspectionInput): Promise<VisualNovelInspection>;
@@ -755,7 +917,7 @@ export interface LauncherApi
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string, mode?: 'handoff' | 'confirm', setupRevision?: string | null): Promise<Session>;
+  launch(instanceId: string, mode?: GameTracking, setupRevision?: string | null): Promise<Session>;
   confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;
@@ -830,12 +992,16 @@ export interface LauncherApi
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
   readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;
+  setGameUpdateChannel(instanceId: string, channel: GameUpdateChannel): Promise<void>;
   reviewOpenSourceRelease(ref: ReleaseRef): Promise<OpenSourceReleaseReview>;
+  listOpenSourceDownloads(cursor?: string): Promise<Page<OpenSourceDownload>>;
+  discardOpenSourceDownload(key: string, revision: string): Promise<void>;
   openOpenSourceCommit(review: ReleaseRef & { revision: string }): Promise<void>;
   installOpenSourceRelease(
     review: ReleaseRef & { revision: string },
     control?: PackageInstallControl,
   ): Promise<Instance>;
+  verifyOpenSourceGame(instanceId: string, control?: GameVerificationControl): Promise<GameVerification>;
   repairOpenSourceGame(instanceId: string): Promise<Instance>;
   listInstalled(instanceId?: string): Promise<InstalledPackage[]>;
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;

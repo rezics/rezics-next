@@ -108,14 +108,8 @@ test.each(['join', 'leave', 'recovery', 'survive', 'pointer', 'move', 'renew', '
         resolve = done;
       });
       read = () => result;
-      let source: ReturnType<typeof button> | undefined;
       if (scenario === 'background') void client.refetchQueries({ queryKey: ['realm-membership'] });
-      else source = await activate(member ? m.realm_leave() : m.realm_join());
-      if (failed) {
-        const label = m.realm_membership_retry();
-        await until(() => !!button(label));
-        source = await activate(label);
-      }
+      else await activate(member ? m.realm_leave() : m.realm_join());
       await until(() => reads === 2);
       if (scenario === 'pointer') host.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
       host.append(sentinel);
@@ -129,14 +123,11 @@ test.each(['join', 'leave', 'recovery', 'survive', 'pointer', 'move', 'renew', '
       resolve(viewer(member && scenario !== 'survive' ? 'none' : 'member'));
       await until(() => !client.isFetching());
       await tick();
-      const expected =
-        scenario === 'survive'
-          ? source
-          : ['move', 'outer'].includes(scenario)
-            ? sentinel
-            : ['pointer', 'renew', 'background'].includes(scenario)
-              ? window.document.body
-              : host.querySelector('[data-member-state]');
+      const expected = ['move', 'outer'].includes(scenario)
+        ? sentinel
+        : ['pointer', 'renew', 'background'].includes(scenario)
+          ? window.document.body
+          : host.querySelector('[data-member-state]');
       expect(window.document.activeElement === expected).toBe(true);
       expect(commands).toBe(scenario === 'background' ? 0 : 1);
       expect(reads).toBe(scenario === 'renew' ? 3 : 2);

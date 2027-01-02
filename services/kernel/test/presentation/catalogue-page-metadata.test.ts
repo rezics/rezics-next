@@ -31,6 +31,7 @@ test('released CreativeWork descendants carry only their current bounded tag and
 
 test('standalone catalogue readers receive their released fields without CreativeWork ancestry', () => {
   for (const type of [
+    'schema:Event',
     'schema:Recipe',
     'schema:SoftwareApplication',
     'rezics:SoftwareRelease',
@@ -44,6 +45,10 @@ test('standalone catalogue readers receive their released fields without Creativ
     expect(page?.definitions?.types['schema:CreativeWork']).toBeUndefined();
     expect(page?.directions?.every((entry) => entry.release === bundledDigest)).toBe(true);
   }
+  const event = cataloguePageMetadata(bundledRelease, bundledDigest, 'schema:Event');
+  for (const property of ['wdt:P585', 'rezics:approximate', 'rezics:storyWork', 'rezics:revealAt', 'wdt:P710', 'wdt:P3831'])
+    expect(event?.definitions?.properties).toHaveProperty(property);
+  expect(event?.definitions?.types['schema:Event']?.properties).not.toContain('rezics:revealAt');
   const recipe = cataloguePageMetadata(bundledRelease, bundledDigest, 'schema:Recipe');
   for (const property of [
     'schema:cookTime',

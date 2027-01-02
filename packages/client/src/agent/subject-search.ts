@@ -76,16 +76,15 @@ export function subjectCondition(
   try {
     // Use the same closed, bounded grammar as Kernel. Never drop a rejected predicate and retry as text.
     const parsed = parseSubjectFilter(filter ?? { type: { in: [typeId] } });
-    const nodes = parsed.kind === 'collection' ? [] : Array.from(walkDiscoveryFilter(parsed.filter));
+    const condition = parsed.kind === 'collection' ? parsed.residual : parsed.filter;
+    const nodes = condition ? Array.from(walkDiscoveryFilter(condition)) : [];
     const owner = nodes.some((node) => 'owner' in node);
     if (
       operation === 'subject.suggest' &&
-      (parsed.kind === 'collection' ||
-        owner ||
-        nodes.some((node) => 'statement' in node && 'inverse' in node.statement))
+      (owner || nodes.some((node) => 'statement' in node && 'inverse' in node.statement))
     )
       throw invalid(
-        'Prefix suggestions cannot apply Collection, owner or inverse conditions. Keep the filter and use subject_search.',
+        'Prefix suggestions cannot apply owner or inverse conditions. Keep the filter and use subject_search.',
       );
     if (parsed.kind === 'collection') requireCollectionRead(host, operation);
     if (owner) {

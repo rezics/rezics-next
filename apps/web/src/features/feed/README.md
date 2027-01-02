@@ -145,7 +145,7 @@ the same `ThreadReactions` controls.
 
 Replies in a thread use a flat, compact row with a labelled Reply action below the text.
 Feed cards use 32 px pills, 16 px icons and 12 px gaps. Detail groups actions with 4 px gaps. Upvote, score, and downvote share one pill. The comments
-pill shows a bubble and the available numeric count. Save uses the bookmark icon. The book icon opens Library controls for a work.
+pill shows a bubble and the available numeric count. Save uses the bookmark icon. The Book or Edition shelf link opens its Library controls.
 Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
 
@@ -173,8 +173,13 @@ Library's Liked inventory and Rating retain their own read and write contracts.
 
 `VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
 read. The next queued vote starts from that readback and the controls keep their focus. Discussion detail uses
-`settleWithRead: false` and the existing queue without invalidating the page on vote acknowledgement. Unknown writes retain
-their immutable current-visit command and an explicit retry. A refused change restores the last projection and
+`settleWithRead: false` and the existing queue without invalidating the page on vote acknowledgement. A lost response can settle from one
+[current reaction read](../../threads/reactions.md). Inconclusive outcomes keep the original command for explicit retry.
+Home holds its commands at the page level across card replacements. If the first response is lost without a wait
+instruction, the unchanged visible session revisits the issuing batch once. Only a single matching occurrence,
+target and viewer choice with current advice and a sufficient watermark retire the retry. A missing occurrence,
+stale watermark or failed read leaves the original key intact. Each page read has a 20-second deadline.
+A refused change restores the last projection and
 announces the native failure. Commands run only on user activation. A replaced source, account or token retires
 its pending vote and share feedback.
 
@@ -211,7 +216,9 @@ and sharing commands, then the actions specific to that resource. Separate path 
 these commands. Open the exact bookmark read only when the menu is requested. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
 For a thread or reply, Save toggles a private bookmark on that exact target. More offers Add to collection
 as a separate action. Guests sign in and return to the selected discussion or post. Retire the picker when
-the card or reader changes. For works, More includes Save, and the book icon opens the Subject Library slot.
+the card or reader changes. For works, More includes Save. The [personal shelf link](home-work-library/README.md)
+precedes More on eligible Books and Editions. It shows the known reading status or a book with a plus for
+confirmed absence. Omit it for guests, unknown status and missing permission.
 Show only implemented actions in More. Signing in cannot enable Hide or Mute author, so neither belongs in
 the anonymous or signed-in menu. Conversation notification preferences are independent of account moderation.
 A review shows the question and cited units. The current question scale may differ from the historical one.
@@ -266,8 +273,8 @@ requires a supplied projection watermark at least as recent as that baseline; an
 watermark retains explicit recovery rather than claiming convergence. Known receipts retry only the point read.
 Home supplies the admitted watermark from the generated feed response when present.
 
-`home-native-reactions` opens Home with one Discovery review and its supplied vote state. The three visits show
-the same review without counts, with a signed-in vote that can change, and with sign-in links for a guest.
+`home-native-reactions` opens Home with one Discovery review and its supplied vote state. Compare absent counts, a signed-in vote that can change and sign-in links for a guest. The two interrupted visits
+distinguish a lost response after application from a command that never landed.
 
 On Home, public profiles and search results, identify the reviewed work by its supplied medium and title.
 Use released labels first and the exact known medium when the directory is incomplete. Format standard votes

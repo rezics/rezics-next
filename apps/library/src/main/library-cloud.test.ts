@@ -42,7 +42,7 @@ function fixture(sources: LibrarySource[], replies: (Response | Promise<Response
   const sync = {
     read: mock(async () => ({ ...base, writable: true })),
     enqueue: mock(async (..._args: unknown[]) => {}),
-    flush: mock(async (..._args: unknown[]) => {}),
+    flush: mock(async (..._args: unknown[]) => ({ ...base, value: null, revision: 5 })),
   };
   const requests: { url: URL; init: RequestInit }[] = [];
   const fetcher = Object.assign(
@@ -89,7 +89,7 @@ test('the picker reads only owner metadata, restricts selection and never enumer
       response({ ...directory, collections: [], next: null }),
       response({ collection: header(dynamic, 'Renamed') }),
       response({
-        members: [{ subjectId, kind: 'dynamic', subject: { id: subjectId, label: { value: '遊戲' } } }],
+        members: [{ subjectId, kind: 'dynamic', subject: { id: subjectId, type: 'schema:VideoGame', label: { value: '遊戲' } } }],
         next: 'private-page',
       }),
       response({ collection: header(dynamic, 'Renamed') }),
@@ -160,7 +160,11 @@ test('clear only deletes the reviewed source profile, and a replacement session 
   const { api, sync, base, boundary } = fixture([shelf], []);
   const first = await api.openLibrarySources(accountId, true, crypto.randomUUID());
   const empty = await api.selectLibrarySources(first.handle, []);
-  expect(await api.saveLibrarySources(empty.handle)).toBe('saved');
+  const cleared = await api.saveLibrarySources(empty.handle);
+  expect(cleared).toMatchObject({ saved: { revision: 5, ids: [] } });
+  if (cleared === 'queued') throw new Error('Expected a delivery receipt');
+  const edited = await api.selectLibrarySources(cleared.handle, ['video-games']);
+  expect(edited.saved?.revision).toBe(5);
   expect(sync.enqueue).toHaveBeenCalledWith(accountId, base, null);
   const next = await api.openLibrarySources(accountId, true, crypto.randomUUID());
   const another = await api.selectLibrarySources(next.handle, ['video-games']);
@@ -224,6 +228,35 @@ test('closing a pending profile review stops further metadata requests', async (
   await expect(pending).rejects.toThrow('Could not load');
   expect(requests.length).toBe(4);
   expect(requests.every(({ init }) => init.signal?.aborted)).toBe(true);
+});
+
+test('mixed collections keep the private continuation through an empty game page and retain repeated games', async () => {
+  const selected = header(manual, 'Weekend');
+  const game = { subjectId, subject: { id: subjectId, type: 'schema:VideoGame', label: 'Harbor' } };
+  const hidden = { id: crypto.randomUUID(), subjectId: null, target: null, note: 'Private' };
+  const { api, requests } = fixture([collection(manual)], [
+    response({ collection: selected }),
+    response({ collection: selected }),
+    response({
+      members: [
+        { subjectId: null, target: { kind: 'post', id: crypto.randomUUID() } },
+        { subjectId, subject: { id: subjectId, type: 'schema:Book', label: 'Book' } },
+        hidden,
+      ],
+      next: 'private-cursor',
+    }),
+    response({ collection: selected }),
+    response({ members: [game, hidden, { ...game, note: 'Secret' }], next: null }),
+  ]);
+  const { handle } = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+  const first = await api.readLibrarySource(handle, manual);
+  expect(first.entries).toEqual([]);
+  expect(first.next).toBeTruthy();
+  expect(first.next).not.toBe('private-cursor');
+  const last = await api.readLibrarySource(handle, manual, first.next!);
+  expect(last.entries).toEqual(Array(2).fill({ subjectId, title: 'Harbor' }));
+  expect(last.next).toBeNull();
+  expect(requests.at(-1)?.url.searchParams.get('cursor')).toBe('private-cursor');
 });
 
 test('a sparse curated page keeps repeated occurrences and strips notes and unrelated metadata', async () => {
@@ -308,9 +341,9 @@ test('game pages keep the title and filters through sparse results and a pasted 
   const empty = await load(first.next!);
   expect(empty.matches).toEqual([]);
   const last = await load(empty.next!);
-  expect(last).toEqual({ matches: [{ id: manual, title: 'Night Train', description: 'North Pier' }], next: null });
+  expect(last).toEqual({ matches: [{ id: manual, type: row.type, title: 'Night Train', description: 'North Pier' }], next: null });
   expect(await searchPublicGames(ctx, 'https://rezics.com/en/subjects/' + manual, signal, undefined, fetcher)).toEqual({
-    matches: [{ id: manual, title: 'Night Train' }],
+    matches: [{ id: manual, type: row.type, title: 'Night Train' }],
     next: null,
   });
   const [start, after, end] = requests.slice(0, 3).map(({ init }) => JSON.parse(String(init.body)));
@@ -396,7 +429,7 @@ test('owned games use one private platform and status query, redact copy details
   expect(requests[2]!.url.searchParams.get('cursor')).toBe('private-window');
   expect(second).toMatchObject({
     status: 'ready',
-    page: { entries: [{ subjectId, title: 'Adventure' }], metadataUnavailable: true },
+    page: { entries: [{ subjectId, title: 'Adventure', type: 'schema:VideoGame' }], metadataUnavailable: true },
   });
   expect(JSON.stringify(second)).not.toContain('private');
   await expect(api.readOwnedGames(handle, manual, first.page.next!)).rejects.toThrow('first page');

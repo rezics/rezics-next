@@ -53,6 +53,24 @@ const pages = (start: number) => observer.records.slice(start).filter((row) => r
 
 test('one bounded preorder stream preserves nested and empty parts, exact revisions and zero body reads', async () => {
   const start = observer.records.length;
+  const byChapter = (query: string, options = {}) =>
+    f.native.call('GET', `${path}/outline/chapters?revisionId=${draft}&${query}`, undefined, options);
+  const nested = await byChapter('around=' + ids[3]);
+  expect(nested.status).toBe(200);
+  expect(nested.value).toMatchObject({
+    catalogueId: f.catalogueId,
+    revisionId: draft,
+    firstChapter: 1,
+    lastChapter: 1,
+    chapterCount: 1,
+    items: [{ occurrenceId: ids[3], number: 1, parts: ['Slot 0', 'Slot 2'], title: 'Slot 3' }],
+  });
+  expect((await byChapter('search=SLOT%202')).value).toEqual(nested.value);
+  expect((await byChapter('fromChapter=1&throughChapter=1')).status).toBe(400);
+  expect((await byChapter('around=' + ids[3] + '&search=slot')).status).toBe(400);
+  expect((await byChapter('fromChapter=2')).status).toBe(404);
+  expect((await byChapter('fromChapter=1', { anonymous: true })).status).toBe(401);
+  expect((await byChapter('fromChapter=1', { other: true })).status).toBe(404);
   const first = await get('kind=structure&limit=2');
   expect(first.status).toBe(200);
   await f.native.command(`${path}:revise`, { expectedRevisionId: draft, placements: [] }, 200);

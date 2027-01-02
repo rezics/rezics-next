@@ -21,9 +21,10 @@ definition and its disclosed schemes on request. The overview stays compact.
 The overview shows six basic links. Categories initially uses the supplied
 Subject summary. **Browse tags by category** offers the released multi-value
 classification fields even when the summary contains no visible tags. It uses
-one [outbound Connections read](../../pages/subject-connections.ts) per explicit
-move. The reader can retry a failed page, continue past an empty one, revisit
-eight previous coordinates or restart. Changing category or page goes through
+up to four [outbound Connections reads](../../pages/subject-connections.ts) per move.
+Skip a page only when the same projection and spoiler preference leave it empty.
+Retry at the failed position, continue after the limit, revisit eight visible
+coordinates or restart. Changing category or page goes through
 the same draft guard as closing the ballot. A Concept link carries the current
 property, statement and opaque relation window. Returning rechecks that one
 window before focusing the disclosed statement. A later inspection rechecks

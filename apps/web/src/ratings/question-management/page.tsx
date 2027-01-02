@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { flushSync } from 'react-dom';
 import { grainLabel, meaningExcerpt } from '../question-presentation';
 import type { QuestionLabel } from '@rezics/client';
@@ -25,6 +27,8 @@ import {
   readQuestionManagementForViewer,
   readQuestionManagementHistory,
 } from './actions';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { QuestionManagementWindows, QuestionWindow } from './window-navigation';
 import { OwnVotesDeparture, type OwnVotesDepartureControl } from '../own-votes/departure';
 import {
@@ -192,40 +196,70 @@ export function QuestionManagementInspection({
   );
 }
 
-function WindowReturn({
-  previous,
-  first,
-  disabled = false,
+type SelectPage = (cursor: string | null, keyboard: boolean) => void;
+
+function QuestionPages({
+  current,
+  offered,
+  section,
+  nextLabel,
+  trail = startTrail(current ?? undefined),
+  disabled,
+  onMove,
 }: {
-  previous?: (keyboard: boolean) => void;
-  first?: (keyboard: boolean) => void;
-  disabled?: boolean;
+  current: string | null;
+  offered: string | null;
+  section: string;
+  nextLabel: string;
+  trail?: PageTrail | undefined;
+  disabled: boolean;
+  onMove?: SelectPage | undefined;
 }) {
-  if (!previous && !first) return null;
+  if (trail.page !== null)
+    return (
+      <VisitedPageNavigation
+        current={current ?? undefined}
+        offered={offered}
+        trail={trail}
+        section={section}
+        busy={disabled}
+        onSelect={(cursor, _movement, _trigger, keyboard) => onMove?.(cursor ?? null, keyboard)}
+      />
+    );
+  const previous = trail.prior.at(-1);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {previous ? (
+      {previous !== undefined && (
         <Button
           className="ui-control"
           type="button"
           variant="outline"
           disabled={disabled}
-          onClick={(event) => previous(event.detail === 0)}
+          onClick={(event) => onMove?.(previous, event.detail === 0)}
         >
           {m.realm_question_window_previous()}
         </Button>
-      ) : null}
-      {first ? (
+      )}
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        disabled={disabled}
+        onClick={(event) => onMove?.(null, event.detail === 0)}
+      >
+        {m.realm_question_window_first()}
+      </Button>
+      {offered && (
         <Button
           className="ui-control"
           type="button"
           variant="outline"
           disabled={disabled}
-          onClick={(event) => first(event.detail === 0)}
+          onClick={(event) => onMove?.(offered, event.detail === 0)}
         >
-          {m.realm_question_window_first()}
+          {nextLabel}
         </Button>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -234,9 +268,8 @@ export function QuestionManagementContent({
   page,
   address,
   onSelect,
-  onNext,
-  onPrevious,
-  onFirst,
+  onDirectoryPage,
+  directoryTrail,
   onDirectoryHeading,
   navigationBusy = false,
   onSelectedHeading,
@@ -248,9 +281,8 @@ export function QuestionManagementContent({
   commandStates = {},
   history: observedHistory,
   historyPending = false,
-  onMoreHistory,
-  onPreviousHistory,
-  onFirstHistory,
+  onHistoryPage,
+  historyTrail,
   onHistoryHeading,
   onRetryHistory,
   onRestartHistory,
@@ -261,9 +293,8 @@ export function QuestionManagementContent({
   page: QuestionManagementPageData;
   address: PageAddress;
   onSelect: (questionId: string) => void;
-  onNext: (cursor: string, keyboard?: boolean) => void;
-  onPrevious?: (keyboard: boolean) => void;
-  onFirst?: (keyboard: boolean) => void;
+  onDirectoryPage: SelectPage;
+  directoryTrail?: PageTrail;
   onDirectoryHeading?: (node: HTMLHeadingElement | null) => void;
   navigationBusy?: boolean;
   onSelectedHeading?: (node: HTMLHeadingElement | null) => void;
@@ -275,9 +306,8 @@ export function QuestionManagementContent({
   commandStates?: Partial<Record<QuestionManagementAction, QuestionManagementActionState>>;
   history?: QuestionManagementHistoryRead;
   historyPending?: boolean;
-  onMoreHistory?: (cursor: string, keyboard?: boolean) => void;
-  onPreviousHistory?: (keyboard: boolean) => void;
-  onFirstHistory?: (keyboard: boolean) => void;
+  onHistoryPage?: SelectPage;
+  historyTrail?: PageTrail;
   onHistoryHeading?: (node: HTMLHeadingElement | null) => void;
   onRetryHistory?: () => void;
   onRestartHistory?: () => void;
@@ -1029,22 +1059,15 @@ export function QuestionManagementContent({
                       </ol>
                     )}
                     <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                      <WindowReturn
-                        {...(onPreviousHistory ? { previous: onPreviousHistory } : {})}
-                        {...(onFirstHistory ? { first: onFirstHistory } : {})}
+                      <QuestionPages
+                        section={m.realm_question_caption_history()}
+                        current={history.cursor}
+                        offered={history.page.next}
+                        trail={historyTrail}
                         disabled={historyBusy}
+                        onMove={onHistoryPage}
+                        nextLabel={m.realm_question_history_more()}
                       />
-                      {history.page.next ? (
-                        <Button
-                          className="ui-control"
-                          type="button"
-                          variant="outline"
-                          disabled={historyBusy}
-                          onClick={(event) => onMoreHistory?.(history.page.next!, event.detail === 0)}
-                        >
-                          {m.realm_question_history_more()}
-                        </Button>
-                      ) : null}
                       {history.page.labels.length > 0 ? (
                         <div className="ms-auto hidden min-w-0 @3xl:block">{backToDefinition}</div>
                       ) : null}
@@ -1109,7 +1132,7 @@ export function QuestionManagementContent({
                     type="button"
                     aria-current={address.selectedQuestionId === question.id ? 'page' : undefined}
                     variant="ghost"
-                    className="w-full justify-between whitespace-normal gap-3 rounded-none border-s-2 border-transparent px-3 py-3 text-start aria-[current=page]:border-primary aria-[current=page]:bg-muted"
+                    className="ui-navigation-row w-full justify-between whitespace-normal gap-3 rounded-md px-3 py-3 text-start"
                     onClick={() => onSelect(question.id)}
                   >
                     <span className="min-w-0 space-y-1">
@@ -1138,22 +1161,15 @@ export function QuestionManagementContent({
             </ul>
           )}
           <div className="flex flex-wrap items-center gap-2 empty:hidden">
-            <WindowReturn
-              {...(onPrevious ? { previous: onPrevious } : {})}
-              {...(onFirst ? { first: onFirst } : {})}
+            <QuestionPages
+              section={m.rwcriteria_active_questions()}
+              current={address.cursor}
+              offered={page.directory.next}
+              trail={directoryTrail}
               disabled={navigationBusy}
+              onMove={onDirectoryPage}
+              nextLabel={m.home_questions_next()}
             />
-            {page.directory.next ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={navigationBusy}
-                onClick={(event) => onNext(page.directory.next!, event.detail === 0)}
-              >
-                {m.home_questions_next()}
-              </Button>
-            ) : null}
           </div>
         </section>
       </div>
@@ -1186,6 +1202,7 @@ export function QuestionManagementPage({
   navigate: (
     search: { selectedQuestionId?: string; cursor?: string },
     createdFocusEpoch?: number,
+    replaceEmpty?: boolean,
   ) => void | Promise<unknown>;
   onSelectQuestion: (questionId: string) => void;
   sessionObservation: BrowserObservationSnapshot;
@@ -1215,7 +1232,6 @@ export function QuestionManagementPage({
     localWindows.current = new QuestionManagementWindows(initial, sessionObservation, locale);
   }
   const windows = retainedWindows ?? localWindows.current!;
-  const historyCursor = windows.history.requested;
   const confirmMovement = useRef<OwnVotesDepartureControl | null>(null);
   const movementPending = useRef(false);
   const cancelDirectoryMovement = useRef<(() => void) | null>(null);
@@ -1695,6 +1711,33 @@ export function QuestionManagementPage({
   };
 
   const selectedHistoryId = address?.selectedQuestionId ?? null;
+  const sparse = useSparseNavigation({
+    turn: windows.directory.sparse,
+    cursor: address?.cursor ?? null,
+    prior: windows.directory.trail.prior,
+    next:
+      address &&
+      read?.state === 'ready' &&
+      !read.page.directory.ratingQuestions.length &&
+      (!selectedHistoryId || windows.directory.moved) &&
+      !dirty &&
+      !busy &&
+      !owner.draft &&
+      !navigationBusy &&
+      !requiresFreshInspection &&
+      !postAcknowledgementRead &&
+      !Object.keys(intents).length
+        ? read.page.directory.next
+        : null,
+    replace: (cursor) => {
+      if (!isVisitCurrent() || movementPending.current) return;
+      void navigate(
+        { ...(selectedHistoryId ? { selectedQuestionId: selectedHistoryId } : {}), cursor },
+        undefined,
+        true,
+      );
+    },
+  });
   useEffect(() => {
     const candidate = owner;
     const source = read;
@@ -1703,6 +1746,8 @@ export function QuestionManagementPage({
     candidate.controllers.add(controller);
     if (
       !selectedHistoryId ||
+      sparse.pending ||
+      sparse.cycle ||
       sessionCurrent !== true ||
       !source ||
       source.state !== 'ready' ||
@@ -1714,26 +1759,49 @@ export function QuestionManagementPage({
       candidate.controllers.delete(controller);
       return () => controller.abort();
     }
-    const cursor = historyCursor;
+    const cursor = windows.history.requested;
     setHistoryPending(true);
     setHistory((current) =>
       windows.history.target && current?.state === 'ready' && current.questionId === selectedHistoryId
         ? current
         : { state: 'loading', questionId: selectedHistoryId, cursor },
     );
-    void readQuestionManagementHistory({
-      data: { visit: initial, questionId: selectedHistoryId, cursor },
+    const current = () =>
+      !controller.signal.aborted && generation.current === historyGeneration && isVisitCurrent(candidate);
+    void readSparseWindows<QuestionManagementHistoryRead>({
+      cursor,
+      prior: windows.history.trail.prior,
       signal: controller.signal,
-    })
-      .then((result) => {
-        if (!controller.signal.aborted && generation.current === historyGeneration && isVisitCurrent(candidate)) {
-          setHistoryPending(false);
-          if (result.state === 'ready') windows.history.accept(result.cursor);
-          setHistory(result);
+      current,
+      read: async (address, signal) => {
+        try {
+          const result = await readQuestionManagementHistory({
+            data: { visit: initial, questionId: selectedHistoryId, cursor: address },
+            signal,
+          });
+          if (result.cursor === address && result.questionId === selectedHistoryId) return result;
+        } catch {
+          // Preserve the exact address that failed.
         }
+        return { state: 'unavailable', questionId: selectedHistoryId, cursor: address };
+      },
+      next: (result) => (result.state === 'ready' && !result.page.labels.length ? result.page.next : null),
+    })
+      .then(({ value, cursor: last, reason }) => {
+        if (!current()) return;
+        setHistoryPending(false);
+        if (reason === 'cycle') {
+          setHistory({ state: 'stale-cursor', questionId: selectedHistoryId, cursor: last });
+          return;
+        }
+        if (value.state === 'ready') {
+          if (!windows.history.accept(cursor)) return;
+          windows.history.current = last;
+        } else if (last !== cursor) windows.history.target = { cursor: last };
+        setHistory(value);
       })
       .catch(() => {
-        if (!controller.signal.aborted && generation.current === historyGeneration && isVisitCurrent(candidate)) {
+        if (current()) {
           setHistoryPending(false);
           setHistory({ state: 'unavailable', questionId: selectedHistoryId, cursor });
         }
@@ -1745,7 +1813,7 @@ export function QuestionManagementPage({
       controller.abort();
       candidate.controllers.delete(controller);
     };
-  }, [historyCursor, historyRetry, initial, locale, owner, read, selectedHistoryId, sessionCurrent]);
+  }, [historyRetry, initial, locale, owner, read, selectedHistoryId, sessionCurrent, sparse.pending, sparse.cycle]);
 
   const reportDirty = useCallback((value: boolean) => setDirty(value), []);
 
@@ -1771,14 +1839,19 @@ export function QuestionManagementPage({
   )
     return <QuestionManagementNotice realmId={initial.realmId} message={m.rw_governance_ratings_stale()} />;
   const keepDuringRequiredInspection = requiresFreshInspection && read?.state === 'ready';
-  if (sessionCurrent === null || (busy && !keepDuringRequiredInspection) || (initial.state === 'preparing' && !read))
+  if (
+    sparse.pending ||
+    sessionCurrent === null ||
+    (busy && !keepDuringRequiredInspection) ||
+    (initial.state === 'preparing' && !read)
+  )
     return (
       <QuestionManagementNotice realmId={initial.realmId} message={m.home_questions_loading()}>
         <GovernanceLoading />
       </QuestionManagementNotice>
     );
-  if (initial.state === 'unavailable' || !read || read.state !== 'ready') {
-    const staleCursor = read?.state === 'stale-cursor';
+  if (sparse.cycle || initial.state === 'unavailable' || !read || read.state !== 'ready') {
+    const staleCursor = sparse.cycle || read?.state === 'stale-cursor';
     const denied = read?.state === 'denied';
     return (
       <QuestionManagementNotice
@@ -1824,11 +1897,8 @@ export function QuestionManagementPage({
         page={page}
         address={address}
         onSelect={select}
-        onNext={(cursor, keyboard) => void next(cursor, keyboard)}
-        {...(windows.directory.previous !== undefined
-          ? { onPrevious: (keyboard: boolean) => void next(windows.directory.previous!, keyboard) }
-          : {})}
-        {...(address.cursor !== null ? { onFirst: (keyboard: boolean) => void next(null, keyboard) } : {})}
+        onDirectoryPage={(cursor, keyboard) => void next(cursor, keyboard)}
+        directoryTrail={windows.directory.trail}
         onDirectoryHeading={(node) => {
           directoryHeading.current = node;
         }}
@@ -1847,11 +1917,8 @@ export function QuestionManagementPage({
         onRetryOriginal={retryOriginal}
         commandStates={commandStates}
         {...(history === undefined ? {} : { history })}
-        onMoreHistory={(cursor, keyboard) => void moveHistory(cursor, keyboard)}
-        {...(windows.history.previous !== undefined
-          ? { onPreviousHistory: (keyboard: boolean) => void moveHistory(windows.history.previous!, keyboard) }
-          : {})}
-        {...(historyCursor !== null ? { onFirstHistory: (keyboard: boolean) => void moveHistory(null, keyboard) } : {})}
+        onHistoryPage={(cursor, keyboard) => void moveHistory(cursor, keyboard)}
+        historyTrail={windows.history.trail}
         onRetryHistory={() => setHistoryRetry((value) => value + 1)}
         onRestartHistory={() => void moveHistory(null, false, true)}
         refreshingConflict={requiresFreshInspection}

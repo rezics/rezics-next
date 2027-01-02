@@ -86,12 +86,11 @@ and target disclosure in the actual Context and pinned release. Keep qualifiers 
 statement. Descendants require explicit selection and complete scheme closure. Exclude
 spoiler-gated evidence from default shortcuts, totals and ordering.
 
-**Same-year Editions on page two.** [Disambiguate](../../../apps/web/src/features/pages/catalogue-list-context/editions.ts)
-identical titles with current descriptions in the title language, then short IDs. On Back,
-[Search](../../../apps/web/src/search/results.md#return-focus-to-the-right-occurrence) rechecks
-the exact link or focuses Results, including empty or refused continuations. A [configured return](book-discovery-queries.md#a-bounded-native-page)
-matches section, row and destination. On loss keep the filters and focus the surviving section.
-A failed read alone cannot prove withdrawal.
+**Same-year Editions on page two.** [Distinguish namesakes](../../../apps/web/src/features/pages/catalogue-list-context/editions.ts)
+by title-language description, then short ID. On Back, [Search](../../../apps/web/src/search/results.md#return-focus-to-the-right-occurrence)
+rechecks the link or focuses Results, even on an empty or refused continuation.
+A [Zone return](book-discovery-queries.md#a-bounded-native-page) keeps filters and can
+locate a surviving neighbor. Only a successful read establishes withdrawal.
 
 ### Choosing a printing in a Zone
 
@@ -146,12 +145,13 @@ Select at most three shelves. Show up to six works from one window per selection
 - Ask [anonymously](../../../apps/web/src/feeds/topic-read.ts) for up to eight keywords and eight
   genres together. Rotate suggestions by UTC day. A facet gives property, Concept and label
   without scheme evidence, count or popularity. **All books** can open without facets.
-- If the combined read is preparing, [Try again](../../../apps/web/src/feeds/book-discovery.tsx)
-  can split it after the server wait. Use each complete first page as it arrives. Retry only
-  missing properties on their deadlines. Keep current choices and let later pages fill gaps
-  or offer alternatives. Start combined on a fresh visit. Name failures, retain usable shelves
-  and offer a joint manual retry for cold reads. Report a confirmed empty menu below the books.
-  Avoid polling or replacing a denied choice.
+- If the combined read is preparing, [split the checks](../../../apps/web/src/feeds/book-discovery.tsx)
+  after the server wait. Show each complete first page. Check missing properties
+  and pending shelves under one stop control and the latest server delay.
+  While visible and online, try up to twelve times with increasing waits. Follow
+  up to 32 sparse cursors at the original language, day, sort and scope. Then wait
+  for Resume. Keep positions and focus. Start combined on each visit. After interruption
+  or rate limiting, offer retry after the server wait. A refusal ends the read.
 - With no pins, interests or phrases, let the first readable shelf lead above controls and retries.
   Simultaneous results keep planner order. **Shuffle topics** changes movable choices for this
   visit, keeping a leading sample first if still selected. Show choices and retries before
@@ -235,7 +235,7 @@ Curators change [sections](../zones/zone-sections.md#discovery-sources) in saved
 Charts must follow current facts across the whole eligible population, even for two rows.
 
 The [candidate Zone](../../../apps/web/src/kernel/fake/zone-candidates/book.ts) simulates reader responses,
-including denial and preparation. The [Storybook home](https://storybook.rezics.com/?path=/story/zones-books--home)
+including denial and preparation. The [Storybook home](https://storybook.rezics.dev/?path=/story/zones-books--home)
 uses [sample routes and in-memory editing](../../../apps/web/src/zones/previews/books.tsx). Its lists,
 metrics, chapters, reviews and settings are fixtures. Only the [23 fictional works](../../../apps/web/src/zones/previews/books-fixtures.ts)
 supply rankings, including six ongoing and sixteen completed serials. Four classics complete the preview.

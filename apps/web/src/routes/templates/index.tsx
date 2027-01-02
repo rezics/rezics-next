@@ -19,6 +19,9 @@ export const Route = createFileRoute('/templates/')({
 function TemplatesRoute() {
   const navigate = Route.useNavigate();
   return (
-    <TemplateGallery address={Route.useSearch()} change={(search) => void navigate({ search, resetScroll: false })} />
+    <TemplateGallery
+      address={Route.useSearch()}
+      change={(search, replace = false) => void navigate({ search, replace, resetScroll: false })}
+    />
   );
 }

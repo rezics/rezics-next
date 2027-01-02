@@ -40,6 +40,13 @@ async function activate(locator: Locator) {
   await locator.press('Enter');
 }
 
+// The native scheduler can publish after the visible check budget has elapsed.
+async function afterPublication(ready: Locator, retry: Locator) {
+  await ready.or(retry).first().waitFor({ timeout: 30_000 });
+  if (!(await ready.isVisible())) await activate(retry);
+  await ready.waitFor();
+}
+
 async function concealed(stack: NativeWebStack, reader: Page, url: string, path: string, hiddenText: string) {
   await stack.syncKernelRequests();
   const start = stack.kernelRequests().length;
@@ -155,11 +162,9 @@ nativeTest(
     expect(additions().length).toBe(0);
     await review(target.handle);
     await activate(button('Confirm addition'));
-    const check = button('Check member status');
-    await check.waitFor({ timeout: 30_000 });
     await waitForRealmMembership(stack, id, 'bob', 'member');
-    await activate(check);
-    await button('Remove member').waitFor();
+    const check = button('Check member status');
+    await afterPublication(button('Remove member'), check);
     await stack.syncKernelRequests();
     expect(additions().map((q) => q.responseStatus)).toEqual([202]);
     const { selected } = await fixture(stack, 'alice', roster + '?accountId=' + other.accountId);
@@ -182,10 +187,8 @@ nativeTest(
     await activate(button('Remove member'));
     await creator.getByText(/End this membership/).waitFor();
     await activate(button('Remove member'));
-    await check.waitFor({ timeout: 30_000 });
     await waitForRealmMembership(stack, id, 'bob', 'none');
-    await activate(check);
-    await creator.getByText('The reviewed membership has ended.').waitFor();
+    await afterPublication(creator.getByText('The reviewed membership has ended.'), check);
     await concealed(stack, reader, homeUrl, realm, title);
     await concealed(stack, reader, threadUrl, '/v1/threads/' + threadId + '/reading-page', body);
     const inventory = await fixture(stack, 'bob', '/v1/me/realms');
@@ -205,8 +208,10 @@ nativeTest(
     expect(await reader.locator('main').innerText()).not.toContain(discussion);
     await accept.tap();
     await waitForRealmMembership(stack, id, 'bob', 'member');
-    await open(reader, homeUrl);
-    await reader.getByRole('link', { name: discussion, exact: true }).first().waitFor();
+    await afterPublication(
+      reader.getByRole('link', { name: discussion, exact: true }).first(),
+      reader.getByRole('button', { name: 'Check membership', exact: true }),
+    );
 
     // Opening an introduction never copies earlier discussions or the internal summary.
     const introduction = 'Readers comparing island literature are welcome.';
@@ -242,7 +247,6 @@ nativeTest(
     await creator.getByText(/Request approved/).waitFor();
     await waitForRealmMembership(stack, id, 'outsider', 'member');
     await activate(applicant.getByRole('button', { name: 'Check membership', exact: true }));
-    await activate(applicant.getByRole('button', { name: 'Open Realm', exact: true }));
     await applicant.getByRole('link', { name: discussion, exact: true }).first().waitFor();
   },
 );

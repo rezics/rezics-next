@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import type { WorkbenchCase } from '../src/moderation/workbench-queue/read';
@@ -172,7 +173,7 @@ test('empty and denied pages drop prior cases; invalid time and absent evidence 
     root.render(<WorkbenchView page={{ ...ready, search, cases: [], next: 'more' }} onSearch={() => {}} />);
   });
   expect(host.textContent).toContain(m.moderation_workbench_empty_next());
-  expect(button(host, m.threads_next_page())).toBeDefined();
+  expect(pageButton(host, 2)).toBeDefined();
   await act(async () => {
     root.render(<WorkbenchTriageCase item={{ ...pending, createdAt: 'bad', evidence: null }} identity="other" />);
   });

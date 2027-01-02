@@ -35,11 +35,11 @@ export function useSharing(
   const client_id = target?.client_id;
   const account_id = target?.account_id;
   const [view, setView] = useState<View>(loading);
-  // The selected-app flow already records its own history in Security.
   const [uncertain, setUncertain] = useState(false);
   const sending = useRef(false);
   const [review, setReview] = useState<SharingChange | null>(null);
   const accepted = useRef<Ready | null>(null);
+  const scope = useRef<Pick<SharingPage, 'account_id' | 'viewer'> | null>(null);
   const active = useRef<AbortController | null>(null);
   const visible = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,49 +50,55 @@ export function useSharing(
       if (!visible.current || active.current || (operation && !operation.isCurrent())) return;
       const controller = new AbortController();
       active.current = controller;
-      const changed = change
-        ? accepted.current?.grants.find((grant) => grant.client_id === change.client_id)
-        : undefined;
+      const expected = account || !manual || client_id ? scope.current : null;
+      const reviewed = accepted.current;
+      const changed = change ? reviewed?.grants.find((grant) => grant.client_id === change.client_id) : undefined;
       accepted.current = null;
       initiator.current = manual ? document.activeElement : null;
       setView(loading);
       setReview(null);
       const signal = operation?.signal ? AbortSignal.any([controller.signal, operation.signal]) : controller.signal;
+      const retired = () => active.current !== controller || signal.aborted || (operation && !operation.isCurrent());
+      let acknowledged = false;
       if (change) {
         sending.current = client_id === undefined;
         operation?.record('dispatched');
         const result = await stopSharing(transport, signal, change).catch(() => 'unconfirmed' as const);
-        if (active.current !== controller || signal.aborted) return;
+        if (retired()) return;
         sending.current = false;
-        if (client_id === undefined && result !== 'confirmed') setUncertain(true);
+        acknowledged = result === 'confirmed';
+        if (!acknowledged) setUncertain(true);
         // A viewer change during the final session check can follow a committed write.
         operation?.record(result === 'confirmed' ? 'acknowledged' : 'unknown');
-        if (result !== 'confirmed') {
+        if (retired()) return;
+        if (result === 'signedOut' || result === 'denied' || result === 'hold') {
           active.current = null;
-          setView({ kind: result });
+          setView({ kind: result === 'hold' ? 'unconfirmed' : result });
           return;
         }
+        if (!acknowledged && reviewed) position = reviewed.position;
       }
 
-      // A successful change invalidates the reviewed revision and may move the page boundary.
+      // Refresh the page that held the affected grant after an unknown outcome. A read is never a receipt.
       const page = await (
         client_id !== undefined && account_id !== undefined
-          ? checkSharing(transport, signal, { client_id, account_id })
-          : listSharing(transport, signal, position.at(-1))
+          ? checkSharing(transport, signal, { client_id, account_id }, expected?.viewer)
+          : listSharing(transport, signal, position.at(-1), expected?.viewer)
       ).catch(() => 'unavailable' as const);
-      if (active.current !== controller || signal.aborted) return;
+      if (retired()) return;
       active.current = null;
       if (typeof page === 'string') {
-        setView(page === 'unavailable' ? { kind: page, acknowledged: !!change } : { kind: page });
-      } else if (account && account !== page.account_id) {
+        setView(page === 'unavailable' ? { kind: page, acknowledged } : { kind: page });
+      } else if (expected && (expected.account_id !== page.account_id || expected.viewer !== page.viewer)) {
         setView({ kind: 'stale' });
       } else {
         const ready: Ready = {
           ...page,
           kind: 'ready',
           position,
-          updated: changed ? { client_id: changed.client_id, name: changed.name } : null,
+          updated: acknowledged && changed ? { client_id: changed.client_id, name: changed.name } : null,
         };
+        scope.current = { account_id: page.account_id, viewer: page.viewer };
         accepted.current = ready;
         setView(ready);
       }
@@ -137,6 +143,7 @@ export function useSharing(
     window.addEventListener('pageshow', restore);
     return () => {
       retire();
+      scope.current = null;
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restore);
     };

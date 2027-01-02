@@ -668,7 +668,7 @@ test('selection keeps distinct Book and Post language sources after a private sa
     { batchId: id(), occurrenceIds: [...occurrenceIds].reverse() },
     200,
   );
-  await f.native.command(`${stage}:freezeSelection`, {}, 200);
+  await f.native.command(`${stage}:freezeSelection`, { expectedInputCount: String(occurrenceIds.length) }, 200);
   const later = await f.native.command(
     `${documents}/${chapter.documentId}`,
     manuscript('Private correction'),

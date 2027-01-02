@@ -4,6 +4,10 @@ import { m } from './paraglide/messages.js';
 type Message = () => string;
 
 const agentPermissions = {
+  'agent_blog:read': [m.auth_agent_blog_read, m.auth_agent_blog_read_detail],
+  'agent_blog:draft': [m.auth_agent_blog_draft, m.auth_agent_blog_draft_detail],
+  'agent_blog:manage': [m.auth_agent_blog_manage, m.auth_agent_blog_manage_detail],
+  'agent_blog:publish': [m.auth_agent_blog_publish, m.auth_agent_blog_publish_detail],
   'agent_chats:read': m.auth_agent_chats_read,
   'agent_chats:write': m.auth_agent_chats_write,
   'agent_collections:read': m.auth_agent_collections_read,
@@ -226,8 +230,18 @@ export function permissionDescription(scope: string): {
         detail: m.auth_device_rating_vote_detail(),
         alwaysShowDetail: true,
       };
+    case 'launcher:observe':
+      return {
+        label: m.auth_device_launcher_observe(),
+        detail: m.auth_device_launcher_observe_detail(),
+        alwaysShowDetail: true,
+      };
     case 'launcher:report':
-      return { label: m.auth_device_launcher_report(), detail: m.auth_device_scope_limit() };
+      return {
+        label: m.auth_device_launcher_report(),
+        detail: m.auth_device_launcher_report_detail(),
+        alwaysShowDetail: true,
+      };
     case 'subject:read':
       return {
         label: m.auth_permission_description_subject_read(),

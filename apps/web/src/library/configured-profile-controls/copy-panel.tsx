@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, type CursorPage } from '../../search/visited-pages';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { CopyPlatform, copyPlatformPeers } from '../copy-platform';
@@ -54,6 +56,8 @@ export function ConfiguredCopyPanel({
   next,
   addKey,
   originating,
+  pages,
+  reading,
   onPage,
   onCreated,
   onSaved,
@@ -67,7 +71,9 @@ export function ConfiguredCopyPanel({
   next: string | null;
   addKey: string;
   originating: ConfiguredCopyOrigin;
-  onPage?: (cursor: string) => void;
+  pages: CursorPage[];
+  reading: boolean;
+  onPage: (pages: CursorPage[]) => void;
   onCreated: (copy: CopyItem) => void;
   onSaved: (copy: CopyItem) => void;
   onRemoved: (id: string, result: CopyRemoved, deadline: number) => void;
@@ -151,17 +157,13 @@ export function ConfiguredCopyPanel({
           ))}
         </ul>
       )}
-      {next && onPage ? (
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className={compactWrap}
-          onClick={() => originating.isCurrent('copy.list') && onPage(next)}
-        >
-          {m.library_configured_next_copies()}
-        </Button>
-      ) : null}
+      <VisitedPageNavigation
+        section={m.library_configured_copies_heading()}
+        busy={reading}
+        {...cursorPageNavigation(pages, next, (target) => {
+          if (originating.isCurrent('copy.list')) onPage(target);
+        })}
+      />
       {editing === undefined ? (
         writable ? (
           <Exposure operation="copy.create">

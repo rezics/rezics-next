@@ -29,11 +29,11 @@ tab that owns them. An agent answer passes through an editable review before it 
 
 | Mounted scenario | What to inspect |
 | --- | --- |
-| [Research desk](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--research-desk) | Switch workspaces, move a tab back, collapse a mixed folder, open the field journal beside the survey or edit a note beside a page. |
-| [One hundred tabs](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--hundred-tabs) and [side panel](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--side-panel) | Find one station by keyboard and a server by folder. The selector changes both lists. |
-| [After a restart](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--after-restart) | A saved layout survives with no live tab IDs. Review three destinations, then choose whether to connect. |
-| [Concurrent requests](https://storybook.rezics.com/browser/?path=/story/workspace-agents--concurrent-requests) and [answer review](https://storybook.rezics.com/browser/?path=/story/workspace-agents--answer-to-note) | Review one request while another waits, return control, check a new excerpt and save a chosen answer. |
-| [Research notes](https://storybook.rezics.com/browser/?path=/story/workspace-knowledge--research-notes) | Attach saved destinations, handle removed references, preserve conflicting drafts and return to **Notes**. |
+| [Research desk](https://storybook.rezics.dev/browser/?path=/story/workspace-new-tab--research-desk) | Switch workspaces, move a tab back, collapse a mixed folder, open the field journal beside the survey or edit a note beside a page. |
+| [One hundred tabs](https://storybook.rezics.dev/browser/?path=/story/workspace-new-tab--hundred-tabs) and [side panel](https://storybook.rezics.dev/browser/?path=/story/workspace-new-tab--side-panel) | Find one station by keyboard and a server by folder. The selector changes both lists. |
+| [After a restart](https://storybook.rezics.dev/browser/?path=/story/workspace-new-tab--after-restart) | A saved layout survives with no live tab IDs. Review three destinations, then choose whether to connect. |
+| [Concurrent requests](https://storybook.rezics.dev/browser/?path=/story/workspace-agents--concurrent-requests) and [answer review](https://storybook.rezics.dev/browser/?path=/story/workspace-agents--answer-to-note) | Review one request while another waits, return control, check a new excerpt and save a chosen answer. |
+| [Research notes](https://storybook.rezics.dev/browser/?path=/story/workspace-knowledge--research-notes) | Attach saved destinations, handle removed references, preserve conflicting drafts and return to **Notes**. |
 
 The preview uses the product components with fictional pages, file data, transport, model, permissions
 and window events. Desktop extension observations used disposable profiles. They covered split positioning

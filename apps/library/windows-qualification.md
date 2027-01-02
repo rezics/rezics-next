@@ -20,6 +20,20 @@ It writes evidence and the disposable profile under `.temp/windows-qualification
 processes it started or identified as its own fixture children. Use its isolated library and save folder
 for this run.
 
+## Controller evidence
+
+Record controller model, mapping, Windows build, Library build, Overlay build and display scale.
+Label simulated input separately. With only a controller at 1280 × 800, select a long title,
+inspect it, review and start an install, pause and resume from Task Hub. Compare conflicting
+saves and confirm only the reviewed version. Repeat after a disconnect with confirm held,
+after switching windows, with swapped buttons and at 125% scale. Verify that restoring focus
+alone never approves an action. Enable controller access, open Overlay with View + Menu,
+scroll notes, pin and reopen, close and confirm return to the same window. With the option off
+the chord must have no effect. Record pass, failure or unavailable for each step. Do not claim
+support for untested devices, builds, external sign-in or system dialogs.
+
+## Provider qualification
+
 The fixture uses loopback catalogue and web origins. Record official provider and licensed-account
 qualification separately on the packaged Windows candidate with a disposable library and test worlds.
 Package the approved Microsoft public-client ID and use a tester-owned licensed Minecraft Java account.

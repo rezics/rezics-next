@@ -168,10 +168,12 @@ test('a Launcher retry during a session outage keeps the original command and an
         ),
       );
       credential.mockClear();
-      const retry = [...host.querySelectorAll('button')].find((button) => button.textContent === m.footprint_retry());
+      const label = 'id' in held ? m.footprint_record_retry() : m.footprint_retry();
+      const retry = [...host.querySelectorAll('button')].find((button) => button.textContent === label);
       await act(async () => retry!.click());
       expect(credential).toHaveBeenCalledTimes(1);
-      expect(report.mock.calls).toEqual([[row.line, held]]);
+      expect(report).toHaveBeenCalledTimes(1);
+      expect(report).toHaveBeenCalledWith([[row.line, held]]);
       expect(requests.current.get(row.line)).toBe(command);
     }
     expect(kernelClient).not.toHaveBeenCalled();

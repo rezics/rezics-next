@@ -540,9 +540,13 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       deleted.page.labels = [];
       await settleRead(7, deleted);
       expect(host.textContent).toContain(m.library_labels_page_empty());
-      expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.library_label_more())).toBe(
-        true,
-      );
+      expect(
+        [...host.querySelectorAll('button')].some(
+          (button) =>
+            button.getAttribute('aria-label')?.startsWith(m.prq_next()) ||
+            button.getAttribute('aria-label')?.startsWith(m.search_window_next()),
+        ),
+      ).toBe(true);
       expect(toastEntries).toHaveLength(0);
       const restoreForm = host.querySelector('input[name="operation"][value="restore"]')!.closest('form')!;
       expect(restoreForm.textContent).toContain(m.library_label_deleted({ name: 'Private D' }));

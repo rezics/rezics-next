@@ -29,7 +29,6 @@ export type SearchRequestParams = {
   panel?: 'editor' | 'preview';
   standalone?: true;
   deferBookFacets?: true;
-  bookFamilyRecovery?: true;
   reader?: string | undefined;
   facetValues: Record<string, string[]>;
   ranges?: Record<string, FilterRange>;

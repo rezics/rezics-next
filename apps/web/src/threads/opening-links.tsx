@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { EntityPicker, entityPickerDistinction, entityPickerDistinctions } from '@rezics/ui/entity-picker';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -200,31 +201,13 @@ function LinksWindow({
           {m.thread_write_retry()}
         </Button>
       ) : null}
-      {last > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={start === 0}
-            onClick={() => setPage(start / windowSize - 1)}
-          >
-            {m.subject_connections_previous()}
-          </Button>
-          <span role="status" className="tabular-nums">
-            {start + 1}–{start + ids.length} / {slots.length}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={start / windowSize === last}
-            onClick={() => setPage(start / windowSize + 1)}
-          >
-            {m.subject_connections_next()}
-          </Button>
-        </div>
-      )}
+      <OffsetPageNavigation
+        label={m.thread_opening_links_title()}
+        offset={start}
+        size={windowSize}
+        total={slots.length}
+        onOffsetChange={(next) => setPage(next / windowSize)}
+      />
     </div>
   );
 }

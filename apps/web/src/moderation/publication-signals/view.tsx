@@ -4,6 +4,8 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { threadLocation } from '../../threads/thread-href';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { PageTrail } from '../../search/visited-pages';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { BoardModerationHeader } from '../board-moderation-header';
 import { ModerationReadNotice, ModerationReference } from '../presentation';
@@ -82,7 +84,8 @@ function SignalRow({
             </p>
           </section>
         ) : null}
-        <ModerationReference label={m.moderation_workbench_case_reference()}
+        <ModerationReference
+          label={m.moderation_workbench_case_reference()}
           fields={[
             { label: m.moderation_signals_reference_signal(), value: item.id },
             { label: m.moderation_signals_reference_post(), value: item.postId },
@@ -106,6 +109,7 @@ export function PublicationSignalsView({
   placeId,
   publicationKind,
   cursor,
+  trail,
   state = 'pending',
   page,
   isCurrent,
@@ -117,6 +121,7 @@ export function PublicationSignalsView({
   placeId: string;
   publicationKind?: 'review' | undefined;
   cursor?: string | undefined;
+  trail?: PageTrail;
   state?: PublicationSignalState | undefined;
   page: PublicationSignalsPage;
   isCurrent?: () => boolean;
@@ -138,11 +143,7 @@ export function PublicationSignalsView({
   const queue = ready ? page.queue : state;
   const restartHref = localizeHref(publicationSignalsHref(placeId, undefined, queue, publicationKind));
   const first = (
-    <a
-      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-      href={restartHref}
-      onClick={guard}
-    >
+    <a className={buttonVariants({ variant: 'outline', className: 'ui-control' })} href={restartHref} onClick={guard}>
       {m.moderation_signals_first()}
     </a>
   );
@@ -212,23 +213,30 @@ export function PublicationSignalsView({
             </p>
           )}
           {cursor || page.nextCursor || onRetry ? (
-            <nav aria-label={m.moderation_signals_title()} className="flex flex-wrap gap-2">
-              {cursor ? first : null}
-              {page.nextCursor ? (
-                <a
-                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                  href={localizeHref(publicationSignalsHref(placeId, page.nextCursor, queue, publicationKind))}
-                  onClick={guard}
-                >
-                  {m.threads_next_page()}
-                </a>
-              ) : null}
+            <div
+              className="flex flex-wrap items-center gap-2"
+              onClickCapture={(event) => {
+                if (isCurrent?.() === false) event.preventDefault();
+              }}
+            >
+              <VisitedPageNavigation
+                current={cursor}
+                offered={page.nextCursor}
+                trail={trail}
+                section={m.moderation_signals_title()}
+                href={(target) => localizeHref(publicationSignalsHref(placeId, target, queue, publicationKind))}
+                onMove={({ href }) => {
+                  if (isCurrent?.() === false) return;
+                  if (!onNavigate) return false;
+                  onNavigate(href);
+                }}
+              />
               {onRetry ? (
                 <Button type="button" variant="ghost" className="ui-control" onClick={onRetry}>
                   {m.moderation_queue_refresh()}
                 </Button>
               ) : null}
-            </nav>
+            </div>
           ) : null}
         </>
       ) : (

@@ -13,12 +13,24 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { QueryClientContext } from '@tanstack/react-query';
 import { csrfHeaders } from '../../session/browser-state';
+import { readWithin } from '../../kernel/read-deadline';
+import { appealTarget, type Appeal } from '../appeals-read';
+import type { RejectedResolution } from '../appeal-resolution';
 import { actionOnReport } from '../actions';
 import { createPrivateReaderLifetime, privateReaderSessionSource } from '../private-reader-lifetime';
 import type { ReportQueueAction } from '../reports-view-action';
 import { createWorkbenchSelection, WorkbenchSelectionBoundary } from '../workbench-selection';
 import { workbenchReadKey, workbenchSearch, workbenchWithoutContinuation, type WorkbenchSearch } from './scope';
-import { loadWorkbench, type WorkbenchCaseReference, type WorkbenchRead, type WorkbenchReader } from './read';
+import { privateReaderHeaders } from '../private-reader-origin';
+import type { BulkOutcome } from '../reports-bulk-action';
+import { ReportsBulkReceipt } from '../reports-bulk-controls';
+import {
+  loadWorkbench,
+  prepareWorkbenchRead,
+  type WorkbenchCaseReference,
+  type WorkbenchRead,
+  type WorkbenchReader,
+} from './read';
 import { WorkbenchView, type WorkbenchCaseActivation } from './view';
 import { workbenchHistoryWindows } from '../workbench-history/window-history';
 import {
@@ -30,8 +42,27 @@ import {
 
 const nativeReportAction: ReportQueueAction = (data) => actionOnReport({ data, headers: csrfHeaders() });
 
-const nativeWorkbenchRead: WorkbenchReader = (search, signal) =>
-  loadWorkbench({ data: search, ...(signal ? { signal } : {}) });
+const nativeWorkbenchRead: WorkbenchReader = (search, signal, headers) =>
+  loadWorkbench({ data: search, ...(signal ? { signal } : {}), ...(headers ? { headers } : {}) });
+
+type AppealConflict = { attempt: RejectedResolution; inspection: string };
+
+function inspectionKey(appeal: Appeal | null | undefined) {
+  if (!appeal?.source) return;
+  const target = appealTarget(appeal);
+  if (!target) return;
+  return JSON.stringify([
+    appeal.id,
+    appeal.decisionId,
+    appeal.createdAt,
+    appeal.decision.revisionId,
+    appeal.decision.postRestriction,
+    target.kind,
+    target.id,
+    appeal.source.partition,
+    appeal.source.epoch,
+  ]);
+}
 
 export function WorkbenchPage({
   page,
@@ -72,7 +103,12 @@ export function WorkbenchPage({
     windowHistory?.snapshot ?? (() => 0),
     () => 0,
   );
-  const [replacement, setReplacement] = useState<{ original: WorkbenchRead; page: WorkbenchRead }>();
+  const [replacement, setReplacement] = useState<{
+    original: WorkbenchRead;
+    page: WorkbenchRead;
+    conflict?: AppealConflict;
+  }>();
+  const [lastBatch, setLastBatch] = useState<{ original: WorkbenchRead; items: BulkOutcome[] }>();
   const [reading, setReading] = useState(false);
   const readingRef = useRef(false);
   const request = useRef<AbortController | null>(null);
@@ -81,6 +117,8 @@ export function WorkbenchPage({
   const boundary = useRef<HTMLDivElement>(null);
   const recovery = useRef<{ cancel: () => void; focus: boolean } | null>(null);
   const data = replacement?.original === page ? replacement.page : page;
+  const previousConflict = replacement?.original === page ? replacement.conflict : undefined;
+  const inspection = inspectionKey(data.selectedAppeal);
   const owner = useMemo(() => {
     if (typeof window === 'undefined' || !client) return undefined;
     return createPrivateReaderLifetime(client, page, workbenchReadKey(search), navigation);
@@ -148,6 +186,12 @@ export function WorkbenchPage({
     };
   }
   const controller = generation.current.controller;
+  const batchPhase = useSyncExternalStore(
+    controller.subscribe,
+    () => controller.getSnapshot().phase,
+    () => 'selecting' as const,
+  );
+  const batchResults = batchPhase === 'running' || batchPhase === 'complete';
   const windowVisitId = owner?.available() && isCurrent() ? navigation?.visitId : undefined;
   const windowFence = workbenchReaderFence(page, locale.current);
   const queueWindow = useMemo(
@@ -163,7 +207,7 @@ export function WorkbenchPage({
     unresolved.current = value;
     setRefreshBlocked(value);
   }
-  async function refresh() {
+  async function refresh(keyboard = false) {
     if (
       !isCurrent() ||
       unresolved.current ||
@@ -172,13 +216,27 @@ export function WorkbenchPage({
       controller.needsDecision()
     )
       return;
-    await onRefresh?.();
+    const batch = controller.getSnapshot();
+    if (batch.refreshing && batch.items.length && owner && client && data.readerOrigin) {
+      windowHistory?.beginMove({
+        visitId: navigation?.visitId,
+        search,
+        fence: windowFence,
+        move: 'refresh',
+        keyboard: false,
+      });
+      setLastBatch({ original: page, items: batch.items.map(({ position, state }) => ({ position, state })) });
+      await retryInspection(undefined, { keyboard, origin: data.readerOrigin });
+    } else await onRefresh?.();
   }
-  async function readMore(cursor: string, signal: AbortSignal) {
-    if (!isCurrent() || !owner) return;
+  async function readMore(cursor: string | undefined, signal: AbortSignal) {
+    if (!isCurrent() || !owner || !data.readerOrigin) return;
     const input = workbenchSearch({ ...search, directoryCursor: cursor });
     const ticket = owner.ticket();
-    const next = await read(input, signal);
+    const headers = await privateReaderHeaders(data.readerOrigin, workbenchReadKey(input));
+    signal.throwIfAborted();
+    if (!owner.owns(ticket) || !isCurrent()) return;
+    const next = await readWithin((deadline) => read(input, deadline, headers), signal, 10_000);
     signal.throwIfAborted();
     if (!owner.owns(ticket) || !isCurrent()) return;
     if (
@@ -202,9 +260,23 @@ export function WorkbenchPage({
     }
     onSearch(next);
   }
-  function historyMove(move: WorkbenchWindowMove | 'retry', source?: HTMLButtonElement, keyboard = false) {
+  function historyMove(
+    move: WorkbenchWindowMove | 'retry',
+    source?: HTMLButtonElement,
+    keyboard = false,
+    targetPage?: number,
+  ) {
     if (!isCurrent()) return;
-    const next = historyWindows?.begin(navigation?.visitId, search, data, locale.current, move, source, keyboard);
+    const next = historyWindows?.begin(
+      navigation?.visitId,
+      search,
+      data,
+      locale.current,
+      move,
+      source,
+      keyboard,
+      targetPage,
+    );
     if (!next) return;
     if (move === 'retry') onRetry?.();
     else if (move === 'refresh') void refresh();
@@ -218,16 +290,18 @@ export function WorkbenchPage({
     historyWindows?.closing(search.historyDecision);
     navigateSearch(next);
   }
-  function windowMove(move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard = false) {
+  function windowMove(move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard = false, targetPage?: number) {
     if (!isCurrent() || !windowHistory || !navigation?.visitId || !windowFence) return;
-    if (move === 'next' && (!page.next || page.next.length > 4096)) return;
-    if (move === 'previous' && windowHistory.previousAddress(navigation.visitId, search) === undefined) return;
+    if (move === 'next' && (!data.next || data.next.length > 4096)) return;
+    if (move === 'previous' && windowHistory.previousAddress(navigation.visitId, search, targetPage) === undefined)
+      return;
     if (
       !windowHistory.beginMove({
         visitId: navigation.visitId,
         search,
         fence: windowFence,
         move,
+        targetPage,
         ...(source ? { source } : {}),
         keyboard,
       })
@@ -244,25 +318,27 @@ export function WorkbenchPage({
       return;
     }
     if (move === 'next') {
-      onSearch(workbenchSearch({ ...search, cursor: page.next }));
+      onSearch(workbenchSearch({ ...search, cursor: data.next }));
       return;
     }
-    const cursor = windowHistory.previousAddress(navigation.visitId, search);
+    const cursor = windowHistory.previousAddress(navigation.visitId, search, targetPage);
     onSearch(workbenchSearch({ ...search, cursor: cursor ?? undefined }));
   }
   function retryWindow(source?: HTMLButtonElement, keyboard = false) {
     if (!isCurrent() || !windowHistory || !navigation?.visitId || !windowFence) return;
+    const origin = lastBatch?.original === page ? data.readerOrigin : null;
     if (
       !windowHistory.beginRetry({
         visitId: navigation.visitId,
         search,
         fence: windowFence,
         ...(source ? { source } : {}),
-        keyboard,
+        keyboard: origin ? false : keyboard,
       })
     )
       return;
-    onRetry?.();
+    if (origin) void retryInspection(undefined, { origin, keyboard });
+    else onRetry?.();
   }
   function openCase(item: WorkbenchCaseActivation, href: string, source?: HTMLAnchorElement, keyboard = false) {
     if (!isCurrent()) return;
@@ -299,12 +375,15 @@ export function WorkbenchPage({
     });
     onSearch(workbenchSearch({ ...search, case: '' }));
   }
-  async function retryInspection(event?: MouseEvent<HTMLButtonElement>) {
+  async function retryInspection(
+    event?: MouseEvent<HTMLButtonElement>,
+    followUp?: { keyboard: boolean; origin: NonNullable<WorkbenchRead['readerOrigin']>; conflict?: AppealConflict },
+  ) {
     if (!isCurrent() || unresolved.current || readingRef.current) return;
     recovery.current?.cancel();
     const control = event?.currentTarget;
     const handoff = {
-      focus: event?.detail === 0 && document.activeElement === control,
+      focus: followUp?.keyboard ?? (event?.detail === 0 && document.activeElement === control),
       cancel() {
         handoff.focus = false;
         document.removeEventListener('pointerdown', cancel, true);
@@ -336,10 +415,27 @@ export function WorkbenchPage({
     readingRef.current = true;
     setReading(true);
     try {
-      const next = await read(input, controller.signal);
+      const next =
+        followUp && client
+          ? await prepareWorkbenchRead(
+              client,
+              input,
+              async (address, signal) => {
+                const headers = await privateReaderHeaders(followUp.origin, workbenchReadKey(address));
+                signal?.throwIfAborted();
+                if (!isCurrent() || !owner?.owns(ticket!)) throw new Error('Retired queue');
+                return readWithin((deadline) => read(address, deadline, headers), signal, 10_000);
+              },
+              controller.signal,
+            )
+          : await read(input, controller.signal);
       controller.signal.throwIfAborted();
       if (!isCurrent() || (owner && !owner.owns(ticket!))) return;
       if (
+        next.readerBinding?.retired ||
+        (followUp?.conflict &&
+          next.state === 'ready' &&
+          (!next.nativeSession || inspectionKey(next.selectedAppeal) !== followUp.conflict.inspection)) ||
         next.readKey !== workbenchReadKey(input) ||
         (next.locale !== undefined && next.locale !== locale.current) ||
         (owner && !(await owner.accepts(next)))
@@ -349,11 +445,18 @@ export function WorkbenchPage({
         return;
       }
       controller.signal.throwIfAborted();
-      if (isCurrent() && (!owner || owner.owns(ticket!))) setReplacement({ original: page, page: next });
+      if (followUp && next.generation === data.generation) throw new Error('Reused queue');
+      if (isCurrent() && (!owner || owner.owns(ticket!)))
+        setReplacement({
+          original: page,
+          page: next,
+          ...(followUp?.conflict && next.state !== 'denied' ? { conflict: followUp.conflict } : {}),
+        });
     } catch {
       if (!controller.signal.aborted && isCurrent() && (!owner || owner.owns(ticket!)))
         setReplacement({
           original: page,
+          ...(followUp?.conflict ? { conflict: followUp.conflict } : {}),
           page: {
             ...data,
             state: data.directory ? 'ready' : 'unavailable',
@@ -464,6 +567,8 @@ export function WorkbenchPage({
     recovery.current = null;
     if (focus) {
       const target =
+        boundary.current?.querySelector<HTMLElement>('[data-appeal-change]') ??
+        boundary.current?.querySelector<HTMLElement>('[data-bulk-receipt]') ??
         boundary.current?.querySelector<HTMLButtonElement>('[data-workbench-retry]') ??
         (view.state === 'ready' ? boundary.current?.querySelector<HTMLElement>('article') : null);
       target?.focus();
@@ -482,12 +587,22 @@ export function WorkbenchPage({
   const submit: ReportQueueAction = async (command) => {
     if (!isCurrent()) return;
     if (owner && !owner.canCommand()) return { ok: false, state: 'forbidden' };
+    setLastBatch(undefined);
     return (onAction ?? nativeReportAction)(command);
   };
+  const receipt =
+    lastBatch?.original === page && admitted && !retired && view.state !== 'denied' ? lastBatch.items : null;
   return (
     <WorkbenchSelectionBoundary>
-      <div ref={boundary} aria-busy={reading}>
-        {reading ? <p role="status">{m.moderation_workbench_preparing()}</p> : null}
+      <div ref={boundary} aria-busy={!retired && reading}>
+        {reading && receipt ? (
+          <div className="mx-auto w-full min-w-0 max-w-5xl">
+            <ReportsBulkReceipt items={receipt} />
+          </div>
+        ) : null}
+        {reading && !retired ? (
+          <p role="status">{receipt ? m.moderation_bulk_refreshing() : m.moderation_workbench_preparing()}</p>
+        ) : null}
         {retired && page.directory && onRetry ? (
           <section className="space-y-3">
             <p role="status">{m.moderation_directory_retired()}</p>
@@ -501,36 +616,64 @@ export function WorkbenchPage({
             </Button>
           </section>
         ) : null}
-        <WorkbenchView
-          key={identity}
-          page={view}
-          {...(owner && data.directory ? { readMore } : {})}
-          onSearch={navigateSearch}
-          onOpenCase={openCase}
-          onReturnAppeal={returnAppeal}
-          selection={controller}
-          onAction={submit}
-          isCurrent={isCurrent}
-          {...(queueWindow ? { queueWindow } : {})}
-          {...(historyWindow ? { historyWindow, onHistoryMove: historyMove, onHistoryClose: closeHistory } : {})}
-          {...(windowHistory && windowVisitId ? { onWindowMove: windowMove } : {})}
-          {...(queueWindow?.retry ? { retryWindow: queueWindow.retry, onRetryWindow: retryWindow } : {})}
-          onUnresolvedAppealChange={unresolvedChanged}
-          refreshBlocked={refreshBlocked}
-          onRestart={() => onSearch(workbenchWithoutContinuation(search))}
-          {...(!reading &&
-          ((search.queue === 'appeals' && search.case) ||
-            (view.directory && view.directory.state !== 'ready' && view.directory.state !== 'stale'))
-            ? { onRetry: (event?: MouseEvent<HTMLButtonElement>) => void retryInspection(event) }
-            : !reading && onRetry
+        {reading && receipt ? null : (
+          <WorkbenchView
+            key={identity}
+            page={view}
+            {...(owner && data.directory ? { readMore } : {})}
+            onSearch={navigateSearch}
+            onOpenCase={openCase}
+            onReturnAppeal={returnAppeal}
+            selection={controller}
+            onAction={submit}
+            isCurrent={isCurrent}
+            {...(receipt ? { dismissals: receipt } : {})}
+            {...(queueWindow ? { queueWindow: batchResults ? { ...queueWindow, refresh: false } : queueWindow } : {})}
+            {...(historyWindow ? { historyWindow, onHistoryMove: historyMove, onHistoryClose: closeHistory } : {})}
+            {...(windowHistory && windowVisitId ? { onWindowMove: windowMove } : {})}
+            {...(queueWindow?.retry ? { retryWindow: queueWindow.retry, onRetryWindow: retryWindow } : {})}
+            onUnresolvedAppealChange={unresolvedChanged}
+            {...(owner && client && page.readerOrigin && inspection && view.nativeSession && !retired
               ? {
-                  onRetry: () => {
-                    if (!unresolved.current && isCurrent()) onRetry();
+                  appealConflict: {
+                    ...(previousConflict ? { previousAttempt: previousConflict.attempt } : {}),
+                    onConflict: (attempt: RejectedResolution, keyboard: boolean) =>
+                      void retryInspection(undefined, {
+                        keyboard,
+                        origin: page.readerOrigin!,
+                        conflict: { attempt, inspection },
+                      }),
                   },
                 }
               : {})}
-          {...(onRefresh && !reading ? { onRefresh: refresh } : {})}
-        />
+            refreshBlocked={refreshBlocked}
+            onRestart={() => onSearch(workbenchWithoutContinuation(search))}
+            {...(!reading &&
+            ((search.queue === 'appeals' && search.case) ||
+              (view.directory && view.directory.state !== 'ready' && view.directory.state !== 'stale'))
+              ? {
+                  onRetry: (event?: MouseEvent<HTMLButtonElement>) =>
+                    void retryInspection(
+                      event,
+                      previousConflict && page.readerOrigin
+                        ? {
+                            keyboard: event?.detail === 0 && document.activeElement === event.currentTarget,
+                            origin: page.readerOrigin,
+                            conflict: previousConflict,
+                          }
+                        : undefined,
+                    ),
+                }
+              : !reading && onRetry
+                ? {
+                    onRetry: () => {
+                      if (!unresolved.current && isCurrent()) onRetry();
+                    },
+                  }
+                : {})}
+            {...(onRefresh && !reading ? { onRefresh: refresh } : {})}
+          />
+        )}
       </div>
     </WorkbenchSelectionBoundary>
   );

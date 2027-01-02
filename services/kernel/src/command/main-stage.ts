@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError, GrantDeniedError } from '../access/contract/errors.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import type { AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -11,7 +12,7 @@ import {
   mainTicket,
   requireMainVote,
   isMainTicket,
-  type MainAuthority,
+  type MainConnection,
   type MainDecision,
   type MainIdentity,
   type MainTicket,
@@ -29,12 +30,12 @@ export async function verifyMainDatabase(pool: Pool, deadline: number) {
 
 export function preparedName(ticket: MainTicket): string {
   if (!isMainTicket(ticket)) throw new TypeError('Invalid prepared Main ticket');
-  return ['rzmain1', ticket.partition, ticket.attemptId, ticket.binding].join(':');
+  return ['rzmain1', ticket.partition, ticket.attemptId, ticket.binding, ticket.installation].join(':');
 }
 
 export function preparedTicket(gid: string): MainTicket {
-  const [, partition, attemptId, binding] = gid.split(':');
-  const ticket = { partition: Number(partition), attemptId, binding };
+  const [, partition, attemptId, binding, installation] = gid.split(':');
+  const ticket = { partition: Number(partition), attemptId, binding, installation };
   if (!isMainTicket(ticket) || preparedName(ticket) !== gid) throw new TypeError('Malformed Main transaction name');
   return ticket;
 }
@@ -54,9 +55,11 @@ export async function finishMainStage(client: PoolClient, ticket: MainTicket, de
 export async function checkMainRead(pool: Pool, actor: AccountActor, deadline: number, progress: boolean) {
   const authority = mainAuthority(pool);
   if (!authority) return;
-  const identity = mainIdentity(authority, actor);
+  const { identity, installation } = mainIdentity(authority, actor);
   await assertMainReadable(pool, actor.accountId, deadline);
-  requireMainVote(await authority.current(identity, progress, deadline));
+  const current = await authority.current(identity, progress, deadline);
+  if (current.installation !== installation) throw new AccessUnavailableError('overloaded');
+  requireMainVote(current.vote);
 }
 
 export async function assertMainReadable(pool: Pool, accountId: string, deadline: number) {
@@ -66,10 +69,10 @@ export async function assertMainReadable(pool: Pool, accountId: string, deadline
   if (!row?.clear) throw new AccessUnavailableError('contention');
 }
 
-type Stage = { authority: MainAuthority; identity: MainIdentity; operation: string };
+type Stage = { authority: MainConnection; identity: MainIdentity; installation: string; operation: string };
 
 export async function beginMainStage(
-  authority: MainAuthority,
+  authority: MainConnection,
   client: PoolClient,
   actor: AccountActor | undefined,
   partition: number,
@@ -86,16 +89,23 @@ export async function beginMainStage(
     partitionOf(routeOf(actor.accountId)!) !== partition
   )
     throw new GrantDeniedError();
-  const identity = mainIdentity(authority, actor);
+  const { identity, installation } = mainIdentity(authority, actor);
   const lock = await exclusion.run(client, { account_id: actor.accountId });
   if (!lock?.held) throw new AccessUnavailableError('contention');
-  return { authority, identity, operation };
+  return { authority, identity, installation, operation };
 }
 
 export async function prepareMainStage(client: PoolClient, stage: Stage, transactionId: string, effects: unknown) {
   const digest = createHash('sha256').update(JSON.stringify(effects)).digest('base64url');
-  const ticket = mainTicket(transactionId, stage.identity, stage.operation, digest);
-  await insert.run(client, { partition_no: ticket.partition, attempt_id: ticket.attemptId, binding: ticket.binding });
+  const ticket = mainTicket(transactionId, stage.identity, stage.operation, digest, stage.installation);
+  const values = nativeQueryValues(insert, {
+    partition_no: ticket.partition,
+    attempt_id: ticket.attemptId,
+    binding: ticket.binding,
+    installation: ticket.installation,
+    recovery_binding: stage.authority.recoveryBinding,
+  });
+  if ((await client.query(insert.sql, values)).rowCount !== 1) throw new AccessUnavailableError('overloaded');
   await client.query('SET LOCAL synchronous_commit = on');
   const result = await client.query("PREPARE TRANSACTION '" + preparedName(ticket) + "'");
   if (result.command !== 'PREPARE') throw new Error('Missing durable Main preparation');

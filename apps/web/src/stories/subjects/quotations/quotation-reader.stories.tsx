@@ -11,6 +11,7 @@ import recordedSubject from '../../../kernel/recorded/subject.json';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { chooseSelectValue, readSelectValue } from '../../support/select-option';
+import { visitedPageName } from '../../support/visited-page-name';
 
 type State =
   | 'sourced'
@@ -28,6 +29,7 @@ const speakerId = '00000000-0000-4000-8000-000000000923';
 const creditedId = '00000000-0000-4000-8000-000000000924';
 const workId = '00000000-0000-4000-8000-000000000925';
 const laterQuoteId = '00000000-0000-4000-8000-000000000926';
+const secondQuoteId = '00000000-0000-4000-8000-000000000930';
 const parallelId = '00000000-0000-4000-8000-000000000928';
 const parallelSource = 'https://archive.example.test/records/clockwork-harbour/japanese/page/98';
 const originalSource = 'https://archive.example.test/records/clockwork-harbour/english/page/113';
@@ -248,11 +250,26 @@ function Example({ state = 'sourced' }: { state?: State }) {
               returnTo={returnTo}
               transport={{
                 read: async (input) => {
-                  const result = quotationFixture(state === 'comparison' ? state : 'sourced');
-                  if (state === 'later' && input.cursor && result.selected) {
-                    result.selected.id = laterQuoteId;
-                    result.selected.observation = 'later native quotation observation';
-                  }
+                  if (state !== 'later') return quotationFixture(state === 'comparison' ? state : 'sourced');
+                  const result = quotationFixture(state);
+                  if (!input.cursor) return { ...result, next: 'fixture-page-two' };
+                  if (input.cursor === 'fixture-page-three') return { ...result, rows: [], selected: null };
+                  if (input.cursor !== 'fixture-page-two') return { ok: false, reason: 'stale' };
+                  const original = result.selected!;
+                  const other = {
+                    ...original,
+                    id: secondQuoteId,
+                    observation: 'second quotation on the later page',
+                    statements: [
+                      { ...original.statements[0]!, text: 'The clock in the station was four minutes slow.' },
+                    ],
+                  };
+                  result.rows = [
+                    { ...original, id: laterQuoteId, observation: 'later native quotation observation' },
+                    other,
+                  ];
+                  result.selected = input.quote === secondQuoteId ? other : result.rows[0]!;
+                  result.next = 'fixture-page-three';
                   return result;
                 },
               }}
@@ -325,10 +342,26 @@ export const LaterPageSelection: Story = {
   args: { state: 'later' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.quotation_more() }));
-    await expect(canvasElement.querySelector('[data-quotation-id]')?.getAttribute('data-quotation-id')).toBe(
-      laterQuoteId,
+    const openPage = async (number: number) => {
+      const button = await canvas.findByRole('button', { name: visitedPageName(number) });
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(canvasElement.querySelector('[aria-current="page"]')).toHaveAttribute(
+        'aria-label',
+        m.library_window_number({ page: number }),
+      );
+    };
+    await openPage(2);
+    await expect(canvasElement.querySelector('[data-quotation-id]')).toHaveAttribute('data-quotation-id', laterQuoteId);
+    await userEvent.click(canvas.getByRole('button', { name: m.quotation_open({ number: 2 }) }));
+    await openPage(3);
+    await expect(canvas.getByText(m.quotation_empty())).toBeVisible();
+    await openPage(2);
+    await expect(canvasElement.querySelector('[data-quotation-id]')).toHaveAttribute(
+      'data-quotation-id',
+      secondQuoteId,
     );
+    await expect(canvas.getByRole('heading', { name: m.quotation_selected({ id: '2' }) })).toHaveFocus();
   },
 };
 export const ExplicitFailureRecovery: Story = {

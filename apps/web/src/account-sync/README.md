@@ -49,7 +49,11 @@ A visible pass reads one small IndexedDB row for that account. If Web Storage
 cannot mark an edit, the same row retains a separate marker for its category.
 A completed pass acknowledges only the remote and local versions it saw, in
 one transaction for all completed categories. It never clears a writer's marker.
-A racing edit, new server write or conflict still needs another pass. Opening a feature
+A racing edit, new server write or conflict still needs another pass.
+Only a conflict-free read without writes or queued changes can show **Synced** and count in Settings.
+When reviewing delivery, hold the reply for a saved route step, mark and save the next step, then
+release only the first reply. Both the category and the total must wait for the second write and
+its verifying read. Open the same route on another device and compare the next step. Opening a feature
 and **Sync now** both use the journal regardless of hints. A stable conflict
 still needs a user choice in that product or in Settings.
 

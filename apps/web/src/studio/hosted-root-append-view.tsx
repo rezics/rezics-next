@@ -1,3 +1,4 @@
+import { HostedOutlinePages } from './hosted-outline-pages';
 import { RevisionReference } from './version-reference';
 import { fullDateTime } from '../threads/byline-time';
 import { ExactVersionDetails } from './revisions';
@@ -20,6 +21,7 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
   return (
     <section
       className="studio-stack"
+      tabIndex={-1}
       aria-label={m.studio_root_append_outline({}, options)}
       aria-busy={state.kind === 'loading'}
     >
@@ -37,7 +39,12 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
         </div>
       ) : null}
       {state.kind === 'ready' ? (
-        <>
+        <HostedOutlinePages
+          section={m.studio_root_append_outline({}, options)}
+          locale={locale}
+          window={window}
+          page={state.page}
+        >
           {!state.page.items.length ? <p>{m.studio_root_append_empty_page({}, options)}</p> : null}
           <ol className="studio-draft-list">
             {state.page.items.map((item) => (
@@ -51,14 +58,7 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
               </li>
             ))}
           </ol>
-          {state.page.nextCursor !== null ? (
-            <div className="studio-action-row">
-              <Button className="ui-control" type="button" variant="outline" onClick={() => void window.next()}>
-                {m.studio_root_append_next({}, options)}
-              </Button>
-            </div>
-          ) : null}
-        </>
+        </HostedOutlinePages>
       ) : null}
     </section>
   );
@@ -98,14 +98,15 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
         ? phase === 'idle' || (phase === 'next-edit' && !refreshing)
         : pending.target === 'edit'
           ? phase === 'idle' || (phase === 'stale' && !refreshing)
-          : ['review', 'acknowledged', 'uncertain', 'stale', 'rejected'].includes(phase);
+          : !refreshing && ['idle', 'review', 'acknowledged', 'uncertain', 'stale', 'rejected'].includes(phase);
     if (!ready) return;
     focusRequest.current = null;
     const stillHere =
       document.activeElement === pending.origin ||
       (!pending.origin?.isConnected && document.activeElement === document.body);
     if (stillHere) {
-      if (pending.target === 'feedback' || phase === 'stale' || phase === 'next-edit') feedback.current?.focus();
+      if ((pending.target === 'feedback' && phase !== 'idle') || phase === 'stale' || phase === 'next-edit')
+        feedback.current?.focus();
       else if (pending.target === 'next-edit') saved.current?.focus();
       else title.current?.focus();
     }
@@ -225,7 +226,9 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
               </p>
             ) : null}
             {state.phase === 'uncertain' ? <p role="alert">{m.studio_root_append_replay_help({}, options)}</p> : null}
-            {state.phase === 'stale' ? <p role="alert">{m.studio_root_append_stale_help({}, options)}</p> : null}
+            {state.phase === 'stale' && !refreshing ? (
+              <p role="alert">{m.studio_root_append_stale_help({}, options)}</p>
+            ) : null}
             {state.phase === 'acknowledged' ? (
               <p role="status">
                 <RevisionReference
@@ -261,11 +264,16 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
                 </Button>
               ) : null}
               {state.phase === 'review' ? (
-                <Button className="ui-control" type="button" variant="outline" onClick={() => focusAfter(visit.cancelReview, 'edit')}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  onClick={() => focusAfter(visit.cancelReview, 'edit')}
+                >
                   {m.studio_root_append_edit({}, options)}
                 </Button>
               ) : null}
-              {state.phase === 'stale' ? (
+              {state.phase === 'stale' && !refreshing ? (
                 <Button
                   className="ui-control"
                   type="button"

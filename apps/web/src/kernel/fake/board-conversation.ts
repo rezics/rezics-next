@@ -262,6 +262,10 @@ type QuestionCommand = Parameters<AcceptedAnswerResource['put']>[0];
 
 const answerSelections = new Map<string, QuestionSelection>();
 const answerCommands = new Map<string, string>();
+let incomingSelection: QuestionSelection | undefined;
+export function changeAnswerBeforeCommand() {
+  incomingSelection = { selectionId: id(95), answer: answerReference(questionReplies[0]!) };
+}
 let questionConcealment:
   | { answer: NonNullable<QuestionSelection['answer']>; denyBoard: boolean; concealed: boolean }
   | undefined;
@@ -273,6 +277,7 @@ function answerReference(post: AvailablePost) {
 export function resetQuestionExamples() {
   answerSelections.clear();
   answerCommands.clear();
+  incomingSelection = undefined;
   questionConcealment = undefined;
   for (const value of questionThreads) accepted.delete(value.id);
   // Narrowing the policy hides this ordinary discussion's existing selection until it is eligible again.
@@ -629,6 +634,12 @@ const commands = new Map<string, AvailablePost>();
 const failedCommands = new Set<string>();
 const watching = new Set<string>();
 const votes = new Map<string, Map<string, Vote>>();
+let interruptedVote: 'after' | 'before' | 'observed' | undefined;
+
+export function interruptVote(when: 'after' | 'before') {
+  interruptedVote = when;
+  return resetConversationExamples;
+}
 
 function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer: string | undefined) {
   let readers = votes.get(item.id);
@@ -676,9 +687,11 @@ export function interruptReplyCount() {
   return resetConversationExamples;
 }
 
-let replyAccess: 'interrupted' | 'denied' | undefined;
+type ReplyAccessExample = 'interrupted' | 'interrupted-again' | 'denied' | 'managed' | 'reopened';
+let replyAccess: ReplyAccessExample | undefined;
 
-export function prepareReplyAccess(state: 'interrupted' | 'denied') {
+export function prepareReplyAccess(state: ReplyAccessExample) {
+  concluded = state === 'managed';
   replyAccess = state;
   return resetConversationExamples;
 }
@@ -689,7 +702,16 @@ export function concludeDiscussion() {
 }
 
 /** Each PageStory mount starts with a stable review state; only explicit commands change it. */
+let recovery: { outcome: 'lost' | 'conflict'; until: string } | undefined;
+export function prepareReplyRecovery(outcome: NonNullable<typeof recovery>['outcome']) {
+  recovery = { outcome, until: new Date(Date.now() + 86400000).toISOString() };
+  return () => {
+    recovery = undefined;
+  };
+}
+
 export function resetConversationExamples() {
+  recovery = undefined;
   rankingState = undefined;
   accepted.clear();
   position = undefined;
@@ -697,6 +719,7 @@ export function resetConversationExamples() {
   failedCommands.clear();
   watching.clear();
   votes.clear();
+  interruptedVote = undefined;
   follows.clear();
   concluded = false;
   discussionFailure = undefined;
@@ -796,10 +819,13 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     : request.headers.has('authorization')
       ? storyAccountId()
       : undefined;
-  // Return one public response instead of the requested member page. A deliberate reload
-  // must acquire current advice from the ordinary participant fixture.
-  if (viewerId === discussionReaderId && value.id === conversationDiscussion.id && replyAccess === 'interrupted') {
-    replyAccess = undefined;
+  // Return a public fallback until the requested member page becomes available.
+  if (
+    viewerId === discussionReaderId &&
+    value.id === conversationDiscussion.id &&
+    (replyAccess === 'interrupted' || replyAccess === 'interrupted-again')
+  ) {
+    replyAccess = replyAccess === 'interrupted-again' ? 'interrupted' : undefined;
     const anonymous = new Request(request);
     anonymous.headers.delete('authorization');
     return readingPage(value, anonymous);
@@ -837,6 +863,21 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
     cursor === conversationThreadCursor ? [] : currentReplies.map((item) => withVotes(item, viewerId)),
     isQuestion ? questionAuthors : authors,
   );
+  const first = conversationDiscussionReplies[0]!;
+  if (recovery && page.replies.items[0]?.id === first.id) {
+    const { id, threadId, route, parentId } = first;
+    page.replies.items[0] = {
+      id,
+      threadId,
+      route,
+      parentId,
+      availability: 'erased',
+      removed: true,
+      sha256: null,
+      body: null,
+      ...(viewerId === first.authorId ? { restorableUntil: recovery.until } : {}),
+    };
+  }
   page.query.cursor = cursor;
   page.replies.next = largeThread
     ? pageCursor('replies', end, total)
@@ -937,6 +978,10 @@ async function changeDiscussionAnswer(request: Request, value: Thread): Promise<
   const intent = JSON.stringify([command.expectedSelectionId, command.answer?.postId, command.answer?.revisionId]);
   const replay = answerCommands.get(keyScope);
   if (replay !== undefined) return replay === intent ? { status: 204 } : { status: 422, code: 'idempotency_conflict' };
+  if (incomingSelection && value.id === questionThread.id) {
+    answerSelections.set(value.id, incomingSelection);
+    incomingSelection = undefined;
+  }
   if ((answerSelections.get(value.id)?.selectionId ?? null) !== command.expectedSelectionId)
     return { status: 412, code: 'precondition_failed' };
   const answer = command.answer;
@@ -1060,11 +1105,20 @@ export const routes: FakeRoute[] = [
       if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
       const viewer = storyAccountId();
       if (method === 'GET') return { status: 200, kind: readers.get(viewer) ?? null };
+      const lost = match?.[1] === conversationDiscussion.id && interruptedVote && interruptedVote !== 'observed';
+      if (lost && interruptedVote === 'before') {
+        interruptedVote = 'observed';
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       if (method === 'PUT') {
         const { kind } = (await request.json()) as { kind?: unknown };
         if (!isEnabledContentVote(kind)) return { status: 400, code: 'invalid_reaction' };
         readers.set(viewer, kind);
       } else readers.delete(viewer);
+      if (lost) {
+        interruptedVote = 'observed';
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       return { status: 204 };
     },
   })),
@@ -1136,11 +1190,29 @@ export const routes: FakeRoute[] = [
     story: ({ match }) => {
       const value = suppliedThread(match?.[1]);
       if (value?.kind !== 'discussion') return;
-      const locked = value.id === conversationDiscussion.id && concluded;
+      const discussion = value.id === conversationDiscussion.id;
+      const locked = discussion && concluded;
+      const reopened = discussion && replyAccess === 'reopened';
       return {
         status: 200,
-        __responseBody: { version: locked ? id(91) : null, reason: locked ? 'concluded' : null, canManage: false },
+        __responseBody: {
+          version: locked ? id(91) : reopened ? id(92) : null,
+          reason: locked ? 'concluded' : null,
+          canManage: discussion && (replyAccess === 'managed' || reopened),
+        },
       };
+    },
+  },
+  {
+    method: 'PUT',
+    path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
+    story: async ({ match, request }) => {
+      if (match?.[1] !== conversationDiscussion.id || replyAccess !== 'managed') return;
+      const body = (await request.json()) as { expectedVersion?: string; reason?: string | null };
+      if (body.reason !== null || body.expectedVersion !== id(91)) return { status: 409 };
+      concluded = false;
+      replyAccess = 'reopened';
+      return { status: 204 };
     },
   },
   {
@@ -1274,6 +1346,10 @@ export const routes: FakeRoute[] = [
         return value.id === conversationFailure.id
           ? { status: 503, code: 'dependency_unavailable' }
           : { status: 200, watching: watching.has(value.id) };
+      if (interruptedVote && value.id === conversationDiscussion.id) {
+        const viewer = request.headers.has('authorization') ? storyAccountId() : undefined;
+        return { status: 200, thread: withVotes(value, viewer), reactionsAsOf: { epoch: 1, position: '2' } };
+      }
       return { status: 200, thread: value };
     },
   },
@@ -1300,6 +1376,16 @@ export const routes: FakeRoute[] = [
       ].some((item) => item.id === match?.[1])
         ? { status: 200, cursor: null }
         : undefined,
+  },
+  {
+    method: 'POST',
+    path: '/v1/posts/' + conversationDiscussionReplies[0]!.id + ':restore',
+    story: ({ request }) => {
+      if (!recovery || !request.headers.has('authorization') || !request.headers.has('idempotency-key')) return;
+      if (recovery.outcome === 'conflict') return { status: 409, code: 'conflict' };
+      recovery = undefined;
+      return { status: 503, code: 'dependency_unavailable' };
+    },
   },
   {
     method: 'POST',

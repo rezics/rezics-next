@@ -1,8 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { browserObservation } from '../../reader/lifetime/index';
+import type { PrivateReaderOrigin } from '../private-reader-origin';
 import type { ReporterHistoryQuery } from './model';
 
-export type Movement = 'next' | 'previous' | 'first' | 'selection' | 'restart';
+export type Movement = 'next' | 'previous' | 'first' | 'selection' | 'restart' | 'replace';
+export type HistoryContinuation = {
+  origin: PrivateReaderOrigin;
+  source: string;
+  visited: readonly (string | null)[];
+};
 export const sameCoordinate = (a: ReporterHistoryQuery, b: ReporterHistoryQuery) =>
   a.cursor === b.cursor && a.reportId === b.reportId;
 
@@ -10,11 +16,13 @@ export const sameCoordinate = (a: ReporterHistoryQuery, b: ReporterHistoryQuery)
 export function createHistoryCoordinates() {
   let owner: symbol | undefined;
   let predecessors: ReporterHistoryQuery[] = [];
+  let page: number | null = null;
   let current: ReporterHistoryQuery | undefined;
   let staged: { query: ReporterHistoryQuery; movement: Movement; id: symbol } | undefined;
   const clear = () => {
     owner = undefined;
     predecessors = [];
+    page = null;
     current = undefined;
     staged = undefined;
   };
@@ -26,7 +34,9 @@ export function createHistoryCoordinates() {
     retire: (identity: symbol) => {
       if (owner === identity) clear();
     },
-    previous: () => predecessors.at(-1),
+    trail: () => ({ page, prior: predecessors.map((query) => query.cursor) }),
+    previous: (cursor?: string) =>
+      cursor === undefined ? predecessors.at(-1) : predecessors.findLast((query) => query.cursor === cursor),
     stage(query: ReporterHistoryQuery, movement: Movement) {
       staged = { query: { ...query }, movement, id: Symbol() };
     },
@@ -35,13 +45,22 @@ export function createHistoryCoordinates() {
       !!((staged && sameCoordinate(staged.query, query)) || (current && sameCoordinate(current, query))),
     admit(query: ReporterHistoryQuery, ticket?: symbol) {
       if (staged && staged.id === ticket && sameCoordinate(staged.query, query)) {
-        if (staged.movement === 'previous') predecessors.pop();
-        else if (staged.movement === 'next' && current) predecessors = [...predecessors, current].slice(-8);
-        else predecessors = [];
+        const previous = predecessors.findLastIndex((candidate) => sameCoordinate(candidate, query));
+        if (staged.movement === 'previous' && previous >= 0) {
+          if (page !== null) page -= predecessors.length - previous;
+          predecessors = predecessors.slice(0, previous);
+        } else if (staged.movement === 'next' && current) {
+          predecessors = [...predecessors, current].slice(-8);
+          if (page !== null) page++;
+        } else if (staged.movement !== 'replace' || !current) {
+          predecessors = [];
+          page = query.cursor === undefined ? 1 : null;
+        }
         current = { ...query };
         staged = undefined;
       } else if (!current || !sameCoordinate(current, query)) {
         clear();
+        page = query.cursor === undefined ? 1 : null;
         current = { ...query };
       }
     },
@@ -60,7 +79,13 @@ function createRouteCoordinates(cache: QueryClient) {
   let status: string | undefined;
   let returning: string | undefined;
   let returned: string | undefined;
+  // Private comparison data lives only for the route handoff, never in history or the URL.
+  let epoch = 0;
+  let continuing: (HistoryContinuation & { query: ReporterHistoryQuery; current: () => boolean }) | undefined;
+  const continuation = (query: ReporterHistoryQuery) =>
+    continuing && sameCoordinate(continuing.query, query) ? continuing : undefined;
   const clear = () => {
+    epoch++;
     cancelFocus();
     coordinates.clear();
     source = undefined;
@@ -81,6 +106,15 @@ function createRouteCoordinates(cache: QueryClient) {
   observation = browser.getSnapshot();
   return {
     ...coordinates,
+    continuation,
+    beginContinuation(query: ReporterHistoryQuery, check: HistoryContinuation) {
+      const observed = epoch;
+      const entry = { ...check, query, current: (): boolean => continuing === entry && epoch === observed };
+      continuing = entry;
+      return () => {
+        if (continuing === entry) continuing = undefined;
+      };
+    },
     cancelFocus: (cancel: () => void) => {
       cancelFocus = cancel;
     },
@@ -110,7 +144,7 @@ function createRouteCoordinates(cache: QueryClient) {
       if (
         path.replace(/\/$/, '') === '/moderation/reports' &&
         query &&
-        (coordinates.capture(query) || (returning && coordinates.acceptsAddress(query)))
+        (coordinates.capture(query) || continuation(query) || (returning && coordinates.acceptsAddress(query)))
       ) {
         returned = returning;
         returning = undefined;

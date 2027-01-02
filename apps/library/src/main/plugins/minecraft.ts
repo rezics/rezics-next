@@ -13,6 +13,7 @@ import {
 } from '@rezics/launcher-contract';
 import { parseMinecraftUpgradeSelection, type Launcher } from '@rezics/launcher-core';
 import { randomUUID } from 'node:crypto';
+import type { GameText } from '../../shared/game-text';
 import type { PackDestination, WorldImportSource } from '../../shared/desktop';
 import type { PluginDesktopCommand } from '../../shared/desktop-commands';
 import type { PickOpenPath, PickSavePath, PluginRpcHandlers } from '../rpc-types';
@@ -88,6 +89,7 @@ export function minecraftDesktop(
     work: (control: PackageInstallControl) => Promise<void>,
     instanceId: string,
   ) => Promise<boolean>,
+  t: GameText,
 ): PluginRpcHandlers<'minecraft'> {
   let pickedUpgradeJava: { instanceId: string; version: string; executable: string } | undefined;
   let packSelection: CancellableRequest | undefined;
@@ -433,11 +435,23 @@ export function minecraftDesktop(
         pendingWorld = undefined;
         const source = await pick(
           kind === 'folder'
-            ? { title: 'Choose a Minecraft world folder', properties: ['openDirectory'] }
+            ? {
+                title: t('Choose a Minecraft world folder', '选择 Minecraft 世界文件夹', '選取 Minecraft 世界資料夾'),
+                properties: ['openDirectory'],
+              }
             : {
-                title: 'Choose a Minecraft world ZIP',
+                title: t(
+                  'Choose a Minecraft world ZIP',
+                  '选择 Minecraft 世界 ZIP 文件',
+                  '選取 Minecraft 世界 ZIP 檔案',
+                ),
                 properties: ['openFile'],
-                filters: [{ name: 'Minecraft world ZIP', extensions: ['zip'] }],
+                filters: [
+                  {
+                    name: t('Minecraft world ZIP', 'Minecraft 世界 ZIP 文件', 'Minecraft 世界 ZIP 檔案'),
+                    extensions: ['zip'],
+                  },
+                ],
               },
         );
         if (!source) return null;
@@ -495,9 +509,14 @@ export function minecraftDesktop(
       const exportName = worldId.replace(/[<>:"/\\|?*\x00-\x1f\x7f]/gu, '-');
       return runWorldTransfer(attemptId, async (signal) => {
         const destination = await savePath({
-          title: 'Export a Minecraft world ZIP',
+          title: t('Export a Minecraft world ZIP', '导出 Minecraft 世界 ZIP 文件', '匯出 Minecraft 世界 ZIP 檔案'),
           defaultPath: `${exportName}.zip`,
-          filters: [{ name: 'Minecraft world ZIP', extensions: ['zip'] }],
+          filters: [
+            {
+              name: t('Minecraft world ZIP', 'Minecraft 世界 ZIP 文件', 'Minecraft 世界 ZIP 檔案'),
+              extensions: ['zip'],
+            },
+          ],
         });
         signal.throwIfAborted();
         return destination === null ? null : core.exportMinecraftWorldArchive(instance, worldId, destination, signal);

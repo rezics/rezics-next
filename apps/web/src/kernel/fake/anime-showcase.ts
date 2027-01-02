@@ -14,6 +14,7 @@ import {
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
+import { collectionProfile } from '@rezics/definitions/contract';
 import { fromPlainText } from '@rezics/document';
 import type { SubjectOffersPage } from '../../checkout/subject-offers';
 import type { SubjectPageData } from '../../features/pages/page-model';
@@ -444,10 +445,17 @@ export function animeShowcasePage(
       if (id === anime.id && read.place === animeRealm && read.threadKind === 'review') {
         const rows = matchingBookReviews([visitorReview(member)], read.reviewQuery, read.sort);
         reads[key] = {
-          status: 200, body: {
-            ...communityThreadPage('review', anime, rows, null, animeRealm,
+          status: 200,
+          body: {
+            ...communityThreadPage(
+              'review',
+              anime,
+              rows,
+              null,
+              animeRealm,
               communityCurrentEntry('review', anime, animeRealm, member ? 'allowed' : 'sign-in'),
-              'Observatory night visitors'),
+              'Observatory night visitors',
+            ),
             reviewTotal: { state: 'exact', value: rows.length },
             ...(read.sort ? { sort: read.sort } : {}),
             ...(read.reviewQuery ? { reviewQuery: read.reviewQuery } : {}),
@@ -840,13 +848,14 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/subjects\/([^/]+)\/(links|relations)$/,
+    path: /^\/v1\/subjects\/([^/]+)\/(links|relations|members)$/,
     story: ({ request, match }) => {
       const id = match?.[1];
       if (!isAnimeShowcase(id)) return;
       const query = new URL(request.url).searchParams;
       const property = query.get('property')!;
-      const inverse = match![2] === 'links';
+      const membership = match![2] === 'members';
+      const inverse = membership ? query.get('direction') === 'inverse' : match![2] === 'links';
       const seriesMembership = inverse && property === 'schema:isPartOf' && id === anime.id;
       if (seriesMembership && failOnce('failed-episodes')) {
         return { status: 503, code: 'dependency_unavailable' };
@@ -861,10 +870,9 @@ export const routes: FakeRoute[] = [
         return { status: 503, code: 'dependency_unavailable' };
       }
       // A failed continuation can recover to a sparse result with a later visible episode.
-      if (seasonMembership && scenario === 'episode-page-recovery' && cursor === 'anime:schema:isPartOf:20') {
-        if (failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
-        return { status: 200, links: [], next: 'anime:schema:isPartOf:21', freshness };
-      }
+      const recovering =
+        seasonMembership && scenario === 'episode-page-recovery' && cursor === 'anime:schema:isPartOf:20';
+      if (recovering && failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
       const checklist = seasonMembership && (scenario === 'checklist-pages' || scenario === 'episode-search');
       if (checklist && checklistFailure) {
         const status = checklistFailure;
@@ -872,7 +880,8 @@ export const routes: FakeRoute[] = [
         return { status, code: status === 409 ? 'stale_cursor' : 'dependency_unavailable' };
       }
       // Four short windows let readers retrace this season while another page is still ahead.
-      const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));
+      const locale = query.get('language') ?? language(request);
+      const rows = animeRelationRows(id, property, inverse, locale);
       if (seasonMembership && scenario === 'episode-file-retry') {
         rows.push(rows[0]!);
         if (fileContinuationReads >= 3)
@@ -881,16 +890,45 @@ export const routes: FakeRoute[] = [
       const limit = Number(query.get('limit') ?? 12);
       const page = windowOf(rows, checklist ? Math.min(limit, 6) : limit, property, cursor);
       const withheld = seriesMembership && scenario === 'withheld-episodes';
-      return {
+      // Count the withheld membership without exposing its target in either representation.
+      const visible = recovering ? [] : page.items.filter((_, index) => !withheld || index !== 1);
+      const envelope = {
         status: 200,
-        [inverse ? 'links' : 'relations']: page.items.flatMap((row, index) => {
-          // The withheld membership stays out of the response; the native total still accounts for it.
-          if (withheld && index === 1) return [];
-          return [inverse ? { ...row, statement: row.statement.id } : row];
-        }),
         count: page.count,
-        next: page.next,
+        next: recovering ? 'anime:schema:isPartOf:21' : page.next,
         freshness,
+      };
+      if (membership) {
+        const { subject } = animeSubjectRead(id, locale, query.get('context') ?? animeGlobal);
+        const direction = inverse ? 'inverse' : 'forward';
+        const profile = collectionProfile(animeRelease, subject.type);
+        return {
+          ...envelope,
+          collection: {
+            id,
+            type: subject.type,
+            revision: subject.revision,
+            context: subject.context,
+            release: subject.release,
+            property,
+            direction,
+            capabilities: profile?.property === property && profile.direction === direction ? profile.capabilities : [],
+          },
+          members: visible.map((row) => ({
+            id: row.assertion.id,
+            holder: inverse ? row.subject : id,
+            target: { family: 'subject', id: row.summary.id },
+            statement: row.assertion,
+            summary: row.summary,
+            related: row.related,
+          })),
+        };
+      }
+      return {
+        ...envelope,
+        [inverse ? 'links' : 'relations']: visible.map((row) =>
+          inverse ? { ...row, statement: row.statement.id } : row,
+        ),
       };
     },
   },

@@ -1,3 +1,4 @@
+import { confirmedSequence, settledImportReceipt } from '../personal-list-import/confirmed-sequence';
 import { m } from '../../paraglide/messages.js';
 import { ImportPageCoordinates, type ImportPagePosition } from '../personal-list-import/page-navigation';
 import {
@@ -41,6 +42,8 @@ export type BangumiNotice = BangumiFailure | BangumiUnknown | { kind: 'too-large
 export type BangumiJourneySnapshot = {
   stage: BangumiStage;
   busy: boolean;
+  stopping?: boolean;
+  canRetry?: boolean;
   notice: BangumiNotice;
   cleanupPending: boolean;
   replacementPending: boolean;
@@ -97,7 +100,11 @@ function metaFromRow(row: BangumiRow, previous?: BangumiRowMeta): BangumiRowMeta
   };
 }
 
-export function createBangumiJourney(input: { port: BangumiImportPort; visit: BangumiVisit }) {
+export function createBangumiJourney(input: {
+  port: BangumiImportPort;
+  visit: BangumiVisit;
+  onProgress?: (state: BangumiJourneySnapshot) => void;
+}) {
   const { port, visit } = input;
   const sender = { subject: visit.subject, csrfToken: visit.csrfToken };
   const cost = new BangumiCostLedger();
@@ -129,6 +136,11 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
   let applyQueue: BangumiChoice[][] = [];
   let admitQueue: Extract<BangumiCommand, { kind: 'admit-source' }>[] = [];
   let stopApply = false;
+  const sequence = confirmedSequence(
+    visit.controller.signal,
+    () => live() && !sourceRetired && !stopApply && !cancelled && !heldUnknown(),
+  );
+  const settledRows = new Set<number>();
   let confirmPrivacy = false;
   let confirmTimestamps = false;
   const coordinates = new ImportPageCoordinates(-1);
@@ -174,7 +186,10 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
     retain();
     return {
       stage,
-      busy,
+      busy: busy || stage === 'applying',
+      stopping: stopApply && (stage === 'applying' || busy),
+      canRetry:
+        !cancelled && !!applyCommand?.body.rows.some(({ ordinal }) => meta.get(ordinal)?.outcome?.status === 'failed'),
       notice,
       cleanupPending: cleanupCommand !== null,
       replacementPending: replacement !== null,
@@ -200,6 +215,8 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
   }
 
   function clearPrivate(resetStage: BangumiStage = 'upload'): void {
+    sequence.stop();
+    settledRows.clear();
     generation += 1;
     coordinates.retire();
     pageRequest = null;
@@ -539,15 +556,34 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
 
   async function applyBatch(batch: BangumiChoice[], retry = false): Promise<boolean> {
     const id = uploadId;
-    if (!id || !live() || stopApply) return false;
+    if (!id || !live() || (stopApply && !retry)) return false;
     const command: Extract<BangumiCommand, { kind: 'apply' }> = { kind: 'apply', uploadId: id, body: { rows: batch } };
     applyCommand = command;
     applying = batch.length;
-    const response = await run(command, () => port.apply(command), retry);
+    const pending = run(command, () => port.apply(command), retry);
+    input.onProgress?.(snapshot());
+    const response = await pending;
+    applying = 0;
     if (!response || response.kind !== 'applied' || !live()) return false;
+    const result = response.result;
+    // Missing recovery evidence and cancellation also produce a suffix.
+    // The suffix identifies outstanding work but cannot authorize its delivery.
+    if (
+      result.uploadId !== id ||
+      result.outcomes.length + result.remaining.length !== batch.length ||
+      result.outcomes.some(({ ordinal }, index) => batch[index]?.ordinal !== ordinal) ||
+      result.remaining.some((ordinal, index) => batch[result.outcomes.length + index]?.ordinal !== ordinal)
+    ) {
+      unknown = command;
+      notice = { kind: 'unknown', command };
+      return false;
+    }
+    const acknowledged = new Set<number>();
     cost.recordApply(batch.length);
     applied += response.result.outcomes.length;
     for (const outcome of response.result.outcomes) {
+      acknowledged.add(outcome.ordinal);
+      if (outcome.status === 'applied') settledRows.add(outcome.ordinal);
       const current = meta.get(outcome.ordinal);
       if (current) current.outcome = outcome;
       const row = page.find((item) => item.ordinal === outcome.ordinal);
@@ -556,16 +592,16 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
       if (existing >= 0) outcomes[existing] = outcome;
       else outcomes.push(outcome);
     }
-    remaining = response.result.remaining;
-    applying = 0;
+    remaining = remaining.filter((ordinal) => !acknowledged.has(ordinal));
     retain();
-    return remaining.length === 0;
+    return !result.remaining.length && result.outcomes.every(settledImportReceipt);
   }
 
   function queueSourceAdmissions(): void {
     if (!confirmPrivacy || !confirmTimestamps) return;
     for (const row of meta.values()) {
-      if (row.choice.skip || row.outcome?.status !== 'applied' || row.sourceAdmission) continue;
+      if (!settledRows.has(row.ordinal) || row.choice.skip || row.outcome?.status !== 'applied' || row.sourceAdmission)
+        continue;
       const preview = row.sourcePreview;
       const body = preview ? sourceAdmissionBody(preview) : null;
       const blocked = preview ? sourceAdmissionBlock(preview) : m.library_import_source_record_unidentified();
@@ -588,9 +624,10 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
     }
   }
 
-  async function admitQueued(): Promise<boolean> {
+  async function admitQueued(retry = false): Promise<boolean> {
     while (admitQueue.length) {
-      if (!live() || stopApply) return false;
+      if (!live() || (!retry && !(await sequence.next()))) return false;
+      retry = false;
       const command = admitQueue[0]!;
       if (busy) return false;
       busy = true;
@@ -626,29 +663,33 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
     return true;
   }
 
+  async function finishApply(token: number): Promise<BangumiJourneySnapshot> {
+    if (token !== generation || !live()) return snapshot();
+    stage = 'results';
+    if (stopApply && !heldUnknown()) return sendCancellation();
+    return snapshot();
+  }
+
+  async function continueApply(retry = false): Promise<BangumiJourneySnapshot> {
+    const token = generation;
+    stage = 'applying';
+    if (await sequence.apply(applyQueue, applyBatch, retry)) {
+      queueSourceAdmissions();
+      await admitQueued();
+    }
+    return finishApply(token);
+  }
+
   async function confirm(): Promise<BangumiJourneySnapshot> {
-    if (!uploadId || cancelled || !live() || unknown || stage !== 'confirm') return snapshot();
+    if (!uploadId || cancelled || !live() || busy || unknown || stage !== 'confirm') return snapshot();
     const rows = reviewedChoices();
     if (!rows?.length) return snapshot();
-    stage = 'applying';
     stopApply = false;
+    admitQueue = [];
+    settledRows.clear();
+    remaining = rows.map((item) => item.ordinal);
     applyQueue = chunkChoices(rows);
-    const token = generation;
-    while (applyQueue.length) {
-      if (token !== generation || !live() || stopApply) break;
-      const batch = applyQueue[0]!;
-      const done = await applyBatch(batch);
-      if (heldUnknown()) return snapshot();
-      applyQueue.shift();
-      if (!done && remaining.length) break;
-    }
-    if (!live() || heldUnknown()) return snapshot();
-    queueSourceAdmissions();
-    await admitQueued();
-    if (!live()) return snapshot();
-    stage = cancelled ? 'cancelled' : 'results';
-    retain();
-    return snapshot();
+    return continueApply();
   }
 
   async function retryUnknown(): Promise<BangumiJourneySnapshot> {
@@ -671,28 +712,14 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
       return snapshot();
     }
     if (command.kind === 'apply') {
-      const done = await applyBatch(command.body.rows, true);
-      if (heldUnknown()) return snapshot();
-      applyQueue.shift();
-      const token = generation;
-      while (applyQueue.length && token === generation && live() && !stopApply) {
-        const batch = applyQueue[0]!;
-        const nextDone = await applyBatch(batch);
-        if (heldUnknown()) return snapshot();
-        applyQueue.shift();
-        if (!nextDone && remaining.length) break;
-      }
-      if (!heldUnknown()) {
-        queueSourceAdmissions();
-        await admitQueued();
-      }
-      if (done || outcomes.length) stage = 'results';
-      return snapshot();
+      applyQueue[0] = command.body.rows;
+      return continueApply(true);
     }
     if (command.kind === 'admit-source') {
-      await admitQueued();
-      if (!heldUnknown()) stage = 'results';
-      return snapshot();
+      const token = generation;
+      stage = 'applying';
+      await admitQueued(true);
+      return finishApply(token);
     }
     if (command.kind === 'cancel') {
       await run(command, () => port.cancel(command), true);
@@ -715,21 +742,29 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
     if (!command || !live() || unknown) return snapshot();
     const failed = command.body.rows.filter((row) => meta.get(row.ordinal)?.outcome?.status === 'failed');
     if (!failed.length) return snapshot();
-    await applyBatch(failed, true);
-    if (!heldUnknown()) {
-      queueSourceAdmissions();
-      await admitQueued();
-    }
-    stage = 'results';
-    return snapshot();
+    if (cancelled || busy || stage === 'applying') return snapshot();
+    stopApply = false;
+    admitQueue = [];
+    settledRows.clear();
+    applyQueue = [failed];
+    return continueApply(true);
   }
 
   async function cancelAdmission(): Promise<BangumiJourneySnapshot> {
-    const id = uploadId;
-    if (!id || !live() || sourceRetired || unknown) return snapshot();
+    if (!uploadId || !live() || sourceRetired || unknown) return snapshot();
     stopApply = true;
+    sequence.stop();
+    if (stage === 'applying') return snapshot();
+    return sendCancellation();
+  }
+
+  async function sendCancellation(): Promise<BangumiJourneySnapshot> {
+    const id = uploadId;
+    if (!id || !live() || busy || sourceRetired || unknown) return snapshot();
     const command: Extract<BangumiCommand, { kind: 'cancel' }> = { kind: 'cancel', uploadId: id, key: newCommandKey() };
-    const response = await run(command, () => port.cancel(command));
+    const pending = run(command, () => port.cancel(command));
+    input.onProgress?.(snapshot());
+    const response = await pending;
     if (!response || response.kind !== 'cancelled' || !live()) return snapshot();
     coordinates.retire();
     pageRequest = null;

@@ -1,5 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { changePlatformExposure, readPlatformExposureBound } from '../../platform/exposure/actions';
+import {
+  changePlatformExposure,
+  readPlatformExposureBound,
+  observePlatformExposure,
+} from '../../platform/exposure/actions';
 import { PlatformExposureBoundPage } from '../../platform/exposure/page';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';
@@ -20,6 +24,8 @@ function ExposureRoute() {
       initial={initial}
       io={{
         read: (query = {}) => readPlatformExposureBound({ data: query }),
+        observe: (query, subject, csrfToken, signal) =>
+          observePlatformExposure({ data: { query, subject }, headers: { 'X-CSRF-Token': csrfToken }, signal }),
         change: (operation, query, csrfToken) =>
           changePlatformExposure({ data: { operation, query }, headers: { 'X-CSRF-Token': csrfToken } }),
       }}

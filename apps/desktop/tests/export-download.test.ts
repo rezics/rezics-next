@@ -60,6 +60,8 @@ test('offers reviewed JSON files without accepting arbitrary names or a differen
   }
   expect(admittedExportFilename(webOrigin, { ...collection, filename: 'rezics-study-cards.json' })).toBeUndefined();
   for (const filename of [
+    'rezics-account-part-0.json',
+    'rezics-account-part-01.json',
     'rezics-study-cards-2.json',
     'rezics-study-cards.json.exe',
     '../playtest.json',
@@ -163,6 +165,8 @@ test('limits reviewed files to their issuing page, format and known byte budget'
     ['reading-2028-02-29.ics', chapter + '#collection-member-' + blobId, 256, chapter + '?view=context'],
     ['reading-agenda.ics', '/realms/by-address/readers-realm?view=about', 256, '/realms/' + exportId + '/manage'],
     ['rezics-citations.md', '/knowledge/research', 128, '/cite'],
+    ['rezics-account.json', '/settings#account', 4096, '/settings#profile'],
+    ['rezics-account-part-2.json', '/settings#contribution-progress', 4096, '/accounts'],
     ['rezics-unfinished-page.json', '/knowledge/new?destination=notebook', 2048, '/knowledge/new'],
     ['rezics-fic.json', '/collections?view=fic&task=transfer', FIC_FILE_BYTES / 1024, '/collections?view=fic'],
     [`collection-${exportId}.md`, guide + '?layout=grid', 2048, '/collections/' + blobId],

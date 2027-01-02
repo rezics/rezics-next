@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { findSnapshotPassages, type EditorPassage } from '@rezics/editor';
 import type { ProjectMarker } from '../features/catalogue/cite/project-review';
 import { readWithin } from '../kernel/read-deadline';
@@ -27,6 +28,7 @@ export type DraftResults = {
   };
   query: string;
   hits: DraftHit[];
+  position: number;
   previous: Address[];
   origin: Address;
   next: Address | null;
@@ -49,8 +51,19 @@ export function draftPage(
     start: 0,
     checked: 0,
   },
+  position = 1,
 ): DraftResults {
-  return { query, previous, origin, next: origin, checked: origin.checked, hits: [] };
+  return { query, position, previous, origin, next: origin, checked: origin.checked, hits: [] };
+}
+
+/** A result group can start inside a chapter. Only reuse saved native addresses, never seek by offsets. */
+export function draftResultPage(page: DraftResults, position: number) {
+  if (position === 1) return draftPage(page.query);
+  if (position === page.position + 1 && page.next && page.hits.length && !page.issue)
+    return draftPage(page.query, [...page.previous, page.origin].slice(-8), page.next, position);
+  const index = page.previous.length - (page.position - position);
+  const address = page.previous[index];
+  if (address) return draftPage(page.query, page.previous.slice(0, index), address, position);
 }
 
 class SearchStopped extends Error {
@@ -82,10 +95,14 @@ export async function findDraftText(
   }
 
   const limit = draftGroupSize;
-  let remainingReads = 42;
+  // First fill one result group. Continue beyond the first two header pages only to reach a match.
+  const batchReads = 42;
+  const seen = new Set<string | null>();
+  let reads = 0;
   let { next, checked, hits } = page;
   const progress = (): DraftResults => ({
     query: page.query,
+    position: page.position,
     ...(page.review && { review: page.review }),
     origin: page.origin,
     previous: page.previous,
@@ -94,7 +111,11 @@ export async function findDraftText(
     hits,
   });
   try {
-    while (active() && next && remainingReads-- && hits.length < limit) {
+    while (active() && next && reads < batchReads * 3 && hits.length < limit) {
+      if (reads && reads % batchReads === 0 && hits.length) break;
+      await nextVisibleRead(signal, reads && reads % batchReads === 0 ? 150 : 0);
+      if (!active()) return;
+      reads++;
       const { cursor, remaining, start }: Address = next;
       const item = remaining[0];
       if (!item) {
@@ -102,7 +123,8 @@ export async function findDraftText(
           manuscriptNative.listDocuments({ ...address, cursor }, signal),
         );
         if (items.some((row) => row.catalogueId !== catalogueId || row.documentId === catalogueId)) return denied();
-        if (cursor && cursor === nextCursor) throw new SearchStopped('changed');
+        seen.add(cursor);
+        if (nextCursor && seen.has(nextCursor)) throw new SearchStopped('changed');
         const candidates = items.filter((row) => row.documentId !== reference?.writingId);
         next =
           candidates.length || nextCursor ? { cursor: nextCursor, remaining: candidates, start: 0, checked } : null;

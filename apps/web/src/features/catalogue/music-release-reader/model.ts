@@ -82,6 +82,7 @@ export type MusicReleasePending = {
 /** Addresses only: no prior response, target set, inferred offset or stream frontier cache. */
 export type MusicReleaseNavigation = {
   accepted?: MusicReleaseAddress;
+  page?: number;
   previous: MusicReleaseAddress[];
   pending?: MusicReleasePending;
 };
@@ -157,16 +158,21 @@ export function acceptMusicReleaseAddress(navigation: MusicReleaseNavigation, st
     accepted.context === address.context &&
     accepted.stream === address.stream;
   let previous: MusicReleaseAddress[] = [];
+  let page = address.cursor ? undefined : 1;
+  const current = accepted?.cursor ? navigation.page : 1;
   if (pending.intent === 'previous' && paired) {
-    const last = navigation.previous.at(-1);
-    // Previous consumes only the address that was deliberately reread, never an inferred offset.
-    previous = last && sameMusicReleaseAddress(last, address) ? navigation.previous.slice(0, -1) : [];
+    const index = navigation.previous.findIndex((entry) => sameMusicReleaseAddress(entry, address));
+    if (index >= 0) {
+      previous = navigation.previous.slice(0, index);
+      if (current !== undefined) page = current - (navigation.previous.length - index);
+    }
   } else if (pending.intent === 'next' && paired) {
+    if (current !== undefined) page = current + Number(!sameMusicReleaseAddress(accepted, address));
     previous = sameMusicReleaseAddress(accepted, address)
       ? navigation.previous
       : [...navigation.previous, accepted].slice(-musicReleasePreviousLimit);
   }
-  return { accepted: address, previous };
+  return { accepted: address, previous, ...(page !== undefined ? { page } : {}) };
 }
 
 /** A response cannot attach a different occurrence window to the pending native address. */

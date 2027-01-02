@@ -1,4 +1,4 @@
-import { isRecord } from './shared';
+import { isRecord } from './reading-values';
 
 type CollectionRow = {
   id: string;

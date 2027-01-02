@@ -7,6 +7,7 @@ import { storyAccount } from '../../support/auth-story';
 
 const recent: ActivitySource = async () => ({
   kind: 'ready',
+  viewer: 'a'.repeat(43),
   accountId: storyAccount,
   revision: 'a9ee8240-dfa8-4d41-869b-cb7748bc6159',
   unreviewed: true,

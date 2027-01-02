@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { useClaimNavigation } from './claim-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { useQuery } from '@tanstack/react-query';
@@ -90,7 +92,7 @@ export function ClaimManagement({
   onEditing,
 }: Props & { review: boolean; onEditing: (value: boolean) => void }) {
   const { subject, csrfToken } = useSession();
-  const [cursor, setCursor] = useState<string>();
+  const { cursor, trail, move } = useClaimNavigation();
   const [choice, setChoice] = useState<Choice | null>(null);
   const [text, setText] = useState('');
   useEffect(() => {
@@ -136,10 +138,6 @@ export function ClaimManagement({
     setText('');
     setState('idle');
     requestAnimationFrame(() => (origin.current?.isConnected ? origin.current.focus() : summary.current?.focus()));
-  }
-  function move(next?: string) {
-    setCursor(next);
-    summary.current?.focus();
   }
   async function submit() {
     if (!choice || !csrfToken || locked.current || subject !== viewerId || (!command && !editable)) return;
@@ -354,23 +352,18 @@ export function ClaimManagement({
           })}
         </ul>
       )}
-      <div className="flex gap-2">
-        {cursor && (
-          <Button variant="ghost" className="ui-control" disabled={!!choice} onClick={() => move()}>
-            {m.av_first_page()}
-          </Button>
-        )}
-        {page?.next && (
-          <Button
-            variant="outline"
-            className="ui-control"
-            disabled={!!choice || query.isFetching}
-            onClick={() => move(page.next!)}
-          >
-            {m.av_next_page()}
-          </Button>
-        )}
-      </div>
+      <VisitedPageNavigation
+        section={m.agentclaim_links()}
+        current={cursor}
+        trail={trail}
+        offered={page?.next}
+        busy={!!choice || query.isFetching}
+        onSelect={(target, movement) => {
+          if (locked.current || choice || query.isFetching) return;
+          move(target, movement);
+          summary.current?.focus();
+        }}
+      />
     </section>
   );
 }

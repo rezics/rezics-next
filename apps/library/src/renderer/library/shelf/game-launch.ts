@@ -11,11 +11,11 @@ export function launchGame(
   api: Pick<DesktopApi, 'launch'>,
   instance: Instance,
   setup: LaunchSetup | undefined,
-  tracking: TrackingMode = 'direct',
+  tracking?: TrackingMode,
 ) {
   if (instance.kind === 'minecraft' || instance.openSource)
-    return tracking === 'direct' ? api.launch(instance.id) : api.launch(instance.id, tracking);
+    return api.launch(instance.id);
   // A null revision selects the original local game. Omitting it would accept a newly activated mod profile.
   if (setup?.revision === undefined) throw new Error('Review the launch setup before playing.');
-  return api.launch(instance.id, tracking === 'direct' ? undefined : tracking, setup.revision);
+  return api.launch(instance.id, tracking, setup.revision);
 }

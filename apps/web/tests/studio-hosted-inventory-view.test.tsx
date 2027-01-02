@@ -88,7 +88,9 @@ test('coverage and sparse empty pages are distinct from a complete empty invento
   }
   const sparse = await view('complete', 'opaque-sparse');
   const page = sparse.render();
-  expect(page.getByRole('button', { name: m.studio_books_more() })).toBeDefined();
+  expect(
+    page.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+  ).toBeDefined();
   expect(page.getByText(m.studio_books_empty_page())).toBeDefined();
   expect(sparse.render('overview').getByRole('button', { name: 'New book' })).toBeDefined();
   sparse.finish();

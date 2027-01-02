@@ -17,7 +17,10 @@ Use one ordered Subject read for up to three opening Posts, including their own 
 Expand one branch through the existing composed reading page and reply composer. Keep guest admission,
 Realm choices, reader retirement and the unsent-writing decision with their existing owners. Re-read
 the range before replacing a changed branch. A published receipt links directly to the discussion while
-the ordered range catches up. Never derive a total from a page or a withheld count.
+the ordered range catches up. On the newest page, follow a missing confirmed opening with up to
+five visible reads. Keep the mounted branches intact. Stop on interaction, a new draft, a different
+range or reader, or a failed read. Only offer a refresh after failure or exhaustion. Never resend
+a comment or derive a total from a page or a withheld count.
 
 The composer inserts an ordinary labelled link to the current whole second on this timeline.
 Only a disclosed, matching moment on this work, place and timeline seeks in place and leaves the
@@ -154,7 +157,7 @@ Sections and a single Return beside References while reading. Each jump replaces
 The row stays within the article and clears the shell header. A missing target reports unavailability and
 focuses the reader. Inline About previews three sections and returns from the heading to the selected row.
 Use `interfaces-community-post-sections--outline-journey` to browse the post, or
-`patterns-community-thread-reading--long-document` for the same document with replies.
+`pages-community-thread-reading--long-document` for the same document with replies.
 
 Sections and References save window and nested scroll offsets plus the last reading focus on opening. Return
 restores those offsets and focus. If an originally visible element now has no fragment inside the viewport and
@@ -283,7 +286,8 @@ origin matches an eligible ID. A shared title or an ISBN never establishes origi
 A different record revision or displayed reading at edit time cancels navigation
 and presents the fresh pair. Another explicit choice is required. A temporary failure
 hides the pair and allows retry. Losing an original or changing the eligible list
-retires both choices. Retry from the first window. A withdrawn reply clears the
+retires both choices. Read the first current window once and offer the remaining
+entries without selecting a replacement. A withdrawn reply clears the
 picker results. **Change editions** refreshes the second row’s window and keeps
 the first ID if still eligible. Closing ends the comparison.
 

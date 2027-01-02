@@ -1,3 +1,6 @@
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import { usePageTurn } from './page-turn';
+import { firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,6 +18,7 @@ import { candidateContext } from '../../candidate-context';
 import { catalogueEntries } from '../../catalogue-entry';
 import { childCreateHref } from '../../child-create';
 import type { GameItemAddress, GameSlot } from '../../game-content-visit';
+import { ProductComparison, CompareItem } from './product-comparison';
 import { loadGameContent } from '../actions';
 import {
   gameMembershipAdmitted,
@@ -35,7 +39,7 @@ export type GameContentProps = {
   release?: GameDefinitions | undefined;
   visitHref?: string | undefined;
 };
-type Pages = (string | undefined)[];
+type Pages = CursorPage[];
 type Group = {
   id: string;
   context: string;
@@ -103,12 +107,12 @@ function ContentRow({
     (group === 'edition' || group === 'bundle') && release.types[summary.type]?.properties.includes(includedProperty);
   const body = (
     <div className="min-w-0">
-      <div className="grid min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
         <a
           ref={ref}
           href={href}
           lang={label.language}
-          className={linkClass + ' min-h-11 min-w-0 py-1 font-medium wrap-anywhere'}
+          className={linkClass + ' grow basis-48 min-h-11 min-w-0 py-1 font-medium wrap-anywhere'}
         >
           {cover && !cover.withheld && (
             <Cover
@@ -124,6 +128,9 @@ function ContentRow({
           )}
           {label.value}
         </a>
+        {!scope.preview && group !== 'included' && !row.spoiler && (
+          <CompareItem item={{ ...address, group }} title={label.value} />
+        )}
         {includes && (
           <Button
             variant="ghost"
@@ -140,7 +147,15 @@ function ContentRow({
       </div>
       {open && includes && (
         <div className="ms-2 mb-2 border-s-2 border-border ps-4 text-sm">
-          <ContentGroup {...scope} id={id} group="included" owner={address} preview={undefined} returning={nested} />
+          <ContentGroup
+            {...scope}
+            addonPages={undefined}
+            id={id}
+            group="included"
+            owner={address}
+            preview={undefined}
+            returning={nested}
+          />
         </div>
       )}
     </div>
@@ -169,14 +184,14 @@ function ContentGroup(props: Group) {
   const o = { locale: locale as never };
   const instance = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const localPages = useState<Pages>([returning?.cursor]);
+  const localPages = useState<Pages>(() => firstCursorPage(returning?.cursor));
   const [history, setHistory] = props.addonPages ?? localPages;
   function turnPage(pages: Pages) {
     setHistory(pages);
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'start' });
   }
-  const cursor = history.at(-1);
+  const cursor = history.at(-1)?.cursor;
   const query = useQuery({
     queryKey: ['game-content', instance, id, context, locale, group, cursor],
     queryFn: ({ signal }) => loadGameContent({ data: { id, context, group, ...(cursor ? { cursor } : {}) }, signal }),
@@ -186,13 +201,22 @@ function ContentGroup(props: Group) {
   });
   const page = query.data?.ok ? query.data : undefined;
   const next = page?.next;
+  const exact = returning && returning.cursor === cursor;
+  const { pending, navigation } = usePageTurn(
+    history,
+    next,
+    !!page?.caughtUp && !page.rows.length && !query.isFetching && !exact,
+    turnPage,
+    setHistory,
+  );
+  const Heading = preview ? 'h3' : 'h2';
   const section = names[group];
   useEffect(() => {
-    if (group === 'included' || !page || window.location.hash !== '#' + section) return;
+    if (group === 'included' || pending || !page || window.location.hash !== '#' + section) return;
     const node = heading.current;
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'start' });
-  }, [!!page, group, section]);
+  }, [!!page, pending, group, section]);
   const editable = group !== 'included' && context === candidateContext && !realm && !preview;
   const empty = group !== 'included' && page && !page.rows.length && !next && !cursor && page.caughtUp;
   if (empty && !editable) return null;
@@ -209,11 +233,11 @@ function ContentGroup(props: Group) {
       className="min-w-0 scroll-mt-32"
       id={group === 'included' ? undefined : section}
       aria-label={title}
-      aria-busy={query.isFetching}
+      aria-busy={query.isFetching || pending}
     >
       {group !== 'included' && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-          <h3
+          <Heading
             className="flex min-h-11 min-w-0 scroll-mt-32 flex-wrap items-center gap-x-2 gap-y-1 font-semibold"
             tabIndex={-1}
             ref={heading}
@@ -233,11 +257,11 @@ function ContentGroup(props: Group) {
               ) : (
                 <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />
               ))}
-          </h3>
+          </Heading>
           {editable && <Creation group={group} id={id} locale={locale} />}
         </div>
       )}
-      {query.isPending ? (
+      {query.isPending || pending ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.subject_relation_loading({}, o)}
         </p>
@@ -272,28 +296,17 @@ function ContentGroup(props: Group) {
               })}
             </ul>
           ) : !empty ? (
-            <p className="pb-2 text-sm text-muted-foreground">{m.subject_relation_empty_page({}, o)}</p>
+            <p className="pb-2 text-sm text-muted-foreground">
+              {navigation.offered && !preview ? m.public_read_sparse({}, o) : m.subject_relation_empty_page({}, o)}
+            </p>
           ) : null}
-          {!page.caughtUp && <p role="status">{m.subject_connections_truncated({}, o)}</p>}
+          {(!page.caughtUp || (next && !navigation.offered)) && (
+            <p role="status">{m.subject_connections_truncated({}, o)}</p>
+          )}
         </>
       )}
-      {!preview && (cursor || next) && (
-        <div className="flex flex-wrap gap-2 py-2">
-          {history.length > 1 ? (
-            <Button variant="outline" onClick={() => turnPage(history.slice(0, -1))}>
-              {m.album_tracks_previous({}, o)}
-            </Button>
-          ) : cursor ? (
-            <Button variant="outline" onClick={() => turnPage([undefined])}>
-              {m.work_parts_restart({}, o)}
-            </Button>
-          ) : null}
-          {next && (
-            <Button variant="outline" onClick={() => turnPage([...history, next].slice(-9))}>
-              {m.work_parts_more({}, o)}
-            </Button>
-          )}
-        </div>
+      {!preview && (
+        <VisitedPageNavigation locale={locale} section={title} busy={query.isFetching || pending} {...navigation} />
       )}
     </section>
   );
@@ -315,18 +328,25 @@ export function GameContent({
   const { id, context, type } = subject;
   const origin = gameOrigin({ id, label, context }, locale, realm, visitHref, !preview);
   const returning = gameReturnAt(visitHref);
-  const addonPages = useState<Pages>([
-    returning?.group === 'arc' || returning?.group === 'addon' ? returning.cursor : undefined,
-  ]);
-  return (
-    <div data-slot="game-content" className="min-w-0 space-y-4">
-      {preview && (
-        <OverviewHeading
-          headingId="game-contents"
-          title={m.subject_contents({}, { locale: locale as never })}
-          href={href}
-        />
-      )}
+  const addonPages = useState<Pages>(() =>
+    firstCursorPage(returning?.group === 'arc' || returning?.group === 'addon' ? returning.cursor : undefined),
+  );
+  const groups = (
+    <>
+      {release &&
+        (['edition', 'bundle', 'addon'] as const).map((group) =>
+          gameMembershipAdmitted(release, group, type) ? (
+            <ContentGroup
+              key={group}
+              {...{ group, id, context, locale, realm, release, spoiler, origin }}
+              preview={preview ? href : undefined}
+              addonPages={group === 'addon' ? addonPages : undefined}
+              returning={
+                returning?.group === group || (group === 'addon' && returning?.group === 'arc') ? returning : undefined
+              }
+            />
+          ) : null,
+        )}
       {release && (
         <WorkConnections
           id={id}
@@ -342,19 +362,35 @@ export function GameContent({
           currentHref={visitHref}
         />
       )}
-      <GameAddonCursor value={addonPages[0].at(-1)}>{children}</GameAddonCursor>
-      {release &&
-        (['edition', 'bundle', 'addon'] as const).map((group) =>
-          gameMembershipAdmitted(release, group, type) ? (
-            <ContentGroup
-              key={group}
-              {...{ group, id, context, locale, realm, release, spoiler, origin }}
-              preview={preview ? href : undefined}
-              addonPages={group === 'addon' ? addonPages : undefined}
-              returning={returning?.group === group ? returning : undefined}
-            />
-          ) : null,
-        )}
+      <GameAddonCursor value={addonPages[0].at(-1)?.cursor}>{children}</GameAddonCursor>
+    </>
+  );
+  return (
+    <div data-slot="game-content" className="min-w-0 space-y-4">
+      {preview && (
+        <OverviewHeading
+          headingId="game-contents"
+          title={m.subject_contents({}, { locale: locale as never })}
+          href={href}
+        />
+      )}
+      {preview && href && (
+        <a className={linkClass + ' text-sm'} href={href.split('#')[0] + '#game-compare'}>
+          {m.game_product_compare({}, { locale: locale as never })}
+        </a>
+      )}
+      {preview || !release ? (
+        groups
+      ) : (
+        <ProductComparison
+          key={JSON.stringify([id, locale, context, page.digest, spoiler, realm])}
+          {...{ id, locale, context, origin, realm }}
+          digest={page.digest}
+          definitions={release}
+        >
+          {groups}
+        </ProductComparison>
+      )}
     </div>
   );
 }

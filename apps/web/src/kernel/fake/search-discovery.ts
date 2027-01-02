@@ -1,7 +1,8 @@
+import { addBookShelfFacts } from './book-discovery-shelf';
 import profile from '../recorded/agent-page-reader.json';
 import { exampleSearchLink } from './search-link';
 import { reviewBooks, reviewCover } from '../fixtures/collection-showcase';
-import { discoveryKey, parseCatalogueSearchPage, type DiscoveryPage } from '../../search/discovery';
+import { parseCatalogueSearchPage, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { chosenLabels, isRecord } from './languages';
@@ -322,20 +323,8 @@ export const routes: FakeRoute[] = [
         const kinds = isRecord(leaf) && isRecord(leaf.kind) ? leaf.kind.in : undefined;
         if (Array.isArray(kinds)) page.hits = page.hits.filter((hit) => kinds.includes(hit.key.kind));
         if (term === 'lighthouse' && request.headers.has('authorization')) {
-          page.viewerFacts = {
-            state: 'current',
-            question: null,
-            rows: page.hits.map((hit) => ({
-              rowKey: discoveryKey(hit),
-              subjectId: hit.key.id,
-              resolvedSubjectId: hit.key.id,
-              entry:
-                hit.key.kind === 'schema:Book'
-                  ? { state: 'present', incarnationId: null, entryState: null, audience: 'private', revision: 1 }
-                  : { state: 'unavailable', reason: 'scope' },
-              vote: { state: 'unavailable', reason: 'question' },
-            })),
-          };
+          const { traversalBookEntry } = await import('./edition-work');
+          addBookShelfFacts(page, request, traversalBookEntry);
         }
         return { status: 200, ...page };
       }

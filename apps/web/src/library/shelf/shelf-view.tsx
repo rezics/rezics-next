@@ -1,3 +1,6 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { BulkResultUpdates } from '../bulk-updates';
+import { bulkWorkPending } from '../bulk-result-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { GamePlayLinks } from '../playlog-links';
 import { gameShelfType } from '../playlog';
@@ -46,8 +49,19 @@ import {
   ListChecksIcon,
   LockKeyholeIcon,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { shelfCover } from './shelf-cover';
+import { ShelfSummaryAcknowledgement } from './shelf-summary-current';
 import { m } from '../../paraglide/messages.js';
 import { useShelfDestination } from './shelf-destination';
 import { libraryEntryStateWrite, type LibraryEntryStateRead, type PersonalLibraryEntry } from './entries-read';
@@ -90,7 +104,7 @@ import {
   StatusChangeSummary,
   type SelectionReviewItem,
 } from '../selection-review-view';
-import { OperationDetailsLink } from '../bulk-operation-presentation';
+import { OperationDetailsLink, phaseLabel } from '../bulk-operation-presentation';
 import { hasOutstandingTargets, selectionReviewSignature, selectionResultState } from '../selection-review';
 import { SelectionResultView } from '../selection-result-view';
 import { editionDescriptionLabel } from '../../features/pages/work-description';
@@ -649,11 +663,18 @@ function BulkStatusReview({
 }) {
   const summaryId = useId();
   const review = controls.bulkStatusReview;
+  useVisibleRead(
+    review?.manifest,
+    review?.shelf === 'waiting' && !controls.pending ? 0 : null,
+    () => void controls.refreshBulkStatusShelf(),
+  );
   if (!review) return null;
   const retainReviewFocus = async (action: Promise<void>) => {
     await action;
     if (controls.isCurrent() && document.activeElement === document.body) previewRef.current?.focus();
   };
+  const pendingWork = !!review.operation && bulkWorkPending(review.operation);
+  const observe = review.phase === 'complete' || review.phase === 'uncertain' || review.phase === 'recovering';
   const file = review.proposal?.file;
   const entries = file?.entries ?? controls.selectedEntries;
   const contexts = new Map(entries.map((entry) => [entry.subjectId, currentShelfWorkContext(entry, controls.locale)]));
@@ -767,17 +788,47 @@ function BulkStatusReview({
         ) : null}
       </div>
       {review.phase === 'confirming' ? <p role="status">{m.library_bulk_status_confirming()}</p> : null}
-      {review.phase === 'recovering' ? <p role="status">{m.library_bulk_status_recovering()}</p> : null}
+      {pendingWork && review.operation ? (
+        <p role="status">
+          {phaseLabel(review.operation.phase)} ·{' '}
+          {m.library_bulk_status_result_count({
+            status: m.library_bulk_recovery_count_success(),
+            count: review.operation.counts.applied,
+          })}
+        </p>
+      ) : review.phase === 'recovering' ? (
+        <p role="status">{m.library_bulk_status_recovering()}</p>
+      ) : null}
       {review.readError ? <p role="alert">{m.library_bulk_status_read_error()}</p> : null}
-      {review.operationId && (review.phase !== 'ready' || controls.bulkStatusReadAdmitted) ? (
+      {review.operation && observe && controls.bulkStatusReadAdmitted && !review.readError ? (
+        <BulkResultUpdates
+          operation={review.operation}
+          observed={!!review.observed}
+          busy={controls.pending}
+          update={() => void controls.recoverBulkStatus()}
+        />
+      ) : review.operationId && (review.readError || review.phase === 'unverified') ? (
         <Button
           className="ui-control"
-          variant={review.phase === 'ready' ? 'ghost' : 'outline'}
+          variant="outline"
           disabled={controls.pending || !controls.bulkStatusReadAdmitted}
           onClick={() => void retainReviewFocus(controls.recoverBulkStatus())}
         >
           {m.library_bulk_status_recover()}
         </Button>
+      ) : null}
+      {review.shelf === 'failed' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="status">{m.library_bulk_status_result_shelf()}</p>
+          <Button
+            className="ui-control"
+            variant="outline"
+            disabled={controls.pending}
+            onClick={() => void controls.refreshBulkStatusShelf()}
+          >
+            {m.library_window_retry()}
+          </Button>
+        </div>
       ) : null}
       {review.phase !== 'ready' && review.phase !== 'unverified' ? (
         <SelectionResultView peers={peers} results={results} requestedStatus={review.stateLabel} contexts={contexts} />
@@ -1149,6 +1200,8 @@ type ShelfEntriesProps = {
   mutationLease?: ShelfMutationLease;
   isCurrent?: () => boolean;
   refreshEntries?: () => Promise<void>;
+  refreshAfterBulk?: (() => Promise<(() => void) | null>) | undefined;
+  requestedCursor?: string | undefined;
   empty?: ReactNode;
   type?: string;
   scoreQuestion?: LibraryScoreQuestion;
@@ -1181,7 +1234,7 @@ export function ShelfEntries(props: ShelfEntriesProps) {
         props.sort,
         props.filterSort?.titleContains,
         props.filterSort?.titlePrefix,
-        props.cursor,
+        props.requestedCursor ?? props.cursor,
         props.pageNumber,
       ])
     : sourceUrl.href;
@@ -1213,8 +1266,12 @@ export function ShelfEntries(props: ShelfEntriesProps) {
     });
   }
   const sourceGeneration = source.generation;
+  const summaryAcknowledged = useContext(ShelfSummaryAcknowledgement);
   const onBulkRemovalLanded = (targets: readonly ShelfRemovalIdentity[]) => {
     if (source.generation !== sourceGeneration || !source.active || !(latest.current?.() ?? true)) return;
+    if (targets.some((target) => !source.landedEntries.some((known) => known.removeKey === target.removeKey))) {
+      summaryAcknowledged?.();
+    }
     setSource((current) => {
       if (current.generation !== sourceGeneration || !current.active) return current;
       const known = new Set(
@@ -1275,6 +1332,7 @@ function ShelfEntriesPage({
   population,
   readingOrigin,
   refreshEntries,
+  refreshAfterBulk,
   scoreQuestion,
   viewerFacts,
 }: ShelfEntriesProps & {
@@ -1285,7 +1343,16 @@ function ShelfEntriesPage({
   readingOrigin: object;
 }) {
   const hydrated = useHydrated();
-  const shelfRows = useShelfRows(entries, locale, mutationLease, isCurrent, cursor ?? null, pageNumber, state);
+  const shelfRows = useShelfRows(
+    entries,
+    locale,
+    mutationLease,
+    isCurrent,
+    cursor ?? null,
+    pageNumber,
+    state,
+    refreshAfterBulk,
+  );
   const reading = useReceivedEntryReading({
     originKey: readingOrigin,
     population,
@@ -1387,6 +1454,7 @@ function ShelfEntriesPage({
     pending: shelfRows.pending,
     mutationLease,
     onLanded: onBulkRemovalLanded,
+    refreshAfterBulk,
   });
   const leaving = shelfRows.rows.find((row) => row.entry.subjectId === shelfRows.removing)?.entry;
   const noticeRef = useRef<HTMLParagraphElement>(null);

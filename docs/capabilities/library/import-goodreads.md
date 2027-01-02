@@ -217,8 +217,10 @@ page the reader has never visited. A failed read leaves the prior view and its c
 The next unfinished row includes unvisited pages. A stale choice takes priority.
 
 Confirm up to eight reviewed choices across pages in source order. Changing an operand or reopening
-the choice removes its approval. A fresh preview can withdraw a changed choice. An expired batch
-requires a fresh preview and new reviews. A stale result leaves the corresponding row unfinished.
+the choice removes its approval. An expired review or batch reads the same preview page once with the
+already submitted CSV. A failed read offers recovery. Recheck affected choices against current matches
+before a fresh confirmation. This observation cannot settle an uncertain write. A stale result leaves
+the corresponding row unfinished.
 On a new upload, inspect current Entries again. Each new visit starts with zero approvals and no active skips.
 
 Confirmation through `:apply` accepts up to eight reviewed rows from one source with distinct ordinals and
@@ -252,8 +254,11 @@ A listed Edition with no Entry and an available status can supply a draft. Check
 candidates before reviewing it. Keep and skip require explicit decisions. A changed status or
 missing Edition leaves the ordinary review open. Downloading again covers this CSV's decisions
 and uniquely located prior suggestions, with current choices taking precedence. Keep the old
-file for unmatched evidence. From an applied result, **Check current status** rereads that row
-and displays current Library evidence separately from the original receipt.
+file for unmatched evidence. Results retain the original receipt. The page checks the current
+Library status once for each distinct applied Edition, up to eight serial private Entry reads.
+The check sends only the target identity and expected reader credentials. It waits while
+hidden or offline, stops on refusal or an unreadable reply and never resubmits the CSV.
+**Open source row** returns to the current preview for that row.
 
 ### Custom shelves
 

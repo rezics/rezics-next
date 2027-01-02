@@ -168,6 +168,16 @@ export const Settings: Story = {
     await keyboard.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(textbox).not.toHaveTextContent('A new sentence.'));
     expect(editorFor(textbox)).toBe(instance);
+
+    // Reopening moves the retained form to a new dialog. Its menu must remain above that dialog.
+    await userEvent.click(canvas.getByRole('button', { name: 'Editor settings' }));
+    const reopened = within(await screen.findByRole('dialog', { name: 'Editor settings' }));
+    await userEvent.click(reopened.getByRole('combobox', { name: 'Toolbar' }));
+    await userEvent.click(await reopened.findByRole('option', { name: 'Automatic' }));
+    await userEvent.keyboard('{Escape}');
+    await waitForFocus(textbox);
+    await expect(canvas.getByRole('toolbar', { name: 'Formatting toolbar' })).toBeVisible();
+    expect(editorFor(textbox)).toBe(instance);
   },
 };
 

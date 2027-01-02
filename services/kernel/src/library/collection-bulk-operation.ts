@@ -542,8 +542,21 @@ export function createCollectionBulkOperations(deps: CollectionBulkDependencies)
             switch (prepared.kind) {
               case 'remove_from_collection':
                 return prepared.targets;
-              case 'remove_from_library':
-                return captureLibraryRemovalTargets(tx, owner, prepared.resolved);
+              case 'remove_from_library': {
+                const targets = await captureLibraryRemovalTargets(tx, owner, prepared.resolved);
+                const expected = prepared.input.selection.expectedEntriesDigest;
+                if (expected !== undefined) {
+                  // Compare in the manifest transaction. A replacement or redirect cannot become a reviewed row.
+                  const entries = targets.map((target) => {
+                    if (target.kind !== 'subject' || target.expected.kind !== 'present')
+                      throw new ProblemError('conflict');
+                    return [target.subjectId, target.expected.revision, target.expected.incarnation];
+                  });
+                  if (entries.length !== prepared.input.selection.targets.length || bulkHash(entries) !== expected)
+                    throw new ProblemError('conflict');
+                }
+                return targets;
+              }
               case 'add_to_collection':
                 return captureCollectionBulkAddTargets(
                   tx,

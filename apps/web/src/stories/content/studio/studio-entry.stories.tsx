@@ -1,3 +1,4 @@
+import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -49,11 +50,12 @@ function prepareStudio(
     | 'empty'
     | 'partial'
     | 'unavailable'
+    | 'indexing'
     | 'drafts-unavailable',
 ) {
   return () => {
     const releaseDrafts = prepareOwnDrafts(
-      scenario === 'empty' || scenario === 'same-minute' ? scenario : 'inventory',
+      scenario === 'empty' || scenario === 'same-minute' || scenario === 'indexing' ? scenario : 'inventory',
     )();
     const releaseManuscript = prepareManuscript(
       scenario === 'empty' || scenario === 'correction' ? scenario : 'returning-author',
@@ -230,6 +232,7 @@ const partial = prepareStudio('partial');
 const library = prepareStudio('library');
 const series = prepareStudio('series');
 const sameMinute = prepareStudio('same-minute');
+const indexing = prepareStudio('indexing');
 const unavailable = prepareStudio('unavailable');
 const draftsUnavailable = prepareStudio('drafts-unavailable');
 
@@ -281,6 +284,11 @@ export const Overview: Story = {
     await expect(canvas.getByRole('button', { name: copy.newBook })).toBeEnabled();
     await expect(canvas.queryByRole('form', { name: m.studio_account_create() })).not.toBeInTheDocument();
   },
+};
+
+export const GameSandbox: Story = {
+  name: 'Light the five lamps offline and replay the results',
+  render: () => <StudioPage path="/studio?section=game" />,
 };
 
 export const ResumeDiscussion: Story = {
@@ -399,6 +407,9 @@ export const FirstBook: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: copy.newBook })).toHaveFocus());
   },
 };
+export const PreparingDrafts: Story = {
+  render: () => <StudioPage path="/studio?section=drafts" fixture={indexing} />,
+};
 export const Drafts: Story = {
   name: 'Discussion drafts',
   parameters: {
@@ -475,6 +486,7 @@ export const NewDraft: Story = {
     await expect(composer.getByRole('textbox', { name: m.studio_account_body() })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: workbenchCopy[getLocale()].returnToDocument })).toBeNull();
     await expect(composer.queryByRole('textbox', { name: m.realm_picker_input() })).toBeNull();
+    await userEvent.click(composer.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
     await expect(composer.getByRole('group', { name: m.studio_account_review_destination() })).toHaveTextContent(
       m.ctxw_global(),
     );

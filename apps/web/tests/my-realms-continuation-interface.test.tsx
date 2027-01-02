@@ -98,7 +98,16 @@ function continuation(markup: string, locale: Locale, expectedCursor: string) {
   const links = [...(nav ?? '').matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gu)];
   expect(links).toHaveLength(1);
   const attributes = links[0]![1]!;
-  expect(links[0]![2]).toBe(m.realms_more({}, { locale }));
+  expect(attributes).toContain('rel="next"');
+  expect(attributes).toContain(
+    'aria-label="' +
+      [
+        m.search_window_next({}, { locale }),
+        m.library_window_number({ page: 2 }, { locale }),
+        m.realms_heading({}, { locale }),
+      ].join(' · ') +
+      '"',
+  );
   const href = attributes.match(/\bhref="([^"]+)"/u)?.[1];
   expect(href).toBeTruthy();
   const url = new URL(href!.replaceAll('&amp;', '&'), 'https://rezics.example');
@@ -126,7 +135,7 @@ test('a final empty supplied page retains the original empty copy and has no con
     const markup = await render([{ signedIn: true, realms: [], next: null }], locale);
     expect(markup).toContain(m.realms_empty({}, { locale }));
     expect(markup).not.toContain(m.realm_list_details_sparse_page_empty({}, { locale }));
-    expect(markup).not.toContain(m.realms_more({}, { locale }));
+    expect(markup).not.toContain('rel="next"');
     expect(markup).not.toMatch(/<(?:nav|a|li)\b/iu);
   }
 });
@@ -162,7 +171,7 @@ test('populated supplied pages preserve current identity and advice with continu
       if (next) continuation(markup, locale, next);
       else {
         expect(markup).not.toContain(`<nav aria-label="${m.realms_heading({}, { locale })}"`);
-        expect(markup).not.toContain(m.realms_more({}, { locale }));
+        expect(markup).not.toContain('rel="next"');
       }
     }
 });

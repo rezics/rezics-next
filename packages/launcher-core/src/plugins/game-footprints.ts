@@ -1,10 +1,7 @@
 import { gameFootprintsPlugin, type CompletedGameSession, type GameSessionObserver } from '@rezics/launcher-contract';
-import { createWriteStream } from 'node:fs';
-import { link, opendir, readFile, rename, rm } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
-import { dirname, join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { opendir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { exportFootprintVolumes } from './footprint-volumes.ts';
 import { isMissing, readJson, writeJson } from '../storage.ts';
 
 const day = 86_400_000;
@@ -60,7 +57,6 @@ class LocalFootprints {
     await Promise.allSettled(this.pending);
     const directory = this.directory;
     const lines = async function* () {
-      yield '{"format":"rezics-launcher-footprints","version":1}\n';
       const entries = await opendir(directory).catch((error: unknown) => {
         if (!isMissing(error)) throw error;
         return undefined;
@@ -68,29 +64,10 @@ class LocalFootprints {
       if (!entries) return;
       for await (const entry of entries) {
         if (!entry.isFile() || !entry.name.endsWith('.json') || !uuid.test(entry.name.slice(0, -5))) continue;
-        const line = await readFile(join(directory, entry.name), 'utf8');
-        if (line.length > 1024 || line.includes('\n')) throw new Error('A local footprint is unreadable.');
-        yield line + '\n';
+        yield await readFile(join(directory, entry.name), 'utf8');
       }
     };
-    const temporary = join(dirname(destination), `.rezics-footprints-${randomUUID()}.tmp`);
-    try {
-      await pipeline(Readable.from(lines()), createWriteStream(temporary, { flags: 'wx', mode: 0o600 }));
-      if (replace) {
-        await rename(temporary, destination);
-      } else {
-        try {
-          await link(temporary, destination);
-        } catch (error) {
-          if (error && typeof error === 'object' && 'code' in error && error.code === 'EEXIST') {
-            throw new Error('There is already a file at the chosen footprints destination.');
-          }
-          throw error;
-        }
-      }
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    return exportFootprintVolumes(destination, replace, lines());
   }
 }
 

@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { datedChoices } from '../../dated-choices';
 import { useRouter } from '@tanstack/react-router';
 import { browserSessionOwner } from '../../session/browser-state';
@@ -20,20 +21,26 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../authoring-departure';
 import type { SavedWriting } from '../local-writing-draft';
 import { threadLocation } from '../thread-href';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { readDraftWindow } from './inventory';
+import { DraftPreparation } from './preparation';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
+import { FindLaterDrafts } from './find-later';
 import { DraftFinder, matchingDrafts } from './finder';
 import { draftDestination, DraftSaveTime, draftTitle } from './choices';
 import {
   admittedOwnDraftAction,
   documentForInspection,
-  indexOwnDraftPage,
+  firstDraftPage,
   isOwnDraftCursor,
   isStudioDraft,
   moveOwnDraftCoordinates,
   ownDraftIdentityKey,
   readSelectedOwnDraft,
   type OwnDraftCoordinate,
+  type OwnDraftCoordinates,
   type OwnDraftEntry,
   type OwnDraftCommands,
   type OwnDraftIdentity,
@@ -63,16 +70,16 @@ type PageState =
       page: OwnDraftPageData;
       index: OwnDraftIndex;
       query: string;
+      searchOrigin?: OwnDraftCoordinates | undefined;
     };
 
 function retainedQuery(page: PageState, movement: OwnDraftMovement) {
-  return movement === 'refresh' ? (page?.query ?? '') : '';
+  return movement === 'refresh' || movement === 'next' ? (page?.query ?? '') : '';
 }
 
 type SelectionState =
   | { identityKey: string; entry: OwnDraftEntry; state: 'loading' }
   | { identityKey: string; entry: OwnDraftEntry; state: 'unavailable' }
-  | { identityKey: string; state: 'concealed' | 'stale' }
   | { identityKey: string; entry: OwnDraftEntry; state: 'ready'; selection: OwnDraftSelection };
 
 type LocalWritingState =
@@ -248,6 +255,14 @@ function OwnDraftCommandFeedback({
       <header className="space-y-2">
         <h2 className="text-lg font-semibold">{feedback.submitted.title ?? m.own_drafts_no_title({}, { locale })}</h2>
         <p role="status">{acknowledgement}</p>
+        {feedback.action === 'erase' ? (
+          <a
+            className={cn(buttonVariants({ variant: 'outline' }), control)}
+            href={localizeHref('/settings#trash', { locale })}
+          >
+            {m.trash_title({}, { locale })}
+          </a>
+        ) : null}
         {feedback.action === 'publish' && readback?.visibility === 'published' ? (
           <a
             className={cn(buttonVariants({ variant: 'outline' }), control)}
@@ -299,13 +314,9 @@ function OwnDraftCommandFeedback({
         </dl>
       </details>
       {feedback.state === 'reading' ? <p role="status">{m.own_drafts_readback_reading({}, { locale })}</p> : null}
-      {feedback.state === 'acknowledged' ? (
-        <Button type="button" className={control} onClick={onReadback}>
-          {m.own_drafts_readback({}, { locale })}
-        </Button>
-      ) : null}
       {readback ? (
         <OwnDraftCurrentPost
+          compact
           readback={readback}
           visitKey={JSON.stringify([id, feedback.intentId, feedback.postId, readback.revision])}
           locale={locale}
@@ -313,7 +324,14 @@ function OwnDraftCommandFeedback({
         />
       ) : null}
       {feedback.state === 'readback' && !readback ? (
-        <p role="status">{m.own_drafts_readback_no_proof({}, { locale })}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="status">{m.own_drafts_readback_no_proof({}, { locale })}</p>
+          {feedback.readback === 'unavailable' && (
+            <Button type="button" variant="outline" className={control} onClick={onReadback}>
+              {m.own_drafts_readback({}, { locale })}
+            </Button>
+          )}
+        </div>
       ) : null}
     </section>
   );
@@ -403,8 +421,8 @@ function BoundOwnDraftsPage({
   const inventoryHeading = useRef<HTMLHeadingElement>(null);
   const recoveryFocus = useRef<string | null>(null);
   const returnFocus = useRef<{ key: string; id: string } | null>(null);
-  const [coordinates, setCoordinates] = useState<readonly OwnDraftCoordinate[]>([null]);
-  const coordinatesRef = useRef<readonly OwnDraftCoordinate[]>([null]);
+  const [coordinates, setCoordinates] = useState(firstDraftPage);
+  const coordinatesRef = useRef(firstDraftPage);
   const [pageState, setPageState] = useState<PageState | null>(null);
   const [operation, setOperation] = useState<PageOperation | null>(null);
   const operationRef = useRef<PageOperation | null>(null);
@@ -414,6 +432,7 @@ function BoundOwnDraftsPage({
   const initialReadStarted = useRef(false);
   const focusHandoff = useRef<FocusHandoff | null>(null);
   const keyboardActivation = useRef<Element | null>(null);
+  const [withdrawal, setWithdrawal] = useState<'concealed' | 'stale' | null>(null);
   const [selectionState, setSelectionState] = useState<SelectionState | null>(null);
   const [localWritingState, setLocalWritingState] = useState<LocalWritingState>(null);
   const [editingSource, setEditingSource] = useState<'server' | 'browser' | null>(null);
@@ -423,6 +442,10 @@ function BoundOwnDraftsPage({
   const page = active && (visitCurrent?.() ?? true) ? pageState : null;
   const selection =
     active && (visitCurrent?.() ?? true) && page && selectionState?.identityKey === identityKey ? selectionState : null;
+  const inspected = useRef(selection);
+  inspected.current = selection;
+  const visibleIndex = useRef<OwnDraftIndex | null>(null);
+  visibleIndex.current = page && 'index' in page ? page.index : null;
   useLoadingFeedback(
     active && (Boolean(operation && operation.movement !== 'initial') || selection?.state === 'loading'),
   );
@@ -458,6 +481,7 @@ function BoundOwnDraftsPage({
     if (target !== null && !isOwnDraftCursor(target)) return false;
     const nextOperation: PageOperation = { id: ++operationSequence.current, target, movement };
     operationRef.current = nextOperation;
+    if (movement !== 'refresh' || page?.state !== 'changed') setWithdrawal(null);
     if (keyboard && selection) {
       // Leaving inspection removes the button immediately. The heading survives a failed page read.
       restoreHeading.current = true;
@@ -478,7 +502,7 @@ function BoundOwnDraftsPage({
     selectionController.current?.abort();
     localWritingController.current?.abort();
     selectionGeneration.current++;
-    returnFocus.current = null;
+    if (movement !== 'refresh') returnFocus.current = null;
     setSelectionState(null);
     setLocalWritingState(null);
     setEditingSource(null);
@@ -508,7 +532,7 @@ function BoundOwnDraftsPage({
     onBlur: movementBlur,
     onClick: (event: MouseEvent<HTMLButtonElement>) => move(keyboardClick(event)),
   });
-  const retainedCoordinate = () => coordinatesRef.current[coordinatesRef.current.length - 1] ?? null;
+  const retainedCoordinate = () => coordinatesRef.current.cursor;
   const unavailableCurrentPage = () =>
     setPageState({ state: 'unavailable', target: retainedCoordinate(), movement: 'refresh', query: page?.query ?? '' });
 
@@ -534,10 +558,10 @@ function BoundOwnDraftsPage({
     const finish = () => {
       if (ownsRequest()) setOperation((previous) => (previous?.id === operation.id ? null : previous));
     };
-    const fail = (state: 'unavailable' | 'denied' | 'concealed' | 'stale') => {
+    const fail = (state: 'unavailable' | 'denied' | 'concealed' | 'stale', target = operation.target) => {
       setPageState((previous) => ({
         state,
-        target: operation.target,
+        target,
         movement: operation.movement,
         query: state === 'unavailable' ? retainedQuery(previous, operation.movement) : '',
       }));
@@ -545,66 +569,32 @@ function BoundOwnDraftsPage({
     };
     const read = async () => {
       if (!admitsReader()) return;
-      let result: Awaited<ReturnType<OwnDraftReader['list']>>;
-      try {
-        const authnEpoch = nativeEpoch.current.value ?? identity.authnEpoch;
-        result = await reader.list(
-          {
-            accountId: identity.accountId,
-            ...(authnEpoch === null ? {} : { authnEpoch }),
-            ...(operation.target === null ? {} : { cursor: operation.target }),
-          },
-          controller.signal,
-        );
-      } catch {
-        if (admitsReader()) fail('unavailable');
-        return;
-      }
+      const path = coordinatesRef.current;
+      const movingForward = operation.movement === 'next';
+      const {
+        result: admitted,
+        cursor,
+        epoch,
+      } = await readDraftWindow({
+        reader,
+        signal: controller.signal,
+        current: admitsReader,
+        accountId: identity.accountId,
+        authnEpoch: nativeEpoch.current.value ?? identity.authnEpoch,
+        cursor: operation.target,
+        prior: movingForward ? [...path.trail.prior, path.cursor] : [],
+        // A return must re-admit the exact opener, never a substitute from another page.
+        limit: studioReturn.current || operation.movement === 'previous' ? 1 : 4,
+      });
       if (!admitsReader()) return;
-      if (typeof result === 'string') {
-        if (result === 'denied') retireCommands();
-        fail(result);
+      nativeEpoch.current = { identityKey, value: epoch };
+      if (typeof admitted === 'string') {
+        if (admitted === 'denied') retireCommands();
+        fail(admitted, cursor);
         return;
       }
-      const expectedEpoch = nativeEpoch.current.value ?? identity.authnEpoch;
-      if (
-        result.viewer.accountId !== identity.accountId ||
-        !Number.isSafeInteger(result.viewer.authnEpoch) ||
-        result.viewer.authnEpoch <= 0 ||
-        (expectedEpoch !== null && result.viewer.authnEpoch !== expectedEpoch) ||
-        (nativeEpoch.current.value !== null && result.viewer.authnEpoch !== nativeEpoch.current.value)
-      ) {
-        retireCommands();
-        selectionGeneration.current++;
-        returnFocus.current = null;
-        setSelectionState(null);
-        setLocalWritingState(null);
-        setEditingSource(null);
-        fail('denied');
-        return;
-      }
-      let index: OwnDraftIndex;
-      try {
-        index = indexOwnDraftPage(result);
-      } catch (error) {
-        if (
-          !(error instanceof Error) ||
-          ![
-            'Native own-draft page exceeded its 20-row bound',
-            'Native own-draft page repeated a post identity',
-          ].includes(error.message)
-        )
-          throw error;
-        fail('unavailable');
-        return;
-      }
-      if (result.next !== null && !isOwnDraftCursor(result.next)) {
-        fail('stale');
-        return;
-      }
-      if (!admitsReader()) return;
-      nativeEpoch.current = { identityKey, value: result.viewer.authnEpoch };
-      const admittedCoordinates = moveOwnDraftCoordinates(coordinatesRef.current, operation.movement, operation.target);
+      const { page: result, index } = admitted;
+      const admittedCoordinates = moveOwnDraftCoordinates(path, operation.movement, cursor);
       coordinatesRef.current = admittedCoordinates;
       setCoordinates(admittedCoordinates);
       const origin = studioReturn.current;
@@ -613,17 +603,28 @@ function BoundOwnDraftsPage({
         matchingDrafts(index.rows, origin.query, locale).some(
           (entry) => entry.id === origin.postId && isStudioDraft(entry, identity.accountId),
         );
-      // Studio return needs its exact opener. A local refresh only re-filters the newly admitted page.
+      // A Studio return must still find its exact opener before restoring private terms.
       setPageState((previous) => ({
         state: result.state,
-        coordinate: operation.target,
+        coordinate: cursor,
         page: result,
         index,
         query: origin ? (matches ? origin.query : '') : retainedQuery(previous, operation.movement),
+        searchOrigin: origin
+          ? matches
+            ? origin.searchOrigin
+            : undefined
+          : operation.movement === 'refresh' && previous && 'index' in previous
+            ? previous.searchOrigin
+            : undefined,
       }));
       clearFocusHandoff(operation.id, true);
     };
-    void read().finally(finish);
+    void read()
+      .catch(() => {
+        if (admitsReader()) fail('unavailable');
+      })
+      .finally(finish);
     return () => {
       controller.abort();
       if (listController.current === controller) listController.current = null;
@@ -677,6 +678,7 @@ function BoundOwnDraftsPage({
     selectionGeneration.current++;
     returnFocus.current = null;
     setPageState(null);
+    setWithdrawal(null);
     setSelectionState(null);
     setLocalWritingState(null);
     setEditingSource(null);
@@ -728,9 +730,9 @@ function BoundOwnDraftsPage({
         inventoryHeading.current?.focus();
     }
     const pending = returnFocus.current;
-    if (!selection && pending?.key === identityKey) {
+    if (!selection && pending?.key === identityKey && page?.state !== 'changed' && page?.state !== 'loading') {
       returnFocus.current = null;
-      if (!current() && document.activeElement !== document.body) return;
+      if (!current() || (document.activeElement !== document.body && document.activeElement?.isConnected)) return;
       const opener = document.getElementById(pending.id);
       (opener ?? inventoryHeading.current)?.focus();
     }
@@ -787,6 +789,20 @@ function BoundOwnDraftsPage({
     (selectionRecovery.current ?? selectionHeading.current)?.focus();
   }, [selection]);
 
+  const markPageChanged = () => {
+    if (!operationRef.current) setPageState((previous) => ({ state: 'changed', query: previous?.query ?? '' }));
+  };
+
+  const withdraw = (reason: 'concealed' | 'stale') => {
+    restoreHeading.current =
+      !!inspection.current?.contains(document.activeElement) || document.activeElement === document.body;
+    returnFocus.current = null;
+    setSelectionState(null);
+    setLocalWritingState(null);
+    setEditingSource(null);
+    setWithdrawal(reason);
+    markPageChanged();
+  };
   const open = (entry: OwnDraftEntry) => {
     if (operationRef.current || !commandCurrent() || !admittedOwnDraftAction(entry, identity.accountId, 'resume'))
       return;
@@ -797,6 +813,7 @@ function BoundOwnDraftsPage({
     selectionController.current = controller;
     const generation = ++selectionGeneration.current;
     returnFocus.current = { key: identityKey, id: `${controlId}-${entry.id}` };
+    setWithdrawal(null);
     setSelectionState({ identityKey, entry, state: 'loading' });
     setLocalWritingState(null);
     setEditingSource(null);
@@ -821,9 +838,7 @@ function BoundOwnDraftsPage({
             setSelectionState({ identityKey, entry, state: 'unavailable' });
           } else {
             // A changed or concealed head retires its metadata and action advice as well as its bytes.
-            returnFocus.current = null;
-            unavailableCurrentPage();
-            setSelectionState({ identityKey, state: result === 'stale' ? 'stale' : 'concealed' });
+            withdraw(result);
           }
           return;
         }
@@ -854,14 +869,44 @@ function BoundOwnDraftsPage({
     if (selection?.state === 'unavailable') open(selection.entry);
   };
 
-  const continuePage = (keyboard = false) => {
-    if (!page || (page.state !== 'ready' && page.state !== 'preparing') || !isOwnDraftCursor(page.page.next)) return;
-    beginPageRead(page.page.next, 'next', keyboard);
-  };
-
-  const previousPage = (keyboard = false) => {
-    if (!page || (page.state !== 'ready' && page.state !== 'preparing') || coordinates.length < 2) return;
-    beginPageRead(coordinates[coordinates.length - 2]!, 'previous', keyboard);
+  const observePreparation = async (signal: AbortSignal) => {
+    if (!page || page.state !== 'preparing') return;
+    const generation = selectionGeneration.current;
+    const live = () =>
+      !signal.aborted && !operationRef.current && generation === selectionGeneration.current && current();
+    const address = page.coordinate;
+    try {
+      const { result, cursor } = await readDraftWindow({
+        reader,
+        accountId: identity.accountId,
+        authnEpoch: page.page.viewer.authnEpoch,
+        cursor: address,
+        signal,
+        current: live,
+        prior: coordinatesRef.current.trail.prior,
+      });
+      if (!live()) return;
+      if (typeof result === 'string') {
+        if (result === 'denied') retireCommands();
+        setPageState((previous) => ({
+          state: result,
+          target: cursor,
+          movement: 'refresh',
+          query: result === 'unavailable' ? (previous?.query ?? '') : '',
+        }));
+        return;
+      }
+      const path = moveOwnDraftCoordinates(coordinatesRef.current, 'refresh', cursor);
+      coordinatesRef.current = path;
+      setCoordinates(path);
+      setPageState((previous) =>
+        previous && 'index' in previous && previous.index === page.index
+          ? { ...previous, ...result, coordinate: cursor, state: result.page.state }
+          : previous,
+      );
+    } catch {
+      if (live()) unavailableCurrentPage();
+    }
   };
 
   const restart = (keyboard = false) => beginPageRead(null, 'first', keyboard);
@@ -871,15 +916,12 @@ function BoundOwnDraftsPage({
   const refresh = (keyboard = false) => beginPageRead(retainedCoordinate(), 'refresh', keyboard);
 
   const retryPage = (keyboard = false) => {
-    if (page?.state === 'changed') refresh(keyboard);
     if (page?.state === 'unavailable') beginPageRead(page.target, page.movement, keyboard);
   };
 
   const retireRevision = () => {
     closeSelection();
-    returnFocus.current = null;
-    unavailableCurrentPage();
-    setSelectionState({ identityKey, state: 'stale' });
+    withdraw('stale');
     setCommandFeedback(null);
   };
 
@@ -904,10 +946,6 @@ function BoundOwnDraftsPage({
     readbackSequence.current++;
     setCommandFeedback(null);
     setEditingSource(source);
-  };
-
-  const markPageChanged = () => {
-    if (!operationRef.current) setPageState((previous) => ({ state: 'changed', query: previous?.query ?? '' }));
   };
 
   const acknowledged = (action: 'save' | 'publish', submittedTitle?: string) => {
@@ -981,6 +1019,18 @@ function BoundOwnDraftsPage({
       });
   };
 
+  // Acknowledgement permits fresh metadata and one current read of the selected Post.
+  // Concealment of an erased Post cannot prove a move to Trash.
+  useVisibleRead(
+    page?.state === 'changed' ? page : null,
+    page?.state === 'changed' && !operation && !selection && active ? 0 : null,
+    () => {
+      if (!commandCurrent() || operationRef.current) return;
+      if (commandFeedback?.state === 'acknowledged' && commandFeedback.action !== 'erase') checkCurrent();
+      refresh();
+    },
+  );
+
   const beginEraseReview = () => {
     if (
       !readySelection ||
@@ -1040,15 +1090,21 @@ function BoundOwnDraftsPage({
         if ([`${controlId}-erase-confirm`, `${controlId}-erase-retry`].includes(document.activeElement?.id ?? ''))
           recoveryFocus.current = `${controlId}-command-result`;
         if (result.ok) {
-          recoveryFocus.current = `${controlId}-command-result`;
-          selectionController.current?.abort();
-          localWritingController.current?.abort();
-          selectionGeneration.current++;
-          setSelectionState(null);
-          setLocalWritingState(null);
-          setEditingSource(null);
+          // The writer may have inspected a different draft while this command was in flight.
+          const selectedTarget = inspected.current?.entry.id === intent.postId;
+          if (selectedTarget) {
+            if (inspection.current?.contains(document.activeElement))
+              recoveryFocus.current = `${controlId}-command-result`;
+            selectionController.current?.abort();
+            localWritingController.current?.abort();
+            selectionGeneration.current++;
+            returnFocus.current = null;
+            setSelectionState(null);
+            setLocalWritingState(null);
+            setEditingSource(null);
+          }
           setEraseState(null);
-          markPageChanged();
+          if (selectedTarget || visibleIndex.current?.byId.has(intent.postId)) markPageChanged();
           commandController.current?.abort();
           readbackSequence.current++;
           setCommandFeedback({
@@ -1140,6 +1196,15 @@ function BoundOwnDraftsPage({
       />
     ) : null;
 
+  const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
+  const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
+  const first = rows.find((entry) => admittedOwnDraftAction(entry, identity.accountId, 'resume'));
+  const resultFocus = usePageResultFocus(identityKey);
+  useLayoutEffect(() => {
+    if (!first || operation || selection || !current()) return;
+    resultFocus.settle(document.getElementById(`${controlId}-${first.id}`));
+  }, [first, operation, selection, controlId]);
+
   if (!active || !current()) {
     return (
       <div className={frame}>
@@ -1151,8 +1216,6 @@ function BoundOwnDraftsPage({
     );
   }
 
-  const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
-  const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
   const choices = datedChoices(rows, locale, (entry) => ({
     id: entry.id,
     title: draftTitle(entry, locale),
@@ -1160,7 +1223,6 @@ function BoundOwnDraftsPage({
     at: entry.savedAt,
   }));
   if (selection) {
-    const withdrawn = selection.state === 'stale' || selection.state === 'concealed';
     const identifier =
       selection.state === 'ready'
         ? choices.find((choice) => choice.row.id === selection.entry.id)?.reference
@@ -1174,22 +1236,19 @@ function BoundOwnDraftsPage({
     const comparing = localWriting?.state === 'ready';
     return (
       <div ref={inspection} className={frame} aria-busy={selection.state === 'loading'}>
-        {!withdrawn ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            onClick={() => departure.requestNavigation(closeSelection)}
-          >
-            {m.own_drafts_return({}, { locale })}
-          </Button>
-        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          className={control}
+          onClick={() => departure.requestNavigation(closeSelection)}
+        >
+          {m.own_drafts_return({}, { locale })}
+        </Button>
         <h1 ref={selectionHeading} tabIndex={-1} className={heading}>
           {title}
           {identifier && <bdi className="ms-2 font-mono text-xs text-muted-foreground">{identifier}</bdi>}
         </h1>
         {eraseRecovery}
-        {feedback}
         {selection.state === 'ready' ? (
           <div className="space-y-1">
             <DraftDestination entry={selection.entry} locale={locale} />
@@ -1209,29 +1268,6 @@ function BoundOwnDraftsPage({
           </div>
         ) : null}
         {selection.state === 'loading' ? <p role="status">{m.own_drafts_opening_selection({}, { locale })}</p> : null}
-        {withdrawn ? (
-          <div className="space-y-3">
-            <p id={`${controlId}-reason`} role="status">
-              {selection.state === 'stale'
-                ? m.rwdraftcontinue_changed({}, { locale })
-                : m.own_drafts_selection_unavailable({}, { locale })}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                ref={selectionRecovery}
-                aria-describedby={`${controlId}-reason`}
-                type="button"
-                className={control}
-                {...movementHandlers(retryPage)}
-              >
-                {m.rwdraftcontinue_reload({}, { locale })}
-              </Button>
-              <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
-                {restartLabel}
-              </Button>
-            </div>
-          </div>
-        ) : null}
         {selection.state === 'unavailable' ? (
           <div className="space-y-2" role="alert">
             <p id={`${controlId}-reason`}>{m.own_drafts_read_failed({}, { locale })}</p>
@@ -1488,11 +1524,17 @@ function BoundOwnDraftsPage({
             ) : null}
           </>
         ) : null}
+        {feedback}
       </div>
     );
   }
 
-  const first = rows.find((entry) => admittedOwnDraftAction(entry, identity.accountId, 'resume'));
+  const seek =
+    inventory?.state === 'ready' &&
+    !!inventory.query.trim() &&
+    !rows.length &&
+    (inventory.searchOrigin !== undefined || inventory.page.next !== null);
+  const start = inventory?.searchOrigin ?? coordinates;
   return (
     <div className={frame} aria-busy={Boolean(!page || operation)}>
       <header className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-8">
@@ -1501,7 +1543,7 @@ function BoundOwnDraftsPage({
             <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
               {m.own_drafts_title({}, { locale })}
             </h1>
-            {inventory && (
+            {inventory?.state === 'ready' && (
               <Button
                 type="button"
                 variant="ghost"
@@ -1528,21 +1570,36 @@ function BoundOwnDraftsPage({
             current={current}
             onChange={(query) => {
               if (!current()) return;
+              setWithdrawal(null);
               setPageState((previous) =>
                 previous && 'index' in previous && previous.index === inventory.index
-                  ? { ...previous, query }
+                  ? {
+                      ...previous,
+                      query,
+                      searchOrigin:
+                        query.trim() && coordinates.trail.page !== 1
+                          ? (previous.searchOrigin ?? firstDraftPage)
+                          : undefined,
+                    }
                   : previous,
               );
             }}
             onFirstMatch={() => {
               if (operationRef.current || !current()) return;
               if (first) document.getElementById(`${controlId}-${first.id}`)?.focus();
+              else if (seek && document.activeElement instanceof HTMLElement)
+                resultFocus.capture(document.activeElement);
             }}
           />
         ) : null}
       </header>
       {eraseRecovery}
       {feedback}
+      {withdrawal ? (
+        <p role="status">
+          {(withdrawal === 'stale' ? m.rwdraftcontinue_changed : m.own_drafts_selection_unavailable)({}, { locale })}
+        </p>
+      ) : null}
       {!page || page.state === 'loading' ? (
         <div role="status" className="space-y-4">
           <span className="sr-only">{m.own_drafts_loading({}, { locale })}</span>
@@ -1559,14 +1616,14 @@ function BoundOwnDraftsPage({
           </Button>
         </div>
       ) : null}
-      {page?.state === 'unavailable' || page?.state === 'changed' ? (
+      {page?.state === 'unavailable' ? (
         <div className="space-y-2">
-          {page.state === 'unavailable' ? <p role="alert">{m.own_drafts_unavailable({}, { locale })}</p> : null}
+          <p role="alert">{m.own_drafts_unavailable({}, { locale })}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" className={control} {...movementHandlers(retryPage)}>
-              {page.state === 'changed' ? m.own_drafts_return({}, { locale }) : m.own_drafts_retry({}, { locale })}
+              {m.own_drafts_retry({}, { locale })}
             </Button>
-            {page.state === 'unavailable' || coordinates.length > 1 ? (
+            {page.target !== null || page.query ? (
               <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
                 {restartLabel}
               </Button>
@@ -1579,13 +1636,44 @@ function BoundOwnDraftsPage({
           {rows.length > 1 && <p className="text-sm font-medium">{m.rwdraftfind_order({}, { locale })}</p>}
           {page.state === 'ready' && !page.query && !rows.length && (
             <p role="status" className="text-sm">
-              {page.coordinate === null && page.page.next === null
+              {coordinates.trail.page === 1 && page.page.next === null
                 ? m.own_drafts_empty({}, { locale })
                 : m.own_drafts_empty_page({}, { locale })}
             </p>
           )}
-          {page.state === 'preparing' ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
-          {page.query && rows.length === 0 ? (
+          {page.state === 'preparing' && !operation ? (
+            <DraftPreparation locale={locale} receipt={page.index} refresh={observePreparation} />
+          ) : null}
+          {seek && !operation ? (
+            <FindLaterDrafts
+              key={JSON.stringify([page.coordinate, page.query])}
+              locale={locale}
+              reader={reader}
+              viewer={page.page.viewer}
+              query={page.query}
+              start={page.searchOrigin ? start.cursor : page.page.next}
+              checked={page.searchOrigin ? 0 : page.index.rows.length}
+              prior={page.searchOrigin ? start.trail.prior : [...start.trail.prior, start.cursor]}
+              current={() => current() && !operationRef.current}
+              onWithdraw={(state) => {
+                if (state === 'denied') retireCommands();
+                setPageState({ state, target: page.coordinate, movement: 'refresh', query: '' });
+              }}
+              onFound={(coordinate, metadata, index) => {
+                const path = coordinate === start.cursor ? start : moveOwnDraftCoordinates(start, 'next', coordinate);
+                coordinatesRef.current = path;
+                setCoordinates(path);
+                setPageState({
+                  state: metadata.state,
+                  coordinate,
+                  page: metadata,
+                  index,
+                  query: page.query,
+                  searchOrigin: coordinate === start.cursor ? undefined : start,
+                });
+              }}
+            />
+          ) : page.query && !rows.length && page.state === 'ready' && !operation ? (
             <p role="status" className="border-y border-border py-6 text-sm text-muted-foreground">
               {m.rwdraftfind_no_match({ total: page.index.rows.length }, { locale })}
             </p>
@@ -1621,6 +1709,7 @@ function BoundOwnDraftsPage({
                           coordinates,
                           postId: entry.id,
                           query: page.query,
+                          searchOrigin: page.searchOrigin,
                         });
                     }}
                   />
@@ -1629,28 +1718,22 @@ function BoundOwnDraftsPage({
             </ol>
           ) : null}
           {operation ? <p role="status">{m.own_drafts_loading({}, { locale })}</p> : null}
-          <div className="flex flex-wrap items-center gap-2">
-            {coordinates.length > 1 ? (
-              <Button type="button" variant="outline" className={control} {...movementHandlers(previousPage)}>
-                {m.own_drafts_previous({}, { locale })}
-              </Button>
-            ) : null}
-            {page.coordinate !== null ? (
-              <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
-                {restartLabel}
-              </Button>
-            ) : null}
-            {isOwnDraftCursor(page.page.next) ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={`${control} ms-auto`}
-                {...movementHandlers(continuePage)}
-              >
-                {m.own_drafts_continue({}, { locale })}
-              </Button>
-            ) : null}
-          </div>
+          {coordinates.trail.page !== 1 && page.query ? (
+            <Button type="button" variant="ghost" className={restartControl} {...movementHandlers(restart)}>
+              {restartLabel}
+            </Button>
+          ) : null}
+          <VisitedPageNavigation
+            locale={locale}
+            section={m.own_drafts_title({}, { locale })}
+            current={page.coordinate ?? undefined}
+            offered={!seek && isOwnDraftCursor(page.page.next) ? page.page.next : null}
+            trail={coordinates.trail}
+            busy={!!operation}
+            onSelect={(target, movement, _trigger, keyboard) => {
+              beginPageRead(target ?? null, movement, keyboard);
+            }}
+          />
         </>
       ) : null}
     </div>

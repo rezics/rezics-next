@@ -13,9 +13,9 @@ to keep the journey, evidence and next observation available to the next session
 - Identify the [promise of each list or choice](../../../docs/design/README.md#research-and-capacity).
   Keep previews compact. Trace the first omitted candidate that would change the user's decision through
   the full journey, including its return path. Find relevant examples with `bun run guide capacity`.
-- Enter through the user's starting point. Identify what they must recognize, the decision, its effect and
-  where they return. Compare the destination and other instances of the same interaction. A list of API fields
-  tells you what is available. Choose what belongs here and what needs to change upstream.
+- [Finish after the last decision](../../../docs/design/README.md#finish-after-the-last-decision).
+  Follow entry through return. Ask what each step adds. Stop clicking after the last choice.
+  Automate routine work within authority, remove its UI and verify the result and recovery.
 - Audit each region against [information placement](../../../docs/design/README.md#information-placement).
   Trace repeated commands, counts and headings to their shared owner. Follow the
   [identifier guidance](../../../docs/design/components.md#comparing-identifiers) for long references

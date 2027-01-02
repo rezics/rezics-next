@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { MAX_INTERACTIVE_OUTPUT_BYTES } from '@rezics/interactive-web';
 import { INTERACTIVE_CHUNK_BYTES } from '@rezics/operations/interactive-post';
+import { ProblemError } from '../../../http/problem-error.ts';
+import { unavailable } from '../../video/model.ts';
+import type { ObjectDependencies, Part } from './model.ts';
 import { createPrivateObjectStore } from '../../files/object-store.ts';
 import { privateObjectKey, type FileStore } from '../../files/objects.ts';
 import { LOCAL_MEDIA_MAX_OBJECT_BYTES, LOCAL_MEDIA_ROOT } from '../../local-media.ts';
@@ -39,6 +42,24 @@ export function createInteractiveStore(
       return bytes;
     },
   };
+}
+
+/** Verify even when using an injected provider. No database checkout spans network IO. */
+export async function fetchPart(deps: ObjectDependencies, part: Part, deadline: number) {
+  if (!deps.interactiveStore || Date.now() >= deadline) unavailable();
+  let bytes: Uint8Array;
+  try {
+    bytes = await deps.interactiveStore.read(
+      interactiveObjectKey(part.object_id, part.part_index),
+      part.byte_count,
+      part.sha256,
+    );
+  } catch {
+    unavailable();
+  }
+  if (bytes.byteLength !== part.byte_count || sha256(bytes) !== part.sha256)
+    throw new ProblemError('private_file_integrity');
+  return bytes;
 }
 
 /** developmentMediaHandler establishes loopback and private transport authority. */

@@ -10,11 +10,13 @@ export type LibraryImportGame = {
   directory: string;
   name: string;
   steamAppId?: string;
+  otherSteamCopy?: string;
   candidates: LibraryImportCandidate[];
 };
 
 export type LibraryImportPreview = {
   token: string;
+  nextBatch?: true;
   root: string;
   source: LibraryImportSource;
   games: LibraryImportGame[];
@@ -35,6 +37,7 @@ export type SteamCoverPreview = {
 export type LibraryImportDesktopApi = {
   scanSteamCovers(token: string, ids: number[]): Promise<SteamCoverPreview | null>;
   scanGameFolder(source: LibraryImportSource, request: string): Promise<LibraryImportPreview | null>;
+  continueGameFolderScan(token: string, request: string): Promise<LibraryImportPreview | null>;
   cancelGameFolderScan(request: string): Promise<void>;
   importScannedGames(token: string, selections: LibraryImportSelection[]): Promise<LibraryImportResult[]>;
 };

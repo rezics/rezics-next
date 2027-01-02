@@ -92,7 +92,9 @@ callable types cannot silently diverge in this specification.
 
 `account-agents.ts` exports:
 
-- `ensureAccountAgent(pool, {account, kind, name, language?}) -> {subject: Item, created: boolean}`;
+- [`ensureAccountAgent`](agents.md#account-agents) takes `{account, projection: {revision, mainPosition}}`
+  for delivery and repair, or `{account, kind, name, language?}` on a combined store. Both return
+  `{subject: Item, created: boolean}`.
   account is `string | Pick<AccountActor, 'accountId'>`; kind is person, organization or software.
 - `verifyAccountAgent(pool, {account, catalogue: string, receipt: string})`;
 - `unverifyAccountAgent(pool, {account, receipt: string})`.

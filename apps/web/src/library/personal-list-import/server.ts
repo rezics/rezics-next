@@ -6,7 +6,8 @@ import { requestLocale } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import { readRelease } from '../../subject/definitions';
 import { libraryStateOptions } from '../profiles';
-import { VNDB_ROWS, type VndbCommand } from './contract';
+import { labelCommand, type LabelCommand, type LabelResponse } from './label-review';
+import { quotedVndbKey, VNDB_ROWS, type VndbCommand } from './contract';
 import { requireVndbId as requireId, vndbReviewBody, vndbApplyBody } from './requests';
 import { kernelVndbPort, readVndbTargetEntry, withVndbSession } from './native';
 
@@ -169,4 +170,71 @@ export const readVndbTargetStates = createServerFn({ method: 'GET' })
         ? libraryStateOptions(release, data.type, requestLocale() ?? 'en')
         : [],
     };
+  });
+
+/** The independent label consent never dispatches the producer's state or vote commands. */
+export const vndbLabels = createServerFn({ method: 'POST' })
+  .validator((input: { sender: string; uploadId: string; command: LabelCommand }) => ({
+    sender: requireSender(input),
+    uploadId: requireId(input.uploadId),
+    command: labelCommand(input.command),
+  }))
+  .handler(async ({ data }): Promise<LabelResponse> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const auth = await withVndbSession(getRequest(), env as Partial<SessionEnv>, originConfigured(), data.sender);
+    if ('kind' in auth) return { kind: 'denied' };
+    const client = readerClient();
+    const labels = client.libraryImports.vndb({ uploadId: data.uploadId }).labels;
+    const { command } = data;
+    const headers = { authorization: auth.authorization };
+    const fetch = { cache: 'no-store', redirect: 'manual' } as const;
+    const failure = (status: number): LabelResponse => {
+      if (status === 401 || status === 403) return { kind: 'denied' };
+      if (status === 404 && command.kind === 'page' && command.after === -1) return { kind: 'absent' };
+      return { kind: status >= 400 && status < 500 ? 'refused' : 'unknown' };
+    };
+    if (command.kind === 'page') {
+      const result = await labels.get({ query: { after: command.after }, headers, fetch });
+      if (result.error || !result.data || result.data.uploadId !== data.uploadId) return failure(result.status);
+      // At most eight exact label reads. Do not substitute a renamed label on a reopened review.
+      const names: Record<string, string> = {};
+      const observed = new Set<string>();
+      for (const item of result.data.items) {
+        const target = result.data.mappings[item.mapping]?.target;
+        if (!target || !('labelId' in target) || observed.has(target.labelId)) continue;
+        observed.add(target.labelId);
+        const current = await client.libraryLabelAssignments.get({
+          query: { labelId: target.labelId, view: 'FULL', limit: 1 },
+          headers,
+          fetch,
+        });
+        if (
+          !current.error &&
+          current.data &&
+          'label' in current.data &&
+          current.data.label.id === target.labelId &&
+          current.data.label.revision === target.revision
+        )
+          names[target.labelId] = current.data.label.name;
+      }
+      return { kind: 'page', page: result.data, names };
+    }
+    if (command.kind === 'apply') {
+      const result = await labels.$apply.post(command.body, { headers, fetch });
+      if (
+        result.error ||
+        !result.data ||
+        result.data.uploadId !== data.uploadId ||
+        result.data.previewId !== command.body.previewId
+      )
+        return failure(result.status);
+      return { kind: 'saved', previewId: result.data.previewId, stopped: result.data.stopped };
+    }
+    const options = { headers: { ...headers, 'idempotency-key': quotedVndbKey(command.key) }, fetch };
+    const response =
+      command.kind === 'review'
+        ? await labels.$review.post(command.body, options)
+        : await labels.$cancel.post(command.body, options);
+    if (response.error || !response.data) return failure(response.status);
+    return { kind: 'saved', previewId: response.data.previewId };
   });

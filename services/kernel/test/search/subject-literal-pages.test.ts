@@ -4,15 +4,17 @@ import { readSubjectIndexUuid, subjectIndexName } from '../../src/search/indices
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { drainExpiredServingPits } from '../../src/search/public-filter-custody.ts';
 import { bookCharacterFilter } from '@rezics/filter';
+import { statementRelationSlot } from '@rezics/definitions/contract';
 import { completeBookContinuationWindow, singlePageControls } from '../../src/search/book-page-controls.ts';
 import delivery from '../../src/search/subject-literal-delivery.sql';
 import seek from '../../src/search/public-filter-literal-read.sql';
+import checkpoint from '../../src/search/subject-page-progress-save.sql';
 import type { SearchRequest } from '../../src/search/service-contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
 import { publishBookOriginals } from './support/book-composition.ts';
 
-function catalogueReader(origin: string | URL, filter: unknown, text: NonNullable<SearchRequest['text']>) {
+function catalogueReader(origin: string | URL, filter: unknown, text?: SearchRequest['text']) {
   return async (cursor?: string) => {
     const response = await fetch(new URL('/v1/subjects:search', origin), {
       method: 'POST',
@@ -391,3 +393,350 @@ async function abandonedOrder(pool: Pool, prefix: string, winner: string) {
     throw new Error('The abandoned score order retained inventory');
   };
 }
+
+test('the Book caller continues one name order, scopes prefixes and resumes dense Edition title pages', async () => {
+  const deadline = Date.now() + 1_500_000;
+  const { fixture, originals, waitForPublication } = await publishBookOriginals(deadline, 60_000, {
+    searchWorker: 'owned-child',
+    writeRateOverrides: JSON.stringify({ 'new-account': { write: { maximum: 6000, seconds: 60 } } }),
+  });
+  const native = fixture.search!;
+  const books = 'schema:Book';
+  const editions = 'bf:Instance';
+  const series = 'schema:BookSeries';
+  const filter = (...types: string[]) => ({ type: { in: types } });
+  async function create(type: string, label: string, extra: Record<string, unknown> = {}) {
+    await fixture.renewCredential('editor', 30_000);
+    const result = await fixture.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type, labels: { en: label }, ...extra },
+      discoveryKey(),
+    );
+    expect(result.status).toBe(201);
+    return (result.body.subject as { id: string }).id;
+  }
+  async function withdraw(id: string) {
+    await fixture.renewCredential('editor', 30_000);
+    const result = await fixture.request(
+      'editor',
+      'POST',
+      '/v1/subjects/' + id + ':hide',
+      { reason: 'Withdraw a nomination' },
+      discoveryKey(),
+    );
+    expect(result.status).toBe(200);
+  }
+  try {
+    await fixture.setup.openFeatures(['search', 'personal_library']);
+    await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+    let origin = await native.startDefaultSearchServer(() => {});
+    const restart = async () => {
+      await native.crash();
+      await native.restart();
+      origin = await native.startDefaultSearchServer(() => {});
+    };
+    const suggest = async (type?: string) => {
+      const query = new URLSearchParams({ q: 'Atlas Mer', limit: '8' });
+      if (type) query.set('filter', JSON.stringify(filter(type)));
+      for (;;) {
+        const result = await fetch(new URL('/v1/subjects:suggest?' + query, origin));
+        const body = (await result.json()) as { subjects: { id: string }[]; code?: string };
+        if (result.status === 200) return body.subjects.map(({ id }) => id);
+        expect(result.status).toBe(503);
+        expect(['index_not_ready', 'semantic_not_ready']).toContain(body.code);
+        if (Date.now() >= deadline) throw new Error('No complete scoped suggestion result');
+        await Bun.sleep(250);
+      }
+    };
+
+    // Only the long alias matches. The shorter Book names win every unfiltered prefix window.
+    const target = await create(series, 'Navigation', {
+      aliases: { en: ['Atlas Meridian of distant constellations and planets for every season of the year'] },
+    });
+    const ties: string[] = [];
+    for (const count of [50, 51, 500]) {
+      while (ties.length < count) ties.push(await create(books, 'Atlas Meridian'));
+      await waitForPublication([target, ...ties], deadline);
+      expect(await suggest(series)).toEqual([target]);
+      if (count !== 51) continue;
+      // The Web header sends the complete resource as a direct conjunct. Two distant members
+      // force a retained turn with a survivor, and the same Series is absent in this Collection.
+      await fixture.renewCredential('alice', 30_000);
+      const created = await fixture.request(
+        'alice',
+        'POST',
+        '/v1/collections',
+        { title: 'Navigator shelf', visibility: 'private' },
+        discoveryKey(),
+      );
+      expect(created.status).toBe(201);
+      const id = (created.body.collection as { id: string }).id;
+      const ordered = [...ties].sort();
+      const members = [ordered[0]!, ordered[50]!];
+      for (const member of members) {
+        const added = await fixture.request(
+          'alice',
+          'POST',
+          `/v1/collections/${id}/members`,
+          { target: { family: 'subject', id: member } },
+          discoveryKey(),
+        );
+        expect(added.status).toBe(201);
+      }
+      await fixture.prepareCollectionSource('alice', id);
+      const scope = (resource: object, type: string) =>
+        '/v1/subjects:suggest?' +
+        new URLSearchParams({
+          q: 'Atlas Mer',
+          limit: '8',
+          languages: 'en',
+          filter: JSON.stringify({ and: [resource, filter(type)] }),
+        });
+      const shelf = scope({ collection: { id } }, books);
+      const outside = await fixture.request('anonymous', 'GET', shelf);
+      expect(outside).toMatchObject({ status: 404, body: { code: 'not_found' } });
+      const scoped = async (path: string) => {
+        let resumed = false;
+        for (;;) {
+          await fixture.renewCredential('alice', 30_000);
+          const result = await fixture.request('alice', 'GET', path);
+          if (result.status === 200)
+            return { resumed, ids: (result.body.subjects as { id: string }[]).map(({ id }) => id) };
+          expect(result.status).toBe(503);
+          expect(result.body).not.toHaveProperty('subjects');
+          const pending = await fixture.inspect(
+            `SELECT observation FROM search.public_filter_observation
+             WHERE state='open' AND prepared_build IS NULL AND pending_page IS NOT NULL LIMIT 1`,
+          );
+          resumed ||= pending.rows.length > 0;
+          if (Date.now() >= deadline) throw new Error('Filtered suggestion did not progress');
+          await Bun.sleep(250);
+        }
+      };
+      expect(await scoped(shelf)).toEqual({ resumed: true, ids: members });
+      expect((await scoped(scope({ collection: { id } }, series))).ids).toEqual([]);
+      await fixture.setup.realmCreation('alice');
+      const place = await fixture.request(
+        'alice',
+        'POST',
+        '/v1/realms',
+        {
+          title: 'Navigator discussions',
+          visibility: 'public',
+          contextId: GLOBAL_CONTEXT,
+        },
+        discoveryKey(),
+      );
+      expect(place.status).toBe(201);
+      const realm = (place.body.realm as { realmId: string }).realmId;
+      expect((await scoped(scope({ realm: { id: realm } }, series))).ids).toEqual([]);
+    }
+    expect(await suggest()).toEqual([...ties].sort().slice(0, 8));
+    expect(await suggest(books)).toEqual([...ties].sort().slice(0, 8));
+    expect(await suggest(editions)).toEqual([]);
+    await withdraw(target);
+    expect(await suggest(series)).toEqual([]);
+
+    while (ties.length < 977) ties.push(await create(books, 'Atlas Meridian'));
+    ties.sort();
+    const unrelated = await create(books, 'Meridian');
+    const parent = await create(books, 'Meridian and the other circles on a very long voyage around the world');
+    const linked: string[] = [];
+    const link = (work: string) => ({
+      statements: { 'schema:exampleOfWork': [discoveryStatement('schema:exampleOfWork', work)] },
+    });
+    const mixed: Read = (cursor) => catalogueReader(origin, filter(books, editions), 'Meridian')(cursor);
+    const visible = [unrelated, ...ties, parent];
+    for (const count of [22, 23, 107]) {
+      while (linked.length < count) linked.push(await create(editions, 'Meridian', link(parent)));
+      await waitForPublication([...visible, ...linked], deadline);
+      if (count === 22) {
+        // The exact title ties precede 977 ordinary hits. Only the longer Work at 1,001 supports grouping.
+        await exhaust(mixed, visible);
+        continue;
+      }
+      if (count === 23) {
+        // Lose the confirmation just before FINAL commits. The SQL change and the
+        // native seal must both roll back, even though the engine work stays charged.
+        const query = Client.prototype.query;
+        const spy = spyOn(Client.prototype, 'query');
+        let interrupted = false;
+        try {
+          spy.mockImplementation(function (this: Client, ...args: unknown[]) {
+            const reply = Reflect.apply(query, this, args);
+            const statement = args[0] as { text?: string } | string;
+            if (!(typeof statement === 'string' ? statement : statement.text)?.includes(checkpoint.sql)) return reply;
+            return Promise.resolve(reply).then((result: unknown) => {
+              interrupted = true;
+              return { ...(result as object), rowCount: 0 };
+            });
+          });
+          while (!interrupted) {
+            const result = await mixed();
+            expect([409, 503]).toContain(result.status);
+            expect(result.body).not.toHaveProperty('subjects');
+            if (Date.now() >= deadline) throw new Error('No unfinished page reached FINAL');
+            if (!interrupted) await Bun.sleep(250);
+          }
+        } finally {
+          spy.mockRestore();
+        }
+        const state = await fixture.inspect(`SELECT observation FROM search.public_filter_observation
+          WHERE state='open' AND literal_prefix IS NOT NULL AND pending_page IS NOT NULL LIMIT 1`);
+        expect(state.rows).toEqual([]);
+      }
+      let observation: string | undefined;
+      const checkpoints = new Set<string>();
+      for (;;) {
+        const result = await mixed();
+        if (result.status === 200) {
+          // 107 suppressions and 20 delivered originals require at least four 42-candidate turns.
+          expect(checkpoints.size).toBe(count === 23 ? 1 : 3);
+          await exhaust(mixed, visible, result);
+          break;
+        }
+        expect(result.status).toBe(503);
+        expect(result.body).not.toHaveProperty('subjects');
+        if (Date.now() >= deadline) throw new Error('A dense prefix never advanced');
+        const { rows } = await fixture.inspect<{
+          observation: string;
+          checkpoint: string;
+          raw: number;
+          rounds: number;
+        }>(
+          `SELECT o.observation,md5(o.pending_page) AS checkpoint,max(p.charged) AS raw,max(p.rounds) AS rounds
+           FROM search.public_filter_observation o
+           JOIN search.public_filter_coverage_page p ON (p.partition_no,p.observation)=(o.partition_no,o.observation)
+           WHERE o.state='open' AND o.literal_prefix IS NOT NULL AND o.pending_page IS NOT NULL AND p.state='finished'
+           GROUP BY o.partition_no,o.observation LIMIT 1`,
+          [],
+        );
+        if (!rows.length) {
+          await Bun.sleep(250);
+          continue;
+        }
+        observation ??= rows[0]!.observation;
+        expect(rows[0]!.observation).toBe(observation);
+        expect(rows[0]!.raw).toBeLessThanOrEqual(42);
+        expect(rows[0]!.rounds).toBeLessThanOrEqual(2);
+        if (!checkpoints.size && count === 107) await restart();
+        checkpoints.add(rows[0]!.checkpoint);
+      }
+    }
+
+    const tail: string[] = [];
+    while (tail.length < 80) tail.push(await create(books, 'Zodiac'));
+    const read: Read = (cursor) => catalogueReader(origin, filter(books))(cursor);
+    for (const size of [1060, 1061]) {
+      if (size === 1061) tail.push(await create(books, 'Zodiac'));
+      const ordered = [originals.find(({ type }) => type === books)!.id, ...ties, unrelated, parent, ...tail.sort()];
+      expect(ordered).toHaveLength(size);
+      await waitForPublication(ordered, deadline);
+      let page = await firstPage(read);
+      for (let offset = 0; offset < size; offset += 20) {
+        expect(page.status).toBe(200);
+        expect(page.body.subjects.map(({ id }) => id)).toEqual(ordered.slice(offset, offset + 20));
+        const next = page.body.next;
+        if (offset + 20 >= size) {
+          expect(next).toBeNull();
+          break;
+        }
+        if (!next) throw new Error('The name order ended early');
+        if (offset === 40 && size === 1061) await restart();
+        page = await read(next);
+        if (offset === 40)
+          expect(await read(next)).toMatchObject({ status: 409, body: { code: 'search_restart_required' } });
+      }
+    }
+    const opening = await firstPage(read);
+    await withdraw(ties[19]!);
+    const current = await read(opening.body.next!);
+    if (current.status === 200) expect(current.body.subjects.map(({ id }) => id)).toEqual(ties.slice(20, 40));
+    else expect([409, 503]).toContain(current.status);
+
+    // Two full pages before a dense run. A stale public Next must not clear the later
+    // private checkpoint, and retrying the same boundary after restart must resume it.
+    const leaders: string[] = [];
+    while (leaders.length < 40) leaders.push(await create(books, 'Transit'));
+    const late = await create(books, 'Transit among the stars on a long voyage');
+    const middle: string[] = [];
+    while (middle.length < 72) middle.push(await create(editions, 'Transit star', link(late)));
+    const followers: string[] = [];
+    while (followers.length < 22) followers.push(await create(books, 'Transit over Saturn'));
+    await waitForPublication([...leaders, ...middle, ...followers, late], deadline);
+    const transit: Read = (cursor) => catalogueReader(origin, filter(books, editions), 'Transit')(cursor);
+    const first = await firstPage(transit);
+    expect(first.body.subjects.map(({ id }) => id)).toEqual(leaders.sort().slice(0, 20));
+    const second = await transit(first.body.next!);
+    expect(second.body.subjects.map(({ id }) => id)).toEqual(leaders.slice(20));
+    const boundary = second.body.next!;
+    const interrupted = await transit(boundary);
+    expect(interrupted.status).toBe(503);
+    expect(interrupted.body).not.toHaveProperty('subjects');
+    const privateProgress = async () =>
+      (
+        await fixture.inspect(
+          `SELECT observation,md5(pending_page) AS progress FROM search.public_filter_observation
+       WHERE state='open' AND literal_prefix IS NOT NULL AND pending_page IS NOT NULL LIMIT 1`,
+        )
+      ).rows;
+    const pending = await privateProgress();
+    expect(pending).toHaveLength(1);
+    expect(await transit(first.body.next!)).toMatchObject({ status: 409, body: { code: 'search_restart_required' } });
+    expect(await privateProgress()).toEqual(pending);
+    await restart();
+    await exhaust(transit, [...followers.sort(), late], await transit(boundary));
+
+    // Change a supporting link and later the parent after a short turn has actually been retained.
+    const interrupt = async () => {
+      for (;;) {
+        const partial = await mixed();
+        expect(partial.status).toBe(503);
+        const current = await fixture.inspect(
+          `SELECT observation FROM search.public_filter_observation
+           WHERE state='open' AND literal_prefix IS NOT NULL AND pending_page IS NOT NULL LIMIT 1`,
+        );
+        if (current.rows.length) return;
+        if (Date.now() >= deadline) throw new Error('No title checkpoint to interrupt');
+        await Bun.sleep(250);
+      }
+    };
+    await interrupt();
+    const property = 'schema:exampleOfWork';
+    const selectedEdition = [...linked].sort()[0]!;
+    const slot = statementRelationSlot(
+      property,
+      fixture.release.definition.properties[property]?.relation,
+      discoveryStatement(property, parent),
+      (id) => id === parent,
+    );
+    await fixture.renewCredential('acceptor', 30_000);
+    const released = await fixture.request(
+      'acceptor',
+      'POST',
+      '/v1/subjects/' + selectedEdition + ':adopt',
+      { context: GLOBAL_CONTEXT, property, ...slot, mode: 'replace', selection: [], expected_head: 1 },
+      discoveryKey(),
+    );
+    expect(released.status).toBe(200);
+    const free = [selectedEdition, unrelated].sort();
+    const remaining = ties.filter((id) => id !== ties[19]);
+    await exhaust(mixed, [...free, ...remaining, parent]);
+
+    const description = await create(books, 'Solstice', { descriptions: { en: 'Polaris' } });
+    const descriptionEdition = await create(editions, 'Polaris', link(description));
+    const onlyEdition = await create(editions, 'Lodestar', link(description));
+    await waitForPublication([description, descriptionEdition, onlyEdition], deadline);
+    await exhaust(catalogueReader(origin, filter(books, editions), 'Polaris'), [descriptionEdition, description]);
+    await exhaust(catalogueReader(origin, filter(books, editions), 'Lodestar'), [onlyEdition]);
+
+    await interrupt();
+    await withdraw(parent);
+    // The unrelated exact Work cannot support suppression after the actual Work disappears.
+    await exhaust(mixed, [...[...linked, unrelated].sort(), ...remaining]);
+  } finally {
+    await fixture.close();
+  }
+}, 1_800_000);

@@ -1,3 +1,4 @@
+import { useGameText } from '../../game-text';
 import type { Instance, LibraryFilter } from '@rezics/launcher-contract';
 import { LibraryRailGroup, LibraryRailItem } from '@rezics/ui/library-rail';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -67,16 +68,18 @@ function GameRows({
     const room = group.getBoundingClientRect().top - top;
     if (missing > 0 && room > 0) rail.scrollTop += Math.min(Math.ceil(missing), Math.floor(room));
   }, []);
+  const t = useGameText();
+  const title = row.id === 'favorites' ? t('Favorites', '收藏', '我的最愛') : row.title;
   const Icon = row.id === 'favorites' ? Heart : row.collection?.mode === 'dynamic' ? ListFilter : Folder;
   return (
     <LibraryRailGroup
       className="rail-section"
-      label={<bdi>{row.title}</bdi>}
+      label={<bdi>{title}</bdi>}
       icon={row.collection && <Icon />}
       count={row.games.length}
       current={current}
       expanded={expanded}
-      disclosureLabel={(expanded ? 'Collapse ' : 'Expand ') + row.title}
+      disclosureLabel={(expanded ? t('Collapse ', '收起 ', '收合 ') : t('Expand ', '展开 ', '展開 ')) + title}
       onExpandedChange={(show) => {
         opening.current = show;
         onExpandedChange(show);
@@ -86,9 +89,9 @@ function GameRows({
           ? (content) => (
               <button
                 type="button"
-                aria-label={'Open ' + row.title + ' collection'}
+                aria-label={t('Open ' + title + ' collection', '打开收藏集 ' + title, '開啟收藏集 ' + title)}
                 aria-current={current ? 'page' : undefined}
-                title={row.title}
+                title={title}
                 onClick={() => openGroup(row.id)}
               >
                 {content}
@@ -103,7 +106,7 @@ function GameRows({
             {from > 0 && (
               <li>
                 <Button variant="ghost" size="sm" onClick={() => setPage({ ...page, earlier: page.earlier + 1 })}>
-                  Show previous ({from})
+                  {t('Show previous', '显示前面的项目', '顯示前面的項目')} ({from})
                 </Button>
               </li>
             )}
@@ -138,7 +141,7 @@ function GameRows({
             {row.games.length > to && (
               <li>
                 <Button variant="ghost" size="sm" onClick={() => setPage({ ...page, later: page.later + 1 })}>
-                  Show more ({row.games.length - to})
+                  {t('Show more', '显示更多', '顯示更多')} ({row.games.length - to})
                 </Button>
               </li>
             )}
@@ -224,6 +227,7 @@ export function GameSidebar({
     () => initialRailGroup(rows, activeGroup ?? groupId, active),
     [rows, activeGroup, groupId, active],
   );
+  const t = useGameText();
   const expanded = choices ?? new Set(source ? [source] : []);
   function remember(ids: ReadonlySet<string>) {
     if (filtered) setSearch({ filter, grouping, ids });
@@ -244,13 +248,19 @@ export function GameSidebar({
           variant="ghost"
           aria-current={isHome ? 'page' : undefined}
           onClick={home}
-          aria-label={'Show ' + title}
+          aria-label={t('Show ', '显示 ', '顯示 ') + title}
           title={title}
         >
           {mixed ? <LayoutGrid aria-hidden="true" /> : <Gamepad2 aria-hidden="true" />}{' '}
           <bdi className="truncate">{title}</bdi>
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={create} title="New collection" aria-label="New collection">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={create}
+          title={t('New collection', '新建收藏集', '新增收藏集')}
+          aria-label={t('New collection', '新建收藏集', '新增收藏集')}
+        >
           <FolderPlus />
         </Button>
       </div>
@@ -291,11 +301,15 @@ export function GameSidebar({
           />
         ))}
         {!games.length && !results && (
-          <p className="rail-empty">{filtered ? 'No matches.' : 'Your installed games will appear here.'}</p>
+          <p className="rail-empty">
+            {filtered
+              ? t('No matches.', '没有匹配项。', '沒有相符的項目。')
+              : t('Your installed games will appear here.', '已安装的游戏会显示在这里。', '已安裝的遊戲會顯示在這裡。')}
+          </p>
         )}
       </nav>
       <Button variant="ghost" className="rail-add" onClick={add}>
-        <Plus aria-hidden="true" /> Import game
+        <Plus aria-hidden="true" /> {t('Import game', '导入游戏', '匯入遊戲')}
       </Button>
     </>
   );

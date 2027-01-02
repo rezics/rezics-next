@@ -1,3 +1,7 @@
+import { bulkWorkPending } from './bulk-result-pages';
+import { BulkResultUpdates } from './bulk-updates';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageMove } from '../search/visited-pages';
 import { DisclosureSection, NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { IdentifierDetail } from '../resource-identifier';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
@@ -31,9 +35,7 @@ type Props = {
   attempts: ReadonlyMap<string, UndoAttempt>;
   locale: string;
   onRead: () => void;
-  onMore: () => void;
-  onPrevious: () => void;
-  onFirst: () => void;
+  onPage: (target: string | undefined, move: PageMove) => void;
   onRetryRead: () => void;
   onRestore: (ordinal: string, retry?: boolean) => void;
 };
@@ -48,9 +50,7 @@ export function BulkOperationUndoView({
   attempts,
   locale,
   onRead,
-  onMore,
-  onPrevious,
-  onFirst,
+  onPage,
   onRetryRead,
   onRestore,
 }: Props) {
@@ -83,7 +83,7 @@ export function BulkOperationUndoView({
     };
   }, [deadline, now]);
   const reading = state?.read === 'loading';
-  useLoadingFeedback(reading);
+  useLoadingFeedback(reading && !operation);
   const idPrefix = useId().replace(/:/g, '');
   const windowHeadingId = `${idPrefix}-window`;
   const effectsHeadingId = `${idPrefix}-effects`;
@@ -440,50 +440,36 @@ export function BulkOperationUndoView({
           </dl>
         )}
         {readable ? (
-          <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
-            <Button
-              className="ui-control-sm shrink"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!authorized || state?.read === 'loading' || busy}
-              onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
-            >
-              {m.managed_refresh()}
-            </Button>
-            <Button
-              className="ui-control-sm shrink"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!authorized || state?.read === 'loading' || busy || !state?.previous}
-              onClick={(event) => beginWindowAction(onPrevious, event.currentTarget)}
-            >
-              {m.library_window_previous()}
-            </Button>
-            <Button
-              className="ui-control-sm shrink"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!authorized || state?.read === 'loading' || busy}
-              onClick={(event) => beginWindowAction(onFirst, event.currentTarget)}
-            >
-              {m.library_window_first()}
-            </Button>
-            {state?.read === 'ready' && state.page?.next && (
+          <div className="flex w-fit max-w-full min-w-0 flex-wrap items-center gap-2">
+            <VisitedPageNavigation
+              section={m.bulk_operation_results()}
+              current={state?.cursor}
+              trail={state?.trail}
+              offered={state?.read === 'ready' ? state.page?.next : undefined}
+              locale={locale}
+              busy={!authorized || state?.read === 'loading' || busy}
+              onSelect={(target, move, trigger) => beginWindowAction(() => onPage(target, move), trigger)}
+            />
+            {operation && state && !state.readRetry && bulkWorkPending(operation) && !state.failure ? (
+              <BulkResultUpdates
+                operation={operation}
+                observed
+                busy={busy || reading || !!unconfirmed}
+                update={onRead}
+              />
+            ) : !state?.readRetry ? (
               <Button
                 className="ui-control-sm shrink"
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!authorized || busy}
-                onClick={(event) => beginWindowAction(onMore, event.currentTarget)}
+                disabled={!authorized || state?.read === 'loading' || busy}
+                onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
               >
-                {m.bulk_operation_more()}
+                {m.managed_refresh()}
               </Button>
-            )}
-          </nav>
+            ) : null}
+          </div>
         ) : null}
         {readable && state?.readRetry ? (
           <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">

@@ -201,8 +201,9 @@ export function WorkspaceTransfer({
       ) : following ? (
         <>
           <p>
-            Show a read-only list in <bdi>{space.name}</bdi>. Choose a snapshot and approve future updates in Vault. The
-            browser keeps its latest destinations in plain text on this device, including while Vault is locked.
+            Show a read-only list in <bdi>{space.name}</bdi>. Review the snapshot’s editors and destinations in Vault
+            before approving future updates. The browser keeps its latest destinations in plain text on this device,
+            including while Vault is locked.
           </p>
           <p>
             Only an unlocked Vault synced to your browser account can refresh the list. Changes never open a site or

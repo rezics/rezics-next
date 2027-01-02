@@ -22,6 +22,7 @@ import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
@@ -145,6 +146,32 @@ test('the direct product gate, application client, account and separate scopes a
   expect((await listApplicationData(await device(foreign), foreign)).items).toEqual([]);
   await pool.query('DELETE FROM access.resource_grant WHERE subject_id=$1 AND action=$2', [id, grant]);
   await expect(writeApplicationData(home, id, initial)).rejects.toMatchObject({ status: 403 });
+});
+
+test('the published application data header replays verbatim and the bare UUID is refused', async () => {
+  const path = '/v1/accounts/{accountId}/application-data/launcher/{kind}/{id}';
+  const parameters = committedOpenApi().paths[path]!.put!.parameters as {
+    name: string;
+    example: string;
+    description: string;
+  }[];
+  const header = parameters.find(({ name }) => name === 'idempotency-key')!;
+  expect(header.description).toContain('UUID');
+  const id = await person();
+  const client = await device(id);
+  const endpoint = client.accounts({ accountId: id })['application-data'].launcher({ kind: 'settings' })({
+    id: 'default',
+  });
+  const send = (value: string) =>
+    endpoint.put(
+      { generation: 0, expectedRevision: 0, value: settingsValue },
+      { headers: { 'idempotency-key': value } },
+    );
+  const refusal = await send(JSON.parse(header.example));
+  expect(refusal).toMatchObject({ status: 400, error: { value: { code: 'invalid_request' } } });
+  const first = await send(header.example);
+  expect(first).toMatchObject({ status: 200, data: { revision: 1 } });
+  expect(await send(header.example)).toMatchObject({ status: 200, data: first.data });
 });
 
 test('the declared kind controls admission, and clear and export act on one application only', async () => {

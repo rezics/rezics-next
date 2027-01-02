@@ -1,3 +1,4 @@
+import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import type { ManagedPage } from './classification-labels';
@@ -13,6 +14,8 @@ import { DiscussionActivity, replyLabel } from '../../threads/discussion-activit
 import { useDiscussionOpening } from '../../threads/discussion-trail';
 import { DiscussionUnread } from '../../threads/discussion-unread';
 import { DiscussionToolbar } from '../../threads/discussion-sort';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { SubjectPaging } from './linked-subject-trail';
 import { m } from '../../paraglide/messages.js';
 import { browserSessionOwner } from '../../reader/lifetime';
 import { websiteSignInHref } from '../../session/return-target';
@@ -38,7 +41,6 @@ import {
 import { ClassificationName } from './classification-name';
 import { useClassificationVisit, type PrivateSelection } from './classification-visit';
 import { useDiscussionRowReturn } from './discussion-row-return';
-import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
 import type { DiscussionStarters } from './discussion-starters';
 import { RealmDiscussionSubjects } from './discussion-subjects';
@@ -250,19 +252,21 @@ function Directory({
                 const href = managedHref(path, next);
                 const descriptionId = item.description ? prefix + item.id : undefined;
                 return (
-                  <li key={item.id}>
-                    <a
-                      className={cn(textLink, 'group/option py-1 font-normal hover:no-underline')}
+                  <ListRow
+                    key={item.id}
+                    forceOverlay={href === address}
+                    className="flex ui-control min-w-0 items-center py-1 text-sm"
+                  >
+                    <ListRowLink
                       data-history-return-key={'select-' + item.id}
                       data-discovery-focus="results"
                       aria-label={fullLabel(item)}
                       aria-describedby={descriptionId}
                       aria-current={href === address ? 'page' : undefined}
                       href={href}
-                    >
-                      {optionPath(item, descriptionId)}
-                    </a>
-                  </li>
+                    />
+                    {optionPath(item, descriptionId)}
+                  </ListRow>
                 );
               })}
             </ul>
@@ -283,7 +287,7 @@ function Results({
   path,
   current,
   query,
-  previous,
+  paging,
   submit,
   replySearch,
   replies,
@@ -301,7 +305,7 @@ function Results({
   path: string;
   current: () => boolean;
   query: ManagedFilters;
-  previous: string | undefined;
+  paging: SubjectPaging;
   submit: (href: string, document: Document) => void;
   replySearch:
     | { key: string; realmOwner: string; publicRead: boolean; viewerId: string | null; isCurrent(): boolean }
@@ -533,40 +537,12 @@ function Results({
         current={current}
         replies={replies}
       />
-      {cursor || page.nextCursor ? (
-        <nav className="flex flex-wrap gap-2" aria-label={m.board_threads_heading()}>
-          {cursor ? (
-            <a
-              className={directoryPaging}
-              href={managedHref(path, first)}
-              data-history-return-key="results-start"
-              data-discovery-focus="results"
-            >
-              {m.subject_discussion_first_page()}
-            </a>
-          ) : null}
-          {cursor && previous ? (
-            <a
-              className={directoryPaging}
-              href={managedHref(path, { ...first, cursor: previous })}
-              data-history-return-key="results-previous"
-              data-discovery-focus="results"
-            >
-              {m.realm_linked_previous_results()}
-            </a>
-          ) : null}
-          {page.nextCursor ? (
-            <a
-              className={cn(directoryPaging, 'ms-auto')}
-              href={managedHref(path, { ...first, cursor: page.nextCursor })}
-              data-history-return-key="results-next"
-              data-discovery-focus="results"
-            >
-              {m.threads_next_page()}
-            </a>
-          ) : null}
-        </nav>
-      ) : null}
+      <VisitedPageNavigation
+        {...paging}
+        section={m.board_threads_heading()}
+        current={cursor}
+        href={(target) => managedHref(path, target ? { ...first, cursor: target } : first)}
+      />
       {canConfigure && 'canManage' in page && page.canManage ? (
         <a
           className={cn(textLink, 'text-muted-foreground')}
@@ -655,8 +631,6 @@ function ManagedDiscussions({
     origin: query?.replyStatus === 'no-replies' ? undefined : replySearch,
     loading: updating || !settled,
   });
-  const navigation = useDiscoveryNavigation(owner, request ? resultCurrent : current, settled, 'classification');
-  useDiscussionRowReturn(navigation.root, !!listing);
   const trail = useSubjectTrail({
     client,
     router,
@@ -667,11 +641,18 @@ function ManagedDiscussions({
     address: {},
     page: null,
     fieldDirectory: !!directory,
-    managed: listing && query ? { query, nextCursor: listing.page.nextCursor } : undefined,
+    managed:
+      listing && query
+        ? { query, nextCursor: listing.page.nextCursor, empty: !listing.page.discussions.length }
+        : undefined,
     retired: closed || stale || result?.kind === 'denied',
     current: resultCurrent,
-    visit: navigation.visit,
+    settled,
+    navigationCurrent: request ? resultCurrent : current,
   });
+  const { navigation } = trail;
+  useDiscussionRowReturn(navigation.root, !!listing && !trail.pending);
+  if (trail.pending) return <p role="status">{m.realm_shelf_loading()}</p>;
   const reload = () => {
     if (resultCurrent()) void loaded.refetch();
   };
@@ -723,7 +704,7 @@ function ManagedDiscussions({
             query={query}
             locale={locale}
             coverSrc={coverSrc}
-            previous={trail.previousResults}
+            paging={trail.resultsPaging}
             submit={navigation.submit}
             replySearch={replySearch}
             replies={replies}

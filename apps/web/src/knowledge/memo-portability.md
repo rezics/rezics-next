@@ -70,6 +70,9 @@ On sign-in nothing is selected. The [review](memo-device-import.tsx) prepares
 at most ten private creates. Check the displayed account against the binding
 and recheck each local version before sending. Link labels travel by default.
 Keep retry credentials only in the active visit. A lost reply stops the batch.
+When a retry cannot verify the same local version, send the original intent and key
+with `receiptOnly=true`. Only a confirmed receipt advances the batch. Later retries
+for this item remain receipt checks even if storage becomes available again.
 After acknowledgement, removing one original still requires an exact version
 and separate confirmation.
 

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../search/visited-pages';
 import { capabilityLabels } from '../collection-capabilities';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { cn } from '@rezics/ui/utils';
@@ -164,7 +166,8 @@ export function CollectionMetadataHistory({ collectionId, isCurrent, source = de
 
 function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource }: Props) {
   const [hasOpened, setHasOpened] = useState(false);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const cursor = pages.at(-1)?.cursor ?? null;
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<ReadState<CollectionMetadataHistoryPage>>({ state: 'loading' });
   const [selected, setSelected] = useState<number[]>([]);
@@ -185,10 +188,10 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
     setComparison({ state: 'idle' });
   }
 
-  function readPage(nextCursor: string | null) {
+  function readPage(next: CursorPage[]) {
     if (!isCurrent()) return;
     retireResults();
-    setCursor(nextCursor);
+    setPages(next);
     setAttempt((value) => value + 1);
   }
 
@@ -309,8 +312,8 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
     >
       <LibraryDisclosureSummary>{m.library_collection_metadata_history()}</LibraryDisclosureSummary>
       <div className="space-y-4 pt-3">
-        {cursor !== null ? (
-          <Button type="button" variant="outline" className="ui-control" onClick={() => readPage(null)}>
+        {cursor !== null && page.state !== 'available' ? (
+          <Button type="button" variant="outline" className="ui-control" onClick={() => readPage(firstCursorPage())}>
             {m.library_collection_metadata_history_first_page()}
           </Button>
         ) : null}
@@ -318,7 +321,7 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
         {page.state === 'unavailable' ? (
           <div role="alert" className="space-y-2">
             <p>{m.library_collection_metadata_history_unavailable()}</p>
-            <Button type="button" variant="outline" className="ui-control" onClick={() => readPage(cursor)}>
+            <Button type="button" variant="outline" className="ui-control" onClick={() => readPage(pages)}>
               {m.library_collection_move_retry()}
             </Button>
           </div>
@@ -377,16 +380,10 @@ function MetadataHistoryVisit({ collectionId, isCurrent, source = defaultSource 
               >
                 {m.library_collection_metadata_history_compare()}
               </Button>
-              {page.value.next ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control"
-                  onClick={() => readPage(page.value.next)}
-                >
-                  {m.library_collection_metadata_history_next_page()}
-                </Button>
-              ) : null}
+              <VisitedPageNavigation
+                section={m.library_collection_metadata_history()}
+                {...cursorPageNavigation(pages, page.value.next, readPage)}
+              />
               <a
                 className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
                 href="#collection-edit-form"

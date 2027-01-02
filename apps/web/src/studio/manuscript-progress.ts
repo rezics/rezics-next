@@ -26,6 +26,7 @@ export function useManuscriptProgress(
   visit: ManuscriptEditorVisit,
   binding: ManuscriptBinding,
   state: ReturnType<ManuscriptEditorVisit['snapshot']>,
+  canResume: () => boolean,
 ) {
   const { viewer, locale } = binding;
   const body = state.working.body;
@@ -52,14 +53,14 @@ export function useManuscriptProgress(
   const catalogueId = target?.catalogueId;
   const documentId = target?.documentId;
   const identity = catalogueId && documentId ? { ...viewer, catalogueId, documentId } : null;
-  const editPosition = useDraftEditPosition(identity, visit.isCurrent);
+  const editPosition = useDraftEditPosition(identity, visit.isCurrent, canResume);
   const wordTarget = useDraftWordTarget(identity, visit.isCurrent);
   const pending = useRef<{ visit: ManuscriptEditorVisit; position: EditorEditPosition } | null>(null);
 
   useLayoutEffect(() => {
     if (!catalogueId || !documentId || !visit.isCurrent()) return;
     manuscriptReturn(viewer).remember({ catalogueId, documentId, placement: visit.returnPlacement() });
-  }, [viewer, visit, catalogueId, documentId, state.saved, state.placed]);
+  }, [viewer, visit, catalogueId, documentId, state.saved, state.placed, state.outlineConflict]);
 
   // A new chapter has no durable identity until the creation command is acknowledged.
   useEffect(() => {

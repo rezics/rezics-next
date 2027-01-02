@@ -49,11 +49,13 @@ export function sharingFixture(scenario: SharingScenario) {
       failRead = false;
       return { ok: false, status: 503, body: null, retryAfter: null };
     }
-    if (request.action === 'list') return { ok: true, body: { account_id, grants, next: null } };
+    if (request.action === 'list')
+      return { ok: true, body: { viewer: 's'.repeat(43), account_id, grants, next: null } };
     const { client_id } = request;
     const grant = grants.find((row) => row.client_id === client_id);
     if (request.account_id !== account_id) return { ok: false, status: 409, body: null, retryAfter: null };
-    if (request.action === 'check') return { ok: true, body: { account_id, client_id, grant: grant ?? null } };
+    if (request.action === 'check')
+      return { ok: true, body: { viewer: 's'.repeat(43), account_id, client_id, grant: grant ?? null } };
     const { revision, retain } = request;
     if (grant?.revision !== revision) return { ok: false, status: 409, body: null, retryAfter: null };
     if (scenario === 'stale') {

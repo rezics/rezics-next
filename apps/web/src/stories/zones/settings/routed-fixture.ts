@@ -15,6 +15,7 @@ export type RoutedZoneFixture = {
   privateSite?: boolean;
   publish?: 'denied' | 'fail-once' | 'lost-response';
   guestUnavailable?: string;
+  guestPreparing?: string;
   guestDocument?: (page: ConfiguredPage) => CompositionDocument;
   advanceBeforeGuest?: string;
   advanceBeforePreview?: boolean;
@@ -209,6 +210,12 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         const pages = saved?.configuration.pages;
         const page = pages?.[zonePageIndex(pages, target.route)];
         const recorded = page && recordings.get(page.id);
+        if (
+          !owner &&
+          fixture.guestPreparing === target.route &&
+          url.searchParams.get('cursor') !== 'retained-guest-preview'
+        )
+          return Response.json({ next: 'retained-guest-preview' }, { status: 202, headers: { 'retry-after': '1' } });
         if (!owner && fixture.guestUnavailable === (recorded?.template.key ?? target.route))
           return problem(404, 'not_found');
         if (

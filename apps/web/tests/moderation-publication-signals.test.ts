@@ -52,6 +52,35 @@ test('a native page keeps sparse continuation and cannot disclose mixed or dupli
     });
 });
 
+test('empty signal windows follow only fresh cursors in the original queue within a shared budget', async () => {
+  const seen: string[] = [];
+  const client = createKernelClient('https://kernel.invalid', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const query = new URL(request.url).searchParams;
+      expect(request.method).toBe('GET');
+      expect(query.get('kind')).toBe('review');
+      expect(query.get('state')).toBe('reviewed');
+      const cursor = query.get('cursor')!;
+      seen.push(cursor);
+      const nextCursor = cursor === 'back' ? 'loop' : cursor === 'loop' ? 'back' : cursor + '+';
+      const items = cursor === 'page+' ? [{ ...row, reviewedAt }] : [];
+      return Response.json({ state: 'reviewed', viewer: pending.viewer, items, nextCursor });
+    },
+  });
+  const read = (cursor: string) =>
+    readNativePublicationSignals(
+      client,
+      'Bearer review-fixture',
+      { placeId, publicationKind: 'review', state: 'reviewed', cursor },
+      new AbortController().signal,
+    );
+  expect(await read('page')).toMatchObject({ state: 'ready', items: [{ ...row, reviewedAt }], nextCursor: 'page++' });
+  expect(await read('loop')).toEqual({ state: 'unavailable' });
+  expect(await read('cap')).toMatchObject({ state: 'ready', items: [], nextCursor: 'cap++++' });
+  expect(seen).toEqual(['page', 'page+', 'loop', 'back', 'cap', 'cap+', 'cap++', 'cap+++']);
+});
+
 test('reviewed reads keep their exact frontier and native read-only advice', async () => {
   const cursor = 'reviewed+/frontier';
   const viewer = { markReviewed: 'denied' as const };

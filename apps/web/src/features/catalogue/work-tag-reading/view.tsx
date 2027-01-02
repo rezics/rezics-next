@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../../../search/catalogue-page-navigation';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { WorkTagAssessment } from '../../pages/semantic-render-port';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -506,30 +507,17 @@ export function WorkTagReadingView({
         </Button>
       )}
       {navigation}
-      {lastPage > 0 ? (
-        <nav aria-label={m.subject_work_tag_navigation({}, o)} className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={compactWrap}
-            disabled={page === 0}
-            onClick={() => move(() => setPage((current) => Math.max(0, current - 1)))}
-          >
-            {m.subject_work_tag_previous({}, o)}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={compactWrap}
-            disabled={page >= lastPage}
-            onClick={() => move(() => setPage((current) => Math.min(lastPage, current + 1)))}
-          >
-            {m.subject_work_tag_next({}, o)}
-          </Button>
-        </nav>
-      ) : null}
+      <CataloguePageNavigation
+        locale={locale}
+        page={page + 1}
+        pages={lastPage + 1}
+        labels={{
+          navigation: m.subject_work_tag_navigation({}, o),
+          previous: m.subject_work_tag_previous({}, o),
+          next: m.subject_work_tag_next({}, o),
+        }}
+        onPageChange={(target) => move(() => setPage(target - 1))}
+      />
     </section>
   );
 }

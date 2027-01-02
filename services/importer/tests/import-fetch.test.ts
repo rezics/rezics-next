@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createImportFetch } from '../src/api/import-fetch.ts';
+import { createBoundedPublicGet, createImportFetch } from '../src/api/import-fetch.ts';
 const origin = 'https://api.example.test';
 const body = JSON.stringify({
   commands: [{ op: 'create', key: 'stable-command-1', source: { source: 'bangumi', external_id: '1' } }],
@@ -10,6 +10,63 @@ const request = () =>
     headers: { 'content-type': 'application/json', 'rezics-session-token': 'opaque-session' },
     body,
   });
+
+test('public read cancellation and deadline cover headers and every body read', async () => {
+  for (const stage of ['headers', 'first byte', 'mid-body']) {
+    for (const stop of ['caller', 'deadline']) {
+      const caller = new AbortController();
+      const blocked = Promise.withResolvers<void>();
+      const headers = Promise.withResolvers<Response>();
+      const disposed = Promise.withResolvers<void>();
+      let partial = stage === 'mid-body';
+      const stream = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            if (partial) {
+              partial = false;
+              controller.enqueue(new Uint8Array([42]));
+            } else blocked.resolve();
+          },
+          cancel() {
+            disposed.resolve();
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      let deadline: (() => void) | undefined;
+      let sends = 0;
+      const get = createBoundedPublicGet({
+        origin,
+        pathPrefix: '/',
+        schedule(callback) {
+          deadline = callback;
+          return () => {
+            deadline = undefined;
+          };
+        },
+        fetch: (async () => {
+          if (++sends > 1) return new Response('complete');
+          if (stage !== 'headers') return new Response(stream);
+          blocked.resolve();
+          return headers.promise;
+        }) as typeof fetch,
+      });
+      const pending = get(origin, caller.signal);
+      await blocked.promise;
+      expect(deadline).toBeDefined();
+      if (stop === 'caller') caller.abort();
+      else deadline!();
+      await expect(pending).rejects.toMatchObject({ name: stop === 'caller' ? 'AbortError' : 'TimeoutError' });
+      expect(deadline).toBeUndefined();
+      if (stage === 'headers') headers.resolve(new Response(stream));
+      await disposed.promise;
+      expect(stream.locked).toBe(false);
+      expect(await (await get(origin)).text()).toBe('complete');
+      expect(deadline).toBeUndefined();
+      expect(sends).toBe(2);
+    }
+  }
+});
 
 test('429 waits for Retry-After and retries the exact idempotent request', async () => {
   const sent: {

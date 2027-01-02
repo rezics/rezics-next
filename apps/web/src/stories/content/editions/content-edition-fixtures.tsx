@@ -159,14 +159,12 @@ async function readExample(state: EditionExampleState): Promise<ContentEditionSt
   });
 }
 
-/** Both presentations mount the served reader route with one isolated fixture loader and retry. */
+/** Mount the served reader route with one isolated fixture loader and retry. */
 export function ContentEditionExample({
   state = 'published',
-  shell = false,
   recoverOnRetry = false,
 }: {
   state?: EditionExampleState;
-  shell?: boolean;
   /** Only the explicitly constructed recovery transition changes its source response after retry. */
   recoverOnRetry?: boolean;
 }) {
@@ -176,16 +174,11 @@ export function ContentEditionExample({
   const { router, queryClient } = useMemo(() => {
     const queryClient = new QueryClient();
     const root = createRootRoute({
-      component: () =>
-        shell ? (
-          <AppShell>
-            <Outlet />
-          </AppShell>
-        ) : (
-          <div className="p-4 sm:p-8">
-            <Outlet />
-          </div>
-        ),
+      component: () => (
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      ),
     });
     let reads = 0;
     const edition = createRoute({
@@ -205,7 +198,7 @@ export function ContentEditionExample({
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
     });
     return { router, queryClient };
-  }, [entry, state, recoverOnRetry, shell]);
+  }, [entry, state, recoverOnRetry]);
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

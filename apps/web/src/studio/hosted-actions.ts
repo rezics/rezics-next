@@ -25,6 +25,7 @@ import {
   hostedGamebookReview,
   hostedRevise,
   hostedBindLanguage,
+  hostedChapterWindowRequest,
   hostedDraftLanguageRequest,
   hostedDraftBodyRequest,
   hostedSelection,
@@ -213,6 +214,19 @@ export const readHostedDraftBody = createServerFn({ method: 'GET' })
         : Promise.resolve(hostedFailure('denied', m.studio_book_account({}, { locale: locale ?? getLocale() }))),
     ),
   );
+
+export const readHostedChapterWindow = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    v.parse(v.strictObject({ ...hostedChapterWindowRequest.entries, locale: uiLocale }), input),
+  )
+  .handler(({ data: { locale, ...input } }) =>
+    admittedOwner(locale, (native, accountId, signal) =>
+      input.expectedViewer.accountId === accountId
+        ? native.readChapterWindow(input, signal)
+        : Promise.resolve(hostedFailure('denied', m.studio_book_account({}, { locale: locale ?? getLocale() }))),
+    ),
+  );
+
 export const readHostedDraftLanguages = createServerFn({ method: 'GET' })
   .validator((input: unknown) =>
     v.parse(v.strictObject({ ...hostedDraftLanguageRequest.entries, locale: uiLocale }), input),

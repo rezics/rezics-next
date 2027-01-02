@@ -7,6 +7,8 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DiscoverySpotlight } from '../../discovery/discovery-spotlight';
 import { DiscoveryCard } from '../../discovery/discovery-card';
+import { SearchProgress } from '../../search/search-window/progress';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { PublicResultWindow } from '../../search/public-result-window';
@@ -43,6 +45,8 @@ export function RealmDiscoverySection({
   pending = false,
   retry = false,
   restart = false,
+  cursor,
+  onFirst,
   onNext,
   onRetry,
   renderActions,
@@ -55,6 +59,7 @@ export function RealmDiscoverySection({
   );
   const language = locales.find((value) => value === locale) ?? 'en';
   const options = { locale: language };
+  const scanning = state.kind === 'ready' && !state.realms.length && !!state.next && !!onNext && !retry;
   const title =
     sort === 'all'
       ? m.realm_directory_all({}, options)
@@ -133,39 +138,62 @@ export function RealmDiscoverySection({
       </header>
       {state.kind === 'ready' ? (
         <>
-          <PublicResultWindow
-            locale={language}
-            state={
-              state.realms.length
-                ? {
-                    kind: 'results',
-                    rows:
-                      presentation?.kind === 'discovery' ? (
-                        <DiscoverySpotlight kind="realms" locale={language} zoneId={presentation.zoneId} items={rows} />
-                      ) : (
-                        <ul className={directory ? 'divide-y divide-border border-y border-border' : 'space-y-1'}>
-                          {rows}
-                        </ul>
-                      ),
-                  }
-                : {
-                    kind: state.next === null ? 'empty' : 'sparse',
-                    title: state.next === null ? terminalEmpty({}, options) : m.realm_discovery_page_empty({}, options),
-                  }
-            }
-          />
-          {state.next !== null && onNext && !retry ? (
-            <Button
-              data-realm-page-action
-              variant="outline"
-              className={directory ? 'ui-control w-full' : 'ui-control'}
-              disabled={pending}
-              onClick={onNext}
-            >
-              {m.realm_discovery_continue({}, options)}
-            </Button>
+          {scanning && onNext ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
+              <SearchProgress
+                key={sort}
+                receipt={state.next}
+                progress={m.realm_discovery_loading({}, options)}
+                limit={32}
+                suspended={pending}
+                locale={language}
+                read={onNext}
+              />
+            </div>
+          ) : (
+            !(retry && !state.realms.length) && (
+              <PublicResultWindow
+                locale={language}
+                state={
+                  state.realms.length
+                    ? {
+                        kind: 'results',
+                        rows:
+                          presentation?.kind === 'discovery' ? (
+                            <DiscoverySpotlight
+                              kind="realms"
+                              locale={language}
+                              zoneId={presentation.zoneId}
+                              items={rows}
+                            />
+                          ) : (
+                            <ul className={directory ? 'divide-y divide-border border-y border-border' : 'space-y-1'}>
+                              {rows}
+                            </ul>
+                          ),
+                      }
+                    : {
+                        kind: state.next === null ? 'empty' : 'sparse',
+                        title:
+                          state.next === null ? terminalEmpty({}, options) : m.realm_discovery_page_empty({}, options),
+                      }
+                }
+              />
+            )
+          )}
+          {!retry && !scanning && ((state.next && onNext) || (cursor && onFirst)) ? (
+            <div data-realm-page-action={state.next && onNext ? 'next' : 'first'}>
+              <VisitedPageNavigation
+                section={title}
+                current={cursor}
+                offered={onNext ? state.next : null}
+                locale={language}
+                busy={pending}
+                onSelect={(target) => (target ? onNext?.() : onFirst?.())}
+              />
+            </div>
           ) : null}
-          {pending || retry ? (
+          {!scanning && (pending || retry) ? (
             <p role="status" className="text-sm text-muted-foreground">
               {pending ? m.realm_discovery_loading({}, options) : m.realm_discovery_unavailable({}, options)}
             </p>

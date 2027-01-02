@@ -41,7 +41,7 @@ the chosen order, source numbers and original positions. Its highlights
 are editable. If a passage would span two reading parts, change the order
 or copy the original article.
 
-**What travels.** [Open an account copy](https://storybook.rezics.com/browser/?path=/story/connect-account-clips--reading-across-devices)
+**What travels.** [Open an account copy](https://storybook.rezics.dev/browser/?path=/story/connect-account-clips--reading-across-devices)
 in **Saved**. Account copies include the capture time and omit source
 addresses, link destinations, surrounding text, citation fields beyond the
 title and Subject links. If removing links would disturb saved positions,
@@ -55,7 +55,7 @@ Linking a profile never transfers earlier work by itself.
 wait on this device. Reconnect to open the account again or finish syncing.
 If an open copy changed or disappeared, use **Save separately** to keep your
 version. For two saved versions, choose **Review changes** in the header and
-choose which to keep. **Pause on this device** keeps a local account copy
+compare the first changed part of the annotation, tags or highlight note before choosing which to keep. **Pause on this device** keeps a local account copy
 until you resume. **Disconnect** hides it here and leaves the website signed
 in. The library holds up to 256 clips, 1 MiB per clip and 4 MiB in total.
 
@@ -73,8 +73,8 @@ The device workflows below start in **Saved → On this device** when linked.
    surrounding text differs, expand **Surrounding text** and compare the
    saved words with the page. If the words are missing or matches tie,
    choose **Open offline copy**. Capture a changed version separately to keep both.
-3. To connect the clip to a work, choose **Link a Subject**. **Search this device**
-   checks local material. **Look up** sends the reviewed query to REZICS. Compare
+3. To connect the clip to a work, choose **Link a Subject**. Local matches appear
+   as you type. **Look up** sends the reviewed query to REZICS. Compare
    titles and editions in the [Catalogue](../knowledge/catalogue.md) before linking.
 
 Opening [Library](../personal/library.md) or a discussion leaves the clip on your device.
@@ -110,7 +110,7 @@ Choose **Unread** for a fresh article or **In progress** to pick up where
 you stopped. For a quick read, check **Single part**. Use **Filters** to
 limit the list to a tag, clip type or copies with an annotation.
 
-Try the [device library](https://storybook.rezics.com/browser/?path=/story/connect-web-clipper--library-tab).
+Try the [device library](https://storybook.rezics.dev/browser/?path=/story/connect-web-clipper--library-tab).
 Search for *limpets* and open the article showing the matching passage. A match in a
 private annotation shows where to look without quoting your note. Return to the list
 and search for *Ferry times*. Add **Tides** to Read later and check **Coast survey**
@@ -160,8 +160,10 @@ a part boundary, search for a shorter phrase. To use the saved words in a
 ## Build a research set
 
 Open **Web clipper → Saved**. Choose **Open in tab** for a wider view of
-the same device library. Capture new material in the side panel. Refresh the
-library to pick up changes from another window.
+the same device library. Capture new material in the side panel. Saved clips appear in
+the open library when they match your current search and page. If another window
+changes the clip you are editing, copy your changes before discarding them to
+open the current version.
 
 1. Search by original or edited title, site, source address, author, passage,
    identifier, annotation, tag or linked Subject. Use **Filters** to narrow by

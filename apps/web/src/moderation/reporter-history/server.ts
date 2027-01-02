@@ -6,7 +6,7 @@ import { prepareSession, viewerCredential } from '../../session/request';
 import type { SessionEnv } from '../../session/client';
 import { preparedPrivateReaderOrigin } from '../private-reader-origin';
 import type { ReporterHistoryRead } from './journey';
-import { reporterHistoryQuery } from './model';
+import { historyReadScope, reporterHistoryQuery } from './model';
 import { loadReporterHistory } from './read';
 
 export { prepareReporterHistoryVisit, type ReporterHistoryRead } from './journey';
@@ -19,7 +19,7 @@ export const readReporterHistory = createServerFn({ method: 'GET' })
     try {
       await prepareSession(request, env as Partial<SessionEnv>);
       const authorization = viewerCredential(request);
-      const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+      const readerOrigin = await preparedPrivateReaderOrigin(request, authorization, historyReadScope(data));
       if (!authorization || !readerOrigin) return { readerOrigin: null, result: { state: 'denied' } };
       if (!hasKernelOrigin()) return { readerOrigin, result: { state: 'unavailable' } };
       return {

@@ -352,6 +352,28 @@ test('empty filtered windows charge hidden raw prefixes and never certify EOF', 
   expect(result.continuation).toEqual({ execution: 'round-3', consumed: 3 });
 });
 
+test('individual Collection checks leave the closing pass its share of the same allowance', async () => {
+  const page = await collectRetainedUsefulPage({
+    limit: 10,
+    singleWindow: true,
+    carried: ['earlier'],
+    continuation: { execution: 'previous', consumed: 21 },
+    check,
+    canonicalId: (id) => id,
+    async read(size, refill) {
+      expect(refill).toEqual({ execution: 'previous', consumed: 21, size: 19 });
+      return { execution: 'next', hits: [], window: { positions: [], examined: size, exhausted: false } };
+    },
+  });
+  expect(page).toMatchObject({
+    status: 'preparing',
+    rounds: 1,
+    candidates: 19,
+    continuation: { execution: 'next', consumed: 19 },
+    values: ['earlier'],
+  });
+});
+
 test('a scored refill persists rejects first and seals only the consumed prefix or proved empty end', async () => {
   for (const empty of [false, true]) {
     const prefixes: unknown[] = [];

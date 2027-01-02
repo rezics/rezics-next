@@ -56,6 +56,7 @@ import facetReceipt from './public-filter-facet-receipt.sql';
 import openLiteral from './public-filter-literal-open.sql';
 import appendLiteral from './public-filter-literal-append.sql';
 import readLiteral from './public-filter-literal-read.sql';
+import literalTitles from './public-filter-literal-titles.sql';
 import literalDelivery from './subject-literal-delivery.sql';
 import { drainExpiredLiteralOrders } from './subject-literal-expiry.ts';
 import fenceLiteral from './public-filter-literal-fence.sql';
@@ -3779,6 +3780,42 @@ export function createPublicFilterCustody(
             input.titleWorks.every((id) => typeof id === 'string' && routeOf(id) !== null),
         );
       requireValue(Number.isInteger(input.size) && input.size >= 1 && input.size <= 200);
+      if (input.literalTitles) {
+        const { snapshot } = input.queried;
+        const subjects = input.titleWorks;
+        requireValue(
+          snapshot.kind === 'prepared' &&
+            snapshot.generation === 1n &&
+            input.literalAfter === undefined &&
+            subjects &&
+            new Set(subjects).size === subjects.length,
+        );
+        const values = nativeQueryValues(literalTitles, {
+          observation: snapshot.observation,
+          queried: encode(input.queried),
+          build: snapshot.build,
+          token: input.use.token,
+          subjects: [...subjects],
+        });
+        return run(context, async (meter) => {
+          const result = await sql(pool, meter, literalTitles.sql, values, {
+            points: 3 + input.size,
+            keys: 6 + input.size,
+            writes: 0,
+          });
+          const row = result.rows[0];
+          meter.rows += result.rows.length;
+          if (!row) return { status: 'missing' as const, cost: meter };
+          return {
+            status: 'ready' as const,
+            literalRank: true as const,
+            hits: literalHits(result.rows, input.queried.consumer.physicalTarget),
+            rawCount: row.raw_count,
+            outputCount: row.output_count,
+            cost: meter,
+          };
+        });
+      }
       if (input.literalAfter !== undefined) {
         if (input.titleWorks !== undefined || (input.literalAfter === null) !== (input.afterOutputOrdinal === 0))
           return run(context, async (meter) => ({ status: 'missing' as const, cost: meter }));
@@ -4837,7 +4874,7 @@ async function drainExpiredDiscoveryWindows(
       q.consumer.readDefinition !== row.definition ||
       q.consumer.physicalTarget !== row.target ||
       !q.consumer.physicalTarget.startsWith(prefix) ||
-      !/^discovery-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length)) ||
+      !/^(subjects|discovery)-g[1-9][0-9]*$/.test(q.consumer.physicalTarget.slice(prefix.length)) ||
       encode(q.consumer) !== row.registered ||
       JSON.stringify(tree(q.consumer, 'value')) !== row.source ||
       encode({ observation: row.observation }) !== row.covered
@@ -5375,7 +5412,11 @@ async function stepObservationCleanup(
         ? /^(.*)discovery-g[1-9][0-9]*$/.exec(q.consumer.physicalTarget)?.[1]
         : undefined;
     if (discoveryWindow && copy.expiry) {
-      if (bookPrefix === undefined || !q?.consumer.readDefinition)
+      const windowPrefix =
+        q?.snapshot.kind === 'pit' && copy.partition === 0
+          ? /^(.*)(subjects|discovery)-g[1-9][0-9]*$/.exec(q.consumer.physicalTarget)?.[1]
+          : undefined;
+      if (windowPrefix === undefined || !q?.consumer.readDefinition)
         return { state: 'pending', reason: 'binding-mismatch', cost: meter };
       const removed = await sql(
         pool,
@@ -5392,7 +5433,7 @@ async function stepObservationCleanup(
           target: q.consumer.physicalTarget,
           source: JSON.stringify(tree(q.consumer, 'value')),
           definition: q.consumer.readDefinition,
-          prefix: bookPrefix,
+          prefix: windowPrefix,
         }),
         { points: 24, keys: 48, writes: 2 },
       );

@@ -79,7 +79,17 @@ export async function eraseAccountUploadItem(
         return noEffect('pending');
       }
       if (source.uploader_id !== accountId || source.collection_pending) return noEffect('pending');
-      if (source.erased && !source.trashed) return noEffect(canErase ? 'erased' : 'pending');
+      const retire = async () => {
+        if (!canErase) return noEffect('pending' as const);
+        if (source.erased && !source.trashed) return noEffect('erased' as const);
+        const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
+        const result = await tx.query(erase.sql, nativeQueryValues(erase, parameters));
+        if (result.rowCount !== 1) return noEffect('pending' as const);
+        return { value: 'erased' as const, events: [erasureEvent()] };
+      };
+      // A retained publication cannot revive an image its uploader withdrew.
+      // End Trash recovery under the terminal fence before requesting a purge.
+      if (source.erased) return retire();
       const retain = async () => {
         if (!canErase) return noEffect('retained' as const);
         if (source.wiki_adopted && !source.wiki_credit_erased) await eraseCredit.run(tx, address);
@@ -87,8 +97,14 @@ export async function eraseAccountUploadItem(
         if (result.rowCount !== 1) throw new Error('Cannot detach a retained media owner');
         return { value: 'retained' as const, events: [erasureEvent()] };
       };
-      if (source.wiki_adopted || source.claimed_realm_id ||
-          (source.claimed_at && (source.purpose === 'zone-avatar' || source.purpose === 'zone-header-artwork')))
+      if (
+        source.wiki_adopted ||
+        source.claimed_realm_id ||
+        (source.claimed_at &&
+          (source.purpose === 'blog-image' ||
+            source.purpose === 'zone-avatar' ||
+            source.purpose === 'zone-header-artwork'))
+      )
         return retain();
       if (!canErase) return noEffect('pending');
       if (source.claimed_item_id) {
@@ -103,10 +119,7 @@ export async function eraseAccountUploadItem(
         if (selection?.disposition === 'retained' && source.knowledge_publication_generation !== null &&
             source.knowledge_publication_generation === String(selection.lifecycle_generation)) return retain();
       }
-      const parameters = { kind: 'media', route: sourceRoute, id, deleted_at: null };
-      const result = await tx.query(erase.sql, erase.params.map((name) => parameters[name as keyof typeof parameters]));
-      if (result.rowCount !== 1) return noEffect('pending');
-      return { value: 'erased', events: [erasureEvent()] };
+      return retire();
     });
     if (decision.value === 'absent') {
       // Collection removes its row only after deleting the whole prefix. Never

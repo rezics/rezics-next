@@ -1,3 +1,4 @@
+import { useGameText } from './game-text';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import {
   AlertDialog,
@@ -31,6 +32,7 @@ export function ConfirmAction({
   destructive?: boolean;
   confirm: () => Promise<unknown>;
 }) {
+  const t = useGameText();
   const [open, setOpen] = useState(false);
   const action = useAction();
   useLoadingFeedback(open && action.pending, 'cover');
@@ -51,7 +53,7 @@ export function ConfirmAction({
         </AlertDialogHeader>
         <Failure error={action.error} />
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={action.pending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={action.pending}>{t('Cancel', '取消', '取消')}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? 'destructive' : 'default'}
             disabled={action.pending}
@@ -62,7 +64,7 @@ export function ConfirmAction({
               })
             }
           >
-            {action.pending ? 'Working…' : label}
+            {action.pending ? t('Working…', '正在处理…', '正在處理…') : label}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

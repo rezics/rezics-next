@@ -211,6 +211,19 @@ test('an ordinary list keeps its exact origin alongside a filtered Work list, a 
   expect(document.activeElement).toBe(second.querySelector('h2'));
 });
 
+test('Back after withdrawal can select only a current neighbor in the same admitted list', () => {
+  const origin = { section: 'works', target: '/removed', row: null, neighbors: [scheme, work] };
+  const document = render(page);
+  const root = document.body as unknown as HTMLElement;
+  const survivor = document.querySelector('a[data-slot="cover-card-title"]')!;
+  expect(restoreZoneFocus(root, visit, origin)).toBe(true);
+  expect(document.activeElement).toBe(survivor);
+  survivor.setAttribute('inert', '');
+  expect(restoreZoneFocus(root, visit, origin)).toBe(true);
+  expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
+  expect(document.querySelector('a[href="/removed"]')).toBeNull();
+});
+
 test('an unresolved focus cannot change the layout or claim an ordinary static route', () => {
   const input = {
     zone: { ...page.zone, navigation: [{ route: '' }, { route: 'guide' }] },

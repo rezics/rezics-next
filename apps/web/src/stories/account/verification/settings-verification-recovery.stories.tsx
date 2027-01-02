@@ -328,6 +328,25 @@ export const DefaultReadRecovery: StoryObj = {
     await view.findByText(m.settings_verification_uncertain_request());
     await expect(view.getByRole('button', { name: m.settings_verification_submit() })).toBeDisabled();
     await expect(fixture.commands).toHaveLength(1);
+    const reload = view.getByRole('button', { name: m.settings_verification_read_current() });
+    const failure = (await view.findByText(m.settings_verification_load_failed(), { exact: false })).closest(
+      '[role="alert"]',
+    )!;
+    await expect(failure).toHaveTextContent(m.settings_verification_read_unavailable());
+    await expect(failure).toHaveAttribute('data-response-status', '503');
+    await expect(failure).toHaveAttribute('data-response-code', 'dependency_unavailable');
+    await expect(failure).toHaveAttribute('data-request-id', 'verification-status');
+    await expect(failure).toHaveAttribute('data-retry-after', '2');
+    const details = await openResourceDetails(failure as HTMLElement, m.settings_verification_read_details());
+    await expect(details.getByText(m.settings_verification_read_error({ status: 503 }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(view.queryByText(transportedReadMessage, { exact: false })).toBeNull();
+    const replay = view.getByRole('button', { name: m.settings_verification_retry_original() });
+    await expectComfortableAction(reload);
+    await expectComfortableAction(replay);
+    for (const button of [reload, replay]) {
+      await expect(button).toBeDisabled();
+    }
     const originalCommands = fixture.commands.map((command) => ({ ...command }));
     await expect(originalCommands[0]).toMatchObject({
       method: 'POST',
@@ -368,28 +387,14 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(view.getByText(m.settings_verification_request_action({ subject }))).toBeVisible();
     await expect(view.getByRole('button', { name: m.settings_verification_submit() })).toBeDisabled();
 
-    const reload = view.getByRole('button', { name: m.settings_verification_read_current() });
-    await userEvent.click(reload);
-    const failure = (await view.findByText(m.settings_verification_load_failed(), { exact: false })).closest(
-      '[role="alert"]',
-    )!;
-    await expect(failure).toHaveTextContent(m.settings_verification_read_unavailable());
-    await expect(failure).toHaveAttribute('data-response-status', '503');
-    await expect(failure).toHaveAttribute('data-response-code', 'dependency_unavailable');
-    await expect(failure).toHaveAttribute('data-request-id', 'verification-status');
-    await expect(failure).toHaveAttribute('data-retry-after', '2');
-    const details = await openResourceDetails(failure as HTMLElement, m.settings_verification_read_details());
-    await expect(details.getByText(m.settings_verification_read_error({ status: 503 }))).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await expect(view.queryByText(transportedReadMessage, { exact: false })).toBeNull();
-    const replay = view.getByRole('button', { name: m.settings_verification_retry_original() });
-    await expectComfortableAction(reload);
-    await expectComfortableAction(replay);
-    for (const button of [reload, replay]) {
-      await expect(button).toBeDisabled();
-    }
     await selectSettingsCategory(canvasElement, m.settings_privacy_heading());
-    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_load_more() }));
+    await userEvent.click(
+      view.getByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_collections_heading()].join(
+          ' · ',
+        ),
+      }),
+    );
     await view.findByText(m.settings_privacy_page_load_failed());
     await view.findByText(m.settings_privacy_unavailable());
     await expect(view.queryByText(m.settings_failed_title())).toBeNull();
@@ -476,12 +481,10 @@ export const DefaultReadRecovery: StoryObj = {
     const retryWithdrawal = view.getByRole('button', { name: m.settings_verification_retry_withdraw() });
     await expectComfortableAction(retryWithdrawal);
     await expectComfortableAction(view.getByRole('button', { name: m.settings_verification_read_current() }));
-    await expect(retryWithdrawal).toBeDisabled();
-    await userEvent.click(view.getByRole('button', { name: m.settings_verification_read_current() }));
     await view.findByText(m.settings_verification_pending({ subject }));
-    const admitted = view.getByRole('button', { name: m.settings_verification_retry_withdraw() });
-    await expect(admitted).toBeEnabled();
-    await userEvent.click(admitted);
+    await expect(fixture.reads.verification).toBe(5);
+    await expect(retryWithdrawal).toBeEnabled();
+    await userEvent.click(retryWithdrawal);
     await view.findByText(m.settings_verification_withdrawn());
     await expect(fixture.commands).toEqual([originalCommands[0], originalCommands[0], withdrawal, withdrawal]);
     await expect(statement).toHaveValue('Later draft');

@@ -66,7 +66,8 @@ function ZoneHomeRoute() {
   const { credentialMode } = Route.useRouteContext();
   const locale = getLocale();
   const fragment = useLocation({ select: (location) => location.hash });
-  const nonce = useRouter().options.ssr?.nonce;
+  const router = useRouter();
+  const nonce = router.options.ssr?.nonce;
   return (
     <ZoneReadBoundary
       initial={initial}
@@ -80,12 +81,23 @@ function ZoneHomeRoute() {
         ...(primaryLanguage ? { directoryPrimaryLanguage: primaryLanguage } : {}),
       }}
     >
-      {({ page, siteHome, cursorRestarted }) => {
+      {({ page, siteHome, cursorRestarted, reader }) => {
         const location = zoneVisitSearch(search, cursorRestarted);
         const { cursor } = location;
         if (!siteHome || siteHome.kind === 'authored')
           return (
             <ZoneComposedPage
+              routeWindow={
+                cursorRestarted
+                  ? undefined
+                  : {
+                      reader,
+                      replace: (cursor) => {
+                        if (router.state.status === 'pending') return;
+                        void navigate({ search: { ...search, cursor }, replace: true, resetScroll: false, hash: true });
+                      },
+                    }
+              }
               fragment={fragment}
               page={page}
               siteHome={siteHome?.kind === 'authored'}

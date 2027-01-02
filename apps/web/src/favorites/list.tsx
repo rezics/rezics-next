@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { collectionTargetIdentity } from '@rezics/operations/resource';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
@@ -180,7 +181,7 @@ export function FavoritesList({
   failed: boolean;
   currentPage?: number | null;
   onFirst?: (() => void) | undefined;
-  onPrevious?: (() => void) | undefined;
+  onPrevious?: ((number?: number) => void) | undefined;
   onNext?: (() => void) | undefined;
   canUpdate: boolean;
   canRemove: boolean;
@@ -298,7 +299,7 @@ export function FavoritesList({
   }, [loading, recovery, pageTurn]);
   const row = useRef<HTMLLIElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
-  const pager = useRef<HTMLElement>(null);
+  const pager = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef(false);
   const savedEntry = useRef<string | null>(null);
@@ -546,8 +547,8 @@ export function FavoritesList({
                 rowRef={(returnEntry ? returnEntry === entry.id : index === 0) ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
                 draft={editor === entry.id ? (draft?.text ?? entry.note ?? '') : null}
-                reloadRemoval={removalConflict === entry.id ? refresh : undefined}
-                reloadNote={noteConflict?.id === entry.id && noteConflict.phase === 'reload' ? refresh : undefined}
+                checkingRemoval={removalConflict === entry.id}
+                checkingNote={noteConflict?.id === entry.id && noteConflict.phase === 'reload'}
                 changed={
                   (noteConflict?.id === entry.id && noteConflict.phase === 'compare') ||
                   (draft?.id === entry.id && draft.text !== null && draft.base !== entry.note)
@@ -622,30 +623,41 @@ export function FavoritesList({
         )}
       </div>
       {(onPrevious || onNext || (fromCursor && onFirst)) && (
-        <PageNavigation ref={pager} aria-label={m.favorites_heading()} aria-busy={loading || undefined}>
-          {fromCursor && onFirst && (
-            <PageButton disabled={disabled} onClick={onFirst}>
-              {m.footprint_first()}
-            </PageButton>
+        <div ref={pager}>
+          {currentPage !== null ? (
+            <CataloguePageNavigation
+              labels={{
+                navigation: m.favorites_heading(),
+                previous: m.favorites_previous(),
+                next: m.favorites_next(),
+                page: (page) => m.library_window_number({ page }),
+              }}
+              page={currentPage}
+              pages={currentPage + Number(!!onNext)}
+              disabled={disabled}
+              onPageChange={(number) => (number > currentPage ? onNext?.() : onPrevious?.(number))}
+            />
+          ) : (
+            <PageNavigation aria-label={m.favorites_heading()} aria-busy={loading || undefined}>
+              {onFirst && (
+                <PageButton disabled={disabled} onClick={onFirst}>
+                  {m.footprint_first()}
+                </PageButton>
+              )}
+              {onPrevious && (
+                <PageButton direction="previous" disabled={disabled} onClick={() => onPrevious()}>
+                  {m.favorites_previous()}
+                </PageButton>
+              )}
+              <PagePosition>{m.subject_connections_current_page()}</PagePosition>
+              {onNext && (
+                <PageButton direction="next" disabled={disabled} onClick={onNext}>
+                  {m.favorites_next()}
+                </PageButton>
+              )}
+            </PageNavigation>
           )}
-          <div className="flex min-w-0 max-w-full items-center justify-center gap-1">
-            {(onPrevious || !fromCursor) && (
-              <PageButton direction="previous" disabled={disabled || !onPrevious} onClick={onPrevious}>
-                {m.favorites_previous()}
-              </PageButton>
-            )}
-            <PagePosition>
-              {currentPage === null
-                ? m.subject_connections_current_page()
-                : m.library_window_number({ page: currentPage })}
-            </PagePosition>
-            {(onNext || currentPage !== null) && (
-              <PageButton direction="next" disabled={disabled || !onNext} onClick={onNext}>
-                {m.favorites_next()}
-              </PageButton>
-            )}
-          </div>
-        </PageNavigation>
+        </div>
       )}
       {progress ? (
         <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-2 text-sm">
@@ -692,8 +704,8 @@ function FavoriteRow({
   onVisit,
   draft,
   changed,
-  reloadNote,
-  reloadRemoval,
+  checkingNote,
+  checkingRemoval,
   onEdit,
   entry,
   identity,
@@ -714,8 +726,8 @@ function FavoriteRow({
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
   draft: string | null;
   changed: boolean;
-  reloadRemoval: (() => void) | undefined;
-  reloadNote: (() => void) | undefined;
+  checkingRemoval: boolean;
+  checkingNote: boolean;
   onEdit: (text: string | null) => void;
   entry: FavoriteEntry;
   identity: SavedIdentity;
@@ -731,9 +743,9 @@ function FavoriteRow({
     getLocale(),
     manual ? { dateStyle: 'medium', timeZone: 'UTC' } : { timeStyle: 'short', timeZone: 'UTC' },
   );
-  const [marked, setMarked] = useState<FavoriteEntry>();
-  const removing = marked === entry && !reloadRemoval;
-  const review = useRef<HTMLButtonElement>(null);
+  const [marked, setMarked] = useState<{ entry: FavoriteEntry; changed?: true }>();
+  const removing = marked?.entry === entry || (!!marked && checkingRemoval);
+  const review = useRef<HTMLDivElement>(null);
   const returningFromReview = useRef(false);
   const remove = useRef<HTMLButtonElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
@@ -752,32 +764,31 @@ function FavoriteRow({
   const noteId = useId();
   const note = draft?.trim() ? draft : null;
   const unchanged = draft === (entry.note ?? '') || note === entry.note;
-  const reload = useRef<HTMLButtonElement>(null);
   const comparison = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open || busy || document.activeElement !== document.body) return;
-    if (reloadNote) reload.current?.focus();
-    else if (changed) comparison.current?.focus();
-  }, [reloadNote, changed, open, busy]);
+    if (changed) comparison.current?.focus();
+  }, [changed, open, busy]);
   function saveNote() {
-    if (busy || !open || unchanged || reloadNote) return;
+    if (busy || !open || unchanged || checkingNote) return;
     onCommand({ kind: 'annotate', id: entry.id, note, expectedNote: entry.note }, () => {
       saved.current = true;
       onEdit(null);
     });
   }
-  // A changed note or a withdrawn source needs a fresh removal choice.
+  // A rejected removal keeps its decision open for a fresh confirmation. Other
+  // background changes retire the old choice without reopening a dismissed dialog.
   useLayoutEffect(() => {
-    setMarked(undefined);
-  }, [canRemove, entry, showing, !!reloadRemoval]);
-  useEffect(() => {
-    if (busy || !showing || open) return;
-    if (document.activeElement === document.body) {
-      if (reloadRemoval) review.current?.focus();
-      else if (returningFromReview.current) remove.current?.focus();
+    if (checkingRemoval && canRemove && showing && !open) {
+      returningFromReview.current = true;
+      return;
     }
+    setMarked(returningFromReview.current && canRemove && showing && !open ? { entry, changed: true } : undefined);
     returningFromReview.current = false;
-  }, [busy, showing, open, !!reloadRemoval]);
+  }, [canRemove, entry, showing, open, checkingRemoval]);
+  useEffect(() => {
+    if (marked?.changed && !busy) review.current?.focus();
+  }, [marked, busy]);
   const target = entry.target;
   const { label } = identity;
   const audience = audienceLabel(entry.audience);
@@ -880,7 +891,7 @@ function FavoriteRow({
                 ref={edit}
                 aria-haspopup="dialog"
                 aria-expanded={open}
-                disabled={busy || !!reloadRemoval}
+                disabled={busy || checkingRemoval}
                 onClick={() => {
                   setMarked(undefined);
                   onEdit(entry.note ?? '');
@@ -910,7 +921,7 @@ function FavoriteRow({
                 {m.favorites_move_first()}
               </Button>
             ) : null}
-            {canRemove && !reloadRemoval ? (
+            {canRemove ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -921,34 +932,12 @@ function FavoriteRow({
                 ref={remove}
                 aria-haspopup="dialog"
                 aria-expanded={removing}
-                onClick={() => setMarked(removing ? undefined : entry)}
+                onClick={() => setMarked(removing ? undefined : { entry })}
               >
                 {m.favorites_remove()}
               </Button>
             ) : null}
           </div>
-          {reloadRemoval && canRemove && (
-            <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
-              <p role="alert" id={removalId}>
-                {m.favorites_removal_conflict()}
-              </p>
-              <Button
-                type="button"
-                ref={review}
-                variant="outline"
-                size="sm"
-                className="ui-control-sm"
-                aria-describedby={removalId}
-                disabled={busy}
-                onClick={() => {
-                  returningFromReview.current = true;
-                  reloadRemoval();
-                }}
-              >
-                {m.favorites_reload_note()}
-              </Button>
-            </div>
-          )}
           <Dialog
             open={removing && canRemove}
             onOpenChange={(next) => {
@@ -960,7 +949,21 @@ function FavoriteRow({
                 {m.favorites_remove()} · <bdi>{label}</bdi>
               </DialogTitle>
               {error}
-              {removing && canRemove && (
+              {checkingRemoval && <p role="status">{m.candidate_loading()}</p>}
+              {marked?.entry === entry && marked.changed && !checkingRemoval && (
+                <div
+                  ref={review}
+                  tabIndex={-1}
+                  className="space-y-1 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <p role="alert">{m.favorites_removal_conflict()}</p>
+                  <p className="font-medium">{m.favorites_current_note()}</p>
+                  <p dir="auto" className="max-h-[35dvh] overflow-auto wrap-anywhere whitespace-pre-wrap">
+                    {entry.note ?? m.favorites_note_cleared()}
+                  </p>
+                </div>
+              )}
+              {marked?.entry === entry && canRemove && !checkingRemoval && (
                 <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
                   <p role="status" id={removalId}>
                     {!target && identity.saved && (
@@ -968,7 +971,7 @@ function FavoriteRow({
                         <SaveDetails identity={identity} />
                       </span>
                     )}
-                    {marked.note === null ? m.favorites_remove_only() : m.rw_personal_remove_note()}
+                    {entry.note === null ? m.favorites_remove_only() : m.rw_personal_remove_note()}
                   </p>
                   <Button
                     type="button"
@@ -989,7 +992,7 @@ function FavoriteRow({
                     aria-describedby={removalId}
                     className="ui-control-sm"
                     disabled={busy}
-                    onClick={() => onCommand({ kind: 'remove', id: marked.id, expectedNote: marked.note })}
+                    onClick={() => onCommand({ kind: 'remove', id: entry.id, expectedNote: entry.note })}
                   >
                     {m.rw_personal_confirm()}
                   </Button>
@@ -1017,7 +1020,7 @@ function FavoriteRow({
                   className="max-w-xl space-y-2"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (!changed && !reloadNote) saveNote();
+                    if (!changed && !checkingNote) saveNote();
                   }}
                 >
                   <label htmlFor={noteId} className="text-sm font-medium">
@@ -1030,28 +1033,15 @@ function FavoriteRow({
                     autoComplete="off"
                     value={draft}
                     disabled={busy}
-                    readOnly={!!reloadNote}
+                    readOnly={checkingNote}
                     maxLength={favoriteNoteLimit}
                     onChange={(event) => onEdit(event.currentTarget.value)}
                   />
                   {error}
-                  {reloadNote ? (
-                    <>
-                      <p role="alert" className="text-sm">
-                        {m.favorites_note_conflict()}
-                      </p>
-                      <Button
-                        ref={reload}
-                        key="reload"
-                        type="button"
-                        size="sm"
-                        disabled={busy}
-                        className="ui-control-sm"
-                        onClick={reloadNote}
-                      >
-                        {m.favorites_reload_note()}
-                      </Button>
-                    </>
+                  {checkingNote ? (
+                    <p role="status" className="text-sm">
+                      {m.candidate_loading()}
+                    </p>
                   ) : changed ? (
                     <>
                       <div ref={comparison} tabIndex={-1} className="space-y-2 border-s-2 ps-3 text-sm">

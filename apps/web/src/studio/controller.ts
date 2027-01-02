@@ -1,3 +1,5 @@
+import { draftTextEdits, type Side } from './chapter-edits';
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import type { OpeningClassification } from '../threads/publication-scope';
 import { checkDocument, normalizeDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { editionDocumentDigest } from '../content-editions/edition-model';
@@ -56,6 +58,8 @@ export type WorkingDocument = Readonly<{
 export type VersionCopyReview = Readonly<{ version: ExactDocument; workingSequence: number }>;
 export type StudioState = Readonly<{
   documents: StudioPage<StudioDocument>;
+  documentPages: readonly CursorPage[];
+  publicationPages: readonly CursorPage[];
   publications: StudioPage<PublicationRecord>;
   currentBookPublication: PublicationRecord | null;
   structure: BookStructure | null;
@@ -76,7 +80,7 @@ export type StudioState = Readonly<{
   result: StudioFeedback | null;
   issue: (StudioFailure & { withdrawalChanged?: true }) | null;
   message: string;
-  failedDocumentCursor: string | null;
+  failedDocumentPages: CursorPage[] | null;
   deviceNativeBlocked: boolean;
   deviceAutosaveSuspended: boolean;
 }>;
@@ -217,6 +221,31 @@ function workingBody(source: StudioSelection, body: DocumentSnapshot): DocumentS
     : body;
 }
 
+/** Only independent text and title changes may share a reviewed draft save. */
+function sameDraftContext(left: StudioSelection, right: StudioSelection) {
+  return (
+    (!left.visibility || left.visibility === 'draft') &&
+    left.visibility === right.visibility &&
+    left.permissions.edit &&
+    right.permissions.edit &&
+    left.revision.exact.postId === right.revision.exact.postId &&
+    left.native?.threadId === right.native?.threadId &&
+    left.native?.boardId === right.native?.boardId &&
+    left.native?.licence === right.native?.licence &&
+    sameSubjects(left.native?.subjectIds ?? [], right.native?.subjectIds ?? []) &&
+    sameSubjects(left.revision.mediaIds, right.revision.mediaIds)
+  );
+}
+export function compareDraftEdits(selected: WorkingDocument, latest: StudioSelection) {
+  const { source, snapshotPending, invalid, uploading } = selected;
+  if (!selected.conflicted || snapshotPending || invalid || uploading || !sameDraftContext(source, latest)) return null;
+  const prose = (head: StudioSelection) => ({
+    title: head.revision.title,
+    body: workingBody(head, head.revision.body),
+  });
+  return draftTextEdits(prose(source), selected, prose(latest));
+}
+
 function working(source: StudioSelection, generation = 0): WorkingDocument {
   return {
     source,
@@ -268,6 +297,8 @@ export class StudioController {
   ) {
     this.state = {
       documents: input.documents,
+      documentPages: firstCursorPage(input.documentCursor),
+      publicationPages: firstCursorPage(),
       publications: input.publications,
       currentBookPublication: input.currentBookPublication ?? null,
       structure: input.profile.kind === 'book' ? input.profile.structure : null,
@@ -287,7 +318,7 @@ export class StudioController {
       result: null,
       issue: null,
       message: '',
-      failedDocumentCursor: null,
+      failedDocumentPages: null,
       deviceNativeBlocked: false,
       deviceAutosaveSuspended: false,
     };
@@ -370,7 +401,14 @@ export class StudioController {
       return false;
     };
     this.request = request;
-    this.patch({ operation, busy: workspaceOperationMessage(operation), issue: null, result: null, message: '' });
+    this.patch({
+      operation,
+      busy: workspaceOperationMessage(operation),
+      issue: null,
+      result: null,
+      message: '',
+      failedDocumentPages: null,
+    });
     try {
       const result = await action(request.signal);
       if (!current()) return false;
@@ -583,11 +621,11 @@ export class StudioController {
       review: null,
     });
   };
-  readConflictRevision = async (signal: AbortSignal): Promise<StudioResult<StudioRevision>> => {
+  readConflictHead = async (signal: AbortSignal, fresh = false): Promise<StudioResult<StudioSelection>> => {
     const selected = this.state.selected;
     if (signal.aborted || !this.current() || !selected?.conflicted) return { ok: false, error: failure('unavailable') };
-    if (this.deviceCurrent && !sameExact(selected.source.revision.exact, this.deviceCurrent.revision.exact))
-      return { ok: true, value: this.deviceCurrent.revision };
+    if (!fresh && this.deviceCurrent && !sameExact(selected.source.revision.exact, this.deviceCurrent.revision.exact))
+      return { ok: true, value: this.deviceCurrent };
     if (!this.port.readCurrentDraft) return { ok: false, error: failure('unavailable') };
     const source = selected.source;
     const { postId, revisionId } = source.revision.exact;
@@ -611,10 +649,88 @@ export class StudioController {
       )
         return { ok: false, error: failure('unavailable') };
       if (!current()) return { ok: false, error: failure('unavailable') };
-      return { ok: true, value: latest.revision };
+      return { ok: true, value: latest };
     } catch {
       return { ok: false, error: failure('unavailable') };
     }
+  };
+  /** Identical writing needs neither a second save nor a replacement editor. */
+  acceptMatchingDraft = (latest: StudioSelection) => {
+    const selected = this.state.selected;
+    if (
+      !this.canMutate() ||
+      !selected?.conflicted ||
+      selected.snapshotPending ||
+      selected.invalid ||
+      selected.uploading ||
+      this.state.deviceNativeBlocked ||
+      !sameDraftContext(selected.source, latest) ||
+      latest.revision.title !== selected.title ||
+      serializeDocument(workingBody(latest, latest.revision.body)) !== serializeDocument(selected.body)
+    )
+      return false;
+    this.deviceCurrent = null;
+    this.patch({
+      selected: { ...selected, source: latest, dirty: false, conflicted: false },
+      documents: this.updateSummary(latest),
+      issue: null,
+      review: null,
+      result: null,
+      message: '',
+      versions: null,
+      versionCopyReview: null,
+      historical: null,
+      inspectedVersion: null,
+      versionNavigation: initialVersionNavigation(),
+    });
+    return true;
+  };
+  /** Only the author's reviewed decision may replace different writing. */
+  resolveConflict = async (
+    selected: WorkingDocument,
+    inspected: StudioSelection,
+    choices: ReadonlyMap<number, Side> | 'discard',
+    signal: AbortSignal,
+  ): Promise<StudioSelection | 'unavailable' | undefined> => {
+    const allowed = () =>
+      !signal.aborted &&
+      this.canMutate() &&
+      this.state.selected === selected &&
+      selected.conflicted &&
+      !selected.uploading &&
+      !selected.snapshotPending &&
+      !this.state.deviceNativeBlocked;
+    if (!allowed()) return;
+    const result = await this.readConflictHead(signal, true);
+    if (!allowed()) return;
+    if (!result.ok) return 'unavailable';
+    const head = result.value;
+    if (
+      !sameExact(head.revision.exact, inspected.revision.exact) ||
+      head.revision.title !== inspected.revision.title ||
+      !sameDraftContext(inspected, head)
+    )
+      return head;
+    const changes = choices === 'discard' ? null : compareDraftEdits(selected, head)?.combine(choices);
+    if (choices !== 'discard' && !changes) return 'unavailable';
+    this.deviceCurrent = null;
+    const draft = working(head, ++this.editorSequence);
+    const save =
+      changes && (draft.title !== changes.title || serializeDocument(draft.body) !== serializeDocument(changes.body));
+    this.patch({
+      selected: save ? { ...draft, ...changes, dirty: true } : draft,
+      documents: this.updateSummary(head),
+      issue: null,
+      review: null,
+      result: null,
+      message: '',
+      versions: null,
+      versionCopyReview: null,
+      historical: null,
+      inspectedVersion: null,
+      versionNavigation: initialVersionNavigation(),
+    });
+    if (save) await this.saveWorkingDraft();
   };
   createDraft = async (title: string): Promise<boolean> => {
     if (
@@ -794,19 +910,18 @@ export class StudioController {
     visit(body.doc);
     return [...ids];
   }
-  loadDocuments = async () => {
-    const cursor = this.state.documents.nextCursor;
-    if (!cursor || this.hasUnresolvedCommand()) return;
+  loadDocuments = async (pages: CursorPage[]): Promise<boolean> => {
+    if (!this.current() || this.state.operation || this.hasUnresolvedCommand() || !pages.length) return false;
+    const cursor = pages.at(-1)?.cursor ?? null;
     const loaded = await this.run(
       'documents',
       (signal) => this.port.documents({ projectId: this.input.projectId, cursor }, signal),
-      (documents) => {
-        this.patch({ documents, failedDocumentCursor: null });
-      },
+      (documents) => this.patch({ documents, documentPages: pages }),
     );
-    if (!loaded) this.patch({ failedDocumentCursor: cursor });
+    if (!loaded && this.current() && this.state.issue && !this.state.operation)
+      this.patch({ failedDocumentPages: pages });
+    return loaded;
   };
-  failedPageCursor = (): string | null => this.state.failedDocumentCursor;
   createNativeDraft = async (input: NativeDraftCreate): Promise<boolean> => {
     if (
       !this.current() ||
@@ -1350,13 +1465,13 @@ export class StudioController {
       },
     );
   };
-  loadPublications = async () => {
-    const cursor = this.state.publications.nextCursor;
-    if (!cursor || this.hasUnresolvedCommand()) return;
-    await this.run(
+  loadPublications = async (pages: CursorPage[]): Promise<boolean> => {
+    if (this.hasUnresolvedCommand() || !pages.length) return false;
+    const cursor = pages.at(-1)?.cursor ?? null;
+    return this.run(
       'publications',
       (signal) => this.port.publications({ projectId: this.input.projectId, cursor }, signal),
-      (publications) => this.patch({ publications }),
+      (publications) => this.patch({ publications, publicationPages: pages }),
     );
   };
   retry = async () => {
@@ -1364,7 +1479,7 @@ export class StudioController {
     if (this.reapplyAttempt) return this.sendBlockReapply();
     if (this.createAttempt) return this.createDraft(this.createAttempt.title);
     if (this.nativeCreateAttempt) return this.createNativeDraft(this.nativeCreateAttempt);
-    if (this.state.failedDocumentCursor) return this.loadDocuments();
+    if (this.state.failedDocumentPages) return this.loadDocuments(this.state.failedDocumentPages);
     if (this.organizeAttempt) return this.organize(this.organizeAttempt.change);
     if (this.publishAttempt) return this.publish();
     return false;

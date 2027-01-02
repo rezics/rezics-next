@@ -230,7 +230,7 @@ export const MovedSuggestion: Story = {
     const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
     await canvas.findByRole('button', { name: m.wikiqueue_returned() });
     fixture.setScenario('empty');
-    await userEvent.click(canvas.getByRole('button', { name: m.prq_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     expect(await canvas.findByText(m.prq_return_moved())).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.wikiqueue_returned() })).toBeNull();
     expect(canvas.queryByText(m.wikiqueue_jump())).toBeNull();
@@ -242,13 +242,11 @@ export const MovedSuggestion: Story = {
   },
 };
 export const Preparing: Story = {
-  name: 'Continue a Preparing Queue',
+  name: 'Reach suggestions after preparation',
   tags: ['interaction'],
   args: { scenario: 'preparing' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.prq_retry() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.prq_continue() }));
     expect(
       await canvas.findByRole('link', {
         name: pickText(providerQueueFixture().native.publicRead.subject.labels, getLocale()).text,
@@ -278,10 +276,23 @@ export const Unavailable: Story = {
   name: 'Request Queue Preparation',
   tags: ['interaction'],
   args: { scenario: 'unavailable' },
-  play: async ({ canvasElement }) => {
+  loaders: [() => ({ fixture: providerQueueFixture('unavailable') })],
+  render: (args, { loaded }) => <QueueStory {...args} fixture={loaded.fixture} />,
+  play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
+    const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    const release = fixture.deferNext('queue');
     await userEvent.click(canvas.getByRole('button', { name: m.prq_prepare() }));
-    expect(await canvas.findByText(m.prq_preparing())).toBeTruthy();
+    await waitFor(() => expect(fixture.effects).toContain('queue'));
+    await userEvent.click(canvas.getByRole('button', { name: m.search_collection_check_stop() }));
+    release();
+    const resume = await canvas.findByRole('button', { name: m.search_collection_check_start() });
+    await userEvent.click(resume);
+    await canvas.findByRole('link', {
+      name: pickText(providerQueueFixture().native.publicRead.subject.labels, getLocale()).text,
+    });
+    expect(canvas.queryByRole('button', { name: m.prq_prepare() })).toBeNull();
+    expect(writesFor(fixture).map((call) => call.path)).toEqual(['/v1/review-candidates:prepare']);
   },
 };
 export const Invalid: Story = {
@@ -456,7 +467,9 @@ export const ResumeContext: Story = {
     fixture.setDirectory([], cursor);
     await userEvent.click(await canvas.findByRole('button', { name: 'Wikidata' }));
     await userEvent.type(canvas.getByRole('textbox', { name: m.provider_scope_search() }), 'Book{Enter}');
-    const next = await canvas.findByRole('button', { name: m.setup_context_next() });
+    const next = await canvas.findByRole('button', {
+      name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.setup_context_results_label()].join(' · '),
+    });
     fixture.setDirectory([other, fixture.editorial]);
     await userEvent.click(next);
     const choices = await canvas.findAllByRole('button', { name: m.rwqueuechoice_choose({ label }) });

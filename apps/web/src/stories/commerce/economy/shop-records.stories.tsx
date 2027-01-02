@@ -50,6 +50,14 @@ const refund: ShopOrder = {
   proceeds: '0',
   ownShare: null,
   status: 'refunded',
+  support: {
+    issue: 'file',
+    diagnostic: 'none',
+    status: 'answered',
+    deliverable: false,
+    updatedAt: createdAt,
+    reply: 'This order was refunded. Check your newer purchase for access.',
+  },
   downloadable: false,
   transactions,
 };
@@ -99,6 +107,15 @@ const offers: ShopPage['offers'] = [offer, studio].map((item, index) => ({
   owned: true,
   active: true,
   stamp: String(index).repeat(64),
+  delivery:
+    index === 0
+      ? {
+          kind: 'order' as const,
+          orderId: '01a1a000-0000-7000-8100-000000000203',
+          status: 'settled' as const,
+          transactionId: '80000000-0000-4000-8c00-000000000002',
+        }
+      : { kind: 'claim' as const, subscriptionId, transactionId: expired.transactionId },
   sale: null,
 }));
 const earlierRefund: ShopOrder = {
@@ -117,6 +134,13 @@ const purchase: ShopOrder = {
   orderId: '01a1a000-0000-7000-8100-000000000203',
   createdAt: '2026-12-01T07:00:00Z',
   status: 'settled',
+  support: {
+    issue: 'launch',
+    diagnostic: 'launcher',
+    status: 'pending',
+    deliverable: true,
+    updatedAt: '2026-12-02T10:00:00Z',
+  },
   downloadable: true,
   refunded: '0',
   proceeds: offer.price,
@@ -142,7 +166,64 @@ const club = {
   downloadable: [studio.id],
 };
 
-function ShopRecords({ compare = false }: { compare?: boolean }) {
+// The retained kit and returned locale have independent terms and payment records.
+const kit = {
+  ...offer,
+  id: 'festival-kit',
+  title: 'Festival kit',
+  version: '1.0',
+  kind: 'bundle' as const,
+  price: '200',
+  requires: ['quay-locale'],
+  owned: true,
+  active: false,
+  stamp: '3'.repeat(64),
+  sale: null,
+  delivery: {
+    kind: 'order' as const,
+    status: 'settled' as const,
+    orderId: purchase.orderId,
+    transactionId: purchase.transactions[0]!,
+  },
+};
+const localePack = {
+  ...offer,
+  id: 'quay-locale',
+  title: 'Quay lights',
+  license: { ...offer.license, terms: 'Use this language pack in your personal game.' },
+  version: '1.0',
+  kind: 'package' as const,
+  productId: '01a1a000-0000-7000-8000-000000000801',
+  targetId: '01a1a000-0000-7000-8000-000000000802',
+  price: '120',
+  owned: false,
+  active: true,
+  stamp: '5'.repeat(64),
+  sale: null,
+  files: [{ name: 'lights.zip', sha256: '9'.repeat(64), size: 33 * 1024 ** 2 }],
+};
+const returnedLocale = {
+  ...refund,
+  offer: localePack,
+  paid: '108',
+  discount: '12',
+  promotion: 'Quay sale',
+  refunded: '108',
+};
+
+function ShopRecords({
+  compare = false,
+  pinned = false,
+  detail = false,
+  repair = false,
+  report = false,
+}: {
+  compare?: boolean;
+  pinned?: boolean;
+  detail?: boolean;
+  repair?: boolean;
+  report?: boolean;
+}) {
   const locale = getLocale();
   return (
     <PatternStory visitor="Signed In" path="/economy/wallet">
@@ -151,12 +232,15 @@ function ShopRecords({ compare = false }: { compare?: boolean }) {
           <AssetShop
             AccountPicker={AccountPicker}
             subject={storyViewerId}
-            shopSubject={undefined}
+            shopOrder={detail ? purchase.orderId : undefined}
+            shopSubject={repair ? kit.targetId : pinned ? studio.targetId : undefined}
+            shopOffer={pinned ? studio.id : undefined}
+            shopStamp={pinned ? offers[1]!.stamp : undefined}
             locale={locale}
             admission={{
               browse: true,
-              sales: false,
-              buy: false,
+              sales: report,
+              buy: repair,
               decide: false,
               listing: false,
               credit: false,
@@ -170,7 +254,23 @@ function ShopRecords({ compare = false }: { compare?: boolean }) {
             stillOwns={() => true}
             refreshWallet={() => {}}
             request={async (request) => {
+              if (request.kind === 'page' && request.seller && report) {
+                const orders = [purchase, returnedLocale].map(({ support: _, ...row }) => ({
+                  ...row,
+                  downloadable: false,
+                  ownShare: row.status === 'settled' ? row.paid : '0',
+                  transactions: row.status === 'settled' ? [expired.transactionId] : [],
+                }));
+                return { kind: 'page', page: { ...currency, orders, offers: [] } };
+              }
               if (request.kind === 'page' && !request.seller) {
+                if (repair)
+                  return { kind: 'page', page: { ...currency, offers: [kit, localePack], orders: [returnedLocale] } };
+                if (request.orderId)
+                  return {
+                    kind: 'page',
+                    page: { ...currency, offers, orders: request.orderId === purchase.orderId ? [purchase] : [] },
+                  };
                 if (request.before && request.before !== older[9]!.orderId) throw new Error('Unknown order cursor.');
                 const more = compare && !request.before;
                 return {
@@ -187,6 +287,26 @@ function ShopRecords({ compare = false }: { compare?: boolean }) {
                   },
                 };
               }
+              if (repair && request.kind === 'quote' && request.ids.length === 1 && request.ids[0] === kit.id)
+                return {
+                  kind: 'quote',
+                  quote: {
+                    assetId: currency.assetId,
+                    total: '120',
+                    subtotal: '120',
+                    discount: '0',
+                    promotion: null,
+                    cycles: [],
+                    quote: '5'.repeat(64),
+                    lines: [kit, localePack].map((row) => ({
+                      id: row.id,
+                      stamp: row.stamp,
+                      owned: row.owned,
+                      units: row.owned ? '0' : row.price,
+                      discount: '0',
+                    })),
+                  },
+                };
               if (request.kind === 'subscriptions')
                 return {
                   kind: 'subscriptions',
@@ -238,6 +358,15 @@ export const ReleaseLicences: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.economy_open_listings() }));
   },
+};
+
+export const MissingDependency: Story = { args: { repair: true } };
+export const SellerReconciliation: Story = { args: { report: true } };
+
+export const ExactOrder: Story = { args: { detail: true } };
+
+export const SelectedStudioLicence: Story = {
+  args: { compare: true, pinned: true },
 };
 
 export const ClaimAfterExpiry: Story = {

@@ -173,7 +173,7 @@ reserve Source work or fund a dispatch. Verify admission across the complete com
 
 ## Note member
 
-- Touches: One active Collection read, one member primary-key note update, and one Collection touch. The note is at most 1000 characters. The event subject is the Collection id. Listing rows are unchanged.
+- Touches: One active Collection read, one member primary-key update, and one Collection touch. Update only the note (at most 1000 characters) or the destination, preserving the other column in that statement. A replacement locator also requires one destination check before mutation. The event subject is the Collection id. Listing rows are unchanged.
 - Bound: Library body `R` `O(1)`, `B` `O(L(N))`, `S` 3, plus authorization and the envelope.
 - Growth check: `test/library/growth-collections.test.ts`: `Note member has constant rows and statements as collections and its Collection's members grow`. Whole-operation rows and statements are constant and blocks logarithmic at scales 1, 4 and 16, including authorization and the command envelope. Other accounts' and the curator's own other Collections and members, Access rows, receipts, outbox and write-basis rows grow by 500 x scale per partition; each probe Collection has 250 x scale members (250, 1000 and 4000). Every run uses a fresh probe and idempotency key.
 

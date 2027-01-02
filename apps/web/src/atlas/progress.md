@@ -58,6 +58,10 @@ the difference between returning to an edit and finding a saved note.
   it selects the first saved target still on that map when possible. An unavailable source leaves only
   the reader's own labels, counts and editable records. Target numbers give positions in the private
   record. They never infer public marker names. A failed lookup has its own retry.
+- Open the count to edit checks and notes. **Locate** reads one drawing at a time for that record.
+  **View on map** selects this playthrough and opens a verified marker. Shared objectives offer each
+  disclosed appearance, including later branches. The journal stores no date, so the address uses
+  the allowed date nearest the opening date. Story gates and spoiler layers stay closed.
 - An Atlas uses its stable ID across revisions. The [shared target contract](../../../../packages/document/src/atlas.ts)
   gives a marker a sheet-local identity unless an author deliberately links several markers to the same
   target. A standalone Post uses the tuple of Post, revision and occurrence with raw marker keys. A
@@ -86,7 +90,9 @@ The last accepted copy is the common starting point. A change on only one device
 check or note. Different changes to one text field, or an edit competing with removal of the whole
 playthrough, pause automatic sync. Choose each competing value in the review. Independent edits survive
 those choices. A stale write, lost response or denial keeps local edits and stops automatic writes.
-Review fresh copies before retrying. A write uses the reviewed generation and revision, then reads the
+A conflict in an open manual review shows fresh copies for a new decision. It reuses a just-read cloud
+copy when a pull became stale. Background conflicts still require opening the private review. A write
+uses the reviewed generation and revision, then reads the
 current result before accepting it. Edits during an upload stay local for another review.
 
 To reset the cloud journal, stop automatic sync if enabled, review both copies, then confirm **Clear

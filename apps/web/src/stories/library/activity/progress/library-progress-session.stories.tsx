@@ -4,7 +4,7 @@ import {
   setProgressInterfaceScenario,
   type ProgressInterfaceScenario,
 } from '../../../../kernel/fake/library-progress-interface';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../../paraglide/messages.js';
 import {
   prepareJourneyProfile,
@@ -440,7 +440,9 @@ export const SparseHistory: Story = {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['1', '3']);
-    expect(within(units).getByRole('link', { name: m.library_progress_more() })).toBeInTheDocument();
+    expect(
+      within(units).getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' }),
+    ).toBeInTheDocument();
     const history = canvas.getByRole('region', { name: m.library_progress_changes() });
     const added = within(history).getByText(m.library_progress_units_added());
     expect([...added.nextElementSibling!.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
@@ -492,6 +494,23 @@ export const OriginalHistoryRoute: Story = {
     const changes = canvas.getByRole('region', { name: m.library_progress_changes() });
     expect(within(changes).getAllByRole('heading', { level: 3 })).toHaveLength(12);
     expect(canvas.queryByRole('button', { name: m.library_progress_update() })).toBeNull();
+
+    // The shell must preserve each admitted page when a sibling reader replaces its own results.
+    const history = (name: string) => within(canvas.getByRole('navigation', { name }));
+    const headings = [m.library_progress_changes(), m.library_progress_units(), m.library_logs_heading()];
+    for (const name of headings) {
+      const link = await within(await canvas.findByRole('navigation', { name })).findByText('2', { selector: 'a' });
+      link.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(canvas.getByRole('heading', { name, level: 2 })).toHaveFocus());
+    }
+    for (const name of headings)
+      await expect(history(name).getByText('2', { selector: '[aria-current="page"]' })).toBeVisible();
+    const first = history(m.library_progress_changes()).getByText('1', { selector: 'a' });
+    expect(Object.fromEntries(linkSearch(first))).toEqual({
+      units: originalHistoryCursors.units,
+      logs: originalHistoryCursors.logs,
+    });
   },
 };
 export const IndependentHistoryRecovery: Story = {
@@ -512,18 +531,23 @@ export const IndependentHistoryRecovery: Story = {
       ['units', m.library_progress_units()],
     ] as const) {
       const section = canvas.getByRole('region', { name: heading });
-      const first = within(section).getByRole('link', { name: m.library_collections_first_page() });
+      const first = within(section).getByRole('link', {
+        name: (name) => name.startsWith(m.library_collections_first_page()),
+      });
       const query = new URL(first.getAttribute('href')!, 'https://rezics.test').searchParams;
       expect(query.has(field)).toBe(false);
       for (const [key, cursor] of Object.entries(originalHistoryCursors))
         if (key !== field) expect(query.get(key)).toBe(cursor);
-      const next = within(section).getByRole('link', { name: m.library_progress_more() });
+      const next = within(section).getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
       const nextQuery = new URL(next.getAttribute('href')!, 'https://rezics.test').searchParams;
       expect(nextQuery.get(field)).toBe(originalHistoryNextCursors[field]);
       for (const [key, cursor] of Object.entries(originalHistoryCursors))
         if (key !== field) expect(nextQuery.get(key)).toBe(cursor);
     }
-    const firstLogs = canvas.getByRole('link', { name: m.library_progress_log_reader_first_page() });
+    const logs = canvas.getByRole('region', { name: m.library_logs_heading() });
+    const firstLogs = within(logs).getByRole('link', {
+      name: (name) => name.startsWith(m.library_collections_first_page()),
+    });
     const url = new URL(firstLogs.getAttribute('href')!, 'https://rezics.test');
     expect(url.pathname).toBe(`/${getLocale()}${pagePaths['library-progress-session']}`);
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -591,13 +615,17 @@ export const StaleChangesRecovery: Story = {
     const canvas = within(context.canvasElement);
     const changes = canvas.getByRole('region', { name: m.library_progress_changes() });
     expect(within(changes).getAllByRole('heading', { level: 3 })).toHaveLength(12);
-    expect(within(changes).queryByRole('link', { name: m.library_collections_first_page() })).not.toBeInTheDocument();
-    const next = within(changes).getByRole('link', { name: m.library_progress_more() });
+    expect(
+      within(changes).queryByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).not.toBeInTheDocument();
+    const next = within(changes).getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
     expect(linkSearch(next).get('changes')).toBe(originalHistoryCursors.changes);
     expect(linkSearch(next).get('units')).toBe(originalHistoryCursors.units);
     const units = canvas.getByRole('region', { name: m.library_progress_units() });
     await within(units).findByText(m.library_progress_history_reader_units_page_empty());
-    expect(within(units).getByRole('link', { name: m.library_collections_first_page() })).toBeVisible();
+    expect(
+      within(units).getByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).toBeVisible();
   },
 };
 
@@ -621,11 +649,15 @@ export const StaleUnitsRecovery: Story = {
     const canvas = within(context.canvasElement);
     const changes = canvas.getByRole('region', { name: m.library_progress_changes() });
     await within(changes).findByText(m.library_progress_history_reader_changes_page_empty());
-    expect(within(changes).getByRole('link', { name: m.library_collections_first_page() })).toBeVisible();
+    expect(
+      within(changes).getByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).toBeVisible();
     const units = canvas.getByRole('region', { name: m.library_progress_units() });
     await within(units).findByText(originalHistoryUnit);
-    expect(within(units).queryByRole('link', { name: m.library_collections_first_page() })).not.toBeInTheDocument();
-    const next = within(units).getByRole('link', { name: m.library_progress_more() });
+    expect(
+      within(units).queryByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).not.toBeInTheDocument();
+    const next = within(units).getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
     expect(linkSearch(next).get('units')).toBe(originalHistoryCursors.units);
     expect(linkSearch(next).get('changes')).toBe(originalHistoryCursors.changes);
   },

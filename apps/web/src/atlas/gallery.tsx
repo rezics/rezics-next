@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowRight, ChevronLeft, ChevronRight, Map, Pencil, Plus, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Map, Pencil, Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { realmHomePath } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
@@ -18,6 +18,7 @@ import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, atlasNewHref } from './address';
 import { useAtlasSession } from './reader-session';
 import { useAtlasList } from './api';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { useGalleryNavigation } from './gallery-navigation';
 import { useAtlasRelease } from './release';
 import { AtlasReader } from './reader';
@@ -31,6 +32,7 @@ import {
   link,
   previewDialog,
   previewTitle,
+  useGalleryWindow,
   usePageWindow,
   versionLabel,
 } from './gallery-parts';
@@ -274,20 +276,28 @@ export function GalleryContent({
   const signedOut = !session.reader;
   const needsLogin = signedOut && scope !== 'public';
 
+  const { identity } = useAtlasSession();
+  const { status, trail, offered } = useGalleryWindow(
+    query,
+    remote,
+    remote.data?.items.length === 0,
+    (next) => void router.navigate({ href: atlasListHref(next), replace: true, resetScroll: false }),
+    identity,
+  );
   const result = useMemo(() => remote.data && { query, list: remote.data }, [query, remote.data]);
-  const { page } = usePageWindow(remote.status, result);
+  const { page } = usePageWindow(status, result);
   const peers = identityPeers(
     page?.list.items ?? [],
     (item) => item.id,
     (item) => [item.title, item.revision, item.published, item.retired, date.format(new Date(item.updatedAt))],
   );
-  const pending = remote.status === 'loading';
-  const navigation = useGalleryNavigation(query, remote.status === 'ready');
-  const failed = remote.status === 'error' || remote.status === 'unavailable';
+  const pending = status === 'loading';
+  const navigation = useGalleryNavigation(query, status === 'ready');
+  const failed = status === 'error' || status === 'unavailable';
   const createHref = atlasNewHref(undefined, query.realmId);
   const canCreate =
     (signedOut && scope === 'public') ||
-    (session.writable && (scope !== 'realm' || (remote.status === 'ready' && page?.list.canManageRealm)));
+    (session.writable && (scope !== 'realm' || (status === 'ready' && page?.list.canManageRealm)));
   const change = useCallback<Change>(
     (next, resetScroll = false) => void router.navigate({ href: atlasListHref(next), resetScroll }),
     [router],
@@ -361,7 +371,7 @@ export function GalleryContent({
           !query.subjectId ? null : (
             <Filters query={query} change={change} />
           )}
-          {failed ? <AtlasFailure retry={remote.retry} unavailable={remote.status === 'unavailable'} /> : null}
+          {failed ? <AtlasFailure retry={remote.retry} unavailable={status === 'unavailable'} /> : null}
           {!page && !failed ? <AtlasPending /> : null}
           {page ? (
             <div ref={navigation.root} tabIndex={-1} aria-busy={pending} className="min-w-0">
@@ -398,36 +408,15 @@ export function GalleryContent({
               )}
             </div>
           ) : null}
-          {query.cursor || page?.list.next ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {query.cursor ? (
-                <Button
-                  type="button"
-                  className={control}
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => change(firstPage(query), true)}
-                >
-                  <ChevronLeft aria-hidden />
-                  {m.library_collections_first_page()}
-                </Button>
-              ) : null}
-              {page?.list.next ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control + ' ms-auto'}
-                  disabled={pending}
-                  onClick={() => {
-                    if (page.list.next) change({ ...page.query, cursor: page.list.next }, true);
-                  }}
-                >
-                  {m.board_directory_next()}
-                  <ChevronRight aria-hidden />
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+          <VisitedPageNavigation
+            current={pending && page ? page.query.cursor : query.cursor}
+            offered={offered}
+            trail={trail}
+            section={m.atlas_gallery_title()}
+            footer
+            busy={pending}
+            onSelect={(cursor) => change(cursor && page ? { ...page.query, cursor } : firstPage(query), true)}
+          />
         </PreviewScope>
       )}
     </>

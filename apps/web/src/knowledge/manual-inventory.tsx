@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -20,11 +22,13 @@ export function ManualInventory({
 }) {
   const { head, expected, operations, busy, run, error } = visit;
   const [page, setPage] = useState<KnowledgeOutlinePage>();
+  const [positions, setPositions] = useState(() => firstCursorPage());
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (page) list.current?.focus();
   }, [page]);
-  function load(cursor: string | null) {
+  function load(pages: CursorPage[]) {
+    const cursor = pages.at(-1)?.cursor ?? null;
     run(async () => {
       const result = await readOutline(
         { notebookId: head.notebookId, parentPlacementId: head.placement!.placementId, cursor },
@@ -47,6 +51,7 @@ export function ManualInventory({
         denied();
         return;
       }
+      setPositions(pages);
       setPage(result.page);
     });
   }
@@ -71,7 +76,13 @@ export function ManualInventory({
         </p>
       )}
       {!page ? (
-        <Button type="button" variant="outline" className={knowledgeControl} disabled={busy} onClick={() => load(null)}>
+        <Button
+          type="button"
+          variant="outline"
+          className={knowledgeControl}
+          disabled={busy}
+          onClick={() => load(firstCursorPage())}
+        >
           {m.knowledge_navigation_children()}
         </Button>
       ) : (
@@ -88,22 +99,11 @@ export function ManualInventory({
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap gap-2">
-            {page.next && (
-              <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => load(page.next)}>
-                {m.knowledge_navigation_more()}
-              </Button>
-            )}
-            <Button
-              type="button"
-              className={knowledgeControl}
-              variant="outline"
-              disabled={busy}
-              onClick={() => load(null)}
-            >
-              {m.knowledge_navigation_restart()}
-            </Button>
-          </div>
+          <VisitedPageNavigation
+            section={m.knowledge_successor_children()}
+            busy={busy}
+            {...cursorPageNavigation(positions, page.next, load)}
+          />
         </div>
       )}
     </KnowledgeDetails>

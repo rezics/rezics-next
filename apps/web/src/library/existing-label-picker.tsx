@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -25,6 +27,7 @@ export function ExistingLabelPicker({
   const [query, setQuery] = useState('');
   const [selection, setSelection] = useState<LibraryLabelSummary | null>(null);
   const [page, setPage] = useState<Awaited<ReturnType<typeof readSubjectLabelPage>>>();
+  const [pages, setPages] = useState(() => firstCursorPage());
   const [loading, setLoading] = useState(false);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), [viewer, session.csrfToken]);
@@ -36,7 +39,8 @@ export function ExistingLabelPicker({
     setPage(undefined);
     setLoading(false);
   }
-  async function search(cursor?: string) {
+  async function search(target: CursorPage[] = firstCursorPage()) {
+    const cursor = target.at(-1)?.cursor;
     if (!prefix.ok) return;
     reset();
     const controller = new AbortController();
@@ -57,6 +61,7 @@ export function ExistingLabelPicker({
         origin.cursor !== cursor
       )
         throw new Error('Label result does not belong to this search');
+      setPages(target);
       setPage(result);
     } catch {
       if (!controller.signal.aborted) setPage({ state: 'unavailable', labels: [] });
@@ -131,11 +136,11 @@ export function ExistingLabelPicker({
               </li>
             ))}
           </ul>
-          {page.next && (
-            <Button type="button" variant="outline" onClick={() => void search(page.next!)}>
-              {m.library_anilist_labels_more()}
-            </Button>
-          )}
+          <VisitedPageNavigation
+            section={m.library_anilist_labels_search()}
+            busy={loading}
+            {...cursorPageNavigation(pages, page.next, (target) => void search(target))}
+          />
         </>
       )}
     </div>

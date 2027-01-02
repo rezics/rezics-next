@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -132,7 +133,10 @@ test('legacy pages retain unavailable exact observations through the installed a
     expect(host.textContent).toContain(id(999));
     await click(m.realm_bans_inspect_retry());
     expect(requests.length).toBe(3);
-    await click(m.realm_bans_next());
+    await act(async () => {
+      pageButton(host, 'next')!.click();
+      await tick();
+    });
     await click(m.thread_authoring_leave());
     expect(new URL(requests[3]!.url).searchParams.get('cursor')).toBe('opaque-next');
     expect(host.textContent).not.toContain(id(999));
@@ -147,11 +151,17 @@ test('legacy pages retain unavailable exact observations through the installed a
   }
 });
 
-test('sparse continuation survives unavailable inspection; source replacement fences duplicate and late reads', async () => {
-  page = { items: [], next: 'sparse-next' };
+test('continuation survives unavailable inspection; source replacement fences duplicate and late reads', async () => {
+  page = {
+    items: [{ accountId: id(42), actor: null, at: '2026-11-02T14:05:00Z', reason: 'Visible ban', expiresAt: null }],
+    next: 'sparse-next',
+  };
   await mount();
   await select();
-  await click(m.realm_bans_next());
+  await act(async () => {
+    pageButton(host, 'next')!.click();
+    await tick();
+  });
   await click(m.thread_authoring_leave());
   expect(new URL(requests[2]!.url).searchParams.get('cursor')).toBe('sparse-next');
   await close();

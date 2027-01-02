@@ -1,3 +1,4 @@
+import { retainedTrail } from './retained-path';
 import { LibraryPageStatus } from './page-status';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,8 +18,6 @@ import {
   cancelLabelsWindowFocus,
   isLabelsSessionQuery,
   labelsWindowOwner,
-  labelsWindowHasPrevious,
-  labelsWindowPrevious,
   labelsWindowVisit,
   stageLabelsWindow,
   acceptLabelsWindow,
@@ -287,7 +286,7 @@ function LabelsRead({
   const page = accepted?.page;
   const currentCursor = address.cursor;
   const visit = labelsWindowVisit(client, visitId, owner);
-  const canPrevious = labelsWindowHasPrevious(visit, currentCursor);
+
   const [navigationRevision, setNavigationRevision] = useState(0);
   const [moving, setMoving] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -341,7 +340,12 @@ function LabelsRead({
     setNavigationRevision((revision) => revision + 1);
   }, [client, visitId, owner, currentCursor, query.isFetching, query.isError, page, guard]);
 
-  function moveWindow(direction: LabelsWindowDirection, restoreHeadingFocus: boolean, receipt?: LabelUndoReceipt) {
+  function moveWindow(
+    direction: LabelsWindowDirection,
+    restoreHeadingFocus: boolean,
+    receipt?: LabelUndoReceipt,
+    requested?: string,
+  ) {
     if (moving || query.isFetching || !origin.isCurrent() || !page) return;
     const cursorRestart =
       direction === 'first' &&
@@ -360,12 +364,11 @@ function LabelsRead({
     let target: string | null;
     if (direction === 'first') target = null;
     else if (direction === 'next') {
-      if (page.next === null || page.next.length > LABELS_CURSOR_MAX_LENGTH) return;
+      if (page.next === null || page.next !== requested || page.next.length > LABELS_CURSOR_MAX_LENGTH) return;
       target = page.next;
     } else {
-      const previous = labelsWindowPrevious(labelsWindowVisit(client, visitId, owner), currentCursor);
-      if (previous === undefined) return;
-      target = previous;
+      if (!retainedTrail(labelsWindowVisit(client, visitId, owner), currentCursor).prior.includes(requested)) return;
+      target = requested ?? null;
     }
 
     // Re-admit the original private reader after the user's Leave choice, immediately before staging/navigation.
@@ -437,7 +440,7 @@ function LabelsRead({
       page={page}
       isCurrent={guard?.isCurrent ?? (hydrated ? origin.isCurrent : closed.isCurrent)}
       originating={guard ?? closed}
-      canPrevious={canPrevious}
+      windowTrail={retainedTrail(visit, currentCursor)}
       windowBusy={moving || query.isFetching}
       onWindowMove={moveWindow}
       windowReceipt={visit?.receipt}

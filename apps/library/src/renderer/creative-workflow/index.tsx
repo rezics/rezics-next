@@ -1,10 +1,10 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToolbarButton } from '@rezics/ui/toolbar';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Check, Copy, FileJson, FolderSearch, FolderTree, Search, Workflow as WorkflowIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pager } from '../actions';
 import {
   compareFolder,
   filename,
@@ -180,10 +180,13 @@ function ModelList({
           );
         })}
       </ul>
-      <Pager
-        cursor={start ? String(start) : undefined}
-        previous={() => page(start - pageSize)}
-        next={start + pageSize < visible.length ? () => page(start + pageSize) : undefined}
+      <OffsetPageNavigation
+        label="Resources"
+        total={visible.length}
+        offset={start}
+        size={pageSize}
+        onOffsetChange={page}
+        showRange={false}
       />
     </>
   );

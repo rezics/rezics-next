@@ -1,20 +1,11 @@
 import { expect, test } from 'bun:test';
 import { openGrowthDatabase } from '../support/growth.ts';
 
-// Independent fixture counts per kind. Each triple gives units, listed rows and fixed bytes per unit.
-const committedMix = {
-  book: [6, 15, 838],
-  cited_subject: [4, 5, 298],
-  thread_with_opening: [4, 3, 315],
-  reply: [20, 2, 196],
-  retained_post_revision: [10, 1, 92],
-  active_vote: [40, 1, 49],
-  private_checkpoint: [12, 2, 184],
-  adoption: [2, 2, 136],
-  chapter_release: [2, 2, 136],
-};
-
 test('mixed placement separates committed Books from expanded roles and counts both Subject projections', async () => {
+  // Independent fixture counts per kind. Each triple gives units, listed rows and fixed bytes per unit.
+  const committedMix = await Bun.file(
+    new URL('../../../../scripts/performance/mixed-record-placement.json', import.meta.url),
+  ).json();
   const sql = await Bun.file(
     new URL('../../../../scripts/performance/mixed-record-placement.sql', import.meta.url),
   ).text();

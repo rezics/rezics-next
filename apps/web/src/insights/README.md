@@ -26,11 +26,20 @@ most recent 7 or 28 complete UTC days, the preceding equal period or undated pos
 from creation or last activity. Count the reply statuses after the title and publication filters. The public
 reply counts are current observations, so these dates cannot count replies made during the chosen period.
 
-**Next page** and **Previous page** carry those choices through the current visit, even across an empty page.
-From a keyboard they focus the first matching title or the empty result unless the reader moved on.
-The private search and choices stay in memory for up to eight recent history entries, bound to the same reader,
-locale, kind, order and exact entry. A direct visit to a cursor starts without them. A change of UTC day retires
-a relative publication window.
+Choose a [page number](../../../../docs/design/lists.md#moving-through-a-list) to reread a known
+position or follow the offered continuation. An ellipsis opens a field for a reachable page. The
+highest number marks the furthest available page in this visit. A direct cursor link starts without
+a known position or private choices. It offers a return to the start and any available continuation.
+Following a continuation adds a way back to the prior position. Restarting at page one restores numbering.
+
+A page change carries the title search and filters. When a page has no disclosed openings,
+follow up to three more admitted positions. Replace each empty address so Back returns to the last
+visible group. A rejected position returns to page one once, retaining the kind, order and private
+choices of this visit. A repeated position or a requested wait stops the turn.
+Keyboard navigation
+focuses the first matching title or the empty result unless the reader moved on. Keep these choices
+in memory for up to eight recent history entries, bound to the reader, locale, kind, order and exact
+entry. A change of UTC day retires a relative publication window.
 
 The title opens the conversation. A positive public count, including a positive lower bound, opens its replies
 heading. Back checks access again and returns to that count or, if it disappeared, the same title.
@@ -39,7 +48,8 @@ and a withheld or missing observation stay unconfirmed.
 
 `/insights/conversations` accepts an optional `kind=discussion|review`, `order=newest|oldest` and an opaque
 `cursor`. The server takes the author from its prepared session and reads one authenticated page of up to
-20 openings via `author_threads.list`. Each new visit or browser restoration requires a fresh read.
+20 openings via `author_threads.list` per address. Each new address checks the same reader before
+the native request and checks the returned origin again. Browser restoration requires a fresh read.
 This observation provides no individual reply target, read status, audience or record of who answered.
 The publication and moderation periods below do not apply to this page.
 
@@ -104,22 +114,34 @@ The server prepares one session and passes one authenticated client, a shared te
 through native calls. Server input cannot select an acting account. The client checks the actual reader origin
 against the original browser session and matches the response scope. Locale, route, session replacement (including
 the same account), failed session and page departure retire the old observation. A refresh keeps approved rows
-while pending. Denial or failed replacement removes them. Retry repeats the exact request, and a rejected
-continuation offers an explicit restart. No evidence, reporter identity, chapter body or native command enters
-the analytics result.
+while pending. Denial or failed replacement removes them. Private browser reads bind the prepared reader
+to the requested scope before reading native rows. Retry repeats the exact failed request. An expired
+Studio continuation returns to page one once with the original viewer and home coverage or the exact
+publication revision. A repeated cursor, service interruption or requested wait stops the turn. No
+evidence, reporter identity, chapter body or native command enters the analytics result.
 
 - Realm costs one identity GET and two report GETs, each capped at 20 raw candidates plus the native
   lookahead. Both seek by route, discussion board, creation time and report ID in opposite directions. No
   refill or enrichment runs. Duplicate report IDs within a page invalidate it. A filing and decision can each
   contribute one event, giving at most 40 dated rows. Pending observations are never added to filings.
-- Studio costs one owner page per picker action, at most 20 books. Book comparison costs one exact owner
+- Studio reads at most 20 books per owner page. Book comparison costs one exact owner
   read, one 20-row history seek by route, catalogue, descending creation time and revision ID, plus at most
   four first-slot reads. The existing decoder rejects mixed catalogues and duplicate revisions. A version
   request costs one owner read, one exact metadata read and one outline page of at most 20 entries.
   All bounds include the additional native authorization and source checks in their respective owner contracts.
-  Web keeps one applied result and at most one in-flight replacement. No new indexes or maintenance jobs exist.
+  An empty picker or outline page can follow up to three more native windows, one visible read at
+  a time. Each has the same authorization checks and deadline. The first visible result stops the
+  turn. A partial inventory stays marked and a later empty outline cannot establish withdrawal.
+  Web keeps one applied result and at most one in-flight replacement. The Book picker and exact outline
+  each retain up to eight prior request addresses in the visit. Their numbered buttons repeat a private
+  read with the original inventory viewer and coverage binding or the exact Book revision. A direct
+  entry with an unknown position uses unnumbered controls until restart.
 
 ## Acceptance
+
+In Studio → Replies to my writing, `ResumedArchive` starts on a sparse page with an opaque cursor.
+Check that the first visible page is unnumbered and returning to the start restores page numbers.
+`ArchiveReturn` checks the title filter and keyboard focus across an empty page and Back from a thread.
 
 Run `bun run --cwd apps/web test src/insights/activity.test.ts src/insights/native.test.ts src/insights/visit.test.ts src/insights/view.test.tsx`
 after integrating the workspace navigation host, entry points and generated routes and messages. In Storybook,
@@ -131,7 +153,8 @@ uses the generated route, a signed-in story session and illustrative native repo
 Back and read counts. `RoutedCaseReturn` follows a report from its filing day into the exact case and
 back twice. The second read withholds that filing, so focus returns to the date heading.
 `RoutedAccessLost` delays the report reads, then denies access and checks removal of
-private rows and actions. `AuthorRetry` checks focus after recovery. Verify the Book picker, chart and event
+private rows and actions. `AuthorRetry` checks focus after recovery. `AuthorChoosingABook` and
+`ExactOutline` cover replacement and return in each private list. Verify the Book picker, chart and event
 rows fit the article including their hover and focus surfaces. Check confirmed empty results and a withheld
 chapter. On the integrated routes, switch accounts, revoke access and use Back. Only an admitted current
 reader can see the rows, titles and private actions. Verify queue return, Book selection and explicit Studio

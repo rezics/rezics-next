@@ -109,8 +109,11 @@ export async function setup(entry = '/en/@mira/realms?keep=a%20b&keep=%2f#readin
   await act(async () => {
     await loaded;
   });
-  const link = (label: string) => [...host.querySelectorAll('a')].find((node) => node.textContent === label);
-  const click = async (label: string, focus = false) => {
+  const link = (label: string | ((name: string) => boolean)) =>
+    [...host.querySelectorAll('a')].find((node) =>
+      typeof label === 'string' ? node.textContent === label : label(node.getAttribute('aria-label') ?? ''),
+    );
+  const click = async (label: Parameters<typeof link>[0], focus = false) => {
     const node = link(label) ?? [...host.querySelectorAll('button')].find((node) => node.textContent === label)!;
     expect(node).toBeDefined();
     await act(async () => {

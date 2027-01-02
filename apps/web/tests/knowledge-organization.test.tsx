@@ -331,7 +331,7 @@ test('mounted sparse history continues once and Retry keeps the attempted cursor
   try {
     await view.click('Structure history');
     expect(requests).toHaveLength(2);
-    await view.click('More');
+    await view.click('2');
     expect(requests).toHaveLength(3);
     await view.click('Retry');
     expect(requests).toHaveLength(4);

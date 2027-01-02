@@ -32,7 +32,6 @@ import { RecoveryReview, RecoveryResult, EvidenceDetails, progressModeLabel, pro
 
 import { MappingPanel, Pager } from './mapping-panel';
 import { ProgressWorkspace } from './progress-workspace';
-import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 export { Pager };
@@ -131,10 +130,6 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       resultFocus.current?.focus();
     }
   }, [snap.busy, submitted, snap.result, snap.notice]);
-  const [consent, setConsent] = useState('');
-  useEffect(() => {
-    if (!snap.review) setConsent('');
-  }, [snap.review]);
   const locked = snap.busy || snap.pending;
   useLoadingFeedback(snap.busy);
   useEffect(() => {
@@ -214,8 +209,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
                 <Pager
                   next={snap.holdings.next}
                   disabled={locked}
-                  onFirst={() => void journey.page('holdings')}
-                  onNext={(after) => void journey.page('holdings', after)}
+                  section={m.library_archive_progress_holdings()}
+                  pages={snap.pages?.holdings}
+                  read={(after, pages) => void journey.page('holdings', after, pages)}
                 />
               </>
             ) : snap.notice !== 'expired' ? (
@@ -285,7 +281,6 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
                       aria-pressed={!submitted && snap.selected?.session_id === evidence.session_id}
                       onClick={(event) => {
                         opening.current = event.currentTarget;
-                        setConsent('');
                         void journey.select(evidence);
                       }}
                     >
@@ -298,8 +293,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
             <Pager
               next={snap.occurrences.next}
               disabled={locked}
-              onFirst={() => void journey.page('occurrences')}
-              onNext={(after) => void journey.page('occurrences', after)}
+              section={m.library_archive_progress_occurrences()}
+              pages={snap.pages?.occurrences}
+              read={(after, pages) => void journey.page('occurrences', after, pages)}
             />
           </>
         )}
@@ -321,20 +317,11 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   const applyAction =
     snap.review?.applicable && !submitted && !snap.cancelled ? (
       <div className="space-y-3 border-t pt-4">
-        <label className="flex items-center gap-3">
-          <NativeCheckbox
-            checked={consent === snap.review.reviewId}
-            disabled={locked}
-            onChange={(event) => setConsent(event.target.checked ? snap.review!.reviewId : '')}
-          />
-          {m.library_archive_progress_consent()}
-        </label>
         <Button
           className={action}
-          disabled={locked || consent !== snap.review.reviewId}
+          disabled={locked}
           onClick={(event) => {
             resultTrigger.current = event.currentTarget;
-            setConsent('');
             void journey.confirm(snap.review!.reviewId);
           }}
         >
@@ -383,7 +370,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         {applyAction}
         <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
         {restoredSession}
-        {snap.application && snap.review && !snap.pending ? (
+        {snap.application?.sessionId && snap.review && !snap.pending && !snap.result?.progressSession ? (
           <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.readResult()}>
             {m.library_archive_progress_readback()}
           </Button>

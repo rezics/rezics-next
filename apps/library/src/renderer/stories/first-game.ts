@@ -64,7 +64,25 @@ export function firstGame(getLibrary: () => GameLibrary, notify: () => void) {
           ],
         };
       });
-      preview = { token, root, source, games, warnings: [] };
+      preview = { token, root, source, games, warnings: [], ...(source === 'steam' && { nextBatch: true }) };
+      return preview;
+    },
+    async continueGameFolderScan(token, request) {
+      if (!preview?.nextBatch || preview.token !== token) throw new Error('Review the Steam folder again.');
+      const directory = preview.root + '/common/Harbor Pilot';
+      preview = {
+        token: request,
+        root: preview.root,
+        source: 'steam',
+        warnings: [],
+        games: [{
+          name: 'Harbor Pilot',
+          steamAppId: '90004',
+          otherSteamCopy: 'Harbor Pilot on C',
+          directory,
+          candidates: [{ id: 1, executable: executable(directory, 'Harbor Pilot') }],
+        }],
+      };
       return preview;
     },
     async cancelGameFolderScan(request) {
@@ -76,7 +94,6 @@ export function firstGame(getLibrary: () => GameLibrary, notify: () => void) {
     async importScannedGames(token, selections) {
       if (!preview || preview.token !== token) throw new Error('Choose the games folder again.');
       const { games } = preview;
-      preview = undefined;
       const results = selections.map(({ id, name }) => {
         const row = games.find((game) => game.candidates[0]?.id === id);
         const file = row?.candidates[0]?.executable;

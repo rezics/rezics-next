@@ -64,10 +64,13 @@ export function RealmBansPanel({ realmId }: { realmId: string }) {
     }, observe);
     return {
       lifetime,
-      read: async (cursor?: string): Promise<BanReadState> => {
+      read: async (cursor?: string, selectedAccountId?: string, signal?: AbortSignal): Promise<BanReadState> => {
         if (!lifetime.current()) return { state: 'signed-out' };
         const ticket = lifetime.ticket();
-        const next = await readRealmBans({ data: { realmId, ...(cursor ? { cursor } : {}) } });
+        const next = await readRealmBans({
+          data: { realmId, ...(cursor ? { cursor } : {}), ...(selectedAccountId ? { selectedAccountId } : {}) },
+          ...(signal ? { signal } : {}),
+        });
         return lifetime.owns(ticket) ? next : { state: 'signed-out' };
       },
       inspect: (async (input) => {

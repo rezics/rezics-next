@@ -1,6 +1,7 @@
 import { jsonParameter } from '../database/json.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { readHistoryOwnerCoverage, verifyHistoryOwnerCoverage } from '../history/application/index.ts';
+import { purgeObject } from './erasure-job.ts';
 import { erasureEvent } from './account-erasure-event.ts';
 import admit from './account-erasure-admit.sql';
 import status from './account-erasure-status.sql';
@@ -318,16 +319,32 @@ async function step(
         if (current.phase !== 'knowledge' || current.step !== progress.step)
           throw new Error('Knowledge account erasure requires its current committed participant step');
         const result = await advanceKnowledgeAccountErasure(tx, accountId, current.cursor, 100);
-        const phase = result.pending || result.next !== null ? 'knowledge' as const : 'video' as const;
+        const phase = result.pending || result.next !== null ? ('knowledge' as const) : ('video' as const);
         await saveProgress(tx, current, {
-          phase, cursor: result.next, contentFound: result.found > 0,
-          deliveryFound: false, pending: result.pending === true, statementsKeptUntil,
+          phase,
+          cursor: result.next,
+          contentFound: result.found > 0,
+          deliveryFound: !!result.purgeMediaId,
+          pending: result.pending === true,
+          statementsKeptUntil,
         });
-        return { value: { phase, step: expectedStep + 1, ...(result.pending ? { delayMs: 60_000 } : {}) },
-          events: [erasureEvent()] };
+        return {
+          value: {
+            phase,
+            step: expectedStep + 1,
+            purgeMediaId: result.purgeMediaId,
+            ...(result.pending ? { delayMs: 60_000 } : {}),
+          },
+          events: [erasureEvent()],
+        };
       },
     );
-    return next;
+    // Keep the article as the durable retry locator until storage confirms the whole prefix.
+    if (next.purgeMediaId) {
+      const result = await purgeObject(pool, storage, next.purgeMediaId, true);
+      if (result.outcome !== 'purged') return { phase: next.phase, step: next.step, delayMs: 60_000 };
+    }
+    return { phase: next.phase, step: next.step, ...(next.delayMs ? { delayMs: next.delayMs } : {}) };
   } else if (currentPhase === 'video') {
     const page = await eraseVideoAccountPage(pool, accountId, expectedStep);
     pendingNow = page.pending;

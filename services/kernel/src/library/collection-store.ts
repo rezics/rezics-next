@@ -1,6 +1,6 @@
 import type { StoredIntroductionPatch } from './collection-introduction.ts';
 import { collectionCapabilities } from './collection-capabilities.ts';
-import { nativeTargetFamily, type ReadingDestination } from '@rezics/operations/resource';
+import { nativeTargetFamily } from '@rezics/operations/resource';
 import { jsonObjectParameter } from '../database/json.ts';
 import type { PoolClient } from 'pg';
 import type {
@@ -9,6 +9,7 @@ import type {
   CollectionDraft,
   CollectionMember,
   CollectionMemberDraft,
+  CollectionMemberEdit,
   MemberNeighbors,
   MemberPage,
   MemberPosition,
@@ -302,15 +303,14 @@ export async function updateMemberNote(
   route: number,
   collectionId: string,
   memberId: string,
-  note: string | null,
+  { note, destination }: CollectionMemberEdit,
   context: WriteContext,
-  destination?: ReadingDestination | null,
 ): Promise<CollectionMember | null> {
   const row = await memberNote.run(client, {
     route,
     collection_id: collectionId,
     member_id: memberId,
-    note,
+    note: note ?? null,
     set_destination: destination !== undefined,
     destination: destination ? jsonObjectParameter(destination) : null,
     transaction_id: context.transactionId,

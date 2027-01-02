@@ -137,7 +137,13 @@ export function libraryResourceRoutes(app: ReturnType<typeof createApp>, deps: R
       item,
       {
         params,
-        headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) }),
+        headers: t.Object({
+          [IDEMPOTENCY_HEADER]: t.String({
+            minLength: 3,
+            maxLength: 1024,
+            description: 'Use a lowercase UUIDv4 or UUIDv7.',
+          }),
+        }),
         body: strict(
           t.Object(
             {

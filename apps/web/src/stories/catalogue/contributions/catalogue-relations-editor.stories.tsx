@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, fn, mocked, userEvent, within } from 'storybook/test';
 import type { SubjectRead } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText, planReads, platformRegistry } from '@rezics/composition';
 import { RelationEditor } from '../../../features/catalogue/relation-editor';
 import {
   relationActor,
@@ -61,6 +61,13 @@ function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationS
             id={fixture.id}
             locale={locale}
             {...(scenario === 'translators' && { initialSlot: fixture.slot, initialProperty: fixture.slot.property })}
+            {...(scenario === 'story-event' && { initialProperty: fixture.slot.property, autoOpen: true })}
+            {...(scenario === 'game-port' && {
+              initialSlot: fixture.slot,
+              initialProperty: fixture.slot.property,
+              initialStatement: fixture.original.id,
+              autoOpen: true,
+            })}
             transport={fixture.transport}
             search={async (text) =>
               Object.entries(
@@ -70,13 +77,46 @@ function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationS
               ).flatMap(([id, related]) => {
                 const title = pickText(related.labels, locale).text;
                 return title.toLocaleLowerCase().includes(text.toLocaleLowerCase())
-                  ? [{ id, title, types: related.type ? [related.type] : [], typeLabel: '', cover: null }]
+                  ? [
+                      {
+                        id,
+                        title,
+                        types: related.type
+                          ? [related.type, ...(fixture.release.types[related.type]?.bases ?? [])]
+                          : [],
+                        typeLabel: '',
+                        cover: null,
+                      },
+                    ]
                   : [];
               })
             }
             onSelected={async () => {
               const read = await fixture.client.subjects({ id: fixture.id }).get();
               if (!read.data || read.status !== 200) return;
+              if (scenario === 'story-event') {
+                const subject = read.data.subject;
+                const document = { root: { props: {} }, content: [{ type: 'SubjectHeader', props: { id: 'event' } }] };
+                const context = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } } as const;
+                const key = planReads(platformRegistry, document, { subject: subject.id, context }).nodes.event!;
+                setReader({
+                  subject: subject.id,
+                  context,
+                  profile: 'event',
+                  template: { scope: 'type', key: subject.type },
+                  views: ['overview'],
+                  document,
+                  catalogue: {
+                    state: 'released',
+                    digest: subject.release,
+                    type: subject.type,
+                    definitions: fixture.release,
+                  },
+                  reads: { [key]: { status: 200, body: read.data } },
+                });
+                onPublicRead?.(read.data);
+                return;
+              }
               const page = structuredClone(recording) as unknown as SubjectPageData;
               for (const value of Object.values(page.reads)) {
                 if (value.body && typeof value.body === 'object' && 'subject' in value.body) value.body = read.data;
@@ -151,8 +191,6 @@ async function selectPreferredRank(view: ReturnType<typeof within>) {
 async function adopt(canvasElement: HTMLElement) {
   const view = await confirm(canvasElement);
   await view.findByText(m.candidate_accepted());
-  await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
-  await userEvent.click(await view.findByRole('button', { name: m.candidate_review() }));
   await selectPreferredRank(view);
   await confirmAction(view, m.candidate_adopt());
   return view;
@@ -183,16 +221,17 @@ export const Journey: Story = {
     await userEvent.type(view.getByRole('textbox', { name: m.relation_citation() }), citation);
     await userEvent.click(view.getByRole('button', { name: m.relation_add_citation() }));
     await confirmAction(view, m.relation_propose(), async (confirmation) => {
-      await expect(confirmation.getByRole('link', { name: actor })).toBeVisible();
-      await expect(confirmation.getByRole('link', { name: character })).toBeVisible();
-      await expect(confirmation.getByRole('link', { name: citation })).toHaveAttribute('href', citation);
+      const source = confirmation.getByRole('link', { name: citation });
+      const proposed = within(source.closest<HTMLElement>('[data-relation-statement]')!);
+      await expect(proposed.getByRole('link', { name: actor })).toBeVisible();
+      await expect(proposed.getByRole('link', { name: character })).toBeVisible();
+      await expect(source).toHaveAttribute('href', citation);
     });
     await view.findByText(m.relation_proposed());
     await expect(view.queryByText(m.candidate_pending())).toBeNull();
     await view.findByRole('button', { name: m.candidate_accept() });
     await confirmAction(view, m.candidate_accept());
     await view.findByText(m.candidate_accepted());
-    await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
 
     const slot = within(await view.findByRole('region', { name: m.relation_review_slot() }));
     const reviewButtons = await slot.findAllByRole('button', { name: m.candidate_review() });
@@ -200,8 +239,7 @@ export const Journey: Story = {
       const row = button.closest('li');
       return row && within(row).queryByRole('link', { name: citation });
     });
-    if (!reviewSuggestion) throw new Error('The new citation is absent from the reloaded suggestions');
-    await userEvent.click(reviewSuggestion);
+    if (!reviewSuggestion) throw new Error('The new citation is absent from the current slot');
     await selectPreferredRank(view);
     await confirmAction(view, m.candidate_adopt());
     await view.findByText(m.candidate_selected());
@@ -237,6 +275,25 @@ export const Ready: Story = {
   play: async ({ canvasElement }) => {
     await draft(canvasElement);
   },
+};
+export const StoryEvent: Story = {
+  args: { scenario: 'story-event' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.relation_edit_existing() }));
+    const progress = view.getByDisplayValue('19');
+    await expect(progress).toHaveAccessibleName(
+      fixturePropertyLabel('rezics:revealAt') + ' ' + m.catalogue_event_required(),
+    );
+    await userEvent.clear(progress);
+    await expect(view.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
+    await userEvent.type(progress, '19');
+    await expect(view.getByDisplayValue('02-29')).toBeVisible();
+    await expect(view.getByRole('button', { name: m.relation_propose() })).toBeEnabled();
+  },
+};
+export const GamePortCredit: Story = {
+  args: { scenario: 'game-port' },
 };
 export const NamesakeTranslators: Story = {
   args: { scenario: 'translators' },
@@ -318,7 +375,7 @@ export const StaleConflict: Story = {
   play: async ({ canvasElement }) => {
     const view = await confirm(canvasElement);
     await view.findByText(m.relation_stale());
-    await expect(view.getByRole('button', { name: m.candidate_accept() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.candidate_accept() })).toBeEnabled();
   },
 };
 export const Invalid: Story = {
@@ -333,7 +390,7 @@ export const UnavailableRetry: Story = {
   play: async ({ canvasElement }) => {
     const view = await review(canvasElement);
     await view.findByText(m.candidate_unavailable());
-    await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
+    await userEvent.click(view.getByRole('button', { name: m.statement_consent_retry_page() }));
     await view.findByRole('button', { name: m.candidate_review() });
   },
 };
@@ -446,7 +503,17 @@ function IndependentRelationStory({
                 Object.entries(fixture.publicRead.related).flatMap(([id, related]) => {
                   const title = pickText(related.labels, locale).text;
                   return title.toLocaleLowerCase().includes(text.toLocaleLowerCase())
-                    ? [{ id, title, types: related.type ? [related.type] : [], typeLabel: '', cover: null }]
+                    ? [
+                        {
+                          id,
+                          title,
+                          types: related.type
+                            ? [related.type, ...(fixture.release.types[related.type]?.bases ?? [])]
+                            : [],
+                          typeLabel: '',
+                          cover: null,
+                        },
+                      ]
                     : [];
                 })
               }

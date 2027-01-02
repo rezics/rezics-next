@@ -24,8 +24,11 @@ use the same typed client. The producer owns identity resolution, question lifec
 readback. Do not broaden the Subject assessment writer.
 
 The page renders at most twenty original keys in native question/Subject order and keeps the opaque cursor byte for
-byte. An empty page with a continuation remains a continuation. It does not accumulate pages, refill after clear,
-search, sort, filter locally or infer a total. A same-key update retains its position; a clear removes only that visible row.
+byte. The standalone and embedded readers follow up to three empty continuations
+after admission. Replace each empty address, keeping the previous visible group
+for Back. Stop on a repeat, refusal, failure or the fourth page. A return to an
+exact original pair and an on-page removal keep their outcome in place. A same-key
+update retains its position. A clear removes only that visible row.
 The next page is always a fresh native request. A dependency failure exposes an explicit retry at the identical
 opaque cursor, even when no successful read remains. Signed-out/revoked access, unavailable dependencies, empty
 terminal pages and concealed empty pages with continuation have separate outcomes.
@@ -41,8 +44,9 @@ An admitted editable question uses its integer minimum, maximum and step. Retire
 Clear action. Merged-source, identity-pending and read-only rows explain the current limitation without command or readback
 controls. Read-only answers retain their original pair, scale, zero or nonzero units, change time and admitted Subject
 navigation. Read-only advice is separate from retired-question Clear. Clear sends the displayed answer's
-revision as [the DELETE query](../../../../../services/kernel/src/rating/docs/votes.md#http). On conflict,
-check the exact answer before confirming a new clear. A missing answer after a refusal reports absence.
+revision as [the DELETE query](../../../../../services/kernel/src/rating/docs/votes.md#http).
+An admitted conflict checks the exact answer once. The refused command remains
+separate from that answer. A new clear still requires confirmation. A missing answer after a refusal reports absence.
 An uncertain retry reuses the frozen method, path, query, body and key. Acknowledgement is
 reported separately from exact readback. An explicit exact read after an uncertain command reports the current
 answer without confirming the original command, even if the value matches; the original intent remains available for
@@ -114,6 +118,12 @@ score and audience from the original command, or the clear request. Put checking
 A separate observation has its own value and audience. Keep the original retry available even when the
 observed score matches. Acknowledged writes with unavailable readback offer only a new check.
 
+Both an edit and a clear can conflict with a newer answer. Check the selected work and question
+once, retain the draft score and audience, and require another deliberate command against the current
+revision. If the answer disappeared or left the selected audience, show that outcome alongside the draft
+until the reader dismisses the edit or chooses to leave. A refused retry of an earlier uncertain request
+cannot confirm the original outcome.
+
 Inspect describes the exact work, question and current value to assistive technology. Editing focuses the
 score field. The standard answer uses 0–10 and half-point steps in the list, editor, verification and clear confirmation.
 Convert it back to stored units only for comparison, validation and submission. Custom questions retain the exact minimum, maximum and step. Enter submits a valid
@@ -165,8 +175,12 @@ embedded references before sending text to the picker. Skip projected prose
 above 65,536 UTF-16 units and tell the reader. A citation comes from the
 opening revision alone. [Selection decision](../../../../../docs/research/product-visits/reviewcopy.md)
 
-One turn reads up to 20 answers or 8 openings. A search continuation scans
-at most four windows, stopping on the first match. Keep one current window,
+One turn reads up to 20 answers or 8 openings. When the visible window has
+no match, wait 350 visible online milliseconds after typing, then search
+up to four windows in sequence. Start at the first window of this scope
+when a changed term could match earlier records. Stop at a match, the end,
+a repeated cursor or an error. Pause and retry keep the exact address.
+A new term or closing the picker retires outstanding reads. Keep one current window,
 eight return cursors and twelve choices. Each transfer reopens the contributing
 windows once in sequence, at most twelve page reads plus one
 Subject batch per review page. Compare the exact key, revision and full output
@@ -183,8 +197,8 @@ again, including another Select all text after a missing download.
 ## Cost
 
 - **Touches**
-  - One native page request on admission or explicit refresh/return, using the existing prepared session.
-  - One native page request for each First, Previous or Continue move; the return provider keeps only the accepted cursor path, never page bodies.
+  - One request per native cursor with the existing prepared session. An ordinary page movement checks up to
+    four cursors. An exact return reads only that address. The return provider keeps only the accepted cursor path.
   - One O(N) exact-pair index per admitted page. Selection and row lookup are O(1); presentation is O(N).
   - Zero per-row question, vote, public-figure or aggregate reads. A deliberate write has one command and one exact
     original-pair readback. An explicit uncertain retry reuses the same intent; there is no polling.

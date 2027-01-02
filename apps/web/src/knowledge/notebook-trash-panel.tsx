@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -31,6 +33,7 @@ type View =
   | Terminal
   | (({ state: 'loading' } | Exclude<KnowledgeNotebookTrashRead, Terminal>) & {
       request: KnowledgeNotebookTrashRequest;
+      pages: CursorPage[];
     });
 
 export function KnowledgeNotebookTrashPanel({ binding, ...props }: Props) {
@@ -86,18 +89,21 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
     if (root.ownerDocument.activeElement !== root || root.closest('[hidden], [inert]')) return;
     const next = terminal
       ? toggle.current
-      : (root.querySelector<HTMLElement>('[data-trash-next]') ?? root.querySelector('a'));
+      : (root.querySelector<HTMLElement>('[data-trash-next]') ??
+        root.querySelector('a') ??
+        root.querySelector<HTMLButtonElement>('nav [aria-current="page"] + button') ??
+        root.querySelector<HTMLButtonElement>('nav button'));
     next?.focus();
   }, [view, terminal, operations]);
 
-  async function load(request: KnowledgeNotebookTrashRequest, opening = false) {
+  async function load(request: KnowledgeNotebookTrashRequest, opening = false, pages = firstCursorPage()) {
     if (!operations.current()) {
       dismiss('retired');
       return;
     }
     const current = ++attempt.current;
     if (!opening) results.current?.focus();
-    setView({ state: 'loading', request });
+    setView({ state: 'loading', request, pages });
     const result = await operations
       .read(request)
       .catch((): KnowledgeNotebookTrashRead => ({ state: 'unavailable', status: 503 }));
@@ -114,7 +120,7 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
       return;
     }
     if (result.state === 'ready') setNow(Date.now());
-    setView({ ...result, request });
+    setView({ ...result, request, pages });
   }
 
   function guardDocument(event: MouseEvent<HTMLAnchorElement>) {
@@ -280,31 +286,15 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
                       : m.knowledge_notebook_trash_empty({}, options)}
                 </p>
               )}
-              {(view.request.cursor !== null || page.next !== null) && (
-                <div className="flex flex-wrap gap-2">
-                  {page.next !== null && (
-                    <Button
-                      data-trash-next
-                      aria-describedby={page.documents.length ? undefined : message}
-                      className={knowledgeControl}
-                      onClick={() => void load({ ...view.request, cursor: page.next })}
-                    >
-                      {m.knowledge_navigation_more({}, options)}
-                    </Button>
-                  )}
-                  {view.request.cursor !== null && (
-                    <Button
-                      variant="outline"
-                      data-trash-next={(!page.documents.length && !page.next) || undefined}
-                      aria-describedby={page.documents.length ? undefined : message}
-                      className={knowledgeControl}
-                      onClick={() => void load({ ...view.request, cursor: null })}
-                    >
-                      {m.knowledge_notebook_trash_restart({}, options)}
-                    </Button>
-                  )}
-                </div>
-              )}
+              <VisitedPageNavigation
+                locale={locale}
+                section={heading}
+                {...cursorPageNavigation(
+                  view.pages,
+                  page.next,
+                  (pages) => void load({ ...view.request, cursor: pages.at(-1)?.cursor ?? null }, false, pages),
+                )}
+              />
               {applied && (
                 <p className="text-sm text-muted-foreground">{m.knowledge_notebook_trash_parent({}, options)}</p>
               )}
@@ -343,7 +333,7 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
                 aria-describedby={message}
                 variant="outline"
                 className={knowledgeControl}
-                onClick={() => void load(view.request)}
+                onClick={() => void load(view.request, false, view.pages)}
               >
                 {m.knowledge_navigation_retry({}, options)}
               </Button>

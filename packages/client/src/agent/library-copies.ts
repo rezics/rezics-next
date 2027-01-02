@@ -154,6 +154,7 @@ export function copyTools(context: AgentContext) {
             id,
             revision,
             subjectId,
+            subjectType: subject?.id === subjectId ? subject.type : null,
             label: subject?.id === subjectId ? subject.label : null,
             kind,
             status,

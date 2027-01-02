@@ -49,7 +49,8 @@ export async function kernelDocument() {
         const json = operation.requestBody?.content?.['application/json'];
         if (json && (!json.schema || Object.keys(json.schema).length === 0))
           throw new Error(`${id} must publish its JSON request schema`);
-        if (operation['x-rate-limit'] && operation['x-read-only'] === true)
+        const rate = operation['x-rate-limit'] as { family: string } | undefined;
+        if (rate && operation['x-read-only'] === true && rate.family !== 'preview')
           throw new Error(`${id} cannot declare both a read and a write budget`);
       }
     }

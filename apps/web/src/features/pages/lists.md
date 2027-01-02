@@ -9,31 +9,38 @@ reuse another region’s results or focus.
 ## Configured Type List
 
 Subject and Zone Type Lists use the same native-window presentation with the order and links supplied by each
-route. An empty window with a next cursor explains that more results may follow and keeps the exact continuation
-link. A terminal empty window uses the shared `EmptyState` title as a polite status. Failed reads keep the
-owning route's recovery message and action.
+route. The server renders the exact continuation link. Once mounted, a public or selected Realm list
+can follow an empty page in place. Follow up to three further pages, checking the target, reader,
+Context, node, configuration and attempted cursor before accepting its own slot. Never borrow another
+region's response or navigate a preview to the full list. A terminal empty window uses the shared
+`EmptyState` title as a polite status. A transport failure retains the attempted address for retry.
 
 The shared [cover preview](../../../../../packages/ui/src/components/cover-card.tsx) mounts each row once. The
 same named list snaps horizontally below the grid breakpoint and becomes a grid above it. The scroll
 container has a keyboard tab stop at the narrow width. Dedicated full lists use the regular cover grid.
 
 Native response admission retains the absolute minimum delay from the shared [Retry-After parser](../../kernel/retry-after.ts).
-The [wait hook](../../../../../packages/ui/src/hooks/use-retry-wait.tsx) enables manual actions when the delay passes. The selected
-Realm list still binds Retry, its exact cursor and focus to the current reader and visit.
+A preparing response can check the same address up to eight times with backoff, pausing while
+hidden or offline. The [wait hook](../../../../../packages/ui/src/hooks/use-retry-wait.tsx) enables
+manual recovery when the delay passes. A selected Realm binds Retry, cursor and focus to the current
+reader and visit.
 
 ## Composed member continuation
 
 Each mounted Members node retains first-admitted rows and supplied facts in native order per canonical
-Subject ID; More/Retry appends one native page, transient failures preserve the exact cursor, and successful explicit
-restart replaces the reading.
+Subject ID. More or Retry starts at the exact native cursor. A transient failure keeps that address
+and a successful explicit restart replaces the reading.
 
 Collection and Library Members keep all explicitly revealed rows, including through duplicate-only and empty
-intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. Previous
-and Next traverse loaded windows locally, while More reads from the current native frontier. Subject UUID
+intermediate pages. The renderer mounts at most 24 cards, the composition's maximum Members page size. [Page numbers](../../../../../docs/design/lists.md#moving-through-a-list)
+select a loaded window locally. More reads from the current native frontier. Subject UUID
 comparison ignores letter case. The first disclosed row owns its label, summary and facts together. Facts remain
 supplied card metadata, with no derived total or authority and no extra lookups.
 
-Each explicit More/Retry makes one existing bounded native page read. No prefetch, refill or scan runs. The node
+Follow an empty or duplicate-only page for up to three further reads. For a preparing 202, check the exact
+request up to eight times, honoring the native delay and spacing checks from one to eight seconds.
+**Stop checking** keeps the current entries and **Resume checking** continues from the admitted address.
+Pause when hidden or offline and stop at any usable page, end, cycle or failure. The node
 retains only projected cards, their facts, a canonical identity set, the current cursor and the existing bounded
 cursor-cycle detector; it keeps no page bodies or traversal history and has no row/page cap. Projection and retained
 data grow with explicitly disclosed rows and canonical identities. A detected cursor cycle keeps the current
@@ -43,9 +50,8 @@ retry. Native 401/403/409 retire it before cursor-free recovery; 404 conceals th
 configuration, initial-section, Context or locale replacement retires all local rows, status and pending effects.
 Each node owns its reading independently. Existing dedicated full-list route links keep their supplied destination.
 
-The persistent polite status starts empty on hydration and clears completion while loading. Each admitted explicit
-page announces the actual newly visible count, including zero, with the existing eight-locale completion/end
-messages. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps visible focus. A More
+The persistent polite status announces loading during empty intermediate reads and reports the
+newly visible count at completion, including zero at the end. Pending More/Retry stays focusable, ignores repeated activation, wraps, and keeps visible focus. A More
 that keeps the same window retains focus until exhaustion, when focus moves to the visible end marker. A
 replacement window focuses the section heading for keyboard traversal. Moved focus and retired requests cannot
 reclaim it.
@@ -62,8 +68,11 @@ exhaustion. Confirm the rendered announcement and focus in the served page.
 ## Platform Home
 
 The anonymous catalogue reads the active native `/` composition once and renders its supplied `TypeList`
-windows with the existing Search owner, limits and total read budget. A 404 is missing, rejected native
-requests remain rejected, and 5xx or fetch dependency failures remain unavailable with deliberate reload.
+windows with the existing Search owner, limits and total read budget. If the public plan or its individual
+lists are preparing, issue one shared read for the waiting slots, up to eight checks with backoff.
+Wait for the latest required deadline. Preserve the working lists in place and never mix profiles,
+templates or changed documents. A 404 is missing and a refusal stays refused. An outage or throttling
+without named readiness keeps the original retry.
 The active profile supplies four populations. The Visual novels section uses a `schema:VideoGame` selector with the saved
 `visual-novel/all` genre filter. The Visual novels Zone reuses that selector and lists `wd:Q20631656` releases
 with `visual-novel/releases`. A read for all games cannot fill a genre list. When a bounded release window

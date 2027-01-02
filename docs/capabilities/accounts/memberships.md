@@ -4,7 +4,7 @@
 [Manage accounts](management.md#organization-management)
 
 Check the relationship on the resource where it was granted. A person can own a Realm without
-joining it, join without holding a direct governance role, or follow its Space without joining.
+joining it, join without holding a direct governance role, or follow the Realm without joining.
 Each operation changes only the relationships specified below.
 
 ## Organizations and memberships
@@ -45,7 +45,11 @@ the exact target ID and consequences with any matching current public identity. 
 action even when the target is missing from the roster. Only show a role transition from a distinct
 current role supplied by the row. Cancel returns to the initiating control when available.
 
-Bind the page cursor to the viewer and organization. Use the selected-member read for the exact
+Bind the page cursor to the viewer and organization. Ordinary browsing can follow up to three more
+empty pages under the same authority to find members. Keep the address of the displayed page for
+Previous and for command review. Never follow a continuation during command recovery.
+
+Use the selected-member read for the exact
 reservation and version. Roster rows and advice cannot replace that read. Owner leave retains command
 locking and pool-preflight restrictions. Unsupported leave stays unavailable.
 
@@ -58,8 +62,10 @@ browser descriptor and cleanup rules. [Account erasure](deletion.md) is a separa
 
 ## Realms and Spaces boundary
 
-Content owns Realm and Space resources and their content. Accounts owns membership and Access.
-Semantic owns Contexts and definitions. Web owns controls. A Space address or follow grants no
+[Space](../../products/model.md#spaces) groups products with different participation rules.
+A Realm owns community participation. A Page gives contributors publishing roles. A Zone has curators.
+Accounts owns membership and Access. Semantic owns Contexts and definitions. Web owns controls.
+A product address or follow grants no
 membership or resource authority. Realm participation can be public without membership. Direct owner
 and moderator resource roles are separate from membership. Creating a Realm creates no owner membership.
 
@@ -79,7 +85,7 @@ Reread the current membership after processing. An arbitrary participation denia
 A current manager of the exact Realm can remove another ordinary member through the Accounts workflow.
 The command requires the reviewed roster authority and membership episode and commits an attributable
 receipt. The worker rechecks manager authority and direct owner and moderator protection before ending
-that exact reservation. Removal creates no ban, changes no direct role and preserves the Space follow.
+that exact reservation. Removal creates no ban, changes no direct role and preserves the Realm follow.
 The former member can rejoin under ordinary admission. Self-leave and protected-ban cleanup retain their
 existing authority and effects. Direct roles and tester gates remain resource grants.
 
@@ -148,7 +154,7 @@ Recheck account standing and fresh authority before replay. Creating or restorin
 current target eligibility at command time T.
 
 Follows grant no membership or access. Preserve explicit negative intent through delayed Library
-and membership work. Leaving a Realm does not unfollow its Space. Account follows use the agent Subject.
+and membership work. Leaving a Realm keeps its independent follow. Account follows use the agent Subject.
 [Private follow counts](../library/private-follow-counts.md) remain manager-only aggregates. Never expose
 a follower list or present a missing count as public zero. Source metadata cannot establish count
 readiness. Retain Global gate ordering and `403 platform_closed`. The proposed count-only concealment

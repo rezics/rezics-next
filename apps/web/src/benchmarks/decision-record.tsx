@@ -24,10 +24,25 @@ type Props = {
   store: DecisionStore;
 };
 
-type Review = { text: string; stamps: (string | undefined)[] } | { error: string };
+type Review =
+  | { text: string | undefined; stamps: (string | undefined)[]; observed: number[]; updated: boolean }
+  | { error: string; stale?: boolean };
+
+const observed = (check: UseQueryResult<Evidence>) => Math.max(check.dataUpdatedAt, check.errorUpdatedAt);
+
+function snapshot(saved: Sheet, checks: UseQueryResult<Evidence>[], labels: Labels, updated: boolean): Review {
+  try {
+    // A failed refetch may retain old data. It cannot stand in for the missing scope.
+    const evidence = checks.map((result) => (result.isSuccess ? result.data : undefined));
+    const text = decisionText(saved, evidence, labels, browserPublicOrigin(), new Date());
+    return { text, stamps: evidence.map((item) => item?.stamp), observed: checks.map(observed), updated };
+  } catch {
+    return { error: m.subject_compare_export_unavailable() };
+  }
+}
 
 export function DecisionRecord({ saved, dirty, checks, labels, store }: Props) {
-  const { current } = store;
+  const { current, refresh } = store;
   const trigger = useRef<HTMLButtonElement>(null);
   const visit = useRef(0);
   const [open, setOpen] = useState(false);
@@ -36,16 +51,26 @@ export function DecisionRecord({ saved, dirty, checks, labels, store }: Props) {
   const busy = checks.some((check) => check.isFetching);
   function stale() {
     visit.current++;
-    setReview({ error: m.benchmark_sheet_stale() });
+    setReview({ error: m.benchmark_record_stale(), stale: true });
   }
   useEffect(() => {
     if (!open) return;
+    if (review && 'error' in review && review.stale) {
+      // The review holds incoming sheets until it closes, including a same-tab sync without a storage event.
+      refresh();
+      return;
+    }
     function changed() {
       if (!current()) stale();
     }
+    changed();
     window.addEventListener('storage', changed);
-    return () => window.removeEventListener('storage', changed);
-  }, [open, current]);
+    window.addEventListener('focus', changed);
+    return () => {
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('focus', changed);
+    };
+  }, [open, current, review, refresh]);
 
   async function prepare() {
     const request = ++visit.current;
@@ -56,18 +81,23 @@ export function DecisionRecord({ saved, dirty, checks, labels, store }: Props) {
       const results = await Promise.all(checks.map((check) => check.refetch()));
       if (request !== visit.current || !trigger.current) return;
       if (!current()) return stale();
-      // A failed refetch may retain old data. It cannot stand in for the missing scope.
-      const evidence = results.map((result) => (result.isSuccess ? result.data : undefined));
-      const text = decisionText(saved, evidence, labels, browserPublicOrigin(), new Date());
-      setReview(text ? { text, stamps: evidence.map((item) => item?.stamp) } : { error: m.benchmark_sheet_missing() });
+      setReview(snapshot(saved, results, labels, false));
     } catch {
       if (request === visit.current) setReview({ error: m.subject_compare_export_unavailable() });
     }
   }
 
-  const ready = review && 'text' in review;
   const superseded =
-    ready && checks.some((check, i) => (check.isSuccess ? check.data.stamp : undefined) !== review.stamps[i]);
+    review &&
+    'stamps' in review &&
+    checks.some((check, i) => (check.isSuccess ? check.data.stamp : undefined) !== review.stamps[i]);
+  useEffect(() => {
+    // An admitted report changed while the sheet stayed put. Reuse these checks and start a new note choice.
+    if (!open || !superseded || busy || !current()) return;
+    // A refetch promise can resolve before its observer renders. Never rebuild from a previous observation.
+    if (checks.every((check, i) => observed(check) >= review.observed[i]!))
+      setReview(snapshot(saved, checks, labels, true));
+  }, [open, superseded, busy, current, saved, checks, labels, review]);
   return (
     <>
       <Button
@@ -98,12 +128,26 @@ export function DecisionRecord({ saved, dirty, checks, labels, store }: Props) {
         className="sm:max-w-3xl"
       >
         {open &&
-          (!review || busy ? (
+          (!review || busy || superseded ? (
             <p role="status">{m.candidate_loading()}</p>
-          ) : !ready || superseded ? (
-            <p role="alert">{'error' in review ? review.error : m.benchmark_record_recheck()}</p>
+          ) : 'error' in review || !review.text ? (
+            <div className={row}>
+              <p role="alert">{'error' in review ? review.error : m.benchmark_sheet_missing()}</p>
+              {!('error' in review && review.stale) && (
+                <Button type="button" className="ui-control" variant="outline" onClick={() => void prepare()}>
+                  {m.knowledge_retry()}
+                </Button>
+              )}
+            </div>
           ) : (
-            <Preview record={review.text} note={saved.note} current={current} stale={stale} />
+            <>
+              {review.updated && (
+                <p role="status" className={help}>
+                  {m.benchmark_record_recheck()}
+                </p>
+              )}
+              <Preview record={review.text} note={saved.note} current={current} stale={stale} />
+            </>
           ))}
       </ResponsiveDialog>
     </>
@@ -118,7 +162,7 @@ function Preview({
 }: {
   record: string;
   note: string;
-  store: DecisionStore;
+  current: DecisionStore['current'];
   stale: () => void;
 }) {
   const id = useId();

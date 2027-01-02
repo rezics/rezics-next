@@ -144,11 +144,13 @@ access ends. Sign-in, cancellation and recovery never opt the reader in.
 Open `/sharing` from Account, Connected apps or a recent sharing event. Each page shows up to 20 current
 approvals, the client, selected categories and local expiry with its GMT offset. Actual reads may stop
 earlier. An approval does not show whether a copy was fetched. Check the signed-in account above the list
-and again at confirmation. For [apps with matching names](https://storybook.rezics.com/account/?path=/story/pages-account-sharing--same-name),
+and again at confirmation. For [apps with matching names](https://storybook.rezics.dev/account/?path=/story/pages-account-sharing--same-name),
 compare the short client references. Each stop action and its confirmation include the same reference in
-their accessible names. A confirmed change here reloads the first page. If the
-operation is uncertain or the review changed, read the current list before deciding again. Disconnect
-in Security to end sign-in access.
+their accessible names. A confirmed change here reloads the first page. A changed review or lost
+response checks the affected page once. A selected app in Security checks only that app. Follow-up reads
+and cached returns include the [original viewer tag](../../services/auth/connect.md#review-or-withdraw-sharing).
+A different session hides the private list. Current permissions never settle an uncertain command.
+A denial or wait instruction leaves recovery deliberate. Disconnect in Security to end sign-in access.
 
 ## Review owned applications
 

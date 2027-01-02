@@ -144,6 +144,7 @@ export const confirmSubjectRelation = createServerFn({ method: 'POST', strict: f
         candidate: value.candidate,
         key: value.key,
         operation: value.operation,
+        ...(value.credit === true ? { credit: true as const } : {}),
         head: value.head as number | null,
         ...(checked.cursor ? { cursor: checked.cursor } : {}),
         ...(checked.session ? { session: checked.session } : {}),

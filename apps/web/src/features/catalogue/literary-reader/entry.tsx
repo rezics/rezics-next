@@ -455,48 +455,53 @@ export function LiteraryReaderEntry({
                       cursor ? { node: native.node, cursor } : rowContinuation,
                       native,
                     );
-                  const previous = currentPrevious.at(-1);
-                  const previousHref =
-                    current && previous
+                  // An earlier address includes the exact stream, focus and only its own history prefix.
+                  const prior =
+                    current && currentPage.cursor
+                      ? currentPrevious.map((previous, index) =>
+                          literaryAddress({
+                            id: work.id,
+                            label: '',
+                            locale,
+                            view: previous.view,
+                            realm,
+                            context,
+                            ...(previous.streamProperty && previous.streamDirection && previous.node
+                              ? {
+                                  stream: {
+                                    node: previous.node,
+                                    property: previous.streamProperty,
+                                    direction: previous.streamDirection,
+                                  },
+                                }
+                              : previous.node
+                                ? { node: previous.node }
+                                : {}),
+                            ...(previous.node && previous.cursor
+                              ? { continuation: { node: previous.node, cursor: previous.cursor } }
+                              : {}),
+                            focus: previous.focus,
+                            previous: currentPrevious.slice(0, index),
+                          }),
+                        )
+                      : [];
+                  const returnHref = addressFor(native, routeFor(native), current, current ? currentFocus : undefined);
+                  const nextHref =
+                    native.next &&
+                    native.next !== currentPage.cursor &&
+                    !currentPrevious.some((item) => item.node === native.node && item.cursor === native.next)
                       ? literaryAddress({
                           id: work.id,
                           label: '',
                           locale,
-                          view: previous.view,
+                          view: streamView,
                           realm,
                           context,
-                          ...(previous.streamProperty && previous.streamDirection && previous.node
-                            ? {
-                                stream: {
-                                  node: previous.node,
-                                  property: previous.streamProperty,
-                                  direction: previous.streamDirection,
-                                },
-                              }
-                            : previous.node
-                              ? { node: previous.node }
-                              : {}),
-                          ...(previous.node && previous.cursor
-                            ? { continuation: { node: previous.node, cursor: previous.cursor } }
-                            : {}),
-                          focus: previous.focus,
-                          previous: currentPrevious.slice(0, -1),
+                          stream,
+                          continuation: { node: native.node, cursor: native.next },
+                          previous: nextHistory,
                         })
                       : undefined;
-                  const returnHref = addressFor(native, routeFor(native), current, current ? currentFocus : undefined);
-                  const nextHref = native.next
-                    ? literaryAddress({
-                        id: work.id,
-                        label: '',
-                        locale,
-                        view: streamView,
-                        realm,
-                        context,
-                        stream,
-                        continuation: { node: native.node, cursor: native.next },
-                        previous: nextHistory,
-                      })
-                    : undefined;
                   const editionDigest =
                     current &&
                     grain === 'work' &&
@@ -547,8 +552,8 @@ export function LiteraryReaderEntry({
                         context,
                         stream,
                       })}
-                      previousHref={previousHref}
-                      continued={view !== 'overview' && continuation?.node === native.node}
+                      prior={prior}
+                      currentHref={currentPage.cursor ? returnHref : undefined}
                       showVolumeGaps={grain === 'series'}
                       compact={compactContents}
                     />

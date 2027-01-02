@@ -1,10 +1,11 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
+import { pageButton } from './support/visited-page';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { userEvent } from '@testing-library/user-event';
 import * as start from '../.storybook/react-start';
-import { ReportsBulkControls, ReportsBulkRefreshFailure } from '../src/moderation/reports-bulk-controls';
+import { ReportsBulkControls, ReportsBulkReceipt } from '../src/moderation/reports-bulk-controls';
 import { createReportsBulkAction, type BulkItemState } from '../src/moderation/reports-bulk-action';
 import type { ReportQueueAction } from '../src/moderation/reports-view-action';
 import { m } from '../src/paraglide/messages.js';
@@ -275,6 +276,21 @@ test('Partial and uncertain receipts stay visible; explicit retry preserves the 
   });
 });
 
+test('a server wait after a dismissal preserves the receipt without starting a queue read', async () => {
+  const controller = createReportsBulkAction(reports);
+  const read = mock(async () => {});
+  controller.selectLoaded();
+  controller.review();
+  await controller.confirm(
+    async ({ reportId }) => (reportId === reports[0]!.id ? { ok: true } : { ok: false, state: 'conflict', wait: true }),
+    read,
+  );
+  expect(controller.getSnapshot().items.map(({ state }) => state)).toEqual(['dismissed', 'conflict', 'unattempted']);
+  expect(read).not.toHaveBeenCalled();
+  await controller.refresh(read);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
 test('Localized selection and confirmation preserve the count without issuing commands', async () => {
   await withView(async ({ host, render }) => {
     let calls = 0;
@@ -328,15 +344,13 @@ test('All public receipt states retain their supplied positions and localized ou
     }));
     for (const locale of ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       await setLocale(locale, { reload: false });
-      await render(<ReportsBulkRefreshFailure items={items} />);
+      await render(<ReportsBulkReceipt stale items={items} />);
       const receipt = host.querySelector<HTMLElement>('[role="alert"]')!;
       expect(host.ownerDocument.getElementById(receipt.getAttribute('aria-labelledby')!)?.textContent).toBe(
         m.moderation_bulk_stale(),
       );
       expect([...receipt.querySelectorAll('li')].map((node) => node.textContent)).toEqual(
-        outcomes.map(
-          ([, label], index) => `${m.moderation_bulk_item({ number: items[index]!.position })} ${label()}`,
-        ),
+        outcomes.map(([, label], index) => `${m.moderation_bulk_item({ number: items[index]!.position })} ${label()}`),
       );
       expect(receipt.querySelector('button')).toBeNull();
       expect(receipt.innerHTML).not.toContain('PRIVATE_');
@@ -435,7 +449,7 @@ test('Stay retains exact loaded selection and review; Cancel and Clear stay loca
       await user.click(boxes[2]!);
     });
     await act(async () => user.click(button(host, m.moderation_bulk_review())));
-    await act(async () => user.click(button(host, m.threads_next_page())));
+    await act(async () => user.click(pageButton(host, 2)!));
     expect(departure(host).textContent).toContain(m.moderation_review_leave_unsaved());
     await act(async () => user.click(button(departure(host), m.thread_authoring_stay())));
     expect(otherReason.value).toBe('Another local review.');
@@ -450,7 +464,7 @@ test('Stay retains exact loaded selection and review; Cancel and Clear stay loca
     await act(async () => user.click(button(host, m.moderation_bulk_select_loaded())));
     await act(async () => user.click(button(host, m.moderation_bulk_review())));
     await act(async () => user.click(button(host, m.moderation_bulk_confirm({ count: 3 }))));
-    await act(async () => user.click(button(host, m.threads_next_page())));
+    await act(async () => user.click(pageButton(host, 2)!));
     expect(departure(host).textContent).toContain(m.moderation_review_leave_pending());
     await act(async () => user.click(button(departure(host), m.thread_authoring_leave())));
     await act(async () => release());

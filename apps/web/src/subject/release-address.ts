@@ -1,22 +1,31 @@
 import { notFound } from '@tanstack/react-router';
 import { releaseSearch, releaseVisitFromHash } from '../features/catalogue/release-fidelity/navigation';
 import { subjectVisitReturn } from '../features/pages/subject-visit-navigation';
-import { launcherReleaseRef, type LauncherReleaseRef } from '../open-source-market/project-release-data';
+import { candidateContext } from '../features/catalogue/candidate-context';
+import { isBuildFragment, parseBuildQuery, type BuildQuery } from '../open-source-market/project-release-data';
 import { getLocale } from '../paraglide/runtime';
 
 export function subjectReleaseSearch(input: Record<string, unknown>) {
   try {
-    const { launcherPackage, launcherRelease, ...reader } = input;
-    const launcher = launcherReleaseRef(launcherPackage, launcherRelease);
-    if ((launcherPackage !== undefined || launcherRelease !== undefined) && !launcher) throw notFound();
+    const { builds, launcherPackage, launcherRelease, after, packagesAfter, target, ...reader } = input;
     const selected = releaseSearch(reader);
+    const browse = builds === '1' || launcherRelease !== undefined;
+    if (builds !== undefined && builds !== '1') throw notFound();
+    if (!browse && [launcherPackage, after, packagesAfter, target].some((v) => v !== undefined)) throw notFound();
+    if (
+      browse &&
+      (selected.context !== candidateContext || selected.realm || selected.reviewProperty || selected.candidate)
+    )
+      throw notFound();
+    const launcher = browse
+      ? parseBuildQuery({ launcherPackage, launcherRelease, after, packagesAfter, target })
+      : undefined;
     const via = subjectVisitReturn(input.via, getLocale());
     if (input.via !== undefined && !via) throw notFound();
     return {
       ...selected,
       via,
-      launcherPackage: launcher?.packageId,
-      launcherRelease: launcher?.releaseId,
+      launcher,
     };
   } catch {
     throw notFound();
@@ -32,7 +41,7 @@ export function canonicalReleaseInput(input: {
   hash: string;
   context: string;
   realm?: string;
-  launcher?: LauncherReleaseRef;
+  launcher?: BuildQuery;
 }) {
   if (
     !input ||
@@ -41,13 +50,26 @@ export function canonicalReleaseInput(input: {
     typeof input.slug !== 'string' ||
     input.slug.length > 768 ||
     typeof input.locale !== 'string' ||
+    typeof input.hash !== 'string' ||
     typeof input.search !== 'string' ||
     input.search.length > 32768
   )
     throw notFound();
-  if (input.hash && !releaseVisitFromHash(input.hash)) throw notFound();
-  if (input.launcher !== undefined && !launcherReleaseRef(input.launcher?.packageId, input.launcher?.releaseId))
+  if (
+    input.hash &&
+    !(input.launcher?.launcherRelease && isBuildFragment(input.hash)) &&
+    !releaseVisitFromHash(input.hash)
+  )
     throw notFound();
+  if (input.launcher !== undefined) {
+    if (!input.launcher || typeof input.launcher !== 'object' || input.context !== candidateContext || input.realm)
+      throw notFound();
+    try {
+      return { ...input, launcher: parseBuildQuery(input.launcher) };
+    } catch {
+      throw notFound();
+    }
+  }
   releaseSearch({ context: input.context, realm: input.realm });
   return input;
 }

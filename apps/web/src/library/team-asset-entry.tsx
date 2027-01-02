@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { DisclosureSection, NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { AccountPicker } from '../accounts/account-picker';
 import { CatalogueField, CatalogueName, PublicAccountName } from './library-identity-fields';
@@ -234,6 +236,7 @@ function LinkPurchase({
 function Workspace({ viewer, locale, csrf, access }: Props & { access: Access }) {
   const visit = useId();
   const [filter, select] = useState<Filter>({ ownerId: viewer });
+  const [pages, setPages] = useState(() => firstCursorPage());
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [pending, savePending] = useState<Extract<TeamTask, { kind: 'command' }>>();
@@ -258,7 +261,8 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
       : null;
   const manager = page?.role === 'owner' && access.write;
   const changeable = manager || (page?.role === 'curator' && access.write);
-  const search = (f: Filter) => {
+  const search = (f: Filter, next: CursorPage[] = firstCursorPage()) => {
+    setPages(next);
     setStatus('');
     select(f);
     refresh((g) => g + 1);
@@ -685,25 +689,16 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                 </article>
               );
             })}
-            <div className="flex gap-2">
-              {filter.after && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    const { after, ...start } = filter;
-                    search(start);
-                  }}
-                >
-                  {m.economy_back()}
-                </Button>
-              )}
-              {page.next && (
-                <Button size="sm" onClick={() => search({ ...filter, after: page.next! })}>
-                  {m.library_my_logs_next()}
-                </Button>
-              )}
-            </div>
+            <VisitedPageNavigation
+              section={m.library_team_title()}
+              locale={locale}
+              busy={busy || !!pending}
+              {...cursorPageNavigation(pages, page.next, (next) => {
+                const { after: _, ...start } = filter;
+                const cursor = next.at(-1)?.cursor;
+                search(cursor ? { ...start, after: cursor } : start, next);
+              })}
+            />
           </div>
         ) : (
           <p role="status">{query.isPending ? m.library_collections_preparing() : m.library_team_error()}</p>

@@ -101,6 +101,18 @@ function prepare(state: 'populated' | 'empty' | 'unavailable' | 'denied' | 'rest
         const params = new URL(request.url).searchParams;
         const rows =
           state === 'empty' ? [] : [sellerFixtureHolding(), sellerFixtureHolding(otherSellerItemId), ...held.slice(1)];
+        const item = params.get('itemId');
+        if (item)
+          return Response.json({
+            items: rows
+              .filter((row) => row.itemId === item)
+              .map((row) => ({
+                ...row,
+                generation: '2',
+                transfers: [{ generation: '2', received: true, decidedAt: String(Date.parse('2026-11-21T08:00:00Z')) }],
+              })),
+            next: null,
+          });
         const cursor = params.get('cursor');
         const start = cursor ? rows.findIndex((row) => row.itemId === cursor) + 1 : 0;
         if (cursor && !start) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
@@ -147,13 +159,14 @@ function prepare(state: 'populated' | 'empty' | 'unavailable' | 'denied' | 'rest
   };
 }
 
-function visit(state: Parameters<typeof prepare>[0]): Story {
+function visit(state: Parameters<typeof prepare>[0], path = '/economy/inventory'): Story {
   const fixture = prepare(state);
-  return { render: () => <PageStory visitor="Signed In" path="/economy/inventory" prepareFixture={fixture} /> };
+  return { render: () => <PageStory visitor="Signed In" path={path} prepareFixture={fixture} /> };
 }
 
 export const Populated = visit('populated');
 export const InventoryOnly = visit('restricted');
+export const SpecificCopy = visit('restricted', '/economy/inventory?item=item-1013-fog-copy-12-winter-collection');
 export const Empty = visit('empty');
 export const ItemsUnavailable = visit('unavailable');
 export const AccessDenied = visit('denied');

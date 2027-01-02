@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Pool } from 'pg';
-import { bindMainAuthority, verifyMainActor, type MainAuthority } from '../../src/command/main-protocol.ts';
+import { bindMainAuthority, verifyMainActor, type MainConnection } from '../../src/command/main-protocol.ts';
 import { AuthenticationError } from '../../src/request/authentication-error.ts';
 import { createHostedReadingReads } from '../../src/library/hosted-reading.ts';
 import { testTokens } from '../support/test-kernel.ts';
@@ -152,8 +152,10 @@ async function suspendAtDisclosure(subjectId: string) {
   const unexpected = (): never => {
     throw new Error('Unexpected write while reading a checkpoint');
   };
-  const authority: MainAuthority = {
-    current: async () => (suspended ? 'deny' : 'allow'),
+  const installation = crypto.randomUUID();
+  const authority: MainConnection = {
+    recoveryBinding: 'a'.repeat(43),
+    current: async () => ({ installation, vote: suspended ? 'deny' : 'allow' }),
     decide: unexpected,
     resolve: unexpected,
     delivered: unexpected,

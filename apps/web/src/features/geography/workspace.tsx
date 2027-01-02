@@ -36,7 +36,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
 import type { GeoMapCamera, GeoMapViewport } from './map-canvas';
 import { AreaSubscriptionLink, GeoResultList, layerLabel } from './results';
-import { nearbyPage, type Nearby } from './nearby';
+import { nearbyPage, radii, smallerRadius, type Nearby } from './nearby';
 import { readGeoSearchVisit } from './search-handoff';
 import {
   cameraForGeometry,
@@ -62,7 +62,6 @@ import {
 import { useScopedGeoClusters } from './use-scoped-geo-clusters';
 
 const MapCanvas = lazy(() => import('./map-canvas'));
-const radii = [1, 5, 25, 50] as const;
 type Radius = (typeof radii)[number];
 type Visit = { key: string; scope: string; applied: GeoQuery; nearby: Nearby | false; cursors: readonly string[] };
 type Result = Visit & ({ state: 'ready'; page: GeoPage } | { state: 'unavailable'; restart?: boolean });
@@ -864,7 +863,9 @@ export function GeographyWorkspace({
           onNearbyPage={(action) => {
             if (!nearby || nearby.kind !== 'map' || busy || replacing) return;
             const position = nearbyPage(nearby, action, page?.next);
-            if (position) readCenter(position);
+            if (!position) return;
+            if (action === 'narrow') setRadius(smallerRadius(nearby)!);
+            readCenter(position);
           }}
           selected={selected}
           selectionMissing={Boolean(

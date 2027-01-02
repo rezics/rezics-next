@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { withQueryAccounting } from '../../src/database/pool.ts';
-import { LINKS_PROJECTED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
+import { CREDIT_HOLDER_REFRESH, LINKS_PROJECTED, LINKS_VISIBILITY_CHANGED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
 import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import readSource from '../../src/semantic/effect-source.sql';
 import { applyRelationProjection, LINKS_CONSUMER, linkProjection } from '../../src/semantic/links.ts';
@@ -183,6 +183,46 @@ test('both receivers seek tied installs exactly once and preserve membership thr
   const restored = (await head()).position;
   expect(BigInt(restored)).toBeGreaterThan(BigInt(installed));
   expect(await scan(restored)).toMatchObject([{ subject: source, position: restored, statement: first.statement_id }]);
+});
+
+test('hidden and restored targets nominate both pages of inverse holders without public endpoint keys', async () => {
+  const partition = nextPartition++;
+  const home = nextPartition++;
+  const route = partition * 16;
+  const target = newId(route);
+  const holders = Array.from({ length: 101 }, () => newId(home * 16)).sort();
+  const changes = holders.map((source_subject_id) => ({
+    subject_id: target, source_subject_id, statement_id: newId(home * 16),
+    context_id: GLOBAL_CONTEXT, property: 'schema:author',
+    filter_value: '00000000-0000-0000-0000-000000000000',
+    source_type: 'schema:Book', source_revision: 1, source_security_revision: 0, source_key_revision: 1,
+    outbound_order: 'name', order_key: 'author', present: true, suppressed: false, erasure_roles: [],
+  }));
+  await runSemanticCopyCommand(pool, { partition, clientId: 'inverse-fixture' }, async (tx, transaction_id) => {
+    await upsertInboundLinks.run(tx, { route, transaction_id, changes });
+    return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [target] } }] };
+  });
+  for (const visible of [false, true]) {
+    const before = await admin.query<{ position: string }>('SELECT position::text FROM core.partition WHERE partition_no=$1', [home]);
+    await append(partition, [{
+      type: LINKS_VISIBILITY_CHANGED,
+      subject: target,
+      data: {
+        subject: target, revision: 1, security_revision: visible ? 2 : 1,
+        visible, release: 'sha256:' + 'a'.repeat(64), cursor: [],
+      },
+    }]);
+    await projection.run(partition);
+    await projection.run(partition);
+    const refreshed = await admin.query<{ subject: null; history_roles: number; data: { subjects: string[] } }>(
+      'SELECT subject,history_roles,data FROM core.outbox WHERE partition_no=$1 AND position>$2 AND type=$3 ORDER BY position',
+      [home, before.rows[0]!.position, CREDIT_HOLDER_REFRESH],
+    );
+    expect(refreshed.rows).toEqual([
+      { subject: null, history_roles: 0, data: { subjects: holders.slice(0, 100) } },
+      { subject: null, history_roles: 0, data: { subjects: holders.slice(100) } },
+    ]);
+  }
 });
 
 test("a batch's link changes apply out of order and twice and keep the newest state", async () => {

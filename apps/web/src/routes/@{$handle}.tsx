@@ -94,6 +94,8 @@ function AgentRoute() {
         page
         requestedHandle={handle}
         state={data.state}
+        retryAt={data.retryAt}
+        check={{ owner: publicHref, receipt: dataUpdatedAt, read: () => void router.invalidate() }}
         retry={(event) => {
           retryAddress.current = event.currentTarget === document.activeElement ? publicHref : null;
           void router.invalidate();
@@ -103,9 +105,14 @@ function AgentRoute() {
   return (
     <PublicProfilePage
       profile={publicAccountProfileBinding}
-      bookVisit={{ search: searchStr, credits: data.bookCredits }}
+      bookVisit={{ search: searchStr, credits: data.bookCredits, revision: dataUpdatedAt }}
       overviewSearch
       page={data.page}
+      listCheck={{
+        owner: JSON.stringify([publicHref, data.page.account?.id]),
+        receipt: dataUpdatedAt,
+        read: () => void router.invalidate(),
+      }}
       verification={data.verification}
       locale={locale}
       messages={subjectPageMessages()}

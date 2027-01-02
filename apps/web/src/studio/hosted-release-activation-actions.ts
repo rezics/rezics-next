@@ -3,6 +3,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
+import { problemCode } from '../kernel/problem-code';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import type { SessionEnv } from '../session/client';
 import { hostedPublicationPointNative, hostedRootAppendNative } from './hosted-actions';
@@ -95,6 +96,8 @@ export const readHostedReleaseComparison = createServerFn({ method: 'GET' })
         });
       if (response.status === 401 || response.status === 403)
         return hostedFailure('denied', 'This author session cannot review the Book release.');
+      if (cursor !== null && response.status === 400 && problemCode(response.error) === 'invalid_cursor')
+        return hostedFailure('invalid', 'The saved position is no longer valid. Return to the first page.');
       if (response.status === 412)
         return hostedFailure('stale', 'The sealed candidate or expected publication has changed.');
       if (response.status !== 200 || response.error) return unavailable();

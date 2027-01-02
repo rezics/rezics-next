@@ -120,6 +120,12 @@ export function useAuthoringSelection(canvas: RefObject<HTMLElement | null>, gen
         };
       }
     },
+    // Dialog focus guards inspect this target on every focus change, including while the canvas is inert.
+    target(): HTMLElement | false {
+      const selection = saved.current;
+      if (selection?.generation === generation && canvas.current?.contains(selection.target)) return selection.target;
+      return canvas.current?.querySelector<HTMLElement>('textarea, [contenteditable="true"]') ?? false;
+    },
     restore(options?: FocusOptions) {
       const selection = saved.current;
       const currentCanvas = canvas.current;

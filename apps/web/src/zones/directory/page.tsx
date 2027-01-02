@@ -4,7 +4,8 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { GetChoiceField } from '../../search/get-choice-field';
 import { Link, useRouter } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
+import { useAdmittedWindow } from '../../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -98,6 +99,19 @@ export function ZoneDirectoryPage({
   const router = useRouter();
   const root = useRef<HTMLElement>(null);
   const { locale, zoneId, primaryLanguage } = directory;
+  const { trail, pending, cycle } = useAdmittedWindow(
+    JSON.stringify([locale, zoneId, directory.compositionCursor, primaryLanguage]),
+    cursor,
+    page.next,
+    'ready',
+    'zone-directory',
+    page.zones.length
+      ? undefined
+      : (target) => {
+          if (router.state.status === 'pending') return;
+          void router.navigate({ ...directoryLocation(directory, target), replace: true, resetScroll: false });
+        },
+  );
   useLayoutEffect(() => {
     const directory = root.current;
     if (directory)
@@ -144,87 +158,91 @@ export function ZoneDirectoryPage({
         </div>
         <DirectoryLanguage {...directory} onLanguageChange={onLanguageChange} />
       </header>
-      <PublicResultWindow
-        locale={locale}
-        headingLevel={2}
-        state={
-          page.zones.length
-            ? {
-                kind: 'results',
-                rows: home ? (
-                  <DiscoverySpotlight kind="zones" locale={locale} zoneId={zoneId} items={entries} />
-                ) : (
-                  <ul
-                    role="list"
-                    aria-label={title}
-                    className="grid gap-x-10 @min-[54rem]:grid-cols-2 [&>li]:border-t [&>li]:border-border/80"
-                  >
-                    {entries}
-                  </ul>
-                ),
-              }
-            : {
-                kind: page.next ? 'sparse' : 'empty',
-                title: empty,
-                actions: primaryLanguage && (
-                  <DirectoryPageLink
-                    {...(zoneId ? { zoneId } : {})}
-                    {...(directory.compositionCursor ? { compositionCursor: directory.compositionCursor } : {})}
-                  >
-                    {m.rw_zones_all({}, messages)}
-                  </DirectoryPageLink>
-                ),
-              }
-        }
-        navigation={
-          cursor || page.next ? (
-            <nav aria-label={title} className="mt-3 flex flex-wrap gap-2 border-t border-border pt-5">
-              {cursor ? <ZoneDirectoryFirstPage {...directory} /> : null}
-              {page.next ? (
-                <DirectoryPageLink {...directory} cursor={page.next}>
-                  {m.zone_directory_next_page({}, messages)}
-                  <ArrowRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-                </DirectoryPageLink>
-              ) : null}
-            </nav>
-          ) : undefined
-        }
-      />
+      {cycle ? (
+        <div className="space-y-3">
+          <p role="alert">{m.search_window_repeated({}, messages)}</p>
+          <ZoneDirectoryFirstPage {...directory} />
+        </div>
+      ) : (
+        <PublicResultWindow
+          locale={locale}
+          headingLevel={2}
+          state={
+            page.zones.length
+              ? {
+                  kind: 'results',
+                  rows: home ? (
+                    <DiscoverySpotlight kind="zones" locale={locale} zoneId={zoneId} items={entries} />
+                  ) : (
+                    <ul
+                      role="list"
+                      aria-label={title}
+                      className="grid gap-x-10 @min-[54rem]:grid-cols-2 [&>li]:border-t [&>li]:border-border/80"
+                    >
+                      {entries}
+                    </ul>
+                  ),
+                }
+              : {
+                  kind: page.next ? 'sparse' : 'empty',
+                  title: pending ? m.public_read_preparing({}, messages) : empty,
+                  actions: primaryLanguage && (
+                    <DirectoryPageLink
+                      {...(zoneId ? { zoneId } : {})}
+                      {...(directory.compositionCursor ? { compositionCursor: directory.compositionCursor } : {})}
+                    >
+                      {m.rw_zones_all({}, messages)}
+                    </DirectoryPageLink>
+                  ),
+                }
+          }
+          navigation={
+            cursor || page.next ? (
+              <VisitedPageNavigation
+                section={title}
+                locale={locale}
+                trail={trail}
+                current={cursor}
+                offered={page.next}
+                href={(target) => router.buildLocation(directoryLocation(directory, target)).publicHref}
+                onMove={(_, target) => void router.navigate(directoryLocation(directory, target))}
+              />
+            ) : undefined
+          }
+        />
+      )}
     </section>
   );
 }
 
-function DirectoryPageLink({
-  zoneId,
-  compositionCursor,
-  cursor,
-  primaryLanguage,
-  children,
-}: Omit<DirectoryAddress, 'locale'> & {
-  cursor?: string;
-  children: ReactNode;
-}) {
-  const className = buttonVariants({
-    variant: cursor ? 'default' : 'outline',
-    className: 'ui-control',
-  });
+function directoryLocation(
+  { zoneId, compositionCursor, primaryLanguage }: Omit<DirectoryAddress, 'locale'>,
+  cursor?: string,
+) {
   const filter = primaryLanguage ? { primaryLanguage } : cursor ? {} : { view: 'all' as const };
-  return zoneId ? (
+  return zoneId
+    ? {
+        to: '/zones/$id' as const,
+        params: { id: zoneId },
+        search: {
+          ...(compositionCursor ? { cursor: compositionCursor } : {}),
+          ...(cursor ? { directoryCursor: cursor } : {}),
+          ...filter,
+        },
+      }
+    : {
+        to: '/zones' as const,
+        search: { ...(cursor ? { cursor } : {}), ...filter },
+      };
+}
+
+function DirectoryPageLink({ children, ...directory }: Omit<DirectoryAddress, 'locale'> & { children: ReactNode }) {
+  return (
     <Link
-      to="/zones/$id"
-      params={{ id: zoneId }}
-      search={{
-        ...(compositionCursor ? { cursor: compositionCursor } : {}),
-        ...(cursor ? { directoryCursor: cursor } : {}),
-        ...filter,
-      }}
+      {...directoryLocation(directory)}
       preload={false}
-      className={className}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
     >
-      {children}
-    </Link>
-  ) : (
-    <Link to="/zones" search={{ ...(cursor ? { cursor } : {}), ...filter }} preload={false} className={className}>
       {children}
     </Link>
   );

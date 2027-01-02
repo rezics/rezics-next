@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { useState } from 'react';
@@ -391,16 +392,24 @@ test('pages retained tags, resolves a live-name collision by explicit ID, retrie
   await mount(fixture.port);
   await click(m.library_bangumi_label_load_tags());
   expect(host.textContent).toContain(m.library_bangumi_label_evidence_known());
-  await click(m.library_bangumi_label_next_page());
+  await act(async () => numberedPageButton(host, 2).click());
+  await settle();
   expect(fixture.tagCommands.map((command) => command.after)).toEqual([-1, 31]);
   expect(host.textContent).toContain(m.library_bangumi_label_tag_index({ index: 33 }));
-  await click(m.library_bangumi_label_previous_page());
+  await act(async () => numberedPageButton(host, 1).click());
+  await settle();
+  await act(async () => numberedPageButton(host, 2).click());
+  expect(fixture.tagCommands.map((command) => command.after)).toEqual([-1, 31]);
+  await act(async () => numberedPageButton(host, 1).click());
+  await settle();
   const query = host.querySelector<HTMLInputElement>('#bangumi-label-query-0-0')!;
   expect(query.value).toBe('café');
   await click(m.library_bangumi_label_search_owned());
   expect(document.activeElement).toBe(button(m.library_bangumi_label_use_existing({ name: 'café 0' })));
-  button(m.library_label_more())!.focus();
-  await click(m.library_label_more());
+  const nextLabel = numberedPageButton(host.querySelector('[data-bangumi-tag-index="0"]')!, 2);
+  nextLabel.focus();
+  await act(async () => nextLabel.click());
+  await settle();
   expect(document.activeElement).toBe(button(m.library_import_page_retry()));
   await click(m.library_import_page_retry());
   expect(searches).toEqual([

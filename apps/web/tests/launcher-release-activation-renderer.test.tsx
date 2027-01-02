@@ -39,6 +39,7 @@ const review: OpenSourceReleaseReview = {
     requires: [],
   },
   artifact: build,
+  space: { status: 'ready', requiredBytes: '8192', availableBytes: '16384' },
 };
 
 test('reviews a cold activation, preserves warm state and reopens the confirmed receipt', async () => {
@@ -84,7 +85,12 @@ test('reviews a cold activation, preserves warm state and reopens the confirmed 
     },
     async readInstalledOpenSourceRelease(id) {
       receipts.push(id);
-      return { status: 'published', installed: { ...instance.openSource!, artifact } };
+      return {
+        status: 'published',
+        updateChannel: 'stable',
+        replacements: null,
+        installed: { ...instance.openSource!, artifact },
+      };
     },
     reviewOpenSourceRelease: unsupported,
     installOpenSourceRelease: unsupported,

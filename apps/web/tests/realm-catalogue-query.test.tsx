@@ -16,7 +16,26 @@ import {
 
 const realm = '11111111-1111-4111-8111-111111111111';
 const reads: { data: Record<string, unknown>; finish: () => void }[] = [];
+function readSearchResults(_locale: string, params: SearchLoaderDeps) {
+  return new Promise<SearchPageData>((resolve) => {
+    const data = {
+      query: params.query,
+      cursor: params.cursor,
+      resourceScope: params.resourceScope,
+      ratingPopulation: params.ratingPopulation,
+      facetValues: params.facets,
+    };
+    reads.push({
+      data,
+      finish: () => {
+        const queryState = realmCatalogueSearchLoaderDeps({ q: data.query, searchCursor: data.cursor }, realm);
+        resolve({ ...searchUnavailablePage(queryState), recovery: { status: 'ready' } });
+      },
+    });
+  });
+}
 mock.module('../src/search/search-query-options', () => ({
+  readSearchResults,
   searchApplication: {
     queryKey: (locale: string, params: SearchLoaderDeps, reader?: string) => [
       'search',
@@ -29,23 +48,7 @@ mock.module('../src/search/search-query-options', () => ({
   },
   searchQueryOptions: (locale: string, params: SearchLoaderDeps, reader?: string) => ({
     queryKey: ['search', 'discovery-v1', searchSessionLifetime(locale, params, reader)],
-    queryFn: () =>
-      new Promise<SearchPageData>((resolve) => {
-        const data = {
-          query: params.query,
-          cursor: params.cursor,
-          resourceScope: params.resourceScope,
-          ratingPopulation: params.ratingPopulation,
-          facetValues: params.facets,
-        };
-        reads.push({
-          data,
-          finish: () => {
-            const queryState = realmCatalogueSearchLoaderDeps({ q: data.query, searchCursor: data.cursor }, realm);
-            resolve({ ...searchUnavailablePage(queryState), recovery: { status: 'ready' } });
-          },
-        });
-      }),
+    queryFn: () => readSearchResults(locale, params),
   }),
 }));
 mock.module('../src/search/search', () => ({

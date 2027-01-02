@@ -201,7 +201,11 @@ function QuestionManagementRoute() {
       creationFocus.delete(location)
     );
   };
-  const navigateSearch = (next: { selectedQuestionId?: string; cursor?: string }, createdFocusEpoch?: number) => {
+  const navigateSearch = (
+    next: { selectedQuestionId?: string; cursor?: string },
+    createdFocusEpoch?: number,
+    replaceEmpty = false,
+  ) => {
     if (
       next.selectedQuestionId &&
       createdFocusEpoch === focusEpoch.current &&
@@ -216,7 +220,7 @@ function QuestionManagementRoute() {
     const pending = pendingSelection.current;
     if ((!pending || next.selectedQuestionId !== pending.questionId) && windows.focus?.region !== 'directory')
       interruptFocus();
-    return navigate({ search: next });
+    return navigate({ search: next, replace: replaceEmpty });
   };
   const selectQuestion = (questionId: string) => {
     const alreadySelected = address?.selectedQuestionId === questionId;

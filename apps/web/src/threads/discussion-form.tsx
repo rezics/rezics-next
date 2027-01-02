@@ -1,9 +1,10 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useClassificationRefresh } from '../community/realm-community/classification-refresh';
 import { classificationLabels } from '../community/realm-community/classification-labels';
 import {
@@ -56,7 +57,7 @@ function retainedChoices(result: FormResult, choices: string[]) {
   return discussionChoices(result.page).blocked(choices, choices) ? [] : choices;
 }
 
-/** The same change can surface on a manual refresh, a new Realm Home observation or a refusal. */
+/** A resumed form, new Realm Home observation or refusal can reveal a changed policy. */
 function reviewAfterRead(previous: State | undefined, result: FormResult): Review {
   if (!previous) return null;
   const original = previous.result;
@@ -84,8 +85,23 @@ export function useDiscussionForm({
   const [attempt, retry] = useState(0);
   const [state, setState] = useState<State>();
   const key = JSON.stringify([scope, attempt, protectedRealm]);
+  // Protected labels disappear during a recheck. Restore the disclosure only
+  // from the new result and only within the same writing destination.
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const position = useRef<{ scope: string; choice?: string | undefined } | null>(null);
+  const focus = usePageResultFocus(scope);
   useClassificationRefresh(!!scope, () => {
-    if (current()) retry((previous) => previous + 1);
+    if (!scope || !current()) return;
+    const details = disclosure.current;
+    if (details) {
+      position.current = details.open ? { scope } : null;
+      const source = details.ownerDocument.activeElement;
+      if (position.current && source instanceof HTMLElement && details.contains(source)) {
+        position.current.choice = source.dataset.discussionChoice;
+        focus.capture(source);
+      }
+    }
+    retry((previous) => previous + 1);
   });
   const active = useRef({ key, disabled });
   active.current = { key, disabled };
@@ -124,6 +140,21 @@ export function useDiscussionForm({
   }, [key]);
 
   const view = state?.key === key ? state : undefined;
+  useLayoutEffect(() => {
+    if (!view) return;
+    const destination = position.current;
+    position.current = null;
+    const details = disclosure.current;
+    if (!details || !destination || destination.scope !== scope) {
+      focus.settle(null);
+      return;
+    }
+    details.open = true;
+    const choice = Array.from(details.querySelectorAll<HTMLElement>('[data-discussion-choice]')).find(
+      (element) => element.dataset.discussionChoice === destination.choice,
+    );
+    focus.settle(choice ?? details.querySelector<HTMLElement>('summary'));
+  }, [view, scope]);
   const page = view?.result.kind === 'ready' ? view.result.page : undefined;
   const choices = view?.choices ?? [];
   const valid = !scope || (!!page && validDiscussionChoices(page, choices));
@@ -176,6 +207,7 @@ export function useDiscussionForm({
       </p>
     ) : (
       <DiscussionForm
+        disclosure={disclosure}
         result={view.result}
         choices={choices}
         onChange={change}
@@ -230,6 +262,7 @@ function ChoiceSummary({ page, labels, choices }: DiscussionChoiceDisplay) {
 }
 
 function DiscussionForm({
+  disclosure,
   result,
   choices,
   onChange,
@@ -239,6 +272,7 @@ function DiscussionForm({
   disabled,
   promotion,
 }: {
+  disclosure: RefObject<HTMLDetailsElement | null>;
   result: FormResult;
   choices: string[];
   onChange: (next: string[]) => void;
@@ -251,9 +285,9 @@ function DiscussionForm({
   const confirmId = useId();
   const notice = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (review && !disabled) notice.current?.focus();
+    if (review && !disabled && document.activeElement === document.body) notice.current?.focus();
   }, [review, result, disabled]);
-  const refreshButton = (
+  const refreshButton = result.kind !== 'ready' && (
     <Button className="ui-control-sm" variant="outline" size="sm" type="button" onClick={refresh} disabled={disabled}>
       {m.rfc_refresh()}
     </Button>
@@ -268,13 +302,11 @@ function DiscussionForm({
   if (!promotion && !review && display)
     return (
       <NativeDisclosure
+        ref={disclosure}
         className="border-t border-border [&_:focus]:scroll-mb-28"
         label={<ChoiceSummary {...display} />}
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 flex-[1_1_18rem] text-muted-foreground">{m.rfc_description()}</p>
-          {refreshButton}
-        </div>
+        <p className="mb-3 text-muted-foreground">{m.rfc_description()}</p>
         {picker}
       </NativeDisclosure>
     );

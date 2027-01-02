@@ -17,6 +17,7 @@ type Props = {
   subjectId: string;
   title?: string;
   credits?: AuthorCredit[];
+  compact?: boolean;
   returnTo?: string;
 };
 
@@ -49,6 +50,7 @@ function FeedbackAction({
   subjectId,
   title,
   credits = [],
+  compact,
   viewer,
   admission,
 }: Props & { viewer: string; admission: CollectionAdmission }) {
@@ -146,8 +148,12 @@ function FeedbackAction({
       <Button
         ref={trigger}
         type="button"
-        variant="outline"
-        className="ui-control h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere"
+        variant={compact ? 'ghost' : 'outline'}
+        className={
+          compact
+            ? 'ui-control h-auto min-h-11 max-w-full px-1 py-2 whitespace-normal text-muted-foreground wrap-anywhere'
+            : 'ui-control h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere'
+        }
         onClick={() => {
           record(undefined);
           fail(undefined);

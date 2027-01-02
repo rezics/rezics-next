@@ -9,7 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { useSession } from '../session/query';
 import { threadLocation } from './thread-href';
 import { readOwnRatingReviews } from './review-vote-read';
-import { citationScore } from './review-rating-display';
+import { citationScore, recordedUnits } from './review-rating-display';
 import { ReviewPageControls, useReviewMenuHost, useReviewPage } from './review-page';
 import type { OwnWorkReview } from './own-work-reviews';
 
@@ -33,16 +33,43 @@ export function OwnRatingReviews(props: Props) {
   );
 }
 
-export function WrittenRating({ review, locale }: { review: OwnWorkReview; locale: string }) {
-  if (!review.citation) return null;
-  const value =
-    citationScore(review.citation, undefined, locale) ??
-    m.discussion_provenance_details_rating_units({
-      units: new Intl.NumberFormat(locale).format(review.citation.units),
-    });
+export function WrittenRating({
+  review,
+  locale,
+  peers = review.citations.map((vote) => vote.questionId),
+}: {
+  review: OwnWorkReview;
+  locale: string;
+  peers?: string[];
+}) {
+  if (!review.citations.length)
+    return <span className="text-sm text-muted-foreground">{m.review_rating_excluded()}</span>;
   return (
-    <span className="text-sm tabular-nums text-muted-foreground">
-      {m.thread_provenance_rating()} · {value}
+    <span className="grid min-w-0 gap-1 text-sm tabular-nums wrap-anywhere">
+      {review.citations.map((vote) => {
+        const score = citationScore(vote, undefined, locale);
+        return (
+          <span key={vote.questionId}>
+            {score ? (
+              <>
+                {m.review_rating_overall()} · {score}
+              </>
+            ) : (
+              <>
+                <bdi>{vote.currentLabel ?? m.post_history_question()}</bdi>{' '}
+                <code dir="ltr" className="text-xs">
+                  {shortenIdentifier(vote.questionId, peers)}
+                </code>
+                {' · '}
+                {recordedUnits(vote.units, locale)}
+              </>
+            )}
+          </span>
+        );
+      })}
+      {review.citations.some((vote) => !citationScore(vote, undefined, locale)) && (
+        <span className="text-xs text-muted-foreground">{m.review_rating_units_help()}</span>
+      )}
     </span>
   );
 }
@@ -119,9 +146,11 @@ function OwnReviewPage({
   );
   const page = reviews.page;
   useEffect(() => {
+    if (reviews.failed) firstResult.current = false;
     if (!firstResult.current || !page) return;
     firstResult.current = false;
-    // A later window cannot establish that this is the only review. An outside dismissal retires this choice.
+    // The first group includes only empty windows before this result. A failed turn, a reader's
+    // departure or a second group must not turn a later observation into a direct visit.
     if (page.next !== null || page.incomplete || page.rows.length !== 1) return;
     const focused = document.activeElement;
     if (
@@ -130,9 +159,10 @@ function OwnReviewPage({
       panel.current?.closest('[role="dialog"]')?.contains(focused)
     )
       visit(page.rows[0]!);
-  }, [page, panel, trigger, visit]);
+  }, [page, panel, trigger, visit, reviews.failed]);
 
   const rows = page?.rows ?? [];
+  const questionIds = rows.flatMap(({ citations }) => citations.map(({ questionId }) => questionId));
   const place = (row: (typeof rows)[number]) =>
     row.placeId === PAGE_GLOBAL_CONTEXT ? m.review_rating_global() : (row.realm ?? m.realm_resource_label());
   const peers = identityPeers(
@@ -175,7 +205,7 @@ function OwnReviewPage({
                         </code>
                       )}
                     </bdi>
-                    <WrittenRating review={thread} locale={locale} />
+                    <WrittenRating review={thread} locale={locale} peers={questionIds} />
                   </span>
                 </span>
               </a>

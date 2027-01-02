@@ -10,7 +10,7 @@ const meta = {
   title: 'Discover/Search/Search Trending',
   id: 'pages-discovery-search-trending',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed Out" path="/search" />,
+  render: () => <PageStory path="/search" />,
   beforeEach: ({ parameters }) => {
     const original = globalThis.fetch;
     globalThis.fetch = (async (input, init) => {

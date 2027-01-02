@@ -367,7 +367,7 @@ beforeAll(async () => {
     await adopt(book, selected, 'schema:url', 'replace', proposed.body.candidate as string);
   }
   await adopt(book, contextA, 'schema:author', 'suppress', undefined, author);
-  await adopt(edition, contextA, 'schema:exampleOfWork', 'suppress', undefined, book);
+  await adopt(edition, contextA, 'schema:exampleOfWork', 'suppress');
   const agent = await ensureAccountAgent(driver.fixtures.pool, {
     account: publisher.accountId,
     kind: 'person',

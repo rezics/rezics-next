@@ -27,6 +27,7 @@ import {
   conversationUntitled,
   interruptReplyContinuation,
   interruptReplyCount,
+  interruptVote,
   discussionReaderId,
   largeConversationThread,
   largeThreadReplyCount,
@@ -34,9 +35,11 @@ import {
   missingDiscussionId,
   questionReplies,
   questionThread,
+  prepareReplyRecovery,
   resetConversationExamples,
   resetQuestionExamples,
   seedAcceptedQuestionAnswer,
+  changeAnswerBeforeCommand,
 } from '../../../kernel/fake/board-conversation';
 import { boardReturnHref, boardFragment } from '../../../threads/subject-boards/board-source';
 import { threadHref, threadLocation } from '../../../threads/thread-href';
@@ -72,6 +75,43 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
+function voteRecovery(when: 'before' | 'after') {
+  return {
+    ...participant,
+    prepareFixture() {
+      const release = prepareStoryServerRequests();
+      const clear = interruptVote(when);
+      return () => {
+        clear();
+        release();
+      };
+    },
+  };
+}
+
+export const VoteReplyLost: Story = {
+  args: voteRecovery('after'),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Upvote the opening. The response is lost after recording the vote. The selected arrow should remain without a second click.',
+      },
+    },
+  },
+};
+export const VoteInterrupted: Story = {
+  args: voteRecovery('before'),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Upvote the opening. The first change never lands. The observed slot is still empty. Retry the original change once.',
+      },
+    },
+  },
+};
+
 const favoriteControls = {
   admitted: [
     'content_favorite.list',
@@ -98,6 +138,41 @@ const participantWithSaves = {
     },
   },
 };
+function recoveryExample(outcome: 'lost' | 'conflict') {
+  return {
+    ...participant,
+    accountId: conversationDiscussionReplies[0]!.authorId,
+    prepareFixture() {
+      const release = prepareStoryServerRequests();
+      const clear = prepareReplyRecovery(outcome);
+      return () => {
+        clear();
+        release();
+      };
+    },
+  };
+}
+export const RestoreLost: Story = {
+  args: recoveryExample('lost'),
+};
+export const RestoreConflict: Story = {
+  args: recoveryExample('conflict'),
+};
+
+export const CheckRestore: Story = {
+  ...RestoreLost,
+  tags: ['interaction', '!dev'],
+  play: async ({ canvas, canvasElement }) => {
+    const restore = await canvas.findByRole('button', { name: m.thread_post_restore() });
+    restore.focus();
+    await userEvent.keyboard('{Enter}');
+    const current = () => canvasElement.querySelector('#post-' + conversationDiscussionReplies[0]!.id);
+    await waitFor(() => expect(current()).toHaveTextContent('The pause before the fox answers'));
+    await waitFor(() => expect(current()).toHaveFocus());
+    await expect(canvas.queryByRole('button', { name: m.thread_post_refresh() })).toBeNull();
+  },
+};
+
 export const PopulatedDiscussion: Story = {
   ...participantWithSaves,
   play: async ({ canvas, canvasElement }) => {
@@ -211,11 +286,10 @@ export const CheckWatchOptions: Story = {
     const bell = await canvas.findByRole('button', { name: m.thread_reply_notifications() });
     bell.focus();
     await userEvent.keyboard('{Enter}');
-    await userEvent.click(await portal.findByRole('button', { name: m.thread_watch_watch() }));
-    await portal.findByText(m.thread_watch_confirm_started());
-    const check = await portal.findByRole('button', { name: m.thread_watch_refresh_advice() });
-    check.focus();
+    const watch = await portal.findByRole('button', { name: m.thread_watch_watch() });
+    watch.focus();
     await userEvent.keyboard('{Enter}');
+    await expect(portal.queryByRole('button', { name: m.thread_watch_refresh_advice() })).toBeNull();
     const stop = await portal.findByRole('button', { name: m.thread_watch_stop() });
     await waitFor(() => expect(stop).toHaveFocus());
     await userEvent.keyboard('{Escape}');
@@ -239,6 +313,16 @@ export const CheckReplyAccess: Story = {
   beforeEach: () => prepareReplyAccess('interrupted'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
+  },
+};
+
+export const InterruptedTwice: Story = {
+  args: participant,
+  beforeEach: () => prepareReplyAccess('interrupted-again'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.thread_reading_participation_unavailable())).toBeVisible();
     const refresh = canvas.getByRole('button', { name: m.thread_answer_refresh() });
     refresh.focus();
@@ -247,6 +331,26 @@ export const CheckReplyAccess: Story = {
     await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
   },
 };
+
+export const ReopenReplies: Story = {
+  args: participant,
+  beforeEach: () => prepareReplyAccess('managed'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.gaplock_manage() }));
+    const dialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.gaplock_manage() }),
+    );
+    await userEvent.click(dialog.getByText(m.gaplock_reopen()));
+    await userEvent.click(dialog.getByRole('button', { name: m.gaplock_review() }));
+    dialog.getByRole('button', { name: m.gaplock_reopen() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.gaplock_lock() })).toHaveFocus());
+    await expect(canvas.queryByRole('button', { name: m.thread_answer_refresh() })).toBeNull();
+  },
+};
+
 export const ReadingSpoilers: Story = {
   args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: threadHref(conversationSpoilers) },
 };
@@ -904,6 +1008,32 @@ export const QuestionAuthor: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('button', { name: m.thread_answer_clear() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.thread_answer_replace() })).toBeVisible();
+  },
+};
+
+export const ChangedAnswer: Story = {
+  args: {
+    path: threadHref(questionThread),
+    accountId: questionThread.authorId,
+    prepareFixture: () => {
+      answered();
+      changeAnswerBeforeCommand();
+      return resetQuestionExamples;
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const clear = await canvas.findByRole('button', { name: m.thread_answer_clear() });
+    clear.focus();
+    await userEvent.keyboard('{Enter}');
+    const result = await canvas.findByText(m.thread_answer_stale());
+    await waitFor(() => expect(result).toHaveFocus());
+    const replacement = questionReplies[0]!;
+    await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"] a')).toHaveAttribute(
+      'href',
+      exactRevisionHref({ postId: replacement.id, revisionId: replacement.revisionId }, getLocale()),
+    );
+    await expect(canvas.getByRole('button', { name: m.thread_answer_clear() })).toBeEnabled();
   },
 };
 

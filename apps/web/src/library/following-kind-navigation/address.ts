@@ -4,6 +4,7 @@ export const followingKinds = [
   'all',
   'zone',
   'realm',
+  'page',
   'actor',
   'organization',
   'subject',

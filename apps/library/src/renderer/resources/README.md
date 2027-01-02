@@ -10,8 +10,9 @@ a [Library reference](../../../../../docs/architecture/library.md) or a file on 
   to match names, descriptions, tags and targets. Narrow by source or type in the sidebar.
   **All libraries** includes this device, your connected account and the team you chose.
   [Workspace](../../../../../docs/capabilities/launcher/workspaces.md) selections can include
-  individual items from other teams. Use the page controls for each source to continue even
-  when the workspace hides every item on its first page. A retry affects only that source.
+  individual items from other teams. Each source looks past empty pages and items hidden
+  by the workspace. Use its page controls to continue when more results remain.
+  A retry affects only that source.
 - Open a card or row for details. **Back** returns to that item on the same shelf. In a
   component, **View repository** has its own return to the component.
 - Select **Team** and use **Browse my teams** to request membership pages. Check the handle
@@ -22,8 +23,8 @@ a [Library reference](../../../../../docs/architecture/library.md) or a file on 
   **Copy target link** can follow future edits or require the current revision. A missing
   revision or target stops the visit. Choose **View current resource** to leave that reference.
   Device links are local to the profile. Personal links use the receiving account.
-- Choose **Folder** or **File** under **Find by** to see existing associations. Continue past
-  empty pages when offered. **Browse to link** keeps the location available while you choose
+- Choose **Folder** or **File** under **Find by** to see existing associations.
+  **Browse to link** keeps the location available while you choose
   a target. **New resource** starts a definition with a matching target. Review the offered
   location separately before saving its device link.
 
@@ -79,9 +80,13 @@ owns search, layout, installation and tool rows, and the selected reference. Kee
 mounted with `active: false` during inspection. Keep the initiating button’s ID stable so
 **Back** can restore focus. Account changes discard private windows, pending folder choices and the selection while leaving the game workspace mounted.
 
-[Page reads](browse.tsx) request 12 definitions per source. Explicit workspace inclusions
-use bounded ID reads. Reverse lookup checks one page at a time in other teams and
-intersects it with explicit membership before loading definitions. It keeps the target for each match and reads each
+[Page reads](browse.tsx) request 12 definitions per source and page. On a shelf, in reverse lookup
+or within the chosen folder, [continue an empty page](read-window.ts) while visible and online.
+Check up to four pages per request. Start no further steps after ten seconds. Stop on any match,
+incomplete scan, failure, change of scope or transition to another team. A folder search consumes
+each continuation once. A retry starts again in the chosen root.
+Explicit workspace inclusions use bounded ID reads. Reverse lookup in other teams intersects
+each page with explicit membership before loading definitions. It keeps the target for each match and reads each
 distinct definition once per page in groups of four. [Page controls](shared.tsx) keep the latest
 24 cursor positions with a route to the start. A mutation refreshes the current window.
 An incomplete window, failed read or continuation rules out a total count or global empty state.

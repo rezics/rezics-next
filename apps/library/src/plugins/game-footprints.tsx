@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { gameFootprintsPlugin } from '@rezics/launcher-contract';
+import { gameFootprintsPlugin, type FootprintExport } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useState } from 'react';
 import { Failure, useAction, useRemote } from '../renderer/actions';
@@ -14,7 +14,7 @@ function GameFootprints({ api }: { api: FootprintsApi }) {
   const status = useRemote(api.footprintStatus);
   const reload = status.reload;
   const action = useAction();
-  const [exported, setExported] = useState(false);
+  const [exported, setExported] = useState<FootprintExport | null>(null);
   useEffect(
     () =>
       api.onSession((session) => {
@@ -29,7 +29,7 @@ function GameFootprints({ api }: { api: FootprintsApi }) {
       <NativeDisclosureSummary className="font-medium">Manage game footprints</NativeDisclosureSummary>
       <p className="text-sm text-muted-foreground">
         Record completed runs of games linked to a REZICS Subject. Export the local records and import them from
-        Footprints on the REZICS website.
+        Footprints on the REZICS website. Larger exports split into multiple files beside a manifest.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2">
@@ -52,7 +52,7 @@ function GameFootprints({ api }: { api: FootprintsApi }) {
           variant="outline"
           disabled={busy}
           onClick={() => {
-            setExported(false);
+            setExported(null);
             void action.run(async () => setExported(await api.exportFootprints()));
           }}
         >
@@ -61,7 +61,12 @@ function GameFootprints({ api }: { api: FootprintsApi }) {
       </div>
       <Failure error={status.error ?? action.error} />
       {status.data?.error && <p role="alert">{status.data.error}</p>}
-      {exported && <p role="status">Footprints exported.</p>}
+      {exported && (
+        <p role="status" className="text-sm wrap-anywhere">
+          Exported {exported.records} sessions in {exported.volumes} JSONL {exported.volumes === 1 ? 'file' : 'files'}.{' '}
+          Review one file at a time in the order listed in {exported.manifest}.
+        </p>
+      )}
     </details>
   );
 }

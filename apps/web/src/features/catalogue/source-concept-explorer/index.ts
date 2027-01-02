@@ -8,6 +8,7 @@ import { candidateFailure, type CandidateFailure } from '../../../subject/candid
 import { conditionConceptSuggestionFilter } from '../../../search/condition-targets';
 import { conditionMetadata, type ConditionMetadata } from '../../../search/condition-editor-model';
 import {
+  conceptFailure,
   emptyMembership,
   readConceptMembership,
   validMembershipCursor,
@@ -74,7 +75,70 @@ export type ConceptWorksAdmission =
       conceptFilter?: string;
     }
   | { state: 'unsupported'; types: []; properties: []; metadata: null };
-export type ConceptRead =
+// Carry the native type and property order once. Every repeated reference uses its position
+// in this receipt, never a separate release or a display label.
+export type ConceptWorksProjection =
+  | { state: 'unsupported' }
+  | {
+      state: 'available';
+      metadata: ConditionMetadata;
+      facets: (string | number)[][];
+      matches: [number, ...number[]][];
+      conceptFilter?: string;
+    };
+
+export function projectConceptWorks(works: ConceptWorksAdmission): ConceptWorksProjection {
+  if (works.state === 'unsupported') return { state: 'unsupported' };
+  const { metadata, conceptFilter } = works;
+  const typeIndex = new Map(Object.keys(metadata.types).map((id, index) => [id, index]));
+  const fieldIndex = new Map(Object.keys(metadata.properties).map((id, index) => [id, index]));
+  const facets: (string | number)[][] = [];
+  const types = Object.fromEntries(
+    Object.entries(metadata.types).map(([id, { facets: fields, ...definition }]) => {
+      facets.push((fields ?? []).map((field) => fieldIndex.get(field) ?? field));
+      return [id, definition];
+    }),
+  );
+  return {
+    state: 'available',
+    metadata: { ...metadata, types },
+    facets,
+    matches: works.properties.map(({ id, types }) => [
+      fieldIndex.get(id)!,
+      ...types.map((type) => typeIndex.get(type)!),
+    ]),
+    ...(conceptFilter ? { conceptFilter } : {}),
+  };
+}
+
+export function expandConceptWorks(projection: ConceptWorksProjection): ConceptWorksAdmission {
+  if (projection.state === 'unsupported') return { state: 'unsupported', types: [], properties: [], metadata: null };
+  const { metadata, conceptFilter } = projection;
+  const typeIds = Object.keys(metadata.types);
+  const fields = Object.keys(metadata.properties);
+  const types = Object.fromEntries(
+    Object.entries(metadata.types).map(([id, definition], index) => [
+      id,
+      {
+        ...definition,
+        facets: projection.facets[index]!.map((field) => (typeof field === 'number' ? fields[field]! : field)),
+      },
+    ]),
+  );
+  return {
+    state: 'available',
+    metadata: { ...metadata, types },
+    types: typeIds.map((id) => ({ id, labels: metadata.types[id]?.labels ?? {} })),
+    properties: projection.matches.map(([field, ...indices]) => ({
+      id: fields[field]!,
+      labels: metadata.properties[fields[field]!]?.labels ?? {},
+      types: indices.map((index) => typeIds[index]!),
+    })),
+    ...(conceptFilter ? { conceptFilter } : {}),
+  };
+}
+
+export type ConceptRead<Works = ConceptWorksAdmission> =
   | (CandidateFailure & { oversized?: true })
   | {
       ok: true;
@@ -89,12 +153,13 @@ export type ConceptRead =
       broader: { rows: ConceptHierarchyRow[]; withheld: number };
       narrower: {
         state: ConceptHierarchyState;
+        retryAt?: number;
         rows: ConceptHierarchyRow[];
         cursor?: string;
         next: string | null;
         exactEmpty: boolean;
       };
-      works?: ConceptWorksAdmission;
+      works?: Works;
       membership: ConceptMembership;
       viewerActions: ConceptViewerActions;
       spoiler: boolean;
@@ -199,7 +264,7 @@ export function conceptWorksAdmission(release: Definitions, current: boolean, lo
     metadata,
     ...(conceptFilter ? { conceptFilter } : {}),
   };
-  if (new TextEncoder().encode(JSON.stringify(admission)).byteLength > 65_536)
+  if (new TextEncoder().encode(JSON.stringify(projectConceptWorks(admission))).byteLength > 65_536)
     return { state: 'unsupported', types: [], properties: [], metadata: null };
   return admission;
 }
@@ -477,7 +542,7 @@ export async function readSourceConcept(
             state: page.data.freshness.caught_up ? 'available' : 'lagging',
             rows: page.data.links.flatMap((row) => {
               const label = row.summary?.label;
-              if (!row.summary.id || row.summary.id !== row.subject || !label?.value) return [];
+              if (!row.summary?.id || row.summary.id !== row.subject || !label?.value) return [];
               return [
                 {
                   id: row.summary.id,
@@ -495,11 +560,10 @@ export async function readSourceConcept(
               page.data.freshness.caught_up === true && page.data.count?.exact === true && page.data.count.value === 0,
           };
         } else {
-          const code = page.data && 'code' in page.data ? page.data.code : undefined;
           if (page.status === 401 || page.status === 403 || page.status === 404) return candidateFailure(page.status);
           narrower = {
             ...narrower,
-            state: page.status === 503 && code === 'semantic_not_ready' ? 'preparing' : 'unavailable',
+            ...conceptFailure(page),
           };
         }
       } catch {

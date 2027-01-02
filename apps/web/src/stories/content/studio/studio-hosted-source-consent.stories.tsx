@@ -111,8 +111,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
     },
   });
   await visit.refresh();
-  visit.observeDraft(chapter.occurrenceId);
-  await visit.readVersion();
+  await visit.observeDraft(chapter.occurrenceId);
   visit.review();
   if (!['review', 'known', 'unknown'].includes(scenario)) await visit.sourceConsent!.issue();
   if (scenario === 'revoked') await visit.sourceConsent!.revoke();

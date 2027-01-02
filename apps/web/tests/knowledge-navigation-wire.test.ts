@@ -1,3 +1,4 @@
+import { nextCursorPage } from '../src/search/visited-pages';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
@@ -85,10 +86,31 @@ test('HTTP boundary rejects malformed addresses, oversized pages and misaddresse
   ])
     expect(admitKnowledgeNavigationPage(200, bad, root)).toEqual({ state: 'unavailable' });
   expect(admitKnowledgeNavigationPage(409, { code: 'stale_cursor' }, root)).toEqual({ state: 'changed' });
-  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { ...root, cursor: 'expired' }))
-    .toEqual({ state: 'changed' });
+  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { ...root, cursor: 'expired' })).toEqual({
+    state: 'changed',
+  });
+  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { kind: 'owned', cursor: 'expired' })).toEqual({
+    state: 'changed',
+  });
+  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_request' }, { kind: 'owned', cursor: 'expired' })).toEqual({
+    state: 'unavailable',
+  });
+  expect(admitKnowledgeNavigationPage(409, { code: 'media_unavailable' }, { ...root, cursor: 'current' })).toEqual({
+    state: 'unavailable',
+  });
   expect(admitKnowledgeNavigationPage(403, {}, root)).toEqual({ state: 'denied' });
 });
+
+async function settleReading(reader: KnowledgeNavigationReading) {
+  if (reader.getSnapshot().state !== 'preparing') return;
+  await new Promise<void>((resolve) => {
+    const stop = reader.subscribe(() => {
+      if (reader.getSnapshot().state === 'preparing') return;
+      stop();
+      resolve();
+    });
+  });
+}
 
 test('reading preserves native order, retries its attempted cursor, and explicitly restarts changed parents', async () => {
   const calls: unknown[] = [];
@@ -120,18 +142,19 @@ test('reading preserves native order, retries its attempted cursor, and explicit
     'First native row',
     'Supplied title',
   ]);
-  reader.actions(first).more();
-  await Promise.resolve();
+  const continuation = nextCursorPage(reader.positions, first.page!.next!)!;
+  reader.actions(first).turnPage(continuation);
+  await settleReading(reader);
   expect(reader.getSnapshot().page).toBeUndefined();
   expect(reader.getSnapshot().state).toBe('unavailable');
   reader.actions(reader.getSnapshot()).retry();
-  await Promise.resolve();
+  await settleReading(reader);
   expect(calls[1]).toEqual(calls[2]);
   expect(reader.getSnapshot().state).toBe('changed');
-  reader.actions(first).more();
+  reader.actions(first).turnPage(continuation);
   expect(calls).toHaveLength(3);
   reader.actions(reader.getSnapshot()).restart();
-  await Promise.resolve();
+  await settleReading(reader);
   expect(calls[3]).toEqual(root);
   expect(reader.getSnapshot().state).toBe('ready');
 });
@@ -171,17 +194,27 @@ test('changing the notebook Subject drops the old cursor and retires its delayed
     async (request) => {
       requests.push(request);
       if (request.cursor) return continuation.promise;
-      return { state: 'ready', page: { kind: 'owned', notebooks: [], next: 'next' } };
+      return {
+        state: 'ready',
+        page: {
+          kind: 'owned',
+          notebooks: [
+            { notebookId, subjectId, title: 'Retained study', structureRevisionId, createdAt: '2026-10-01T00:00:00Z' },
+          ],
+          next: 'next',
+        },
+      };
     },
     { request: { kind: 'owned' }, breadcrumbs: [] },
   );
   await reader.open();
-  reader.actions(reader.getSnapshot()).more();
+  const first = reader.getSnapshot();
+  reader.actions(first).turnPage(nextCursorPage(reader.positions, first.page!.next!)!);
   expect(reader.getSnapshot().retainedRequest).toEqual({ kind: 'owned' });
   const stale = reader.actions(reader.getSnapshot());
   stale.filter(subjectId);
   expect(reader.getSnapshot().page).toBeUndefined();
-  await Promise.resolve();
+  await settleReading(reader);
   continuation.resolve({ state: 'denied' });
   await continuation.promise;
   stale.filter(id(43));
@@ -248,4 +281,44 @@ test('editor returns consume a bounded frontier once; expiry and identity replac
   returning.retireUnless('new');
   returning.returnTo('new', address);
   expect(returning.take('new', notebookId)).toEqual({ expired: true });
+});
+
+test('a Subject can open a nested private page directly after a sparse window', async () => {
+  const subjectId = id(15);
+  const row = {
+    notebookId,
+    placementId,
+    documentId: id(22),
+    revisionId: id(23),
+    title: 'Scene',
+    notebookTitle: 'Drafts',
+  };
+  const calls: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      calls.push(new Request(input, init));
+      return Response.json(
+        calls.length === 1
+          ? { notebooks: [], documents: [], next: 'sparse/+' }
+          : { notebooks: [], documents: [row], next: null },
+      );
+    }) as typeof fetch,
+  });
+  const request = { kind: 'owned', subjectId, view: 'documents' } as const;
+  const read = (address: KnowledgeNavigationRequest) =>
+    readKnowledgeNavigation(client, { accountId, authorization: 'Bearer owner', request: address });
+  const reading = new KnowledgeNavigationReading(read, { request, breadcrumbs: [] });
+  await reading.open();
+  const page = reading.getSnapshot().page;
+  expect(page).toMatchObject({ documents: [row], next: null });
+  expect(calls).toHaveLength(2);
+  expect(reading.positions).toHaveLength(1);
+  expect(reading.getSnapshot().frontier.request).toEqual({ ...request, cursor: 'sparse/+' });
+  expect(Object.fromEntries(new URL(calls[1]!.url).searchParams)).toEqual({
+    subjectId,
+    view: 'documents',
+    cursor: 'sparse/+',
+    limit: '20',
+  });
+  expect(parseKnowledgeNavigationRequest({ kind: 'owned', view: 'documents' })).toBeNull();
 });

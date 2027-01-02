@@ -21,7 +21,7 @@ if you have already selected a correction in the draft outline.
 5. Choose **Review edit**. Check the text and placement, then **Confirm this exact publication**.
    This includes the default text and all attached language alternatives.
 
-Try the [outline review for The Last Ferry](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--append-review).
+Try the [outline review for The Last Ferry](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--append-review).
 Check where the [saved chapter](../../journeys/writing.md#try-add-a-chapter-to-a-book) will go before publishing.
 
 ## Correct a chapter
@@ -44,8 +44,8 @@ page of the outline. Share that address with a reader to check the text. **View 
 Book** opens the release. To share just the introduction, choose **Share opening** →
 **Copy link**. Readers with the link can open the introduction even without a catalogue entry.
 
-Compare the [guest’s view of the opening](https://storybook.rezics.com/?path=/story/pages-book-shared-original--guest)
-with the [same link after withdrawal](https://storybook.rezics.com/?path=/story/pages-book-shared-original--withdrawn).
+Compare the [guest’s view of the opening](https://storybook.rezics.dev/?path=/story/pages-book-shared-original--guest)
+with the [same link after withdrawal](https://storybook.rezics.dev/?path=/story/pages-book-shared-original--withdrawn).
 Both examples use sample data.
 
 If the result is unknown, stay on the page and choose **Retry the same operation**.
@@ -70,7 +70,7 @@ if you see a catalogue work with that name. Keep the same capitalization and pun
 Compare Book IDs and choose **Read opening**. Chapter availability depends on the current release.
 
 To check an existing catalogue record, choose **Check this title in Books** in the share dialog.
-Review the work and edition before adding a reference in **Book opening** → **Licence and optional references**.
+Review the work and edition before adding a reference in **Book opening** → **Document properties**.
 
 ## Publish the first chapters or replace the table of contents
 
@@ -89,11 +89,17 @@ Review the work and edition before adding a reference in **Book opening** → **
    [Reader](../applications/reader.md) link to check the result. If confirmation is
    interrupted, keep the review open to retry the same operation.
 
-For a long book, use **Prepare the whole Book** and confirm the draft and release versions.
-Choose **Start whole-draft preparation** or **Choose chapters across draft pages**. For a
-selection, include every parent part and choose **Freeze stored selection**. When ready,
-choose **Seal private candidate**. The current release stays public. Choose **Check this
-sealed candidate** and finish the checks before choosing **Activate this exact release**.
+For a long book, use **Prepare the whole Book** and review the draft and release versions.
+Choose **Start whole-draft preparation** or **Choose chapters across draft pages**.
+When choosing chapters, review the parent parts included with them. Add any missing parts
+from their draft pages. **Add and prepare selection** saves your last choices and starts
+preparation. Already saved everything? Choose **Prepare saved selection**.
+You can pause and resume without starting over. When ready,
+choose **Seal private candidate**. The current release stays public. Choose **Review release
+changes** to compare part names, positions and chapter versions. Each position counts parts
+and chapters from the start of the book. Match repeated titles by placement ID.
+Choose **Check this sealed candidate** once. Studio checks the whole selection. You can pause between batches.
+After checking, choose **Activate this exact release** to publish.
 If you publish a chapter in the meantime, review the new release before preparing again.
 
 ## Release a Gamebook

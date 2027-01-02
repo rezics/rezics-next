@@ -52,6 +52,10 @@ Choose **Use this browser’s layout** to review and copy those differences.
 
 ## Read and return
 
+- **To pick up where you left off**, return to the work and choose **Read** in the same tab.
+  The reader can reopen your last paragraph in that edition for up to 30 minutes.
+  Reloading, closing the tab or changing accounts clears this temporary place.
+  A direct chapter link still opens the chapter you chose.
 - **To resume later**, sign in, open the bookmark icon and choose **Save position** when reading from a
   linked work. **Continue reading** returns to that place in that release and
   language. Each work has one saved position, so check before replacing it.
@@ -80,9 +84,11 @@ Choose **Use this browser’s layout** to review and copy those differences.
 - **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
   Opening a chapter or returning to a bookmark leaves that history alone.
 
-A bookmark checks access to the original text on return. If the text is withdrawn,
-you can still remove the bookmark. For eligible chapters, the installed apps also
-offer downloads.
+A bookmark checks access to the original text on return. If the entire publication
+is withdrawn, open **Account bookmarks** in Library, select the name and choose
+**Remove**. Check the publication and short reference before confirming, especially
+when two bookmarks share a name. If confirmation is missing, use **Retry** in the
+same dialog. For eligible chapters, the installed apps also offer downloads.
 
 ## Play an interactive book
 
@@ -113,9 +119,15 @@ You can bookmark a turning point, name an ending or find a path you left behind.
 to the same chapter may offer different choices. Use **Show on story route** to inspect
 a visit without moving your save. Choose the visit itself to continue from there.
 
+Use **Find choices** for words in an answer, reply or chapter title. Search follows earlier
+visits when the first group has no match. **Stop searching** keeps completed groups.
+**Earlier visits** continues from the first unchecked choice.
+
 If a step fails to open, **Retry last choice** uses the options named beside the alert.
-To try different items, change your selection and choose **Confirm choices**. If the save
-itself is still unconfirmed, use **Retry and verify save** to check the same decision.
+To try different items, change your selection and choose **Confirm choices**. After a lost
+response, the reader checks whether your account progress has changed. This can also happen
+on another device. **Retry and verify save** sends the original request again. For a bookmark,
+you can do this with the name still in the dialog.
 
 ### Browse without choosing
 
@@ -142,5 +154,10 @@ If another device has moved your save, compare **This device** and **Account**.
 makes this device’s visit current again and keeps the other path in **My visits**.
 
 To erase an edition’s story history, open **Manage story saves**, choose **Delete progress**
-and check the edition before confirming. This permanently deletes its paths, story bookmarks
-and endings on every device. Other editions and ordinary chapter bookmarks stay in place.
+and check the edition before confirming. Its paths, story bookmarks and endings move to Trash
+on every device. You have 30 days to restore them unless you empty Trash first. Other editions
+and ordinary chapter bookmarks stay in place.
+
+If the connection drops, Continue checks that edition automatically. Only **Progress deleted**
+confirms deletion. If the same progress is still saved, **Retry deletion** sends the same request.
+If the check fails, **Reload saved progress** checks again without moving anything to Trash.

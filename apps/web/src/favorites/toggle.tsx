@@ -1,4 +1,5 @@
 import { sameResource, type CollectionTarget } from '@rezics/operations/resource';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { toast } from '@rezics/ui/toaster';
 import { Bookmark, RefreshCw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -87,7 +88,7 @@ export function useBookmark(
   const id = favorite === null ? null : favorite?.id || undefined;
   const visit = useMemo(() => ({}), [target.family, target.subjectOwner, target.id, reader, id, read, remove, list]);
   const [checked, setChecked] = useState<object>();
-  const [confirmation, setConfirmation] = useState<object | null>(null);
+  const [confirmation, setConfirmation] = useState<{ visit: object; follow: boolean } | null>(null);
   const mutation = useFavoriteCommand(
     reader,
     (command) =>
@@ -97,10 +98,16 @@ export function useBookmark(
         ? remove && id === command.id && (command.expectedNote === null || list)
         : command.kind === 'save' && save && id === null),
     visit,
-    () => setConfirmation(visit),
+    () =>
+      setConfirmation((open) =>
+        confirmation && confirmation !== open ? open : { visit, follow: open?.visit === visit },
+      ),
   );
   useEffect(() => {
-    if (mutation.failed) toast.add({ title: m.favorites_action_failed() });
+    if (mutation.failed) {
+      setConfirmation(null);
+      toast.add({ title: m.favorites_action_failed() });
+    }
   }, [mutation.failed]);
   const refreshing = batch ? batch.refreshing : query.isFetching;
   const disabled = refreshing || mutation.busy;
@@ -139,8 +146,9 @@ export function useBookmark(
     available: !!reader?.csrfToken && read && (id ? remove : save),
     disabled,
     confirmation:
-      confirmation === visit && id && remove && read && reader?.current() && current() ? (
+      confirmation?.visit === visit && id && remove && read && reader?.current() && current() ? (
         <RemovalReview
+          follow={confirmation.follow ? confirmation : undefined}
           triggerRef={triggerRef}
           reader={reader}
           target={target}
@@ -157,8 +165,10 @@ export function useBookmark(
             else void query.refetch();
           }}
           confirm={(expectedNote) => {
-            setConfirmation(null);
-            void mutation.run({ kind: 'remove', id, expectedNote }, announceChange);
+            void mutation.run({ kind: 'remove', id, expectedNote }, () => {
+              setConfirmation(null);
+              announceChange();
+            });
           }}
         />
       ) : null,
@@ -178,6 +188,7 @@ export function useBookmark(
 
 // Keep the owner's private value out of menu labels, state probes, query keys and the shared cache.
 function RemovalReview({
+  follow,
   triggerRef,
   reader,
   target,
@@ -190,6 +201,7 @@ function RemovalReview({
   close,
   confirm,
 }: {
+  follow: object | undefined;
   triggerRef: RefObject<HTMLButtonElement | null>;
   reader: FavoritesReader;
   target: CollectionTarget;
@@ -203,6 +215,11 @@ function RemovalReview({
   confirm: (note: string | null) => void;
 }) {
   const [review, setReview] = useState<Pick<FavoriteEntry, 'note' | 'audience'> | 'loading' | 'failed' | 'missing'>();
+  const [turn, setTurn] = useState(follow);
+  if (turn !== follow) {
+    setTurn(follow);
+    setReview(undefined);
+  }
   const request = useRef<AbortController | null>(null);
   const note = useRef<HTMLDivElement>(null);
   const reload = useRef<HTMLButtonElement>(null);
@@ -241,6 +258,9 @@ function RemovalReview({
       request.current = null;
     }
   }
+  // The first disclosure is deliberate. Keep comparing only this note while the same dialog stays open.
+  const checking = !!follow && review === undefined;
+  useVisibleRead(follow, checking && canRead && !disabled ? 0 : null, () => void load());
   const observation = typeof review === 'object' ? review : undefined;
   const missing = !canRead || review === 'missing';
   return (
@@ -263,7 +283,7 @@ function RemovalReview({
                 ? m.favorites_review_unavailable()
                 : review === 'failed'
                   ? m.favorites_review_failed()
-                  : review === 'loading'
+                  : checking || review === 'loading'
                     ? m.candidate_loading()
                     : observation
                       ? observation.note === null
@@ -301,14 +321,15 @@ function RemovalReview({
               {m.favorites_remove()}
             </AlertDialogAction>
           ) : (
-            !missing && (
+            !missing &&
+            !checking && (
               <AlertDialogAction
                 ref={reload}
                 className="ui-control"
                 disabled={disabled || review === 'loading'}
                 onClick={() => void load()}
               >
-                {m.favorites_reload_note()}
+                {review === 'failed' ? m.favorites_reload_note() : m.favorites_review_note()}
               </AlertDialogAction>
             )
           )}

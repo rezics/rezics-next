@@ -267,7 +267,6 @@ test('anime release is a distinct publicly readable catalogue subject with work 
     {
       context: before.context,
       property: 'schema:exampleOfWork',
-      target: work.id,
       mode: 'replace',
       selection: [],
       expected_head: null,

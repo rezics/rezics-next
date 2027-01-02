@@ -3,7 +3,11 @@
 SELECT c.continuation_id AS "continuationId", c.operation_key AS "operationKey",
        c.minimum_authn_epoch::text AS floor, c.barrier_transaction_id AS "transactionId",
        to_regclass('platform_control.installation') IS NOT NULL AS platform,
-       to_regclass('access.operator_fence_job') IS NOT NULL AS queue,
+       to_regclass('access.operator_fence_job') IS NOT NULL AND EXISTS (
+         SELECT FROM access.governance_delivery g
+         WHERE g.route=c.route AND g.transaction_id=c.barrier_transaction_id
+           AND g.continuation_id=c.continuation_id FOR SHARE OF g
+       ) AS "operatorDelivered",
        (NOT :suspension::boolean OR EXISTS (
          SELECT FROM core.history_event_consumer s
          WHERE (s.partition_no,s.position,s.event_seq,s.consumer)=(o.partition_no,o.position,0,'suspension_auth')

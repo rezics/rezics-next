@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { withVerificationDeadline } from '../account-verification/deadline';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
@@ -15,9 +16,9 @@ type Input = {
   origin: PrivateReaderOrigin;
   command?: { key: string; change: TriageChange };
 };
-type Result =
+export type TriageResult =
   | { state: 'current'; record: TriageCase; canWrite: boolean }
-  | { state: 'conflict' | 'denied' | 'uncertain' | 'unavailable' };
+  | { state: 'conflict' | 'denied' | 'uncertain' | 'unavailable' | 'saved' };
 
 export const updateTriage = createServerFn({ method: 'POST' })
   .validator((input: Input): Input => {
@@ -26,7 +27,7 @@ export const updateTriage = createServerFn({ method: 'POST' })
     if (input.command) validateModerationKey(input.command.key);
     return input;
   })
-  .handler(async ({ data }): Promise<Result> => {
+  .handler(async ({ data }): Promise<TriageResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     await prepareSession(request, env as Partial<SessionEnv>);
@@ -36,20 +37,33 @@ export const updateTriage = createServerFn({ method: 'POST' })
     const report = kernelClient().reports({ id: data.reportId });
     if (data.command) {
       const { change, key } = data.command;
-      const result = await report.$triage.post(change, { headers: moderationCommandHeaders(authorization, key) });
+      const result = await withVerificationDeadline(
+        (signal) =>
+          report.$triage.post(change, {
+            headers: moderationCommandHeaders(authorization, key),
+            fetch: { signal, redirect: 'manual' },
+          }),
+        request.signal,
+      );
       if (result.status === 409 || result.status === 422) return { state: 'conflict' };
       if ([400, 401, 403, 404].includes(result.status)) return { state: 'denied' };
       if (result.error || result.data?.reportId !== data.reportId || result.data.revision !== change.revision + 1)
         return { state: 'uncertain' };
     }
+    // Preserve a verified write receipt even when the subsequent inspection cannot be read.
+    const unavailable = data.command ? { state: 'saved' as const } : { state: 'unavailable' as const };
     try {
-      const current = await report.get({
-        headers: { authorization },
-        fetch: { cache: 'no-store', signal: request.signal },
-      });
+      const current = await withVerificationDeadline(
+        (signal) =>
+          report.get({
+            headers: { authorization },
+            fetch: { cache: 'no-store', signal, redirect: 'manual' },
+          }),
+        request.signal,
+      );
       const entry = current.data?.report;
       const inspection = current.data?.inspection;
-      if (current.status >= 500) return { state: 'unavailable' };
+      if (current.status >= 500) return unavailable;
       if (current.error || !entry || entry.id !== data.reportId || 'targetAvailability' in entry || !inspection)
         return { state: 'denied' };
       return {
@@ -58,6 +72,6 @@ export const updateTriage = createServerFn({ method: 'POST' })
         canWrite: entry.outcome === null && inspection.viewer.canDismiss,
       };
     } catch {
-      return { state: 'unavailable' };
+      return unavailable;
     }
   });

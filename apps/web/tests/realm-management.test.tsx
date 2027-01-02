@@ -45,6 +45,13 @@ mock.module('../src/community/realm-app-directory', () => ({
     };
   },
 }));
+const appChecks: unknown[] = [];
+mock.module('../src/community/realm-management/editor-read', () => ({
+  readRealmEditor: async ({ data }: { data: unknown }) => {
+    appChecks.push(data);
+    return { kind: 'apps', head: '0192f3a0-6c1e-7b2a-9d4e-000000000003', appIds: [listed] };
+  },
+}));
 mock.module('../src/community/realm-management/apps-action', () => ({
   saveRealmApps: async (input: (typeof appWrites)[number]) => {
     appWrites.push(structuredClone(input));
@@ -229,7 +236,7 @@ afterEach(async () => {
   policyReads = 0;
   policyUnavailable = false;
   classificationAdmission.clear();
-  appReads.length = appWrites.length = 0;
+  appReads.length = appWrites.length = appChecks.length = 0;
 });
 afterAll(async () => {
   router.history.destroy();
@@ -406,7 +413,9 @@ test('only Settings resolves stored IDs, confirms a replacement across sparse pa
   expect(host.textContent).toContain(unavailable);
   await click(label.remove + ' 1');
   await click(label.browse);
-  await click(label.next);
+  await act(async () => {
+    await Bun.sleep(20);
+  });
   expect(appReads).toEqual([{ appIds: [unavailable] }, {}, { after: unavailable }]);
   const detail = host.querySelector('a[href="https://auth.test/apps?app_id=' + listed + '"]');
   expect(detail?.getAttribute('referrerpolicy')).toBe('no-referrer');
@@ -420,7 +429,13 @@ test('only Settings resolves stored IDs, confirms a replacement across sparse pa
     data: { realmId, head, subject: session.subject, key: expect.any(String), appIds: [listed] },
     headers: { 'X-CSRF-Token': session.csrfToken },
   });
+  await act(async () => {
+    await Bun.sleep(20);
+  });
   expect(host.textContent).toContain(label.unknown);
+  expect(host.textContent).toContain(m.realm_appearance_matches());
+  expect(appChecks).toEqual([{ realmId, subject: session.subject, field: 'apps' }]);
+  expect(appWrites).toHaveLength(1);
   await show(source, 'overview');
   await show(source, 'settings');
   await click(m.realm_setup_retry());

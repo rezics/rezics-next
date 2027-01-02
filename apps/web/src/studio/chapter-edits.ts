@@ -33,6 +33,24 @@ function readable(node: DocumentNode) {
 
 /** Replay whole, independently edited blocks on the latest save. Never match by words or title. */
 export function chapterEdits(base: ManuscriptInput, local: ManuscriptInput, latest: ManuscriptInput) {
+  if (
+    [local, latest].some(
+      (draft) => draft.licence !== base.licence || JSON.stringify(draft.subjectIds) !== JSON.stringify(base.subjectIds),
+    )
+  )
+    return null;
+  const plan = draftTextEdits(base, local, latest);
+  if (!plan) return null;
+  return {
+    changes: plan.changes,
+    combine(choices: ReadonlyMap<number, Side>): ManuscriptInput | null {
+      const next = plan.combine(choices);
+      return next ? { ...next, licence: latest.licence, subjectIds: latest.subjectIds } : null;
+    },
+  };
+}
+type DraftText = Pick<ManuscriptInput, 'title' | 'body'>;
+export function draftTextEdits(base: DraftText, local: DraftText, latest: DraftText) {
   try {
     const original = normalizeDocument(base.body);
     const mine = normalizeDocument(local.body);
@@ -42,10 +60,6 @@ export function chapterEdits(base: ManuscriptInput, local: ManuscriptInput, late
       blocks.length > 2000 ||
       !base.title ||
       !local.title.trim() ||
-      [base, local, latest].some(
-        (draft) =>
-          draft.licence !== base.licence || JSON.stringify(draft.subjectIds) !== JSON.stringify(base.subjectIds),
-      ) ||
       [original, mine, saved].some(
         (body) =>
           body.profile !== 'blocks' ||
@@ -100,7 +114,7 @@ export function chapterEdits(base: ManuscriptInput, local: ManuscriptInput, late
     if (!changes.length) return null;
     return {
       changes,
-      combine(choices: ReadonlyMap<number, Side>): ManuscriptInput | null {
+      combine(choices: ReadonlyMap<number, Side>): DraftText | null {
         const content = [...saved.doc.content!];
         let title = latest.title;
         for (const change of changes) {
@@ -112,7 +126,7 @@ export function chapterEdits(base: ManuscriptInput, local: ManuscriptInput, late
         }
         try {
           const body = normalizeDocument({ ...saved, doc: { ...saved.doc, content } });
-          return fits(body) ? { title, body, licence: latest.licence, subjectIds: latest.subjectIds } : null;
+          return fits(body) ? { title, body } : null;
         } catch {
           return null;
         }

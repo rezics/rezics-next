@@ -37,7 +37,7 @@ async function check(port: CaptureServices, item: SavedClip, set?: ResearchSet) 
     JSON.stringify(current.highlights) !== JSON.stringify(item.highlights) ||
     JSON.stringify(current.highlightDraft) !== JSON.stringify(item.highlightDraft)
   )
-    throw Error('This copy changed or was removed. Refresh results to choose a current copy.');
+    throw Error('This copy changed or was removed. Retry the search to choose a current copy.');
   return current;
 }
 
@@ -88,7 +88,7 @@ export function MatchHighlight({
       return await check(port, latest.current, set);
     } catch (problem) {
       if (mounted.current)
-        unavailable(problem instanceof Error ? problem.message : 'Refresh results to check the saved copy.');
+        unavailable(problem instanceof Error ? problem.message : 'Retry the search to check the saved copy.');
     }
   }
 

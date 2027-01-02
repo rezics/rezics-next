@@ -199,8 +199,12 @@ export const AllMatches: Story = {
   name: 'Find a namesake beyond the suggestions',
   args: {
     search: fakeSearch({ pool: sameTitle.slice(0, 8) }),
-    searchPage: async (_text, _signal, cursor) =>
-      cursor === 'later' ? { items: sameTitle.slice(8), next: null } : { items: sameTitle.slice(0, 8), next: 'later' },
+    searchPage: async (_text, _signal, cursor) => {
+      if (cursor === 'gap') return { items: [], next: 'later' };
+      return cursor === 'later'
+        ? { items: sameTitle.slice(8), next: null }
+        : { items: sameTitle.slice(0, 8), next: 'gap' };
+    },
     onValueChange: fn(),
   },
   async play({ canvas, args }) {
@@ -221,6 +225,7 @@ export const AllMatches: Story = {
     const ninth = /018943aa-abc9-/;
     await enabled(ninth);
     await userEvent.keyboard('{PageUp}');
+    await enabled(/018943aa-abc1-/);
     await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
     await choose(ninth);
     await expect(args.onValueChange).toHaveBeenLastCalledWith([expect.objectContaining({ id: sameTitle[8]!.id })]);
@@ -229,7 +234,7 @@ export const AllMatches: Story = {
 };
 
 export const SparsePages: Story = {
-  name: 'Continue after an empty page while the next results are pending',
+  name: 'Retry the interrupted search after an empty page',
   args: { inlineResults: true },
   render: function SparseSearch(args) {
     const failed = useRef(false);
@@ -238,6 +243,7 @@ export const SparsePages: Story = {
         {...args}
         search={{
           page: async (_text, _signal, cursor) => {
+            if (!cursor && failed.current) throw new Error('Expected a retry at the interrupted page');
             if (!cursor) return { items: [], next: 'later' };
             if (!failed.current) {
               failed.current = true;
@@ -252,7 +258,6 @@ export const SparsePages: Story = {
   async play({ canvas }) {
     const input = canvas.getByRole('combobox');
     await userEvent.type(input, 'Night');
-    await userEvent.click(await canvas.findByRole('button', { name: 'Next page' }));
     const retry = await canvas.findByRole('button', { name: 'Try again' });
     await expect(canvas.getByRole('status')).toHaveTextContent('Results are not ready yet. Your search is unchanged.');
     await userEvent.click(retry);

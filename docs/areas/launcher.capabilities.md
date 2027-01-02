@@ -74,8 +74,10 @@ replace [installed Windows checks](../../apps/library/README.md).
   under `packages/launcher-core/test`. Licensed sign-in, real world entry and a second launch remain open.
 - For a visual novel player, use `visual-novel.test.ts`, `visual-novel-subjects.test.ts` and
   `save-management.test.ts` in the same directory. Use the separate Linux desktop job above to verify real Ren'Py save and load.
-- For an open-source publisher and player, exercise `apps/library/src/main/automation-open-source-release.test.ts`
-  and `release-activation.test.ts`. Real reviewed publication, Web handoff and installed repair require
+- For an open-source publisher and player, exercise `apps/library/src/main/automation-open-source-release.test.ts`,
+  `release-activation.test.ts` and Library / Game downloads / Paused games. Interrupt a build larger than
+  2 GiB after five minutes, reopen the profile and check the exact resumed offset, both verified copies
+  and the original saves. Real reviewed publication, Web handoff and installed repair require
   a released artifact, immutable source and the admitted publisher.
 
 ## External games and private saves

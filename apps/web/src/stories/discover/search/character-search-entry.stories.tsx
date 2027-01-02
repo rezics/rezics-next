@@ -13,9 +13,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Closed: Story = {
+  globals: { visitor: 'guest' },
   render: () => (
     <PageStory
-      visitor="Signed Out"
       path="/search/characters?name=Genji"
       prepareFixture={prepareClosedCharacterSearch}
     />
@@ -36,7 +36,6 @@ export const Closed: Story = {
 export const People: Story = {
   render: () => (
     <PageStory
-      visitor="Signed Out"
       path="/search/characters?mode=people&name=Mira&language=ja&language=en&threshold=1"
     />
   ),

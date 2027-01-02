@@ -83,10 +83,22 @@ Subjects before useful-page selection. Read complete current Work links for at m
 Editions per home per batch, with at most four batches in flight. Reuse an admitted Work from
 the window or probe the original predicate once for the missing IDs, at most one per Edition.
 Use the retained PIT without a seek or a locator change, or the same completed preparation's
-output ordinals. A probe cannot introduce a result or consume an ordinal. Check the Work's
+output ordinals. For a scored literal, [probe each missing Work](../public-filter-literal-titles.sql) by
+its unique Subject key under the same live reference and complete generation-one seal. A live seal
+with no matching key leaves the Edition eligible. Missing custody withholds the page.
+A probe cannot introduce a result or consume an ordinal. Check the Work's
 current identity, disclosure and name, then recheck the supporting Subjects and links at close.
 An unproven initial match leaves the Edition eligible. Lost authority during closure invalidates
 the page. Count grouped Editions in raw progress and omit them from visible witnesses.
+
+A short scored title turn can [retain a private prefix](../subject-page-progress.ts) on the same observation.
+Only FINAL can commit it with a finished execution. Pin the request, active release, reader, viewer and
+original public boundary. Keep ordered Subject IDs and the epoch and position of each supporting home.
+Recheck the current links and names before saving, then compare those home cuts again when resuming
+and at FINAL. A moved home must prove a complete bounded suffix containing only Subject page
+publication progress. Any other change, including an unrelated edit in the same home, invalidates the page.
+Reload the exact selected nominations under the fresh use and repeat live identity, viewer, text and
+presentation checks. Clear the prefix on delivery. The normal literal expiry owner reclaims abandoned work.
 
 ## Owner snapshots and current text
 

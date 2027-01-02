@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -217,20 +218,14 @@ export function OtherRecords({
           </li>
         ))}
       </ul>
-      {peers.length > 6 && (
-        <div className="flex flex-wrap gap-2">
-          {start > 0 && (
-            <Button type="button" variant="outline" className={knowledgeControl} onClick={() => page(start - 6)}>
-              {m.knowledge_backlinks_previous()}
-            </Button>
-          )}
-          {start + 6 < peers.length && (
-            <Button type="button" variant="outline" className={knowledgeControl} onClick={() => page(start + 6)}>
-              {m.knowledge_navigation_more()}
-            </Button>
-          )}
-        </div>
-      )}
+      <OffsetPageNavigation
+        label={m.knowledge_private_review()}
+        offset={start}
+        size={6}
+        total={peers.length}
+        onOffsetChange={page}
+        showRange={false}
+      />
     </KnowledgeDetails>
   );
 }

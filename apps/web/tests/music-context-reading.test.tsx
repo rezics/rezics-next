@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { m } from '../src/paraglide/messages.js';
@@ -250,9 +251,7 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     await settle(() => pending[3]!.resolve(successful('schema:location', 'Current venue', 'current-token')));
     expect(host.textContent).toContain('Current venue');
 
-    const next = [...host.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes(m.music_context_next_page({}, english)),
-    );
+    const next = pageButton(host, 'next', english);
     if (!next) throw new Error('The current native continuation was not rendered');
     await settle(() => next.click());
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
@@ -272,9 +271,7 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     ]);
     expect(host.textContent).toContain('Second page endpoint');
 
-    const previous = [...host.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes(m.music_context_previous_page({}, english)),
-    );
+    const previous = pageButton(host, 'previous', english);
     if (!previous) throw new Error('The bounded Previous address was not available');
     await settle(() => previous.click());
     expect(calls.at(-1)).toEqual({ context: candidateContext, stream: 'schema:location', session: 'page-token' });

@@ -1,3 +1,5 @@
+import { readDraftWindow } from '../threads/own-drafts/inventory';
+import { advanceCheckpoint, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { serializeDocument } from '@rezics/document';
 import { readSelectedOwnDraft, type OwnDraftEntry, type OwnDraftReader } from '../threads';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -8,15 +10,15 @@ import type { HostedOwnerViewer, HostedPostTarget } from './hosted-contract';
 
 type ReadFailure = 'unavailable' | 'denied' | 'concealed' | 'stale';
 type PickerPage = Readonly<{
-  cursor: string | null;
+  pages: CursorPage[];
   rows: readonly OwnDraftEntry[];
   next: string | null;
   preparing: boolean;
 }>;
 export type HostedDraftPickerState =
   | Readonly<{ kind: 'closed' | 'ended' }>
-  | Readonly<{ kind: 'loading'; cursor: string | null }>
-  | Readonly<{ kind: 'failed'; cursor: string | null; error: ReadFailure }>
+  | Readonly<{ kind: 'loading' }>
+  | Readonly<{ kind: 'failed'; pages: CursorPage[]; error: ReadFailure }>
   | Readonly<{ kind: 'page'; page: PickerPage; selecting: string | null; error: ReadFailure | null }>;
 
 export type HostedDraftPickerBinding = Readonly<{
@@ -103,17 +105,22 @@ export class HostedDraftPicker {
     if (!this.retired) this.update({ kind: 'closed' });
   };
   open = async () => {
-    if (this.state.kind === 'closed') await this.load(null);
+    if (this.state.kind === 'closed') await this.load(firstCursorPage());
   };
-  next = async () => {
-    if (this.state.kind === 'page' && this.state.page.next && !this.state.selecting)
-      await this.load(this.state.page.next);
+  turn = async (from: PickerPage, pages: CursorPage[]) => {
+    if (this.state.kind === 'page' && this.state.page === from && !this.state.selecting)
+      await this.load(pages, undefined, pages.length < from.pages.length);
+  };
+  refresh = async (from: PickerPage, signal: AbortSignal) => {
+    if (this.state.kind === 'page' && this.state.page === from && from.preparing && !this.state.selecting)
+      await this.load(from.pages, signal);
   };
   retry = async () => {
-    if (this.state.kind === 'failed') await this.load(this.state.cursor);
+    if (this.state.kind === 'failed') await this.load(this.state.pages);
   };
   restart = async () => {
-    if (this.state.kind !== 'closed' && this.state.kind !== 'ended') await this.load(null);
+    if (this.state.kind === 'failed' || (this.state.kind === 'page' && !this.state.selecting))
+      await this.load(firstCursorPage());
   };
 
   canSelect = (entry: OwnDraftEntry) =>
@@ -134,38 +141,55 @@ export class HostedDraftPicker {
       ? { ...document, threadId: this.candidate.threadId }
       : null;
 
-  private async load(cursor: string | null) {
+  private async load(pages: CursorPage[], refresh?: AbortSignal, backward = false) {
+    const start = pages.at(-1)?.cursor ?? null;
     if (!this.isCurrent()) return this.dispose();
+    if (refresh?.aborted) return;
     this.request?.abort();
     const request = new AbortController();
     this.request = request;
-    // Replacing the page retires every former row and action before any asynchronous work.
-    this.update({ kind: 'loading', cursor });
+    const abort = () => request.abort();
+    refresh?.addEventListener('abort', abort, { once: true });
+    // A pending repair leaves existing rows selectable. Selecting cancels the replacement.
+    if (!refresh) this.update({ kind: 'loading' });
     try {
-      const page = await this.binding.reader.list(
-        { ...this.binding.viewer, ...(cursor === null ? {} : { cursor }) },
-        request.signal,
-      );
+      const { cursor, result } = await readDraftWindow({
+        reader: this.binding.reader,
+        ...this.binding.viewer,
+        cursor: start,
+        signal: request.signal,
+        current: () => this.currentRequest(request),
+        accepts: (page) => page.drafts.some(this.canSelect),
+        prior: pages.slice(0, -1).map((page) => page.cursor),
+        limit: backward ? 1 : 4,
+      });
       if (!this.currentRequest(request)) return;
-      if (typeof page === 'string') {
-        this.update({ kind: 'failed', cursor, error: page });
+      if (cursor && cursor !== start) {
+        const previous = pages.slice(0, -1);
+        pages = [
+          ...previous,
+          {
+            cursor,
+            page: pages.at(-1)?.page ?? 1,
+            checkpoint: advanceCheckpoint(previous.at(-1)?.checkpoint, cursor),
+          },
+        ];
+      }
+      if (typeof result === 'string') {
+        this.update({ kind: 'failed', pages, error: result });
         return;
       }
-      if (
-        page.viewer.accountId !== this.binding.viewer.accountId ||
-        page.viewer.authnEpoch !== this.binding.viewer.authnEpoch ||
-        page.drafts.length > 20
-      ) {
-        this.update({ kind: 'failed', cursor, error: 'denied' });
-        return;
-      }
+      const { page } = result;
       this.update({
         kind: 'page',
-        page: { cursor, rows: page.drafts, next: page.next, preparing: page.state === 'preparing' },
+        page: { pages, rows: page.drafts, next: page.next, preparing: page.state === 'preparing' },
         selecting: null,
         error: null,
       });
+    } catch {
+      if (this.currentRequest(request)) this.update({ kind: 'failed', pages, error: 'unavailable' });
     } finally {
+      refresh?.removeEventListener('abort', abort);
       if (this.request === request) this.request = null;
     }
   }
@@ -184,6 +208,7 @@ export class HostedDraftPicker {
     const entry = state.kind === 'page' ? state.page.rows.find((row) => row.id === postId) : undefined;
     if (signal.aborted || state.kind !== 'page' || state.selecting || !entry || !this.canSelect(entry))
       return refused('concealed', this.binding.locale);
+    this.request?.abort();
     const request = new AbortController();
     const abort = () => request.abort();
     signal.addEventListener('abort', abort, { once: true });
@@ -192,7 +217,7 @@ export class HostedDraftPicker {
     this.update({ ...state, selecting: postId, error: null });
     const current = () => this.currentRequest(request);
     const fail = (error: ReadFailure): StudioResult<never> => {
-      if (current()) this.update({ kind: 'failed', cursor: state.page.cursor, error });
+      if (current()) this.update({ kind: 'failed', pages: state.page.pages, error });
       return refused(error, this.binding.locale);
     };
     try {

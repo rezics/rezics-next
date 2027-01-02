@@ -83,6 +83,7 @@ const { ProgressIndexPage } = await import('../src/library/activity/progress/pro
 const { progressFormChoices } = await import('../src/library/activity/progress/progress-profile');
 const { bundledRelease } = await import('@rezics/definitions/bundled');
 const { m } = await import('../src/paraglide/messages.js');
+const { visitedPageName } = await import('../src/stories/support/visited-page-name');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;
@@ -186,14 +187,7 @@ async function mount(initial = page()) {
     options: {
       cursor?: string | null;
       returnSelection?: { locale: string; sessionId: string; subjectId: string; startedAt?: string };
-      windowActions?: {
-        previous?: (keyboard: boolean) => void;
-        first?: (keyboard: boolean) => void;
-        more?: (keyboard: boolean) => void;
-        refresh?: (keyboard: boolean) => void;
-        focusToken?: string;
-        consumeFocus?: (token: string) => void;
-      };
+      windowActions?: NonNullable<Parameters<typeof ProgressIndexPage>[0]['windowActions']>;
     } = {},
   ) => (
     <StrictMode>
@@ -215,7 +209,7 @@ async function mount(initial = page()) {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   };
-  const click = async (name: string) =>
+  const click = async (name: string | ReturnType<typeof visitedPageName>) =>
     act(async () => {
       await user.click(body.getByRole('button', { name, exact: true }));
     });
@@ -418,7 +412,7 @@ test('Current-page creation preserves native subject/version, modes, totals, ret
     const h = await mount(initial);
     try {
       expect(h.ssr()).toContain('Subject 1'); // Valid loader HTML survives an initially unknown client session.
-      const more = h.body.getByRole('link', { name: m.library_progress_more(), exact: true });
+      const more = h.body.getByRole('link', { name: visitedPageName(2) });
       expect(more.getAttribute('href')).toContain(encodeURIComponent(initial.next!));
       await h.pick(5, m.library_progress_version());
       expect(lookups).toHaveLength(0); // A version does not change the subject's accepting profile.
@@ -486,14 +480,14 @@ test('Progress setup protects changed values, keeps them on Stay and discards th
 
     await h.pick(5, m.library_progress_version());
     await act(async () => h.user.type(h.total(), '1.2'));
-    await act(async () => h.user.click(h.body.getByRole('link', { name: m.library_progress_more(), exact: true })));
+    await act(async () => h.user.click(h.body.getByRole('link', { name: visitedPageName(2) })));
     expect(h.body.getByRole('alertdialog').textContent).toContain(m.library_progress_start_draft_navigation_title());
     await h.click(m.thread_authoring_stay());
     expect(h.total().value).toBe('1.2');
     expect(h.host.textContent).toContain('Subject 5');
     expect(h.beforeUnload()).toBe(true);
 
-    await act(async () => h.user.click(h.body.getByRole('link', { name: m.library_progress_more(), exact: true })));
+    await act(async () => h.user.click(h.body.getByRole('link', { name: visitedPageName(2) })));
     await h.click(m.library_progress_start_draft_navigation_discard());
     expect(h.body.queryByRole('alertdialog')).toBeNull();
     expect(commands).toHaveLength(0); // Leaving a draft never creates, completes or abandons a session.
@@ -692,11 +686,10 @@ test('start validates required fixed decimals before capture, omits empty option
 
 test('admitted window controls distinguish pointer and keyboard navigation and restore exact returned-row focus', async () => {
   const h = await mount(page());
-  const moves: { kind: string; keyboard: boolean }[] = [];
+  const moves: { kind: string; target?: string | null; keyboard: boolean }[] = [];
   const actions = {
-    previous: (keyboard: boolean) => moves.push({ kind: 'previous', keyboard }),
-    first: (keyboard: boolean) => moves.push({ kind: 'first', keyboard }),
-    more: (keyboard: boolean) => moves.push({ kind: 'more', keyboard }),
+    trail: { page: 3, prior: [undefined, 'native/second'] },
+    move: (kind: string, target: string | null, keyboard: boolean) => moves.push({ kind, target, keyboard }),
     refresh: (keyboard: boolean) => moves.push({ kind: 'refresh', keyboard }),
     focusToken: 'window-move-one',
     consumeFocus: () => {},
@@ -705,30 +698,36 @@ test('admitted window controls distinguish pointer and keyboard navigation and r
     const terminalEmpty = { ...page(), sessions: [], next: null };
     await h.show(terminalEmpty, {
       cursor: 'native/terminal',
-      windowActions: { previous: actions.previous, first: actions.first },
+      windowActions: { move: actions.move, trail: actions.trail },
     });
     expect(h.body.getByText(m.library_progress_page_empty())).toBeDefined();
-    expect(h.body.getByRole('button', { name: m.library_progress_index_previous(), exact: true })).toBeDefined();
-    expect(h.body.queryByRole('button', { name: m.library_progress_more(), exact: true })).toBeNull();
+    expect(h.body.getByRole('button', { name: visitedPageName(2) })).toBeDefined();
+    expect(h.body.queryByRole('button', { name: visitedPageName(4) })).toBeNull();
     await h.show({ ...terminalEmpty, next: 'native/next' }, { cursor: 'native/terminal', windowActions: actions });
     expect(h.body.getByText(m.library_progress_page_empty())).toBeDefined();
-    expect(h.body.getByRole('button', { name: m.library_progress_more(), exact: true })).toBeDefined();
+    expect(h.body.getByRole('button', { name: visitedPageName(4) })).toBeDefined();
 
     await h.show(page(), { cursor: 'native/earlier', windowActions: actions });
     const heading = h.host.querySelector('#progress-index-sessions-heading')!;
     expect(window.document.activeElement).toBe(heading);
-    await h.click(m.library_progress_more());
+    await act(async () => h.user.type(h.total(), '13'));
+    await h.click(visitedPageName(4));
+    await h.click(m.thread_authoring_stay());
+    expect(moves).toHaveLength(0);
+    expect(h.total().value).toBe('13');
+    await act(async () => h.user.clear(h.total()));
+    await h.click(visitedPageName(4));
     await h.click(m.library_progress_index_refresh());
     expect(moves).toEqual([
-      { kind: 'more', keyboard: false },
+      { kind: 'next', target: 'next:opaque/==', keyboard: false },
       { kind: 'refresh', keyboard: false },
     ]);
-    const previous = h.body.getByRole('button', { name: m.library_progress_index_previous(), exact: true });
+    const previous = h.body.getByRole('button', { name: visitedPageName(2) });
     previous.focus();
     await act(async () => h.user.keyboard('{Enter}'));
-    expect(moves.at(-1)).toEqual({ kind: 'previous', keyboard: true });
-    await h.click(m.library_collections_first_page());
-    expect(moves.at(-1)).toEqual({ kind: 'first', keyboard: false });
+    expect(moves.at(-1)).toEqual({ kind: 'previous', target: 'native/second', keyboard: true });
+    await h.click(visitedPageName(1));
+    expect(moves.at(-1)).toEqual({ kind: 'first', target: null, keyboard: false });
 
     await h.show(page(), {
       cursor: 'native/earlier',

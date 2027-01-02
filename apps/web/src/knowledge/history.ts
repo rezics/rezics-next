@@ -1,3 +1,4 @@
+import { expiredKnowledgePosition } from './continuation-error';
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import { admitKnowledgePrivateHead } from './private-document';
@@ -47,7 +48,7 @@ export type KnowledgeHistoryComparison = Readonly<{
 export type KnowledgeHistoryFailure =
   | { state: 'denied'; status: 401 | 403 }
   | { state: 'not-found'; status: 404 }
-  | { state: 'stale'; status: 409 }
+  | { state: 'stale'; status: 400 | 409 }
   | { state: 'unavailable'; status?: number }
   | { state: 'signed-out' | 'retired' };
 export type KnowledgeHistoryRead = { state: 'ready'; page: KnowledgeHistoryPage } | KnowledgeHistoryFailure;
@@ -60,6 +61,7 @@ export type KnowledgeHistoryOperations = Readonly<{
     address: KnowledgePrivateAddress,
     cursor: string | null,
     expected: KnowledgeHistoryBinding,
+    signal: AbortSignal,
   ) => Promise<KnowledgeHistoryRead>;
   compare: (
     address: KnowledgePrivateAddress,
@@ -207,7 +209,7 @@ async function admitRevision(
   };
 }
 
-/** One explicit request, one native metadata page. Never refill or read row bodies. */
+/** One wire read returns one metadata page. The mounted visit owns continuation. */
 export async function readKnowledgeHistory(
   client: KernelClient,
   input: NativeInput & { cursor: string | null },
@@ -221,7 +223,15 @@ export async function readKnowledgeHistory(
       headers: { authorization: input.authorization },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
-  if (!result.response || result.error || result.status !== 200) return failure(result.status);
+  if (!result.response || result.error || result.status !== 200) {
+    const { status } = result;
+    if (status === 400 || status === 409) {
+      if (!result.response?.headers.has('Retry-After') && expiredKnowledgePosition(status, result.error, input.cursor))
+        return { state: 'stale', status };
+      return { state: 'unavailable', status };
+    }
+    return failure(status);
+  }
   return admitKnowledgeHistory(result.data, input.documentId);
 }
 

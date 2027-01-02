@@ -9,6 +9,7 @@ import { AuthenticationError, type AccessCheck, type Actor, type Resource } from
 import { routeOf } from '../route/route.ts';
 import {
   adjustment,
+  buyerHistoryQuery,
   assetShopSchemas,
   subscriptionAction,
   benefitRequest,
@@ -96,8 +97,8 @@ export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool:
   return app
     .get(
       '/v1/assetShop',
-      { query: historyQuery, response: { 200: shopPage, ...failure() }, detail: detail('browse', 'read') },
-      (ctx) => visit(ctx, (shop, request) => shop.page(request, false, ctx.query.before)),
+      { query: buyerHistoryQuery, response: { 200: shopPage, ...failure() }, detail: detail('browse', 'read') },
+      (ctx) => visit(ctx, (shop, request) => shop.page(request, false, ctx.query.before, ctx.query.orderId)),
     )
     .get(
       '/v1/assetShop/subscriptions',

@@ -196,4 +196,13 @@ test('only a confirmed source precondition failure invalidates public copy revie
       state: reason ? 'source-changed' : 'conflict',
     });
   }
+  for (const [status, code, state] of [
+    [409, 'media_unavailable', 'unavailable'],
+    [412, 'precondition_failed', 'uncertain'],
+  ] as const) {
+    const client = createKernelClient('https://kernel.test', {
+      fetch: (async () => Response.json({ code }, { status })) as typeof fetch,
+    });
+    expect(await copyKnowledgeTransfer(client, intent, 'Bearer original')).toEqual({ state });
+  }
 });

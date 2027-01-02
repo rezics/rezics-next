@@ -9,6 +9,7 @@ mountedSuite();
 const at = '2026-11-15T09:10:11.000Z';
 const signIn = { kind: 'sign_in', at } as const;
 const copy = activityMessages('en');
+const viewer = 'v'.repeat(43);
 const revision = '6c750333-e31a-4a7a-8326-cb1a19e7d925';
 const nextRevision = '06cbe3a7-9827-494d-aa10-be31e8536734';
 
@@ -18,13 +19,14 @@ test('an unsupported or overlong activity response cannot become an empty or par
   globalThis.fetch = (async () =>
     Response.json({
       account_id: 'current',
+      viewer,
       events,
       revision: events.length ? revision : null,
       unreviewed: events.length > 0,
     })) as typeof fetch;
   const read = () => loadActivity(new AbortController().signal);
   try {
-    const ready = { kind: 'ready', accountId: 'current', revision, unreviewed: true };
+    const ready = { kind: 'ready', viewer, accountId: 'current', revision, unreviewed: true };
     expect(await read()).toEqual({ ...ready, events: [], revision: null, unreviewed: false });
     const earlier = { ...signIn, at: '2026-11-15T09:10:10.000Z' };
     const connected = { kind: 'app_connected', at };
@@ -50,7 +52,7 @@ test('an unsupported or overlong activity response cannot become an empty or par
       { events: [signIn], revision: 'untrusted', unreviewed: true },
       { events: [signIn], revision, unreviewed: true, extra: true },
     ]) {
-      globalThis.fetch = (async () => Response.json({ account_id: 'current', ...invalid })) as typeof fetch;
+      globalThis.fetch = (async () => Response.json({ account_id: 'current', viewer, ...invalid })) as typeof fetch;
       expect(await read()).toEqual({ kind: 'unavailable' });
     }
   } finally {
@@ -61,6 +63,7 @@ test('an unsupported or overlong activity response cannot become an empty or par
 test('a cached return hides the old account and ignores the delayed history from its refresh', async () => {
   const initial: Activity = {
     kind: 'ready',
+    viewer,
     accountId: 'retired-owner',
     revision,
     unreviewed: true,
@@ -74,7 +77,7 @@ test('a cached return hides the old account and ignores the delayed history from
         signals.push(signal);
         if (signals.length === 1) return initial;
         if (signals.length === 2) return pending.promise;
-        return { kind: 'ready', accountId: 'current-owner', events: [], revision: null, unreviewed: false };
+        return { kind: 'ready', viewer, accountId: 'current-owner', events: [], revision: null, unreviewed: false };
       }}
     />,
   );
@@ -95,21 +98,21 @@ test('a cached return hides the old account and ignores the delayed history from
     window.dispatchEvent(show);
   });
   await tick(() => pending.resolve(initial));
-  expect(text()).toContain('current-owner');
-  expect(text()).toContain(copy.empty);
+  expect(text()).not.toContain('current-owner');
+  expect(text()).toContain(copy.changed);
   expect(text()).not.toContain(copy.markReviewed);
   expect(host.querySelector('time')).toBeNull();
   expect(signals.length).toBe(3);
 });
 
-test('only a click acknowledges the displayed account and revision, with a fresh read required after conflict', async () => {
+test('a stale revision refreshes the same session once and leaves newer events for a deliberate review', async () => {
   const original = globalThis.fetch;
   const first = { account_id: 'first-account', revision };
-  const next = { account_id: 'next-account', revision: nextRevision };
+  const next = { ...first, revision: nextRevision };
   const responses = [
-    Response.json({ ...first, events: [signIn], unreviewed: true }),
+    Response.json({ ...first, viewer, events: [signIn], unreviewed: true }),
     Response.json({ code: 'stale_review' }, { status: 409 }),
-    Response.json({ ...next, events: [{ kind: 'passkey_added', at }], unreviewed: true }),
+    Response.json({ ...next, viewer, events: [{ kind: 'passkey_added', at }], unreviewed: true }),
     Response.json({ ...next, unreviewed: false }),
   ];
   const calls: unknown[] = [];
@@ -119,6 +122,7 @@ test('only a click acknowledges the displayed account and revision, with a fresh
   }) as typeof fetch;
   const read = ['/security-activity', 'POST', {}];
   const review = '/security-activity/review';
+  const check = ['/security-activity', 'POST', { viewer }];
   try {
     await render(<SecurityActivity />);
     expect(calls).toEqual([read]);
@@ -126,15 +130,12 @@ test('only a click acknowledges the displayed account and revision, with a fresh
     expect(host.querySelector('code')?.textContent).toBe(first.account_id);
     expect(text()).toContain(copy.unreviewed);
     await click(copy.markReviewed);
-    expect(calls).toEqual([read, [review, 'POST', first]]);
-    expect(text()).toContain(copy.changed);
-    expect(text()).not.toContain(first.account_id);
-    expect(text()).not.toContain(copy.markReviewed);
-    await click(m.auth_inventory_reload());
+    expect(calls).toEqual([read, [review, 'POST', first], check]);
+    expect(text()).toContain(copy.unreviewed);
     expect(text()).toContain(copy.passkey_added);
     expect(host.querySelector('code')?.textContent).toBe(next.account_id);
     await click(copy.markReviewed);
-    expect(calls).toEqual([read, [review, 'POST', first], read, [review, 'POST', next]]);
+    expect(calls).toEqual([read, [review, 'POST', first], check, [review, 'POST', next]]);
     expect(text()).toContain(copy.reviewed);
     expect(text()).not.toContain(copy.markReviewed);
   } finally {
@@ -164,18 +165,17 @@ test('another account or revision and uncertain replies cannot mark the displaye
       <SecurityActivity
         source={async () => {
           reads++;
-          return { kind: 'ready', accountId: 'current', revision, events: [signIn], unreviewed: true };
+          return { kind: 'ready', viewer, accountId: 'current', revision, events: [signIn], unreviewed: true };
         }}
       />,
     );
     for (let index = 0; index < replies.length; index++) {
-      if (index) await click(m.auth_inventory_reload());
       await click(copy.markReviewed);
       expect(attempts).toBe(index + 1);
-      expect(reads).toBe(index + 1);
-      expect(text()).toContain(copy.unconfirmed);
+      expect(reads).toBe(index + 2);
+      expect(text()).toContain(copy.earlier);
       expect(text()).not.toContain(copy.reviewed);
-      expect(text()).not.toContain(copy.markReviewed);
+      expect(text()).toContain(copy.markReviewed);
     }
   } finally {
     globalThis.fetch = original;
@@ -186,7 +186,7 @@ test('a delayed success cannot mark a replacement account reviewed', async () =>
   const result = Promise.withResolvers<'reviewed'>();
   const page = (accountId: string, revision: string) => (
     <SecurityActivity
-      source={async () => ({ kind: 'ready', accountId, revision, events: [signIn], unreviewed: true })}
+      source={async () => ({ kind: 'ready', viewer, accountId, revision, events: [signIn], unreviewed: true })}
       review={() => result.promise}
     />
   );

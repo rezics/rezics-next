@@ -39,6 +39,12 @@ test('rank qualification checks exact order, membership and owner identity', () 
   }
 });
 
+test('the two-page walk rejects a strictly increasing result that skipped the fourth key', () => {
+  const order = Array.from({ length: 6 }, (_, i) => ['semantic', 'schema:Book', String(i + 1)]);
+  const hits = [1, 2, 3, 5, 6, 7].map((id) => ({ key: { owner: 'semantic', kind: 'schema:Book', id: String(id) } }));
+  expect(matchesPublicSearchOrder(hits, order)).toBe(false);
+});
+
 test('a reference can require an exhausted page even when all 20 slots are filled', () => {
   const order = Array.from({ length: 20 }, (_, i) => ['semantic', 'schema:Book', String(i)]);
   const hits = order.map(([owner, kind, id]) => ({ key: { owner, kind, id } }));

@@ -1,3 +1,4 @@
+import { bulkWorkPending } from './bulk-result-pages';
 import { createKernelClient, type Kernel } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -252,6 +253,7 @@ const readNativeBulkStatus = createServerFn({ method: 'POST', strict: false })
       operation.selectionKind !== 'explicit'
     )
       throw new Error('Unexpected Shelf operation');
+    if (bulkWorkPending(operation)) return { operation, outcomes: [] };
     const outcomes: BulkStatusTargetOutcome[] = [];
     const seen = new Set<string>();
     let cursor: string | null | undefined;
@@ -260,13 +262,14 @@ const readNativeBulkStatus = createServerFn({ method: 'POST', strict: false })
       const page = responseData(
         await client.libraryOperations({ operationId: data.operationId }).outcomes.get({ query }),
       );
+      if (page.outcomes.length > 20) throw new Error('Oversized Shelf outcome page');
       for (const outcome of page.outcomes) {
         if (!outcome.subjectId) throw new Error('Expected a Subject outcome');
         outcomes.push({ ...outcome, subjectId: outcome.subjectId });
       }
       cursor = page.next;
       if (!cursor) break;
-      if (seen.has(cursor) || seen.size >= bulkStatusTargetLimit / 20 - 1)
+      if (seen.has(cursor) || seen.size >= bulkStatusTargetLimit / 20 - 1 || cursor.length > 4096)
         throw new Error('Invalid Shelf outcome page sequence');
       seen.add(cursor);
     } while (cursor);

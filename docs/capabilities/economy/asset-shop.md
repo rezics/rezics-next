@@ -40,6 +40,13 @@ settle for a combined 300. The sample fee takes 30 and the 70/30 creator split p
 The buyer has 700. Each prerequisite has its own terms and refund decision. The refunded sound loses
 download access even though the separate kit order remains valid.
 
+The refund confirmation and returned receipt link back to affected owned offers in the current
+catalogue. Select **Check requirements** on the retained kit to quote it again. Existing licences
+stay at zero and shared dependencies appear once. A previous promotion can be exhausted. For
+example, the locale in a 360-unit kit with a 10% discount refunds 108 and costs 120 to replace at
+list price. The buyer must accept fresh terms before checkout. A zero total needs no purchase.
+This checks licences only. It makes no claim about installed files or whether a game can start.
+
 ### Try a creator submission and two discounts
 
 From `services/kernel`, run the campaign variant in another new directory.
@@ -123,7 +130,9 @@ only the actions needed by the caller.
 Admitted buyers can follow a global Catalogue Subject into Wallet. The
 `shopSubject` query matches the exact product or target UUID. A shared title or file is
 insufficient. Configure approved offers with actual Subject IDs to see those matches. Inventory
-stays private and the link does not place an order.
+stays private and the link does not place an order. A Library offer link also carries the exact
+target, `shopOffer` and `shopStamp`. Wallet checks that target and offer against its fresh buyer
+read. A changed stamp calls for a new review. Other licences appear only on explicit comparison.
 
 | Job | Actions |
 | --- | --- |
@@ -166,20 +175,33 @@ integer amounts, shares and evidence.
    beneficiary reviews the usage terms, participants, shares, initial price, fee and the primary
    seller's discretion to change pricing. Each collaborator consents to that stamp. A ready draft
    has all bytes and approvals. The operator still verifies the bytes and authority to sell.
-3. From `services/kernel` on the configured development host, list up to 100 recent proposals.
+3. From `services/kernel` on the configured development host, list up to 100 ready proposals by stable submission ID.
    Review the selected ID, creator identities, dependencies, licenses, release and destination.
    Export to a new private path and inspect its contents before enabling it.
 
 ```sh
 bun scripts/asset-shop-review.ts
+bun scripts/asset-shop-review.ts --queue ready --after "$NEXT"
+bun scripts/asset-shop-review.ts --queue incomplete
+bun scripts/asset-shop-review.ts --queue changes
+bun scripts/asset-shop-review.ts --queue approved
+bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --changes "Include the attribution line."
 bun scripts/asset-shop-review.ts --submission "$UUID" --stamp "$STAMP" --output "$NEW_STOCK"
 ```
+
+Each queue has its own continuation. Reuse its `next` with the same queue until null.
+Restart the scan for newly eligible IDs. Change requests are visible to all creators. Use one
+short, non-sensitive reason. A reviewed submission cannot receive uploads or change decisions.
+In Wallet, choose **Prepare a revision** on the returned proposal. Verify the carried fields,
+select the files again and collect new consent. A fresh proposal links to its predecessor
+and consumes its own quota. Only one open replacement can refer to a given predecessor.
 
 The exporter verifies all consents, lengths and file digests. It copies the current stock and adds
 one **inactive** offer. Point `KERNEL_TEST_ASSET_SHOP` at the reviewed directory, restart the host
 and let the primary seller activate the listing. Approve the next submission against that current
-stock. The owner can withdraw a draft to discard its upload. Already exported copies and orders
-are independent. Disable a listing separately to stop new purchases.
+stock. Withdrawal closes the draft to uploads and review and frees the seller's open proposal quota.
+The test store retains the staged bytes with no automatic deletion date. Use synthetic material.
+Previously exported stock and orders stay independent. Disable a listing separately to stop new purchases.
 
 ### Keep inventory available
 
@@ -206,6 +228,32 @@ for an automatic campaign. The sample stock has three optional codes, each usabl
 Buyers review the original subtotal, savings, net amount and terms. Resubmit the exact code at
 checkout. When a code is invalid, exhausted or worse than the automatic discount, get a fresh
 quote without it. A returned order never replenishes the campaign budget.
+
+### Compare market proposals and reconcile sales
+
+From `services/kernel`, compare up to eight independently authored test definitions offline.
+Each named directory must contain its own private `store.json` with the intended unit, prices
+and campaigns. Use the same release, files, licence and dependencies in every definition.
+Each price is expressed in that definition's minor units.
+
+```sh
+bun scripts/asset-shop-pricing.ts --market TW="$TW_STOCK" --market DE="$DE_STOCK" \
+  --id festival-kit --code QUAY10 --return quay-locale --at 2027-01-01T00:00:00.000Z
+```
+
+The preview uses the native package and promotion rules. Repeat `--owned OFFER` for existing
+licences and `--sale OFFER,BASIS_POINTS,UTC_START,UTC_END` to simulate scheduled prices.
+Use millisecond UTC timestamps. The initial buyer has unused campaign limits and no membership.
+A simulated full line return reports the paid units and requotes the original selection without
+a code, preserving the remaining licences and campaign use. An invalid code or conflicting
+selection blocks the comparison. The output omits a checkout token.
+
+The labels have no authority to route buyers or infer residence. A configured shop still settles
+in exactly one unit. No conversion, FX rate or campaign capacity is reserved by the preview.
+For actual seller orders, open **Sales on this page** or read the CLI `sales` page summary.
+Check list price less discount against paid units, then subtract refunds to reconcile the fee and
+creator proceeds. Check settled shares against each order's own Wallet payouts. Held shares are
+projections. Only sales on the current page are included. Paid membership periods are separate.
 
 ## Manage subscriptions
 
@@ -259,11 +307,21 @@ In **Subscriptions**, read the start and end with the period status. A release m
 **Kept after expiry** has its own claim. **Paid period only** describes that plan's
 coverage of the release. Neither label determines whether a file can be delivered now.
 
-**Open listings** shows matching orders from the loaded page. Compare each order's
+**Open listings** resolves current delivery separately from order and subscription history.
+Each buyer offer can identify the current held or settled order, a retained claim with its original
+period payment, or temporary access and its end time, in that order of preference. A temporary
+benefit permits delivery until expiry. A permanent licence is still separately priced. A source
+reference only locates the payment and file request. Each chunk still requires current admission,
+an exact licence match and an active right. No seller response includes buyer delivery references.
+
+The listing also shows matching orders from the loaded page. Compare each order's
 status, date, reference and captured terms with the current offer. Closing the disclosure
 keeps the listing search and selections in place. **My purchases** also finds orders
 by title, version, licence, file, offer code, catalogue reference, order or transaction ID.
-The filter applies to one page at a time. An empty result says nothing about older pages.
+Paste a complete order ID to open **Order details** across all pages. A listing with current
+order access also links directly to this view. This buyer-only read checks the account and
+returns up to one order, including a returned purchase, independently of the catalogue.
+Other filter text applies to one page at a time. An empty result says nothing about older pages.
 
 The [Wallet caller](../../../apps/web/src/economy/current.tsx) mounts the
 [shop](../../../apps/web/src/economy/asset-shop-view.tsx) only with admission.
@@ -296,6 +354,59 @@ A single expiry per file would conflate a temporary licence with a separate clai
 The references cover documented behaviour and source only. The
 [Web example](../../../apps/web/src/stories/commerce/economy/shop-records.stories.tsx)
 uses synthetic reads with all command and file capabilities disabled.
+
+## Evaluate proposed gift and household rules
+
+The development shop currently grants no gifts or household access. The operator can compare
+hypothetical outcomes without involving accounts, messaging, money, saves or file delivery.
+Neither a personal [loan](../library/loans.md) nor a workspace seat supplies such rights.
+From `services/kernel`, identify a test offer and its benefit fingerprint first.
+
+```sh
+bun scripts/asset-shop-sharing.ts --stock "$DIRECTORY" --id quay-chime
+bun scripts/asset-shop-sharing.ts --stock "$DIRECTORY" --id quay-chime --scenario "$SCENARIO"
+```
+
+Prepare a private JSON file with that `offer`, its `benefit`, a proposed `eligible` boolean and
+one scenario from the [preview contract](../../../services/kernel/src/commerce/asset-sharing-preview.ts).
+Use synthetic values only.
+
+- For `kind: "gift"`, supply `recipientEligible`, `recipientAlreadyOwns`, an exclusive
+  `expiresAt` and ordered `events` with integer `at` and `action`. Try `accept`, `decline`,
+  `refund` or `inspect`. Refund models an already returned payment before acceptance. It
+  never initiates a refund. A completed gift cannot answer another pending-gift action.
+- For `kind: "household"`, supply `concurrentCopies` and synthetic `members` with `child`
+  and `guardianAllows` flags. Each event has a zero-based `member` and a `start`, `stop`,
+  `block` or `leave` action. Compare one busy copy, a blocked child and a departing member.
+  A member keeps a distinct simulated save slot after releasing a session.
+
+The preview never creates an invitation, membership, managed save or right. Active rules for
+eligible releases, recipients, age and consent checks, expiry, concurrency, refunds and
+revocation require a separate product decision.
+
+## Get order support
+
+**My purchases** → **Order support** keeps one case on the exact order. Choose a missing
+file, launch issue or refund question. The optional delivery method defaults to private. No logs
+or paths are collected. The development operator sees the captured offer and release, payment
+and return amounts, and whether delivery was eligible at the time of the request. This says
+nothing about successful download or installation. Sellers do not receive buyer support details.
+
+A pending case rejects another submission. A reply can ask for details or answer the question.
+Follow up on the same receipt to provide an updated category or delivery method, or request
+another review. The case shows the latest request and last reply. Use the current order revision
+after each change. A refund, credit or settlement is still a separate explicit decision. Support
+does not extend refund eligibility, guarantee a response time or automatically close a late case.
+
+On the provisioned development host from `services/kernel`, list at most 50 cases at a time.
+Continue with `--after "$NEXT"` for the same status. Read each response again before changing
+it. Use a short non-sensitive reply suitable for the buyer. There is no external delivery.
+
+```sh
+bun scripts/asset-shop-support.ts --status pending
+bun scripts/asset-shop-support.ts --order "$ORDER" --revision "$REV" --status details --reply "Which delivery method did you use?"
+bun scripts/asset-shop-support.ts --order "$ORDER" --revision "$REV" --status answered --reply "The file is available again. Retry from the order."
+```
 
 ## Review, receive and close an order
 

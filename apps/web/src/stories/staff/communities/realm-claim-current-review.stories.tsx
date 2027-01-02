@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import realm from '../../../kernel/recorded/realm.json';
 import { receipt } from '../../realms/claims/claim-workflow/example';
 import { useMemo } from 'react';
@@ -262,8 +263,6 @@ export const InspectThenRecover: Story = {
     const view = within(await within(canvasElement).findByRole('main'));
     await userEvent.click(view.getByRole('button', { name: m.realm_review_review() }));
     await userEvent.click(await view.findByRole('button', { name: m.realm_review_confirm() }));
-    await expect(view.queryByRole('button', { name: m.realm_review_retry() })).toBeNull();
-    await userEvent.click(await view.findByRole('button', { name: m.realm_review_inspect_original() }));
     await expect(await view.findByText(m.realm_review_inspected_approved())).toBeVisible();
     await expect(view.queryByText(m.realm_review_success())).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.realm_review_retry() }));
@@ -275,12 +274,8 @@ export const SparseCurrentQueue: Story = {
   args: { count: 0 },
   play: async ({ canvasElement }) => {
     const canvas = within(await within(canvasElement).findByRole('main'));
-    await expect(canvas.getByText(m.realm_review_sparse())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.realm_review_next() })).toBeEnabled();
-    await expect(canvas.queryByText(m.realm_review_empty())).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_review_next() }));
     await expect(await canvas.findByText(m.realm_review_empty())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.realm_review_next() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };
 

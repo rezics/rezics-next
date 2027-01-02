@@ -8,10 +8,12 @@ After a correction, the reader can still identify the version they discussed. If
 author withdraws access, following the citation cannot reopen the withdrawn chapter.
 
 [Publishing guide](../products/creation/publishing.md) · [Community guide](../products/guides/communities.md) ·
-[Acceptance cases](content.capabilities.md)
+[Acceptance cases](content.capabilities.md) · [Pages](../products/community/pages.md) · [Blog](../products/creation/blog.md)
 
 ## Done when
 
+- **A publisher controls its Page.** Editors release selected articles under the Page’s classification
+  rules. Readers can follow, sign in to reply and use a standalone Blog. [Review both delivery paths](content/pages.md).
 - **An author controls publication.** A private manuscript can start without a Post. A Book
   may also use an existing Post with its own author and permissions. The reader sees the
   reviewed outline, languages and exact revisions. A move, later draft or interrupted release

@@ -92,7 +92,13 @@ export function PathLanding({
               {m.paths_no_matches()}
             </p>
           )}
-          <PageLinks after={after} next={data.bindings.next} href={pageHref} />
+          <PageLinks
+            section={m.paths_names()}
+            viewer={data.viewer}
+            after={after}
+            next={data.bindings.next}
+            href={pageHref}
+          />
         </section>
       )}
       {data.kind === 'package' && (
@@ -118,7 +124,7 @@ export function PathLanding({
             }))}
           />
           {!data.releases.length && <p role="status">{m.paths_no_matches()}</p>}
-          <PageLinks after={after} next={data.next} href={pageHref} />
+          <PageLinks section={m.feeds_releases()} viewer={data.viewer} after={after} next={data.next} href={pageHref} />
         </section>
       )}
     </article>

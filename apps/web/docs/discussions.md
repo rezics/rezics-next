@@ -104,8 +104,8 @@ Desktop About uses only a supplied nonempty Realm summary, otherwise the column 
 Realm and batch identity reads supply context; absent rules/images are omitted and identity uses honest fallbacks.
 Rendering is linear in the returned page and adds no data requests.
 
-`src/stories/community/threads/thread-reading.mdx` holds the complete Pattern docs/behaviors. Pages reuse them inside `AppShell`.
-Both use `phone390`/`desktop1280` and existing locale/theme globals. The shared stories cover signed-in and signed-out
+[Thread Reading States](../src/stories/community/threads/thread-reading.mdx) uses `AppShell`.
+Use the viewport, locale and theme controls. The stories cover signed-in and signed-out
 reading, rich documents with edited and unedited posts, community context, an existing recorded reply relationship,
 parent selection/cancellation, deleted and withheld posts, a deleted organization byline with readable posts, own edit,
 both recorded history versions, reporting, loading, unavailable and current denial states. These are review inputs;
@@ -283,7 +283,7 @@ the browser clock never creates it. Native author, permission, expiry, clear and
 A restore conflict links to an existing review only when the native optional `existingThreadId` is supplied; other
 conflicts offer a generic current-state refresh.
 
-`pages-community-thread-reading--restorable-post` and `patterns-community-thread-reading--restorable-post` add a
+`pages-community-thread-reading--restorable-post` adds a
 constructed native owner tombstone with a fixed source deadline to the same reading region. The fixture establishes
 presentation only, without claiming a successful native restore. Existing `--deleted-post`, `--withheld-post` and
 `--current-denial` states remain review inputs. The focused `tests/thread-undo-current-read.test.ts` covers withheld,

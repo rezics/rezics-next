@@ -117,6 +117,8 @@ async function settingsReady(context: { canvasElement: HTMLElement }, expectVeri
   const account = await selectSettingsCategory(context.canvasElement, m.settings_account_heading());
   await account.findByRole('button', { name: m.account_sign_out() });
   const privacy = await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
+  await expect(await privacy.findByRole('switch', { name: m.thread_draft_autosave() })).toBeVisible();
+  await expect(await privacy.findByRole('switch', { name: m.studio_tab_recover() })).toBeVisible();
   await privacy.findByRole('heading', { level: 2, name: m.library_collections_heading() });
   const collectionRow = (await privacy.findByRole('link', { name: 'Books to revisit' })).closest('li');
   if (!collectionRow) throw new Error('Collection row missing');
@@ -554,8 +556,8 @@ export const StaleVisibility: Story = {
     const select = within(row).getByRole('combobox');
     await chooseVisibility(select, m.settings_privacy_private());
     await userEvent.click(within(row).getByRole('button', { name: m.settings_privacy_save_choice() }));
-    await view.findByText(m.settings_privacy_conflict_text());
-    await view.findByRole('button', { name: m.settings_privacy_reload_row() });
+    await within(row).findByText(m.settings_privacy_review_title());
+    await expect(within(row).queryByRole('button', { name: m.settings_privacy_reload_row() })).toBeNull();
     await expect(select).toHaveAccessibleDescription(
       [
         link.textContent,
@@ -800,6 +802,7 @@ export const SignedOut: Story = {
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/settings?from=account#notifications`)}`,
     );
+    await expect(view.queryByRole('navigation')).toBeNull();
     await expect(view.queryByRole('radio')).toBeNull();
     await expect(view.queryByRole('switch')).toBeNull();
     await expect(view.queryByRole('button', { name: m.account_sign_out() })).toBeNull();

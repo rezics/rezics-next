@@ -22,6 +22,7 @@ import { sendConversation, type Command, type Failure, type Preview, type Viewer
 import { readingHref, studioHref } from './addresses';
 import { draftDepartureMessages, failure, help, LocalConversation, row, textLink } from './common';
 import { DraftEditor } from './editor';
+import { CurrentDraft } from './current-draft';
 import type { ArchiveFocus } from './archive-occurrence';
 import { ImportForm } from './import-form';
 import { ExportConversation } from './transcript';
@@ -215,6 +216,29 @@ function Workspace({ viewer, draft, initial, landing, imported, warning, withdra
         {error && (
           <div className={row}>
             <p role="alert">{failure(error)}</p>
+            {saved &&
+              (stale ||
+                (retry && 'id' in retry.action && retry.action.id === saved.id && retry.action.kind !== 'discard')) && (
+                <CurrentDraft
+                  accountId={viewer.accountId}
+                  id={saved.id}
+                  retire={(reason) => {
+                    setRetry(undefined);
+                    report(reason);
+                  }}
+                  replace={
+                    stale && !dirty && !branch && turn === null && mode === 'edit'
+                      ? (fresh) => {
+                          setSaved(fresh);
+                          change(fresh.conversation);
+                          setExcerpt(undefined);
+                          reset();
+                          announce(m.conversation_stale());
+                        }
+                      : undefined
+                  }
+                />
+              )}
             {retry && (
               <Button type="button" disabled={busy} onClick={() => void run(retry)}>
                 {m.studio_workspace_retry()}

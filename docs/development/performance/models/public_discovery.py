@@ -61,6 +61,9 @@ def visible(label, path):
     replay = report['bookJourney']['publicationProbeReplay']
     complete = (
         proof['status'] == 0 and arm['drained'] and arm['stable'] and report['droppedByK6'] == 0
+        and report['arrivalClock'] == 'scheduled' and not report['incompleteOperations']
+        and all(report['bookJourney']['searchSteps'][step]['arrivals']['allCorrect']
+                for step in ('first', 'second', 'detail'))
         and not (arm['failed'] or arm['missed'] or arm['wrong'] or arm['unconfirmed'])
         and proof['withinPublicationDeadline'] is True and arm['both_15'] == arm['births']
         and report['mixPer20Arrivals'] == {'subject': 15, 'search': 3, 'create': 2}

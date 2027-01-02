@@ -92,7 +92,7 @@ export type Prerequisite = Readonly<{
   owner: 'semantic' | 'commerce' | 'content' | 'accounts';
   required: string;
 }>;
-export type CreatedSubject = Readonly<{ id: string; release: string; revision: number }>;
+export type CreatedSubject = Readonly<{ id: string; release: string; revision: number; type?: string }>;
 type Statement = Omit<StatementInput, 'value'> & {
   value: StatementInput['value'] | { type: 'somevalue' } | { type: 'novalue' };
 };
@@ -597,7 +597,7 @@ export async function createReleasedDiscoveryFixture(
       const subject = response.body.subject as Subject;
       if (!subject.id || subject.release !== bundledDigest)
         throw new Error(`Invalid native creation receipt for ${name}`);
-      return { id: subject.id, revision: subject.revision, release: subject.release };
+      return { id: subject.id, revision: subject.revision, release: subject.release, type };
     };
     const adopt: ReleasedDiscoveryFixture['adopt'] = async (subject, statement, expectedHead = null) => {
       const response = await request(
@@ -625,6 +625,7 @@ export async function createReleasedDiscoveryFixture(
         bundledRelease.properties[statement.property.id]?.relation,
         statement,
         (id) => routeOf(id) !== null,
+        subject.type,
       );
       const adoption = await request(
         'acceptor',

@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { chooseSelect } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
@@ -136,15 +137,22 @@ test('Search submits only confirmed named resources, retaining an earlier choice
       added.querySelector('button:not(:disabled),input:not([type=hidden]):not(:disabled)'),
     );
     await act(async () => user.click(chooseRealm));
-    for (let i = 1; i <= 9; i++) await click(m.realms_more({}, labelOptions));
-    expect(canvas.getByRole('button', { name: m.library_collections_first_page({}, labelOptions) })).toBeTruthy();
-    await click(m.realms_more({}, labelOptions));
+    const move = async (direction: 'next' | 'previous' | 'first') => {
+      await act(async () => user.click(pageButton(document.body, direction, labelOptions)!));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    };
+    await move('next');
+    expect(realmPages).toEqual([undefined, '1', '2', '3', '4']);
+    await move('next');
+    await move('next');
     expect(canvas.getByText(m.member_window_cycle({}, labelOptions))).toBeTruthy();
-    expect(canvas.queryByRole('button', { name: m.realms_more({}, labelOptions) })).toBeNull();
-    await click(m.realm_members_previous({}, labelOptions));
-    await click(m.realms_more({}, labelOptions));
-    await click(m.library_collections_first_page({}, labelOptions));
-    expect(realmPages).toEqual([undefined, '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '9', '10', undefined]);
+    expect(pageButton(document.body, 'next', labelOptions)).toBeUndefined();
+    await move('previous');
+    expect(realmPages.at(-1)).toBe('8');
+    await move('first');
+    expect(realmPages).toEqual([undefined, '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '8', undefined]);
     await chooseSelect(canvas.getByLabelText(m.realm_picker_browse({}, labelOptions)), realmId);
     expect(authored).toEqual({ and: [book, { realm: { id: '' } }] });
     await click(m.home_realm_select({}, labelOptions));

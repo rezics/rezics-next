@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -21,6 +22,7 @@ import { threadLocation } from '../../../threads/thread-href';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 const member = { visitor: 'Signed In', credentialMode: 'session', accountId: participationAccountId } as const;
+const sparseModel = () => prepareSubjectVisit('sparse');
 const prepareSubjectPaging = () => prepareSubjectVisit('paging');
 const interruptDirectory = () => prepareSubjectVisit('unavailable');
 
@@ -55,7 +57,7 @@ export const Types: Story = {
 };
 
 export const BrowseModel: Story = {
-  ...Types,
+  render: () => <PageStory {...member} path={typesPath} prepareFixture={sparseModel} />,
   tags: ['!dev', 'interaction'],
   play: async (context) => {
     await pageReady(context);
@@ -70,7 +72,11 @@ export const BrowseModel: Story = {
     await activate(model);
     const discussions = within(await view.findByRole('region', { name: linkedModel.name }));
     for (const row of linkedModel.discussions) {
-      await expect(discussions.getByRole('link', { name: row.title! })).toBeVisible();
+      const result = discussions.getByRole('link', { name: row.title! });
+      await expect(result).toBeVisible();
+      await expect(
+        new URL(result.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('placeReturn'),
+      ).toContain('threadCursor=');
     }
     await activate(view.getByRole('link', { name: m.realm_linked_directory_back() }));
     await waitFor(() => expect(view.getByRole('link', { name: linkedModel.name })).toHaveFocus());
@@ -100,7 +106,7 @@ export const Directory: Story = {
     await expect(third.top).toBeGreaterThan(first.top);
     if (window.innerWidth <= 390) await expect(second.top).toBeGreaterThan(first.top);
     if (window.innerWidth >= 1280) await expect(second.top).toBe(first.top);
-    await expect(directoryView.getByRole('link', { name: m.realm_linked_directory_next() })).toBeVisible();
+    await expect(directoryView.getByRole('link', { name: visitedPageName('next') })).toBeVisible();
   },
 };
 
@@ -129,14 +135,14 @@ export const BrowseLinkedDiscussions: Story = {
       results.getAllByRole('link').find((link) => link.dataset.historyReturnKey === 'subject'),
     ).toHaveAttribute('href', expect.stringContaining(`/subjects/${translationConcept.id}/`));
     await expect(canvas.getByRole('link', { name: translationConcept.name })).toHaveAttribute('aria-current', 'true');
-    await userEvent.click(canvas.getByRole('link', { name: m.realm_linked_directory_next() }));
+    await userEvent.click(canvas.getByRole('link', { name: visitedPageName('next') }));
     await expect(await canvas.findByRole('link', { name: 'Annotated editions' })).toBeVisible();
     await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.realm_linked_switch() })).toHaveFocus());
     await expect(canvas.getByRole('link', { name: m.realm_linked_directory_back() })).toHaveAttribute(
       'href',
       expect.stringContaining('?view=classification&type=skos%3AConcept&directoryCursor=more_subjects'),
     );
-    await expect(canvas.getByRole('link', { name: m.realm_linked_directory_first() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
       'href',
       expect.stringContaining(`?view=classification&type=skos%3AConcept&subject=${translationConcept.id}`),
     );
@@ -196,7 +202,7 @@ export const DiscoverBeyondThisWindow: Story = {
     const windowReady = async () => {
       await expect(await view.findByRole('link', { name: 'Annotated editions' })).toBeVisible();
       const directoryView = within(view.getByRole('region', { name: m.realm_linked_subjects() }));
-      await expect(directoryView.getByRole('link', { name: m.realm_linked_directory_first() })).toHaveAttribute(
+      await expect(directoryView.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
         'href',
         `/${getLocale()}${directoryPath}`,
       );
@@ -284,61 +290,61 @@ export const PageSubjectsAndDiscussionsIndependently: Story = {
       await waitFor(() => expect(view.getByRole('heading', { level: 2, name })).toHaveFocus());
       const list = directoryView();
       const selected = discussions();
-      await expect(list.getByRole('link', { name: subjectWindows[subjectPage].name })).toBeVisible();
+      await expect(await list.findByRole('link', { name: subjectWindows[subjectPage].name })).toBeVisible();
       const discussion = pagingNotes.discussions[topicPage - 1]!;
       const title = discussion.title ?? m.threads_untitled();
       const topics = within(selected.getByRole('list', { name: pagingNotes.name }));
       await expect(topics.getAllByRole('listitem')).toHaveLength(1);
-      await expect(topics.getByRole('link', { name: title })).toHaveAttribute(
+      await expect(await topics.findByRole('link', { name: title })).toHaveAttribute(
         'href',
         discussionLocation(discussion, destination),
       );
 
       if (subjectPage > 1) {
-        await expect(list.getByRole('link', { name: m.realm_linked_directory_first() })).toHaveAttribute(
+        await expect(list.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
           'href',
           href(1, topicPage),
         );
       } else {
-        await expect(list.queryByRole('link', { name: m.realm_linked_directory_first() })).toBeNull();
+        await expect(list.queryByRole('link', { name: visitedPageName('first') })).toBeNull();
       }
       if (subjectPage === 3) {
-        await expect(list.queryByRole('link', { name: m.realm_linked_directory_next() })).toBeNull();
-        await expect(list.getByRole('link', { name: m.realm_linked_previous() })).toHaveAttribute(
+        await expect(list.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
+        await expect(list.getByRole('link', { name: visitedPageName('previous') })).toHaveAttribute(
           'href',
           href(2, topicPage),
         );
-      } else {
-        await expect(list.queryByRole('link', { name: m.realm_linked_previous() })).toBeNull();
+      } else if (subjectPage === 1) {
+        await expect(list.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
       }
       if (topicPage > 1) {
-        await expect(selected.getByRole('link', { name: m.subject_discussion_first_page() })).toHaveAttribute(
+        await expect(selected.getByRole('link', { name: visitedPageName('first') })).toHaveAttribute(
           'href',
           href(subjectPage, 1),
         );
       } else {
-        await expect(selected.queryByRole('link', { name: m.subject_discussion_first_page() })).toBeNull();
+        await expect(selected.queryByRole('link', { name: visitedPageName('first') })).toBeNull();
       }
       if (topicPage === 3) {
-        await expect(selected.queryByRole('link', { name: m.threads_next_page() })).toBeNull();
-        await expect(selected.getByRole('link', { name: m.realm_linked_previous_results() })).toHaveAttribute(
+        await expect(selected.queryByRole('link', { name: visitedPageName('next') })).toBeNull();
+        await expect(selected.getByRole('link', { name: visitedPageName('previous') })).toHaveAttribute(
           'href',
           href(subjectPage, 2),
         );
-      } else {
-        await expect(selected.queryByRole('link', { name: m.realm_linked_previous_results() })).toBeNull();
+      } else if (topicPage === 1) {
+        await expect(selected.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
       }
     }
 
     await open(await view.findByRole('link', { name: pagingNotes.name }), 1, 1, 'results');
-    await open(directoryView().getByRole('link', { name: m.realm_linked_directory_next() }), 2, 1, 'classification');
-    await open(discussions().getByRole('link', { name: m.threads_next_page() }), 2, 2, 'results');
-    await open(directoryView().getByRole('link', { name: m.realm_linked_directory_next() }), 3, 2, 'classification');
-    await open(discussions().getByRole('link', { name: m.threads_next_page() }), 3, 3, 'results');
-    await open(directoryView().getByRole('link', { name: m.realm_linked_previous() }), 2, 3, 'classification');
-    await open(discussions().getByRole('link', { name: m.realm_linked_previous_results() }), 2, 2, 'results');
-    await open(directoryView().getByRole('link', { name: m.realm_linked_directory_first() }), 1, 2, 'classification');
-    await open(discussions().getByRole('link', { name: m.subject_discussion_first_page() }), 1, 1, 'results');
+    await open(directoryView().getByRole('link', { name: visitedPageName('next') }), 2, 1, 'classification');
+    await open(discussions().getByRole('link', { name: visitedPageName('next') }), 2, 2, 'results');
+    await open(directoryView().getByRole('link', { name: visitedPageName('next') }), 3, 2, 'classification');
+    await open(discussions().getByRole('link', { name: visitedPageName('next') }), 3, 3, 'results');
+    await open(directoryView().getByRole('link', { name: visitedPageName('previous') }), 2, 3, 'classification');
+    await open(discussions().getByRole('link', { name: visitedPageName('previous') }), 2, 2, 'results');
+    await open(directoryView().getByRole('link', { name: visitedPageName('first') }), 1, 2, 'classification');
+    await open(discussions().getByRole('link', { name: visitedPageName('first') }), 1, 1, 'results');
     await expect(directoryView().getByRole('link', { name: pagingNotes.name })).toHaveAttribute('aria-current', 'true');
   },
 };

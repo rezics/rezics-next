@@ -64,6 +64,22 @@ export const EditFromLaterPage: Story = {
   ),
 };
 
+export const SparseWorkspace: Story = {
+  name: 'Find the next visible site and retry its exact address',
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <RoutedSettings
+      path="/my/zones?deleted=false"
+      fixture={{ id: configuredStaticZoneHomeFake.zone.id, ownerPageCursor: 'atlas+next' }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.zones_owner_retry() }));
+    await waitFor(() => expect(canvasElement.querySelector('a[href*="listCursor=atlas%2Bnext"]')).toBeVisible());
+  },
+};
+
 export const DirectoryReturn: Story = {
   args: { scenario: 'empty' },
   play: async ({ canvasElement }) => {
@@ -186,6 +202,8 @@ export const Conflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await deleteZone(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.zones_owner_conflict());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.zones_owner_trash_action() })).toBeEnabled());
+    expect(canvas.queryByRole('button', { name: m.zones_owner_retry() })).toBeNull();
     expect(canvas.getByRole('link', { name: m.zones_owner_open() })).toBeVisible();
   },
 };

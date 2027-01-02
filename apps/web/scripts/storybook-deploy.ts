@@ -1,4 +1,5 @@
 import { catalogues, previewMarker, previewSource } from './storybook-publication.ts';
+import { developmentSites } from '../../../scripts/development-sites.ts';
 import { publishStaticWorker, type CloudflareCommand } from '../../../scripts/publish-static-worker.ts';
 import { resolve } from 'node:path';
 import { restoreStorybookArchive, writeStorybookArchive } from './storybook-archive.ts';
@@ -150,7 +151,7 @@ function getCurrentCommit(): string {
 export async function fetchLiveBuild(
   request: (url: URL, options: RequestInit) => Promise<Response> = fetch,
 ): Promise<{ commit?: string }> {
-  const origin = 'https://storybook.rezics.com';
+  const origin = developmentSites.storybook;
   async function read(url: URL) {
     const response = await request(url, {
       cache: 'no-store',

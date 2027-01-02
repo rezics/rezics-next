@@ -3,6 +3,9 @@ import { cn } from '@rezics/ui/utils';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FilterDocument, FilterStatement } from '@rezics/filter';
 import { ArrowLeft, CheckIcon, ChevronRight } from 'lucide-react';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
+import { SearchProgress, preparationDelay } from './search-window/progress';
 import { canSearchAll } from './picker-suggestions';
 import { PickerNavigation, type PickerPosition } from './picker-navigation';
 import type { BookTagDraft } from './book-tag-draft';
@@ -27,7 +30,7 @@ import {
 type ConceptFilterDocument = { statement: Extract<FilterStatement, { in: readonly string[] }> };
 type SearchWindow = PickerPosition & { owner: string };
 type SearchView =
-  | Readonly<{ owner: string; phase: 'loading'; retryable: boolean }>
+  | Readonly<{ owner: string; phase: 'loading'; retryable: boolean | 'checking' }>
   | Readonly<{
       owner: string;
       phase: 'settled';
@@ -35,13 +38,24 @@ type SearchView =
       inspected?: ReadonlyMap<string, string>;
     }>;
 type ReferenceView =
-  | Readonly<{ owner: string; phase: 'loading'; retryable: boolean }>
+  | Readonly<{ owner: string; phase: 'loading'; retryable: boolean | 'checking' }>
   | Readonly<{ owner: string; phase: 'settled'; result: ConditionConceptReference }>;
 type FocusIntent =
   | Readonly<{ kind: 'open'; visit: number }>
   | Readonly<{ kind: 'close'; visit: number }>
   | Readonly<{ kind: 'search'; owner: string; from: HTMLElement; row?: number }>
   | Readonly<{ kind: 'reference'; owner: string; from: HTMLElement }>;
+
+function useConceptWait(result: ConditionConceptReference | ConditionConceptSuggestions | undefined) {
+  const retryAt = useMemo(
+    () =>
+      result && 'retryAfter' in result ? parseRetryAfterDeadline(result.retryAfter ?? null, Date.now()) : undefined,
+    [result],
+  );
+  const checking = result?.status === 'preparing' && (result.accepted || retryAt !== undefined);
+  const waiting = useRetryWait(checking ? undefined : retryAt);
+  return { checking, waiting, retryAt };
+}
 
 function ownsFocusOrLostTrigger(from: HTMLElement): boolean {
   const active = document.activeElement;
@@ -287,6 +301,13 @@ function ConceptPicker({
   const searchStatusMessage = searchLoading
     ? m.condition_concept_searching({}, options)
     : searchMessage(searchResult, options);
+  const searchWait = useConceptWait(searchResult);
+  const referenceWait = useConceptWait(reference);
+  const checkingSearch =
+    searchWait.checking || (currentSearchView?.phase === 'loading' && currentSearchView.retryable === 'checking');
+  const checkingReference =
+    referenceWait.checking ||
+    (currentReferenceView?.phase === 'loading' && currentReferenceView.retryable === 'checking');
   const showSearchRetry =
     searchResult?.status === 'preparing' ||
     searchResult?.status === 'unavailable' ||
@@ -379,11 +400,20 @@ function ConceptPicker({
     focusIntent.current = { kind: 'search', owner: retained.owner, from, row: returnRow };
     tagDraft.begin();
   };
-  const requestSearch = (from: HTMLElement, position: SearchWindow | undefined, retryable = false) => {
+  const requestSearch = (
+    from: HTMLElement | undefined,
+    position: SearchWindow | undefined,
+    retryable: boolean | 'checking' = false,
+  ) => {
     if (disabled || searchLoading) return;
     // The page button may disappear before the read settles. Keep focus inside the panel meanwhile.
-    const anchor = searchGroup.current ?? from;
-    anchor.focus({ preventScroll: true });
+    const status = searchStatusElement.current;
+    const anchor = from
+      ? (searchGroup.current ?? from)
+      : status && status.ownerDocument.activeElement === status
+        ? status
+        : undefined;
+    if (from) anchor?.focus({ preventScroll: true });
     setWindowState(position);
     const attempt = searchAttemptRef.current + 1;
     searchAttemptRef.current = attempt;
@@ -393,9 +423,9 @@ function ConceptPicker({
     searchViewRef.current = loading;
     setSearchView(loading);
     setSearchAttempt(attempt);
-    focusIntent.current = { kind: 'search', owner, from: anchor };
+    if (anchor) focusIntent.current = { kind: 'search', owner, from: anchor };
   };
-  const retryReference = (from: HTMLElement) => {
+  const retryReference = (from?: HTMLElement) => {
     if (
       referenceRetryPending ||
       (reference?.status !== 'preparing' && reference?.status !== 'unavailable') ||
@@ -406,11 +436,13 @@ function ConceptPicker({
     referenceAttemptRef.current = attempt;
     referenceRun.current += 1;
     const owner = makeReferenceOwner(targetId, open, visitEpoch, attempt);
-    const loading: ReferenceView = { owner, phase: 'loading', retryable: true };
+    const loading: ReferenceView = { owner, phase: 'loading', retryable: from ? true : 'checking' };
     referenceViewRef.current = loading;
     setReferenceView(loading);
     setReferenceAttempt(attempt);
-    focusIntent.current = { kind: 'reference', owner, from };
+    const status = referenceStatusElement.current;
+    const anchor = from ?? (status && status.ownerDocument.activeElement === status ? status : undefined);
+    if (anchor) focusIntent.current = { kind: 'reference', owner, from: anchor };
   };
 
   const requestLookup = useMemo<ConditionConceptLookup>(
@@ -681,17 +713,31 @@ function ConceptPicker({
           {message}
         </p>
       )}
-      {showReferenceRetry && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          aria-disabled={referenceRetryPending || undefined}
-          onClick={(event) => retryReference(event.currentTarget)}
-        >
-          {m.condition_concept_retry_reference({}, options)}
-        </Button>
+      {checkingReference && shouldReadReference ? (
+        <SearchProgress
+          key={makeReferenceOwner(targetId, open, visitEpoch, 0)}
+          receipt={reference}
+          locale={locale}
+          limit={12}
+          delay={preparationDelay}
+          retryAt={referenceWait.retryAt}
+          suspended={disabled || referenceLoading}
+          describedBy={referenceStatusId}
+          read={() => retryReference()}
+        />
+      ) : (
+        showReferenceRetry && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            aria-disabled={!!referenceRetryPending || referenceWait.waiting || undefined}
+            onClick={(event) => !referenceWait.waiting && retryReference(event.currentTarget)}
+          >
+            {m.condition_concept_retry_reference({}, options)}
+          </Button>
+        )
       )}
       {!pending && !tagOnly && (
         <Button
@@ -787,17 +833,31 @@ function ConceptPicker({
               {searchStatusMessage}
             </p>
           )}
-          {showSearchRetry && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              aria-disabled={searchRetryPending || undefined}
-              onClick={(event) => requestSearch(event.currentTarget, page, true)}
-            >
-              {m.condition_concept_retry_search({}, options)}
-            </Button>
+          {checkingSearch ? (
+            <SearchProgress
+              key={makeSearchOwner(0, page)}
+              receipt={searchResult}
+              locale={locale}
+              limit={12}
+              delay={preparationDelay}
+              retryAt={searchWait.retryAt}
+              suspended={disabled || searchLoading || composing || !open}
+              describedBy={searchStatusId}
+              read={() => requestSearch(undefined, page, 'checking')}
+            />
+          ) : (
+            showSearchRetry && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                aria-disabled={!!searchRetryPending || searchWait.waiting || undefined}
+                onClick={(event) => !searchWait.waiting && requestSearch(event.currentTarget, page, true)}
+              >
+                {m.condition_concept_retry_search({}, options)}
+              </Button>
+            )
           )}
           {showSearchAll && (page || searchResult) && (
             <PickerNavigation

@@ -30,10 +30,13 @@ export async function mountCatalogueReader() {
     });
     return summary.parentElement as HTMLDetailsElement;
   };
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find(
-      (node) => node.getAttribute('aria-label') === label || node.textContent === label,
-    );
+  const click = async (label: string | HTMLButtonElement) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(host.querySelectorAll('button')).find(
+            (node) => node.getAttribute('aria-label') === label || node.textContent === label,
+          )
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     const ancestors: HTMLDetailsElement[] = [];
     for (let node = button.parentElement; node; node = node.parentElement)

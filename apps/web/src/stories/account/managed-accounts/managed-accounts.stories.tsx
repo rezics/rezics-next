@@ -158,19 +158,17 @@ export const IndependentCursors: Story = {
       await expect(row.getByRole('link', { name: `${name} · ${action}` })).toBeVisible();
       await expect(row.getByText(action)).toBeVisible();
     }
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await organizations.findByRole('alert');
     await expect(organizations.getByRole('heading', { level: 4, name: 'Atlas Editors' })).toBeVisible();
-    await userEvent.click(responsibilities.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(responsibilities.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await responsibilities.findByText(m.managed_no_responsibilities());
-    await expect(responsibilities.getByRole('button', { name: m.managed_next() })).toBeDisabled();
-    await expect(responsibilities.getByRole('button', { name: m.prq_previous() })).toBeEnabled();
-    await expect(responsibilities.getByRole('button', { name: m.settings_managed_restart_list() })).toBeEnabled();
+    await expect(responsibilities.queryByRole('button', { name: m.library_window_number({ page: 3 }) })).toBeNull();
+    await expect(responsibilities.getByRole('button', { name: m.library_window_number({ page: 1 }) })).toBeEnabled();
     await userEvent.click(organizations.getByRole('button', { name: m.settings_retry() }));
-    await organizations.findByRole('button', { name: m.managed_next() });
-    await expect(responsibilities.getByRole('button', { name: m.managed_next() })).toBeDisabled();
-    await expect(responsibilities.getByRole('button', { name: m.prq_previous() })).toBeEnabled();
-    await expect(responsibilities.getByRole('button', { name: m.settings_managed_restart_list() })).toBeEnabled();
+    await organizations.findByRole('button', { name: m.library_window_number({ page: 3 }) });
+    await expect(responsibilities.queryByRole('button', { name: m.library_window_number({ page: 3 }) })).toBeNull();
+    await expect(responsibilities.getByRole('button', { name: m.library_window_number({ page: 1 }) })).toBeEnabled();
   },
 };
 export const PartialPreparing: Story = {
@@ -179,7 +177,7 @@ export const PartialPreparing: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.managed_preparing_text());
     await expect(canvas.getByRole('heading', { level: 4, name: 'Atlas Indexer' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(canvas.getByText(m.managed_preparing_text())).toBeVisible();
   },
 };
@@ -244,9 +242,9 @@ export const IndependentRetryDelays: Story = {
     await canvas.findByRole('list', { name: m.managed_your_account() });
     const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
     const responsibilities = within(canvas.getByRole('list', { name: m.managed_operated_title() }).parentElement!);
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await organizations.findByRole('alert');
-    await userEvent.click(responsibilities.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(responsibilities.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await responsibilities.findByRole('alert');
     const organizationRetry = organizations.getByRole('button', { name: m.settings_retry() });
     const responsibilityRetry = responsibilities.getByRole('button', { name: m.settings_retry() });
@@ -278,7 +276,7 @@ export const DenialClearsInventory: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('list', { name: m.managed_your_account() });
     const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await canvas.findByText(m.managed_denied_text());
     await expect(canvas.queryAllByRole('list')).toHaveLength(0);
     await expect(canvas.queryByRole('heading', { level: 4, name: 'Atlas Indexer' })).toBeNull();
@@ -292,7 +290,7 @@ export const InvalidCursorFirstPageRecovery: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('list', { name: m.managed_your_account() });
     const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await organizations.findByRole('alert');
     const retry = organizations.getByRole('button', { name: m.settings_retry() });
     const firstPage = organizations.getByRole('button', { name: m.settings_managed_restart_list() });
@@ -307,8 +305,7 @@ export const InvalidCursorFirstPageRecovery: Story = {
     await expect(retry).toBeDisabled();
     await expect(organizations.getByRole('heading', { level: 4, name: 'Atlas Editors' })).toBeVisible();
     await organizations.findByText(m.managed_no_organizations());
-    await expect(organizations.getByRole('button', { name: m.prq_previous() })).toBeEnabled();
-    await expect(organizations.getByRole('button', { name: m.settings_managed_restart_list() })).toBeEnabled();
+    await expect(organizations.queryByRole('navigation')).toBeNull();
     await expect(organizations.queryByRole('heading', { level: 4, name: 'Atlas Editors' })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 4, name: 'Atlas Indexer' })).toBeVisible();
   },
@@ -321,20 +318,18 @@ export const StaleCursorIndependentRecovery: Story = {
     await canvas.findByRole('list', { name: m.managed_your_account() });
     const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
     const responsibilities = within(canvas.getByRole('list', { name: m.managed_operated_title() }).parentElement!);
-    await userEvent.click(responsibilities.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(responsibilities.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await responsibilities.findByRole('alert');
     await expect(organizations.getByRole('heading', { level: 4, name: 'Atlas Editors' })).toBeVisible();
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await organizations.findByText(m.managed_no_organizations());
-    await expect(organizations.getByRole('button', { name: m.managed_next() })).toBeDisabled();
-    await expect(organizations.getByRole('button', { name: m.prq_previous() })).toBeEnabled();
-    await expect(organizations.getByRole('button', { name: m.settings_managed_restart_list() })).toBeEnabled();
+    await expect(organizations.queryByRole('button', { name: m.library_window_number({ page: 3 }) })).toBeNull();
+    await expect(organizations.getByRole('button', { name: m.library_window_number({ page: 1 }) })).toBeEnabled();
     await userEvent.click(responsibilities.getByRole('button', { name: m.settings_managed_restart_list() }));
     await responsibilities.findByText(m.managed_no_responsibilities());
     await expect(responsibilities.queryByRole('link')).toBeNull();
     await expect(organizations.getByText(m.managed_no_organizations())).toBeVisible();
-    await expect(organizations.getByRole('button', { name: m.prq_previous() })).toBeEnabled();
-    await expect(organizations.getByRole('button', { name: m.settings_managed_restart_list() })).toBeEnabled();
+    await expect(organizations.getByRole('button', { name: m.library_window_number({ page: 1 }) })).toBeEnabled();
   },
 };
 
@@ -344,7 +339,7 @@ export const FailedFirstPageRecovery: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('list', { name: m.managed_your_account() });
     const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await organizations.findByRole('alert');
     await userEvent.click(organizations.getByRole('button', { name: m.settings_managed_restart_list() }));
     const firstPage = organizations.getByRole('button', { name: m.settings_managed_restart_list() });
@@ -368,7 +363,7 @@ export const DeniedFirstPageClearsInventory: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('list', { name: m.managed_your_account() });
     const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await organizations.findByRole('alert');
     await userEvent.click(organizations.getByRole('button', { name: m.settings_managed_restart_list() }));
     await canvas.findByText(m.managed_denied_text());
@@ -462,7 +457,7 @@ const longRecoveryPlay: NonNullable<Story['play']> = async ({ canvasElement }) =
   await expect(within(missing).queryByRole('link')).toBeNull();
   await expect(canvas.getByText(m.managed_current())).toBeVisible();
   await expect(canvas.getByText(m.managed_reconciling())).toBeVisible();
-  const more = organizations.getByRole('button', { name: m.managed_next() });
+  const more = organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) });
   more.focus();
   await userEvent.keyboard('{Enter}');
   await organizations.findByRole('alert');
@@ -524,9 +519,9 @@ export const LongLocaleBusy: Story = {
     await canvas.findByRole('list', { name: m.managed_your_account() });
     const organizations = within(canvas.getByRole('list', { name: m.managed_organizations_title() }).parentElement!);
     const responsibilities = within(canvas.getByRole('list', { name: m.managed_operated_title() }).parentElement!);
-    await userEvent.click(organizations.getByRole('button', { name: m.managed_next() }));
+    await userEvent.click(organizations.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(organizations.getByRole('button', { name: m.settings_managed_loading() })).toBeDisabled();
-    await expect(responsibilities.getByRole('button', { name: m.managed_next() })).toBeEnabled();
+    await expect(responsibilities.getByRole('button', { name: m.library_window_number({ page: 2 }) })).toBeEnabled();
     await assertInventoryGeometry(canvasElement);
   },
 };

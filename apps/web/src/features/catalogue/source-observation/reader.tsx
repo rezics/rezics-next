@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { readSparseWindows } from '../../../search/read-sparse-windows';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../../search/visited-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -239,22 +241,49 @@ export function SourceObservationReader({
     [digest, source, subjectId],
   );
   const [state, setState] = useState<State>({ kind: 'loading', request: initialRequest });
+  const controller = useRef<AbortController | null>(null);
+  const visited = useRef<CursorHistory | undefined>(undefined);
   const generation = useRef(0);
   const active = useRef(true);
   const run = useCallback(
     async (request: SourceObservationRequest, previous?: RetainedSnapshot) => {
       if (!active.current) return;
       const attempt = ++generation.current;
+      controller.current?.abort();
+      const control = new AbortController();
+      controller.current = control;
+      const current = () => active.current && generation.current === attempt;
+      const historyRequest = request.history === true || request.cursor !== undefined;
+      if (!request.cursor) visited.current = undefined;
       setState({ kind: 'loading', request, ...(previous ? { previous } : {}) });
       let outcome: SourceObservationOutcome;
       try {
-        outcome = await inspect(request);
+        if (!historyRequest) outcome = await inspect(request);
+        else {
+          const turn = await readSparseWindows<SourceObservationOutcome>({
+            cursor: request.cursor ?? null,
+            history: visited.current,
+            signal: control.signal,
+            current,
+            read: async (cursor) => {
+              if (cursor) request = { subjectId: request.subjectId, source: request.source, cursor };
+              const value = await inspect(request);
+              if (current() && cursor && value.kind === 'ready')
+                visited.current = rememberCursor(visited.current, cursor);
+              return value;
+            },
+            next: (value) =>
+              value.kind === 'ready' && !value.inspection.history?.items.length
+                ? value.inspection.history?.nextCursor
+                : null,
+          });
+          outcome = turn.value;
+        }
       } catch {
         outcome = { kind: 'unavailable' };
       }
-      if (!active.current || generation.current !== attempt) return;
+      if (!current()) return;
       if (outcome.kind === 'ready') {
-        const historyRequest = request.history === true || request.cursor !== undefined;
         setState({
           kind: 'ready',
           inspection: outcome.inspection,
@@ -283,6 +312,7 @@ export function SourceObservationReader({
     void run(initialRequest);
     return () => {
       active.current = false;
+      controller.current?.abort();
       generation.current += 1;
     };
   }, [digest, initialRequest, run, source, subjectId]);
@@ -309,13 +339,17 @@ export function SourceObservationReader({
   }, [state]);
   const loadHistory = () => {
     if (state.kind !== 'ready') return;
+    history.current?.focus();
     const cursor = state.inspection.history?.nextCursor;
-    const request = cursor
-      ? { subjectId: state.request.subjectId, source: state.request.source, cursor }
-      : { subjectId: state.request.subjectId, source: state.request.source, history: true as const };
+    const request =
+      cursor && !seenCursor(visited.current, cursor)
+        ? { subjectId: state.request.subjectId, source: state.request.source, cursor }
+        : { subjectId: state.request.subjectId, source: state.request.source, history: true as const };
     void run(request, { inspection: state.inspection, selected: state.selected });
   };
   const retained = state.kind === 'ready' ? state : state.kind === 'loading' ? state.previous : undefined;
+  const next = retained?.inspection?.history?.nextCursor;
+  const cycle = !!next && seenCursor(visited.current, next);
   const current = retained?.inspection?.head.observation;
   const selected = retained?.selected;
   const same = !!selected && current?.digest === selected.digest;
@@ -367,7 +401,7 @@ export function SourceObservationReader({
           {m.source_observation_back({}, options)}
         </a>
       </div>
-      {state.kind === 'loading' ? (
+      {state.kind === 'loading' && !state.previous?.inspection ? (
         <p role="status" aria-busy="true">
           {m.sources_loading({}, options)}
         </p>
@@ -393,7 +427,10 @@ export function SourceObservationReader({
                 variant="link"
                 className={linkClass}
                 aria-controls={`${titleId}-history`}
-                onClick={() => history.current?.focus()}
+                onClick={() => {
+                  if (retained.inspection?.history) history.current?.focus();
+                  else loadHistory();
+                }}
               >
                 {m.source_observation_history({}, options)}
               </Button>
@@ -444,7 +481,9 @@ export function SourceObservationReader({
               >
                 {m.source_observation_history({}, options)}
               </h3>
-              {!retained.inspection.history ? (
+              {state.kind === 'loading' ? (
+                <p role="status">{m.sources_loading({}, options)}</p>
+              ) : !retained.inspection.history ? (
                 <Button
                   className={controlClass}
                   variant="outline"
@@ -454,17 +493,16 @@ export function SourceObservationReader({
                   {m.source_observation_load_history({}, options)}
                 </Button>
               ) : (
-                <div
-                  className="space-y-3"
-                  data-slot="source-observation-history-page"
-                  aria-busy={state.kind === 'loading'}
-                >
+                <div className="space-y-3" data-slot="source-observation-history-page">
+                  {cycle && <p role="status">{m.search_window_repeated({}, options)}</p>}
                   {retained.inspection.history.items.length === 0 ? (
-                    <p role="status">
-                      {retained.inspection.history.nextCursor
-                        ? m.source_observation_no_visible_item({}, options)
-                        : m.source_observation_exhausted({}, options)}
-                    </p>
+                    cycle ? null : (
+                      <p role="status">
+                        {retained.inspection.history.nextCursor
+                          ? m.source_observation_no_visible_item({}, options)
+                          : m.source_observation_exhausted({}, options)}
+                      </p>
+                    )
                   ) : (
                     <ul className="space-y-2">
                       {retained.inspection.history.items.map((item) => {
@@ -500,7 +538,9 @@ export function SourceObservationReader({
                       disabled={state.kind !== 'ready'}
                       onClick={loadHistory}
                     >
-                      {m.source_observation_continue({}, options)}
+                      {cycle
+                        ? m.source_observation_load_history({}, options)
+                        : m.source_observation_continue({}, options)}
                     </Button>
                   ) : (
                     retained.inspection.history.items.length > 0 && (

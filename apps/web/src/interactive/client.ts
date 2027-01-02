@@ -21,6 +21,7 @@ export class InteractiveError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly retryAfter?: string | null,
   ) {
     super(code);
     this.name = 'InteractiveError';
@@ -62,7 +63,11 @@ async function post<T>(
     });
     if (!response.ok) {
       const problem = await readBoundedJson(response, 32_768).catch(() => undefined);
-      throw new InteractiveError(response.status, problemCode(problem) ?? 'unavailable');
+      throw new InteractiveError(
+        response.status,
+        problemCode(problem) ?? 'unavailable',
+        response.headers.get('retry-after'),
+      );
     }
     const body = await read(response);
     if (browserSessionOwner.getSnapshot() !== owner) controller.abort();

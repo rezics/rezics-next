@@ -2,7 +2,16 @@ import { productName } from './product-navigation';
 import { createNavigation } from './navigation';
 import { m } from '../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { BookOpen, BookPlus, Tags, ChartNoAxesCombined, FileText, MessageSquarePlus, FilePenLine } from 'lucide-react';
+import {
+  BookOpen,
+  BookPlus,
+  Newspaper,
+  Tags,
+  ChartNoAxesCombined,
+  FileText,
+  MessageSquarePlus,
+  FilePenLine,
+} from 'lucide-react';
 import { creatorEntryCopy } from '../studio/creator-entry-copy';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { myLogsNavigation } from '../library/activity/logs/my-logs';
@@ -65,6 +74,29 @@ export const siteNavigation = createNavigation([
     href: '/studio',
     icon: BookOpen,
     label: ({ locale }) => productName('studio', locale),
+  },
+  {
+    id: 'blog.create',
+    kind: 'creation',
+    group: 'create',
+    signedIn: true,
+    guestSignIn: true,
+    order: 4,
+    href: '/my/pages/new?blog=1',
+    match: 'query',
+    icon: Newspaper,
+    label: ({ locale }) => m.blog_bridge_create({}, { locale }),
+  },
+  {
+    id: 'blog.desk',
+    kind: 'navigation',
+    group: 'personal',
+    signedIn: true,
+    order: 39,
+    href: '/my/pages',
+    match: 'prefix',
+    icon: Newspaper,
+    label: ({ locale }) => m.blog_bridge_desk({}, { locale }),
   },
   {
     id: 'commerce.creator-offers',

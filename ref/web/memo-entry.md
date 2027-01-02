@@ -66,16 +66,16 @@ require different messages.
 
 ## Reproduce the distinction
 
-1. In [Recent memos](https://storybook.rezics.com/?path=/story/pages-knowledge-memos--recent),
+1. In [Recent memos](https://storybook.rezics.dev/?path=/story/pages-knowledge-memos--recent),
    type a draft and choose *Seminar* from a result. Add a date range
    with no matching entries. Remove the range. The sentence in the editor
    should be intact. Remove the tag to restore the list.
 2. Repeat from page two with *Library*. Remove the tag and check that
    page two returns. Search for *pilot*, add *Seminar* and enable **Pinned**.
    Remove the phrase, change the tag to *Illustrations* and keep the pin.
-3. In [Tag finder](https://storybook.rezics.com/?path=/story/pages-knowledge-memos--tag-finder),
+3. In [Tag finder](https://storybook.rezics.dev/?path=/story/pages-knowledge-memos--tag-finder),
    find *Harbor map*, expand the ten labels and choose *潮汐 🌊*.
-   [Without search](https://storybook.rezics.com/?path=/story/pages-knowledge-memos--without-search)
+   [Without search](https://storybook.rezics.dev/?path=/story/pages-knowledge-memos--without-search)
    shows the labels as metadata. Choosing the excerpt still opens the memo.
 4. Check the 320-pixel Traditional Chinese layout. Open help, dismiss it
    and collapse **More**. Open a template directly and then from Notes.

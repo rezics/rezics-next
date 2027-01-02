@@ -27,6 +27,7 @@ grow the history of a single post as well as the number of posts.
 
 | Journey | Owner contracts |
 | --- | --- |
+| Manage a publisher Page and run a blog | [Team and settings](pages/README.md), [articles](pages/publication/README.md), [comments and following](pages/social/README.md) |
 | Publish a thread or list it by Subject in one place | [Publication](discussions-contract.md#subject-publication-by-place), [Subject threads](discussions-contract.md#subject-threads) |
 | Find a discussion across places or by linked Subject in a Realm | [Subject community feed](discussions-contract.md#subject-community-feed), [linked Subjects](realm-discussions-contract.md#linked-discussion-subjects), [opening index and recovery](realm-subject-index.md) |
 | List one place's threads, inspect a pin or lock replies | [Publication policy and ordering](boards-contract.md), [slow mode](slow-mode-contract.md) |

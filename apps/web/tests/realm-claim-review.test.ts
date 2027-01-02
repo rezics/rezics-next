@@ -226,7 +226,7 @@ describe('Platform Realm claim review and genuine native approval journey', () =
     expect(posts).toBe(1);
   });
 
-  test('one next consumes one native page, preserving sparse pages without refilling or polling', async () => {
+  test('the controller advances one opaque cursor per admitted queue read', async () => {
     const reads: unknown[] = [];
     const sparse: RealmClaimReviewRead = { kind: 'ready', page: { claimRequests: [], next: 'opaque-next' } };
     const control = createRealmClaimReview(realmId, sparse, {

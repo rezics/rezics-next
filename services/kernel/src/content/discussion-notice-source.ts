@@ -142,7 +142,8 @@ export async function discloseChange(deps: NoticeDisclosureDependencies, change:
       const reply = await readPostMetadata(deps, threadId, postId, { actor, deadline }, current.revisionId);
       if (reply.value?.documentKind !== 'reply') return null;
     }
-    return await presentation(deps, kind, current, deadline);
+    const result = await presentation(deps, kind, current, deadline);
+    return result && { ...result, revisionId: current.revisionId };
   } catch (error) {
     if (withdrawn(error)) return null;
     throw error;

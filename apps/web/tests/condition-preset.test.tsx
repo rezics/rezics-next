@@ -151,7 +151,7 @@ test('duplicate names, missing labels, finite windows and invalid current defini
     for (const id of ['preset/0', 'preset/1']) {
       expect(choices.find((option) => option.textContent === `Shared name (${id})`)?.lang).toBe('en');
     }
-    await click(button(host, m.condition_preset_next({}, { locale: 'ja' })));
+    await click(button(host.querySelector('nav')!, '2'));
     const following = (await selectOptions(selectTrigger(host))).map((option) => option.textContent);
     expect(following).toHaveLength(PRESET_WINDOW + 1);
     expect(following).toContain(`Shared name (preset/${PRESET_WINDOW})`);

@@ -12,10 +12,10 @@ import type { CandidateListingCheckpoint, ShowcaseJournal } from './showcase-jou
 import type { ShowcaseRelationSlot } from './showcase-publication-contract.ts';
 
 /** Native reads and adoptions address the same statement. */
-export function relationSlot(statement: BatchStatement): ShowcaseRelationSlot | undefined {
+export function relationSlot(statement: BatchStatement, holder?: string | null): ShowcaseRelationSlot | undefined {
   const property = statement.property.id;
-  return statementRelationSlot(property, bundledRelease.properties[property]?.relation, statement, (id) =>
-    nativeUuid.test(id),
+  return statementRelationSlot(
+    property, bundledRelease.properties[property]?.relation, statement, (id) => nativeUuid.test(id), holder ?? undefined,
   );
 }
 
@@ -169,6 +169,16 @@ function adoptionHead(adoption: CandidatePage['adoption']): { mode: AdoptionMode
   return adoption ? { mode: adoption.mode, head: adoption.head } : { mode: null, head: null };
 }
 
+function listingDigest(page: CandidatePage): string {
+  // Kernel can issue a fresh cursor for the same continuation on each read.
+  return showcaseDigest({
+    candidates: page.candidates,
+    tombstones: page.tombstones,
+    hasNext: page.next !== null,
+    adoption: adoptionHead(page.adoption),
+  });
+}
+
 function sameAdoptionHead(left: CandidatePage['adoption'], right: CandidatePage['adoption']): boolean {
   return left?.mode === right?.mode && (left?.head ?? null) === (right?.head ?? null);
 }
@@ -251,12 +261,12 @@ export async function readCurrentCandidatePages(
         }),
       );
       pagesRead += 1;
-      const savedHeadMatches =
-        saved.mode === pendingFirstPage.adoption?.mode && saved.head === (pendingFirstPage.adoption?.head ?? null);
+      const current = adoptionHead(pendingFirstPage.adoption);
       if (
-        savedHeadMatches &&
+        saved.mode === current.mode &&
+        saved.head === current.head &&
         pendingFirstPage.next !== null &&
-        saved.firstPageDigest === showcaseDigest(pendingFirstPage)
+        saved.firstPageDigest === listingDigest(pendingFirstPage)
       ) {
         adoption = pendingFirstPage.adoption
           ? { mode: pendingFirstPage.adoption.mode, head: pendingFirstPage.adoption.head }
@@ -316,7 +326,7 @@ export async function readCurrentCandidatePages(
       const pageAdoption = page.adoption ? { mode: page.adoption.mode, head: page.adoption.head } : null;
       if (!resumed && !firstPageDigest) {
         adoption = pageAdoption;
-        firstPageDigest = showcaseDigest(page);
+        firstPageDigest = listingDigest(page);
       } else if (!sameAdoptionHead(adoption, pageAdoption)) {
         headChanged = true;
         break;

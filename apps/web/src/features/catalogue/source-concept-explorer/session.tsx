@@ -8,14 +8,12 @@ import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
 import { SourceConceptView } from '../../pages/source-concept-view';
 import { readSubjectConcept } from './actions';
+import { expandConceptWorks } from './index';
 import type { ConceptWorksRoutePatch, ConceptWorksRouteState } from '../concept-works/contract';
 import type { ConceptHierarchyAddress, ConceptVisitDescriptor } from '../../pages/source-concept-reading/navigation';
 import { conceptGlobalVisitHref, type ConceptPublicVisit } from './public-visit';
 
-const compactAction = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'ui-control-sm justify-start text-start',
-);
+const compactAction = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm justify-start text-start');
 
 type SourceConceptSessionProps = {
   id: string;
@@ -85,8 +83,9 @@ export const SourceConceptSession = candidateSession(function SourceConceptSessi
       invalidHierarchy={invalidHierarchy}
       onHierarchyChange={onHierarchyChange}
       transport={{
-        read: (next) =>
-          readSubjectConcept({
+        read: async (next, signal) => {
+          const result = await readSubjectConcept({
+            ...(signal ? { signal } : {}),
             data: {
               id,
               locale,
@@ -97,7 +96,11 @@ export const SourceConceptSession = candidateSession(function SourceConceptSessi
               session: next.session,
             },
             headers: csrfHeaders(),
-          }),
+          });
+          if (!result.ok) return result;
+          const { works, ...page } = result;
+          return { ...page, ...(works ? { works: expandConceptWorks(works) } : {}) };
+        },
       }}
     />
   );

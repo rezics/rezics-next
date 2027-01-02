@@ -32,8 +32,14 @@ to return to the list.
    to include that entry in your opening. A filter alone leaves your writing unchanged.
 3. Add a title and write the opening Post. In the [Blocks editor](../applications/editor.md),
    type `[[` to link a Subject in the text or `@` to mention an account. Check any spoilers
-   and publish. For unfinished writing, check **Drafts**. If both a browser copy and a
-   saved account draft exist, compare them before choosing one to edit.
+   and publish. Check **Drafts** for work saved to your account. If both a browser copy
+   and an account draft exist, compare them before choosing one to edit.
+
+Unsent posts and replies resume automatically in the same browser. Use the same account,
+destination, Subjects and reply target. This browser keeps the title and text. Polls, ratings
+and files need separate attention. People sharing your browser profile could read these drafts.
+Turn off automatic saving and recovery under **Settings → Privacy → Local drafts** to keep
+future edits out of local storage. Existing copies remain until you clear or send them.
 
 The starting Subject and the additional Subjects selected on the opening can place the thread in
 [Linked subjects](realms.md#find-a-discussion-by-subject). A link in the text or a reply cannot
@@ -64,11 +70,19 @@ even when the author removes the interactive version or the Realm becomes public
    or ZIP needs `index.html` at its root. Use local images, sounds and fonts. The authoring tool
    [checks the files](../../../packages/interactive-web/README.md) and shows the final size.
    To choose a cover, add an image with alternative text to the Post.
-3. Choose **Check and package** and upload the result. If interrupted, select the same source and
-   resume. Save a private draft to keep a version with the Post. Preview requires separate run access.
+3. The editor prepares files locally after typing settles. Edits cancel an older build. Check
+   the size and choose **Upload for preview**. If interrupted, select the same source and resume.
+   Save a private draft to keep a version with the Post. Preview requires separate run access.
 4. Check the text and preview together. Confirm they describe the same work and choose **Submit for
-   review**. In **Studio**, open **My submissions** to check a decision or withdraw before publication.
-   Approval leaves the final publication to you. Return to the editor and publish the approved pair.
+   review**. While this pair stays open, the editor checks the submission up to six times.
+   **Check review** remains available after a pause or failed check. In **Studio**, open **My
+   submissions** to resume a later review or withdraw before publication. Approval leaves the final
+   publication to you. Publish the approved pair when ready.
+
+If the submission changes during a decision, Studio reads the current version and keeps
+the written reason. Review the new state before choosing again. An interrupted response
+leaves the original decision unconfirmed. Retry uses the same version, reason and key.
+Opening private source files or running a preview always requires a separate choice.
 
 When editing, choose **Keep**, **Replace** or **Use text only**. Keeping a package saves another
 upload. Changes to a published pair need a new review. An earlier publication in Studio can prepare
@@ -90,7 +104,7 @@ Joining a Realm alone doesn't guarantee you can reply. Choose the Post you want 
 Select a passage and choose **Quote in reply** to include it with a link to the version
 you read. If you already chose a reply target, adding a quote leaves that target in place.
 
-Try the [guest reply](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-from-guest).
+Try the [guest reply](https://storybook.rezics.dev/?path=/story/pages-community-thread-conversation--reply-from-guest).
 After signing in, [check the parent](../../journeys/writing.md#try-reply-to-a-specific-post-after-sign-in) before writing.
 
 To return later, open **More** on a Post and choose **Post details** to save your place.
@@ -106,8 +120,9 @@ when two clubs discuss the same book. Global moderators make their choice under
 
 When the discussion allows answers, its author or a moderator can choose **Accept as answer**
 on a reply. Use **Replace accepted answer** to choose a different reply or version.
-**Clear accepted answer** withdraws the choice. If someone else changed it, refresh the
-discussion and check the current choice before trying again.
+**Clear accepted answer** withdraws the choice. If the answer or reply changed, the discussion
+loads the current choice. Review it before trying again. If the connection broke,
+the current choice alone cannot confirm who changed it.
 
 Follow the answer link from the list, the book or the discussion to read the version that
 was chosen. Later edits leave that link on the same version. Spoilers stay out of previews.
@@ -164,7 +179,9 @@ to the sending Telegram account. Ordinary chat and anonymous `/relay` posts are 
    account shown, choose **Link Telegram** and verify the original Telegram account.
 3. Review eligible posts from all participating groups. Open the exact post for context
    before choosing **Claim post**. Recent posts may take a moment to appear. Only the
-   original published revision can be claimed. Refresh after a lost response.
+   original published revision can be claimed. If confirmation is lost, the page checks your
+   Telegram link and updates the list for that same link. A post can disappear for other reasons.
+   Any new claim still needs your confirmation.
 
 Each confirmed transfer is permanent. Your REZICS name becomes public on that post.
 Links, replies and dates stay in place. You can edit or delete your claimed post under the

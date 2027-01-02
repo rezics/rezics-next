@@ -8,6 +8,7 @@ import { readScalarBookClose, selectedAccounts, type ListAccount as Account } fr
 import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Release } from '@rezics/definitions';
+import { BOOK_TAG_LIMIT } from '@rezics/filter';
 import type { Source } from '@rezics/definitions/bulk';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import { accessRoot } from '../access/derived-access.ts';
@@ -64,7 +65,7 @@ import {
 } from './list-presentation-identity.ts';
 import { isRelationProperty, relationSlotId, type FactRow } from './item.ts';
 import { matchesTarget } from './targets.ts';
-import { BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
+import { BOOK_CARD_WINDOW, BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
 import { withPublicStatementReader } from './statement-reader.ts';
@@ -127,8 +128,10 @@ type PublishedFacts = {
 function unready(): never {
   throw new ProblemError('semantic_not_ready');
 }
+const identityPageSize = 100;
 function* pages<T>(values: T[]) {
-  for (let offset = 0; offset < values.length; offset += 100) yield values.slice(offset, offset + 100);
+  for (let offset = 0; offset < values.length; offset += identityPageSize)
+    yield values.slice(offset, offset + identityPageSize);
 }
 function routedIds(ids: readonly string[]) {
   return [...new Set(ids)].filter((id) => routeOf(id) !== null);
@@ -468,8 +471,15 @@ async function observeSubjects(
         }
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
+        const workLookahead = 4;
         if (relations.length) {
-          const locatorLimit = workPlan?.bookTopics ? 1 : workPlan ? 4 : 3;
+          const locatorLimit = workPlan?.bookCardDetails
+            ? workPlan.bookCardDetails.kind === 'results'
+              ? BOOK_TAG_LIMIT
+              : 1
+            : workPlan
+              ? workLookahead
+              : 3;
           const relationHomes = [...new Set(relations.map(({ route }) => partitionOf(route)))];
           const holders = new Map(relations.map(({ route, id }) => [id, route]));
           // The published proof reads current locators. Scalar heads are only useful on reconstruction.
@@ -561,9 +571,10 @@ async function observeSubjects(
           for (const [id, subjectLocators] of Map.groupBy(locators, (row) => row.id)) {
             const plan = workPlan(visible.get(id)!.header.type).work;
             if (!plan) continue;
-            for (const group of ['creators', 'relations'] as const)
-              for (const row of subjectLocators.filter((row) => plan[group].includes(row.property)).slice(0, 4))
-                workCandidates.add(`${id}/${row.candidate}`);
+            for (const group of ['creators', 'relations'] as const) {
+              const rows = subjectLocators.filter((row) => plan[group].includes(row.property));
+              for (const row of rows.slice(0, workLookahead)) workCandidates.add(`${id}/${row.candidate}`);
+            }
           }
         const groups = requested.map((request) => {
           const observation = visible.get(request.id)!;
@@ -575,21 +586,41 @@ async function observeSubjects(
           const plan = workPlan?.(type);
           const cardFields = plan?.workEdition ? plan.bookFacts : release.types[type]!.listPresentation?.keyFacts;
           const generic = cardFields?.includes(request.property);
-          // Topic previews stop on the first raw locator, including a hidden or stale one.
+          // The preview and genre stop on the first raw locator. Search tags use a small independent prefix.
           const genre =
             workPlan?.bookChoices && request.property === 'schema:genre' && plan?.bookFacts?.includes(request.property);
+          // Home's author lookahead takes precedence. Tags can use only unoccupied slots in that four-slot budget.
+          const feedTags = workPlan?.feedWorks && request.property === 'schema:keywords';
+          const authors = feedTags ? (locatorsByProperty.get(`${request.id}/schema:author`)?.length ?? 0) : 0;
+          const tagLimit = feedTags
+            ? Math.min(BOOK_TAG_LIMIT, Math.max(0, workLookahead - authors))
+            : workPlan?.bookCardDetails?.kind === 'results' && !plan?.workEdition
+              ? BOOK_TAG_LIMIT
+              : 1;
           const chosenLocators =
-            workPlan?.bookTopics || genre
-              ? allLocators.slice(0, 1)
+            workPlan?.bookCardDetails || genre || feedTags
+              ? allLocators.slice(0, tagLimit)
               : allLocators.filter(
                   (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
                 );
+          // A requested tag can sort after the prefix. Probe its exact target slot in the same batch.
+          let preferred: Map<string, string> | undefined;
+          if (
+            workPlan?.bookCardDetails?.kind === 'results' &&
+            request.property === 'schema:keywords' &&
+            release.properties[request.property]?.relation?.slotKey === undefined
+          ) {
+            preferred = new Map<string, string>();
+            for (const target of workPlan.bookCardDetails.preferred)
+              preferred.set(relationSlotId(request.id, request.property, target), target);
+          }
+          const selectedSlots = chosenLocators.map((row) => row.slot);
           const slots = request.exactSlot
             ? [request.exactSlot]
             : relation
-              ? [...new Set(chosenLocators.map((row) => row.slot))]
+              ? [...new Set(preferred ? [...preferred.keys(), ...selectedSlots] : selectedSlots)]
               : [undefined];
-          return { request, observation, relation, allLocators, chosenLocators, slots };
+          return { request, observation, relation, allLocators, chosenLocators, preferred, slots };
         });
         for (const { request, observation, allLocators, slots } of groups)
           observation.slotInputs.push({ property: request.property, locators: allLocators, slots });
@@ -637,7 +668,7 @@ async function observeSubjects(
           );
           const views = addresses.length ? await effectiveGlobalSlotFactsBatch(client, addresses, preparedHeads) : [];
           let index = 0;
-          for (const { request, observation, relation, chosenLocators, slots } of unresolvedGroups) {
+          for (const { request, observation, relation, chosenLocators, preferred, slots } of unresolvedGroups) {
             for (const slot of slots) {
               const view = views[index++]!;
               observation.basis.push(view);
@@ -658,9 +689,10 @@ async function observeSubjects(
                 )
                   observation.withheld.push(request.property);
               }
+              const target = request.exactSlot ? options.exactGenre : slot && preferred?.get(slot);
               for (const fact of view.facts) {
-                if (request.exactSlot) {
-                  if (!disclosedBookLink(fact.body, options.exactGenre!)) continue;
+                if (target) {
+                  if (!disclosedBookLink(fact.body, target)) continue;
                 } else if (relation && !chosenLocators.some((row) => row.candidate === fact.statement_id)) continue;
                 selected.push({ id: request.id, property: request.property, fact });
               }
@@ -846,10 +878,13 @@ async function readListOpening(
       ? await observeListOpening(deps, valid)
       : { active: await observeListRelease(deps), floors: undefined };
   if (!active) unready();
-  if (options.bookTopics && (options.bookTopics.digest !== active.digest || options.bookTopics.head !== active.head))
+  if (
+    options.bookCardDetails &&
+    (options.bookCardDetails.digest !== active.digest || options.bookCardDetails.head !== active.head)
+  )
     unready();
   const workPlan =
-    options.recommendation || options.workContext || options.bookCounts || options.bookTopics
+    options.recommendation || options.workContext || options.bookCounts || options.bookCardDetails
       ? createListWorkPlanner(active.release, active.digest, evidence, options)
       : undefined;
   let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
@@ -1305,7 +1340,7 @@ export async function captureBookListPublications(
   evidence: CopyWorkSearchEvidencePort,
   additionalProfiles: readonly (readonly string[])[],
 ) {
-  if (options.bookTopics || options.bookChoices || deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
+  if (options.bookCardDetails || options.bookChoices || deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
   let basis: BookListPublicationBasis | undefined;
   const variants: { languages: readonly string[]; result: BookListPublicationResult }[] = [];
   const visit = await prepareListPresentation(
@@ -1403,7 +1438,7 @@ export function openPublishedBookListPage(
   evidence: CopyWorkSearchEvidencePort,
 ) {
   if (
-    options.bookTopics ||
+    options.bookCardDetails ||
     options.bookChoices ||
     deps.actor.kind !== 'anonymous' ||
     !deps.coLocatedHomes ||
@@ -1618,7 +1653,7 @@ async function prepareListPresentation(
   if (
     options.exactGenre !== undefined &&
     (routeOf(options.exactGenre) === null ||
-      options.bookTopics ||
+      options.bookCardDetails ||
       options.bookChoices ||
       options.workContext ||
       options.bookCounts ||
@@ -1627,16 +1662,20 @@ async function prepareListPresentation(
       retain)
   )
     return empty;
-  // A topic sample is one independent public read. Never reuse it for a stored list or a composed visit.
+  // Card details are independent, live observations. Never store them or reuse a composed visit.
+  const topics = options.bookCardDetails;
   if (
-    options.bookTopics &&
-    (originals.length > BOOK_TOPIC_SAMPLE_SIZE ||
+    topics &&
+    (originals.length > (topics.kind === 'results' ? BOOK_CARD_WINDOW : BOOK_TOPIC_SAMPLE_SIZE) ||
+      (topics.kind === 'results' &&
+        (topics.preferred.length > BOOK_TAG_LIMIT || topics.preferred.some((id) => routeOf(id) === null))) ||
       options.bookCounts ||
+      options.bookChoices ||
       options.workContext ||
       options.recommendation ||
       preparedOpening ||
       retain ||
-      deps.actor.kind !== 'anonymous' ||
+      (topics.kind === 'preview' && deps.actor.kind !== 'anonymous') ||
       !deps.coLocatedHomes ||
       !deps.access?.prepareReadDecisions ||
       accessRoot(deps.access) !== deps.access ||
@@ -1680,6 +1719,7 @@ async function prepareListPresentation(
         : await readSelectionOwners(deps, accountIds, sourceTuples);
     if (accountIds.some((id) => !authorStates.has(id))) unready();
     const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
+    const feedTag = (property: string) => workPlan?.feedWorks && property === 'schema:keywords';
     const introductions = new Map<string, SubjectIntroduction>();
     const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
     const workInputs = new Map<string, { allowed: FactRow[]; withheld: Set<string>; type: string }>();
@@ -1688,7 +1728,9 @@ async function prepareListPresentation(
         if (!subject) return [];
         const { bookFacts, workEdition: edition } = workPlan?.(subject.header.type) ?? {};
         const topic = (property: string) =>
-          options.bookTopics || (options.bookChoices && property === 'schema:genre' && bookFacts?.includes(property));
+          (options.bookCardDetails && !edition) ||
+          feedTag(property) ||
+          (options.bookChoices && property === 'schema:genre' && bookFacts?.includes(property));
         const allowed: FactRow[] = [];
         const withheld = new Set(subject.withheld);
         const statements = subject.selected.flatMap(({ fact, origin }) => {
@@ -1705,7 +1747,7 @@ async function prepareListPresentation(
             return [];
           }
           allowed.push(fact);
-          if (options.recommendation) return [];
+          if (options.recommendation && !feedTag(fact.property!)) return [];
           const value = representable(fact, active.release);
           if (topic(fact.property!) && (value?.facet?.kind !== 'item' || !disclosedBookLink(fact.body, value.value)))
             return [];
@@ -1713,7 +1755,11 @@ async function prepareListPresentation(
             edition &&
             value?.facet?.kind === 'item' &&
             bookFacts?.includes(value.property) &&
-            !disclosedBookLink(fact.body, value.value, active.release.properties[value.property]!.qualifiers)
+            !disclosedBookLink(
+              fact.body,
+              value.value,
+              options.bookCardDetails ? [] : active.release.properties[value.property]!.qualifiers,
+            )
           )
             return [];
           return value ? [value] : [];
@@ -1776,19 +1822,35 @@ async function prepareListPresentation(
         ),
       ),
     );
-    const itemIds = [...new Set([...[...workDrafts.values()].flatMap(listWorkTargets), ...genericItemIds])];
+    const workIds = new Set([...workDrafts.values()].flatMap(listWorkTargets));
+    const itemIds = [...new Set([...workIds, ...genericItemIds])];
+    // A tag never opens another identity page. Keep all author and qualifier evidence, including lookahead.
+    if (workPlan?.feedWorks) itemIds.splice(Math.max(identityPageSize, workIds.size));
     const itemObservations = await observeListRelatedMappings(deps, itemIds);
     const itemMapping = itemObservations.flatMap((page) => page.mappings);
     if (
+      !workPlan?.feedWorks &&
       itemMapping.some(
         (value, index) =>
           genericItemIds.has(itemIds[index]!) && (value.state === 'pending' || value.state === 'unavailable'),
       )
     )
       unready();
-    const relatedIds = [
-      ...new Set([...itemIds, ...itemMapping.flatMap((value) => (value.state === 'mapped' ? [value.terminal] : []))]),
-    ];
+    const essential = workPlan?.feedWorks ? [...workIds] : itemIds;
+    const relatedKeys = new Set(essential);
+    for (const value of itemMapping.slice(0, essential.length))
+      if (value.state === 'mapped') relatedKeys.add(value.terminal);
+    if (workPlan?.feedWorks) {
+      // Only an original Concept can supply a badge. Reserve closing space for every Work and redirected credit.
+      const page = new Set([...valid, ...terminals, ...relatedKeys]);
+      for (let index = essential.length; index < itemIds.length && page.size < identityPageSize; index++) {
+        const value = itemMapping[index]!;
+        if (value.state !== 'mapped' || value.terminal !== itemIds[index]) continue;
+        relatedKeys.add(value.terminal);
+        page.add(value.terminal);
+      }
+    }
+    const relatedIds = [...relatedKeys];
     const related = await observeSubjects(deps, relatedIds, active.release, false, { labels: true });
     const relatedAccounts = [
       ...new Set([...related.values()].flatMap((value) => (value?.header.account ? [value.header.account] : []))),
@@ -1837,7 +1899,9 @@ async function prepareListPresentation(
         const { bookFacts, workEdition: edition } = workPlan?.(subject.header.type) ?? {};
         for (const [property, values] of projected.get(identity.terminal)!) {
           const topic =
-            options.bookTopics || ((options.bookChoices || options.exactGenre) && property === 'schema:genre');
+            (options.bookCardDetails && !edition) ||
+            feedTag(property) ||
+            ((options.bookChoices || options.exactGenre) && property === 'schema:genre');
           if (
             bookFacts &&
             original !== identity.terminal &&
@@ -1849,7 +1913,7 @@ async function prepareListPresentation(
             if (value.kind !== 'item') return [value];
             const target = relatedTargets.get(value.id);
             if (!target) return [];
-            if ('state' in target) return unready();
+            if ('state' in target) return feedTag(property) ? [] : unready();
             if (topic && (target.type !== 'skos:Concept' || target.id !== value.id)) return [];
             if (
               edition &&
@@ -1894,7 +1958,7 @@ async function prepareListPresentation(
     };
     const result = render(languages);
     const allFinalIds = [...new Set([...valid, ...terminals, ...relatedIds])];
-    const onePage = nativeSnapshot && allFinalIds.length <= 100;
+    const onePage = nativeSnapshot && allFinalIds.length <= identityPageSize;
     const canShareBookClose =
       onePage &&
       deps.actor.kind === 'anonymous' &&
@@ -1948,7 +2012,7 @@ export async function openBookListPresentationOnSummary(
   const summary = currentBookSummaryListOpening(deps);
   if (
     !summary ||
-    options.bookTopics ||
+    options.bookCardDetails ||
     options.recommendation ||
     !deps.coLocatedHomes ||
     deps.actor.kind !== 'anonymous' ||

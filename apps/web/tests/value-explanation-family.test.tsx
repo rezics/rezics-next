@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { expect, mock, test } from 'bun:test';
@@ -7,7 +8,7 @@ import type { ValuePage, ValueRead } from '../src/features/catalogue/value-expla
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // Authored UNRUN. DOM assertions are semantic/source witnesses, never physical phone-layout proof.
-test('selected-value evidence has independent family sections, complete supplied readings and unchanged manual controls', async () => {
+test('selected-value evidence has independent family sections, complete supplied readings and bounded review continuations', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const restoreDomGlobals = installLayoutGlobals(window, {
@@ -392,60 +393,17 @@ test('selected-value evidence has independent family sections, complete supplied
     expect(text(container)).not.toContain('Authorized original words');
     expect(document.calls.some((call) => call.path.includes('/documents/'))).toBe(false);
 
-    // Exercise the unchanged actual loader: no automatic continuation or request on disclosure/focus.
     const native = valueExplanationFixture('paged');
     const first = await native.transport();
-    const calls: { cursor?: string; session?: string }[] = [];
-    let release: (() => void) | undefined;
-    const transport = async (cursor?: string, session?: string): Promise<ValueRead> => {
-      calls.push({ ...(cursor !== undefined ? { cursor } : {}), ...(session !== undefined ? { session } : {}) });
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return native.transport(cursor, session);
-    };
-    await render(h(ValueExplanation, { locale: 'en', transport, initial: first }));
-    expect(calls).toHaveLength(0);
-    expect(window.document.activeElement).not.toBe(container.querySelector('h1'));
-    const complete = async () => {
-      await act(async () => {
-        release!();
-      });
-    };
-    for (const cursor of [valueCursor, valueLastCursor]) {
-      const more = button(container, m.value_more());
-      more.focus();
-      await act(async () => more.click());
-      expect(calls.at(-1)).toEqual({ cursor, session: 'value-session' });
-      expect(container.querySelector('article')?.getAttribute('aria-busy')).toBe('true');
-      expect(text(container)).not.toContain('9780156012195');
-      expect(button(container, m.value_restart()).disabled).toBe(true);
-      await act(async () => button(container, m.value_restart()).click());
-      expect(calls).toHaveLength(cursor === valueCursor ? 1 : 2);
-      if (cursor === valueLastCursor) focusSentinel.focus();
-      await complete();
-      expect(window.document.activeElement).toBe(
-        cursor === valueCursor ? container.querySelector('h1') : focusSentinel,
-      );
-      expect((container.querySelector('h1') as HTMLHeadingElement).tabIndex).toBe(-1);
-      privateAbsent();
-    }
-    expect(text(container)).toContain(m.value_accepted());
-    expect(container.querySelectorAll('button')).toHaveLength(1);
-    const restart = button(container, m.value_restart());
-    restart.focus();
-    await act(async () => restart.click());
-    expect(calls.at(-1)).toEqual({ session: 'value-session' });
-    await complete();
-    expect(text(container)).toContain(m.value_not_returned());
-    expect(window.document.activeElement).toBe(restart);
-    expect(native.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(4);
+    focusSentinel.focus();
+    await render(h(ValueExplanation, { locale: 'en', transport: native.transport, initial: first }));
+    await awaitVisibleRead(() => text(container).includes(m.value_accepted()));
+    expect(window.document.activeElement).toBe(focusSentinel);
     expect(native.calls.every((call) => call.method === 'GET')).toBe(true);
     expect(native.calls.filter((call) => call.path.endsWith('/candidates')).map((call) => call.cursor)).toEqual([
       null,
       valueCursor,
       valueLastCursor,
-      null,
     ]);
     expect(
       native.calls
@@ -462,14 +420,14 @@ test('selected-value evidence has independent family sections, complete supplied
     };
     const resolve = async (result: ValueRead) => act(async () => pending.shift()!(result));
     await render(h(ValueExplanation, { locale: 'en', transport: recover, initial: { ...first } }));
-    await act(async () => button(container, m.value_more()).click());
+    await awaitVisibleRead(() => pending.length === 1);
     await resolve(await native.transport(valueCursor, 'value-session'));
-    const finalMore = button(container, m.value_more());
-    finalMore.focus();
-    await act(async () => finalMore.click());
-    expect(text(container)).not.toContain('9780156012195');
+    await awaitVisibleRead(() => pending.length === 1);
+    expect(text(container)).toContain(m.value_metadata_checking());
+    expect(text(container)).toContain('9780156012195');
+    focusSentinel.focus();
     await resolve({ kind: 'unavailable' });
-    expect(window.document.activeElement).toBe(container.querySelector('h1'));
+    expect(window.document.activeElement).toBe(focusSentinel);
     expect(container.querySelector('details,section,nav')).toBeNull();
     expect(requests).toHaveLength(2);
     const retry = button(container, m.value_retry());
@@ -501,7 +459,7 @@ test('selected-value evidence has independent family sections, complete supplied
       valueLastCursor,
     ]);
     expect([...container.querySelectorAll('button')].some((node) => node.textContent === m.value_retry())).toBe(false);
-    await act(async () => button(container, m.value_restart()).click());
+    await act(async () => button(container, m.candidate_reload()).click());
     expect(requests.at(-1)).toEqual({ cursor: undefined, session: 'value-session' });
     await resolve({ kind: 'denied' });
     expect(container.querySelector('details,section,nav')).toBeNull();
@@ -513,13 +471,13 @@ test('selected-value evidence has independent family sections, complete supplied
     expect(window.document.activeElement).toBe(container.querySelector('h1'));
     await act(async () => button(container, m.value_retry()).click());
     expect(requests.at(-1)).toEqual({ cursor: undefined, session: undefined });
-    await resolve(first);
+    await resolve({ kind: 'denied' });
 
     // Transport, locale, visit and supplied-reading replacement retire outstanding reads and recovery.
     for (const changed of ['transport', 'locale', 'episode', 'initial'] as const) {
       const seed = { ...first };
       await render(h(ValueExplanation, { locale: 'en', transport: recover, initial: seed }));
-      await act(async () => button(container, m.value_more()).click());
+      await awaitVisibleRead(() => pending.length === 1);
       await render(
         h(ValueExplanation, {
           locale: changed === 'locale' ? 'fr' : 'en',
@@ -550,7 +508,7 @@ test('selected-value evidence has independent family sections, complete supplied
     await render(h(ValueExplanation, { locale: 'en', transport: replacement }));
     expect(requests.at(-1)).toEqual({ cursor: undefined, session: undefined });
     focusSentinel.focus();
-    await resolve(first);
+    await resolve({ kind: 'denied' });
     expect(text(container)).not.toContain('9780156012195');
     expect(window.document.activeElement).toBe(focusSentinel);
     await resolve({ kind: 'denied' });

@@ -10,7 +10,7 @@ import type { Subject } from '../../subject/read-contract';
 import { CataloguePartEditor } from './subject-page-application';
 import { subjectPageRealm } from './subject-page-summary';
 import type { SubjectPageData } from './page-model';
-import { NativeContentsContext } from '../../books/reader/native-contents';
+import { NativeContentsActive, NativeContentsContext } from '../../books/reader/native-contents';
 import { BookReadActionContext } from '../../books/reader/book-read-action-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { HostedSubjectContents } from '../../books/reader/subject-contents';
@@ -20,6 +20,7 @@ export type BookContentsFormat = 'book' | 'series' | 'manga';
 
 type Props = {
   page: SubjectPageData;
+  preferencesPending: boolean;
   book: Subject;
   label: string;
   chapterFocus?: string | undefined;
@@ -43,6 +44,7 @@ export function BookContentsFormats(props: Props) {
     () => false,
   );
   const { viewer, ready, generation, unavailable } = useChapterViewer();
+  const admitted = (ready || unavailable) && !props.preferencesPending;
   const key = JSON.stringify([
     props.subjectId,
     props.book.context,
@@ -86,18 +88,26 @@ export function BookContentsFormats(props: Props) {
       ref={contents}
       id={(props.onlineFirst ? bookContentsChaptersFragment : bookContentsFragment).slice(1)}
       data-slot="book-contents-formats"
+      aria-busy={!admitted}
       className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-5"
     >
       {appearanceSelection(props.chapterFocus)?.beginRecap && (!ready || !browser) ? (
         <p role="status">{unavailable ? m.subject_section_failed() : m.discovery_loading()}</p>
       ) : (
-        <Formats key={key} {...props} reader={ready && browser ? viewer : undefined} generation={generation} />
+        <Formats
+          key={key}
+          {...props}
+          admitted={admitted}
+          reader={ready && browser ? viewer : undefined}
+          generation={generation}
+        />
       )}
     </section>
   );
 }
 
 function Formats({
+  admitted,
   reader,
   generation,
   page,
@@ -112,7 +122,7 @@ function Formats({
   onlineOnly = false,
   workReturn,
   children,
-}: Props & { reader: string | null | undefined; generation: number }) {
+}: Props & { admitted: boolean; reader: string | null | undefined; generation: number }) {
   const router = useRouter({ warn: false });
   const reading = useContext(BookReadActionContext);
   const catalogue = ['schema:Book', 'bf:Instance', 'schema:PublicationVolume', 'schema:ComicSeries'].includes(
@@ -242,7 +252,9 @@ function Formats({
               : undefined
           }
         >
-          <NativeContentsContext value={page}>{children}</NativeContentsContext>
+          <NativeContentsActive value={admitted && format === 'volumes'}>
+            <NativeContentsContext value={page}>{children}</NativeContentsContext>
+          </NativeContentsActive>
         </ChapterSearch>
       </TabsContent>
       <TabsContent keepMounted={visited.includes('chapters')} value="chapters" className="min-w-0">

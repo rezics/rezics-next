@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -76,7 +77,7 @@ const native = createKernelClient('https://kernel.test', {
       if (selected && selectionStatus !== 200) return Response.json({}, { status: selectionStatus });
       return Response.json({
         items: rows,
-        next: 'opaque-next',
+        next: rows.length ? 'opaque-next' : null,
         context: { state: 'available', realmTitle: 'Native Realm' },
         viewer: {
           accountId: moderatorId,
@@ -270,7 +271,10 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
       expect(concealed.querySelector('a')).toBeNull();
       expect(host.querySelectorAll('li')[2]!.textContent).toContain(m.realm_bans_moderator_erased());
     }
-    await click(m.realm_bans_next());
+    await act(async () => {
+      pageButton(host, 'next')!.click();
+      await tick();
+    });
     await select();
     expect(host.textContent).toContain(m.realm_bans_inspect_unavailable());
     selectionStatus = 403;
@@ -296,19 +300,24 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
       await tick();
     });
     expect(requests.filter((r) => r.method === 'DELETE').length).toBe(1);
-    const originalKey = requests.at(-1)!.headers.get('idempotency-key');
+    const originalKey = requests.find((request) => request.method === 'DELETE')!.headers.get('idempotency-key');
+    await act(async () => {
+      await Bun.sleep(20);
+    });
+    expect(host.textContent).toContain(m.my_realms_standing_label());
+    expect(host.textContent).toContain(m.realm_bans_write_unavailable());
+    expect(new URL(requests.at(-1)!.url).searchParams.get('selectedAccountId')).toBe(selectedId);
+    expect(requests.filter((request) => request.method === 'DELETE')).toHaveLength(1);
     await click(m.realm_bans_retry());
     const deletes = requests.filter((r) => r.method === 'DELETE');
     expect(deletes.length).toBe(2);
     expect(deletes[1]!.headers.get('idempotency-key')).toBe(originalKey);
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(1);
     const lifted = host.querySelector('[data-slot="realm-ban-outcome"]')!;
-    expect(lifted.textContent).toContain(m.realm_bans_receipt_reviewed());
-    expect(lifted.textContent).toContain('@river-east');
+    // The ordinary list refresh includes the exact account. Changed disclosure
+    // retires its reviewed name without copying a new one into the receipt.
+    expect(lifted.textContent).toContain(m.realm_bans_inspect_absent());
     expect(lifted.querySelector('a')).toBeNull();
-    await select();
-    expect(host.textContent).toContain(m.realm_bans_inspect_absent());
-    // A later public handle for the same key can retire the reviewed name, never replace it.
     expect(lifted.textContent).not.toContain('@river');
     expect(lifted.textContent).not.toContain(m.realm_bans_receipt_reviewed());
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]').length).toBe(1);
@@ -350,6 +359,7 @@ test('installed unban retains the reviewed episode if a replacement appears befo
   await click(m.realm_bans_unban());
   expect(host.textContent).toContain(original.reason);
   current = replacement;
+  rows = [replacement];
   await click(m.realm_bans_confirm());
   const stale = requests.find((request) => request.method === 'DELETE')!;
   expect(new URL(stale.url).searchParams.get('expectedEpisode')).toBe(original.unban.episode);
@@ -357,11 +367,11 @@ test('installed unban retains the reviewed episode if a replacement appears befo
   expect(host.querySelector('[data-slot="realm-ban-outcome"]')).toBeNull();
   expect(current).toEqual(replacement);
 
-  rows = [replacement];
-  await mount();
+  expect(requests.filter((request) => request.method === 'DELETE')).toHaveLength(1);
+  expect(host.textContent).toContain(m.realm_bans_active());
   await click(m.realm_bans_unban());
   await click(m.realm_bans_confirm());
-  const fresh = requests.find((request) => request.method === 'DELETE')!;
+  const fresh = requests.filter((request) => request.method === 'DELETE').at(-1)!;
   expect(new URL(fresh.url).searchParams.get('expectedEpisode')).toBe(replacement.unban.episode);
   expect(current).toBeNull();
 });

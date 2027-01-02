@@ -1,6 +1,10 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import {
+  rememberHistoryReturnFocus,
+  rememberHistoryReturnTarget,
+  restoreHistoryReturnFocus,
+} from '../../shell/history-return-focus';
 
 type PendingFocus = { owner: string; href: string; target: string; entry?: string; dispose: () => void };
 
@@ -35,7 +39,9 @@ export function useDiscoveryNavigation(
       owner,
       (key) =>
         Array.from(page.querySelectorAll<HTMLElement>('a[href],button[data-history-return-key]')).find(
-          (link) => (link.dataset.historyReturnKey ?? link.dataset.contentItemLink) === key,
+          (link) =>
+            (link.dataset.historyReturnKey ?? link.dataset.contentItemLink) === key ||
+            'page/' + link.getAttribute('href') === key,
         ) ??
         heading ??
         undefined,
@@ -79,7 +85,7 @@ export function useDiscoveryNavigation(
       // Only the initiating activation may move focus when an asynchronous list replaces its controls.
       const intent: PendingFocus = { owner, href, target, dispose };
       const stop = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-        if (toLocation.publicHref !== href) return dispose();
+        if (toLocation.publicHref !== intent.href) return dispose();
         const entry = toLocation.state.__TSR_key;
         // Realm readback can invalidate the route while its classification query is pending.
         // Only a refresh of that same history entry belongs to this activation.
@@ -108,5 +114,40 @@ export function useDiscoveryNavigation(
     void router.navigate({ href, resetScroll: !target });
   }
 
-  return { root, guard, visit, submit: (href: string, document: Document) => navigate(href, 'results', document) };
+  function turn(href: string, target: string, trigger: HTMLElement) {
+    if (
+      !router ||
+      !current() ||
+      !rememberHistoryReturnTarget(router, 'realm-discovery', 'page/' + href, owner, trigger)
+    )
+      return false;
+    navigate(href, target, trigger.ownerDocument);
+    return true;
+  }
+  // An admitted empty address can be replaced before the requested page settles.
+  // Extend only a still-live focus request. A new gesture or different address retires it.
+  async function follow(href: string) {
+    if (!router || !current()) return;
+    const intent = transfer ? subjectArrivals.get(router) : pending.current;
+    const { publicHref, state } = router.state.location;
+    if (
+      intent &&
+      intent.owner === owner &&
+      intent.href === publicHref &&
+      (!intent.entry || intent.entry === state.__TSR_key)
+    ) {
+      intent.href = href;
+      delete intent.entry;
+    }
+    await router.navigate({ href, replace: true, resetScroll: false });
+  }
+
+  return {
+    root,
+    follow,
+    guard,
+    visit,
+    turn,
+    submit: (href: string, document: Document) => navigate(href, 'results', document),
+  };
 }

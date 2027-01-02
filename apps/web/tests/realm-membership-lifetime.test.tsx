@@ -485,6 +485,26 @@ test('late accepted and failed commands cannot update a replacement CSRF lifetim
   }
 });
 
+test('an interrupted Join checks personal standing before offering the same request', async () => {
+  resetFixtures();
+  readMembership = async () => viewer('none', standingReads.length === 1 ? idempotencyKey : 'new-read');
+  sendMembership = async () => ({ outcome: 'refused' });
+  const surface = await makeSurface();
+  try {
+    await surface.until(() => surface.hasText(m.realm_join()), 'initial standing');
+    await click(surface, m.realm_join());
+    await surface.until(() => surface.hasText(m.realm_membership_command_retry()), 'unchanged current membership');
+    expect(standingReads).toHaveLength(2);
+    expect(membershipCommands).toHaveLength(1);
+    await click(surface, m.realm_membership_command_retry());
+    await surface.until(() => standingReads.length === 3, 'second standing after deliberate retry');
+    expect(membershipCommands).toHaveLength(2);
+    expect(membershipCommands[1]).toEqual(membershipCommands[0]);
+  } finally {
+    await surface.dispose();
+  }
+});
+
 test('an uncertain leave check retires on transition, then exact retry and current settlement keep bounded semantics', async () => {
   resetFixtures();
   const lateCheck = deferred<RealmViewer | null>();
@@ -507,8 +527,7 @@ test('an uncertain leave check retires on transition, then exact retry and curre
     await surface.until(() => surface.hasText(m.realm_leave_uncertain()), 'uncertain leave recovery');
     expect(membershipCommands).toHaveLength(1);
 
-    await click(surface, m.realm_leave_check_before_retry());
-    await surface.until(() => standingReads.length === 2, 'the explicit uncertain leave check');
+    await surface.until(() => standingReads.length === 2, 'the automatic uncertain leave check');
     await surface.setSessions(signedIn(subject, 'csrf-rotated'));
     await surface.until(
       () => standingReads.length === 3 && surface.hasText(m.realm_leave_uncertain()),
@@ -783,6 +802,10 @@ test('native uncertain join retains its original command through A-B-A and remou
     await remounted.until(() => membershipCommands.length === 2, 'deliberate same-key retry');
     expect(membershipCommands[1]).toEqual(membershipCommands[0]);
     expect(membershipCommands[1].headers['X-CSRF-Token']).toBe('csrf-original');
+    await remounted.until(
+      () => remounted!.hasText(m.realm_membership_command_discard()),
+      'fresh standing before discard',
+    );
     await click(remounted, m.realm_membership_command_discard());
     await remounted.until(() => remounted!.hasText(m.realm_join()), 'join control after discard');
     expect(membershipCommands).toHaveLength(2);
@@ -826,7 +849,7 @@ test.each(['accepted', 'refused'] as const)(
   },
 );
 
-test('an accepted join survives a delayed Home and a failed check without another write or automatic retry', async () => {
+test('an accepted join follows a delayed Home and stops on a failed check without another write', async () => {
   resetFixtures();
   const receipt = deferred<MembershipResult>();
   sendMembership = () => receipt.promise;
@@ -856,16 +879,19 @@ test('an accepted join survives a delayed Home and a failed check without anothe
     expect(surface.hasText(m.realm_membership_retry())).toBe(false);
     expect(reads).toBe(0);
     await act(async () => receipt.resolve({ outcome: 'accepted', workflowId: 'accepted' }));
-    await surface.until(() => surface.hasText(m.realm_membership_join_accepted()), 'accepted join');
+    await surface.until(() => reads === 1 && surface.hasText(m.realm_membership_join_accepted()), 'accepted join');
     await surface.updateConfig({ ...config, nativeObservation: nativeHome() });
     expect(reads).toBe(1);
     expect(surface.hasText(m.realm_membership_join_accepted())).toBe(true);
     expect(surface.hasText(m.realm_membership_command_retry())).toBe(false);
     expect(surface.hasText(m.realm_membership_command_discard())).toBe(false);
-    await click(surface, m.realm_membership_retry());
+    expect(surface.hasText(m.realm_membership_retry())).toBe(false);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 550));
+    });
     expect(surface.hasText(m.realm_membership_pending_unavailable())).toBe(true);
     await click(surface, m.realm_membership_retry());
-    expect(surface.button(m.realm_membership_retry()).disabled).toBe(true);
+    expect(surface.hasText(m.realm_membership_retry())).toBe(false);
     expect(surface.hasText(m.realm_membership_checking())).toBe(true);
     expect(completions).toBe(0);
     await surface.updateConfig({ ...config, nativeObservation: nativeHome('member') });

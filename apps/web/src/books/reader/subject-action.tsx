@@ -85,7 +85,7 @@ export function BookReadActionProvider({
   children: ReactNode;
 }) {
   const resolved = useSubjectBookAction(subjectId, locale);
-  const openChapter = useChapterEntry(locale);
+  const openChapter = useChapterEntry(locale, subjectId);
   let action: ReadAction | null = null;
   if (resolved) {
     if (resolved.chapter) {

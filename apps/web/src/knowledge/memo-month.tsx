@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Calendar, CalendarDayButton } from '@rezics/ui/shadcn/calendar';
+import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { midnight, shiftDay } from './memo-days';
 import type { MemoPage } from './memo';
@@ -80,18 +82,33 @@ export function MemoMonth({
   const [retry, setRetry] = useState(0);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const range = useMemo(() => intervals(month, today), [month, today, zone, revision, retry]);
-  const [result, setResult] = useState<{ range: typeof range; counts: number[] | null | 'changed' }>();
+  const [renew, setRenew] = useState<typeof range>();
+  const checking = renew === range;
+  const [result, setResult] = useState<{
+    range: typeof range;
+    checking: boolean;
+    counts: number[] | null | 'changed';
+  }>();
   useEffect(() => {
-    let active = true;
-    void operations.read({ kind: 'days', dayBounds: range.dayBounds }).then((value) => {
-      if (active && operations.current()) setResult({ range, counts: value.state === 'days' ? value.counts : null });
+    const visit = new AbortController();
+    const current = () => !visit.signal.aborted && operations.current();
+    async function read() {
+      if (checking) await nextVisibleRead(visit.signal);
+      if (!current()) return;
+      const value = await readWithin(
+        (signal) => operations.read({ kind: 'days', dayBounds: range.dayBounds }, signal),
+        visit.signal,
+        20_000,
+      );
+      if (current()) setResult({ range, checking, counts: value.state === 'days' ? value.counts : null });
+    }
+    void read().catch(() => {
+      if (current()) setResult({ range, checking, counts: null });
     });
-    return () => {
-      active = false;
-    };
-  }, [range, operations]);
+    return () => visit.abort();
+  }, [range, checking, operations]);
 
-  const counts = result?.range === range ? result.counts : undefined;
+  const counts = result?.range === range && result.checking === checking ? result.counts : undefined;
   const values = new Map<string, number>();
   if (Array.isArray(counts)) {
     counts.forEach((count, index) => values.set(range.dates[index]!, count));
@@ -101,7 +118,10 @@ export function MemoMonth({
     if (dayPage && selected !== undefined) {
       const size = dayPage.items.length;
       const conflict = unfilteredStart ? (dayPage.next ? selected !== 21 : selected !== size) : selected < size;
-      if (conflict) setResult({ range, counts: 'changed' });
+      if (conflict) {
+        if (checking) setResult({ range, checking, counts: 'changed' });
+        else setRenew(range);
+      }
     }
   }
   const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' });

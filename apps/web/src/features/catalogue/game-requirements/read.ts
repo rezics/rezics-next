@@ -18,6 +18,7 @@ const componentProperties = [
 export type RequirementDefinitions = Pick<Release, 'types' | 'properties'>;
 export type RequirementSubject = Pick<SubjectRead, 'subject' | 'related'>;
 export type Platform = { id: string; label: string; language: string | null };
+const device = 'rezics:gameDeviceTest';
 type RequirementTier = (typeof tierProperties)[number];
 
 function requirementsEdition(definitions: RequirementDefinitions, type: string): boolean {
@@ -74,6 +75,7 @@ function itemOf(statement: GameStatement, property: string): string | undefined 
 
 export type PlatformRequirements = {
   platform: Platform;
+  tests?: GameStatement[];
   tiers: { property: RequirementTier; statements: GameStatement[] }[];
 };
 
@@ -86,7 +88,7 @@ export function readGameReleaseRequirements(
   const { subject, related } = read;
   if (gameRequirementsScope(definitions, subject.type) !== 'release') return [];
   const platforms = new Map<string, PlatformRequirements>();
-  for (const property of tierProperties) {
+  for (const property of [...tierProperties, device] as const) {
     if (!definitions.types[subject.type]?.properties.includes(property)) continue;
     const qualifierIds = definitions.properties[property]?.qualifiers;
     if (!qualifierIds) continue;
@@ -108,6 +110,10 @@ export function readGameReleaseRequirements(
       if (!group) {
         group = { platform: { id, label: text, language: lang }, tiers: [] };
         platforms.set(id, group);
+      }
+      if (property === device) {
+        (group.tests ??= []).push(statement);
+        continue;
       }
       let tier = group.tiers.find((candidate) => candidate.property === property);
       if (!tier) {

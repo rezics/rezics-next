@@ -8,7 +8,7 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { Rights, WindowFields, WorkLink } from './draft';
 import { dateInput, dateRange } from './format';
 import { Pages } from './pages';
-import { Reading, useRead, useStudio, type Command } from './session';
+import { Reading, useRead, useStudio, type Command, type ReplacementReview } from './session';
 
 export function Release({ release }: { release: VideoPublication }) {
   const { copy } = useStudio();
@@ -58,6 +58,49 @@ export function Release({ release }: { release: VideoPublication }) {
   );
 }
 
+// The publish response already reads the destination. Only the former package needs a second read.
+export function ReplacementWindows({ record, review }: { record: VideoSubmission; review: ReplacementReview }) {
+  const { client, copy } = useStudio();
+  const { previous, known } = review;
+  const source = useRead(previous.packageRevisionId, async (signal) => {
+    const item = await client.read({ id: previous.packageRevisionId }, { signal });
+    if (
+      item.id !== previous.packageRevisionId ||
+      item.packageRevisionId !== item.id ||
+      item.subjectId !== previous.subjectId ||
+      item.context !== previous.context
+    )
+      throw new Error('Unexpected source package');
+    const release = item.publications.find((p) => p.id === previous.id && p.packageRevisionId === item.id);
+    if (!release || release.revision <= previous.revision) throw new Error('Updated release unavailable');
+    return release;
+  });
+  const matches = record.publications.filter(
+    (p) =>
+      !known.includes(p.id) &&
+      p.packageRevisionId === record.id &&
+      p.subjectId === previous.subjectId &&
+      p.context === previous.context &&
+      p.realmId === previous.realmId &&
+      p.audience === previous.audience &&
+      p.featured === previous.featured,
+  );
+  const next = matches.length === 1 ? matches[0] : null;
+  return (
+    <section className="video-columns" aria-label={copy.replace}>
+      <div className="video-group">
+        <h2>{copy.previousRelease}</h2>
+        <Reading read={source} />
+        {source.value && <Release release={source.value} />}
+      </div>
+      <div className="video-group">
+        <h2>{copy.newRelease}</h2>
+        {next ? <Release release={next} /> : <p role="alert">{copy.stale}</p>}
+      </div>
+    </section>
+  );
+}
+
 function Replacement({ record, choose }: { record: VideoSubmission; choose: (release: VideoPublication) => void }) {
   const { client, copy } = useStudio();
   const subjectId = record.subjectId;
@@ -66,10 +109,9 @@ function Replacement({ record, choose }: { record: VideoSubmission; choose: (rel
     <Pages
       id={subjectId}
       label={copy.replace}
-      read={(cursor, signal) => client.list({ queue: 'managed', subjectId, ...(cursor ? { cursor } : {}) }, { signal })}
-    >
-      {(page) => {
-        const choices = page.items.flatMap((item) =>
+      read={async (cursor, signal) => {
+        const page = await client.list({ queue: 'managed', subjectId, ...(cursor ? { cursor } : {}) }, { signal });
+        const items = page.items.flatMap((item) =>
           item.publications
             .filter(
               (release) =>
@@ -81,6 +123,10 @@ function Replacement({ record, choose }: { record: VideoSubmission; choose: (rel
             )
             .map((release) => ({ title: item.title, release })),
         );
+        return { items, nextCursor: page.nextCursor };
+      }}
+    >
+      {({ items: choices }) => {
         return choices.length ? (
           <ul className="divide-y">
             {choices.map(({ title, release }) => (
@@ -297,7 +343,11 @@ export function Publication({
                 <Button
                   type="button"
                   disabled={command.locked}
-                  onClick={() => command.run((options) => client.publish(proposal, options))}
+                  onClick={() =>
+                    proposal.replace && target
+                      ? command.replaceRelease((options) => client.publish(proposal, options), target, record)
+                      : command.run((options) => client.publish(proposal, options))
+                  }
                 >
                   {proposal.startsAt ? copy.schedule : label}
                 </Button>

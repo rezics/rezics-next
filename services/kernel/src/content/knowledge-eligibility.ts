@@ -1,5 +1,7 @@
 import type { CommandAuthorization, CommandTransaction } from '../command/command.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { KnowledgeNotFoundError } from './knowledge-model.ts';
+import revisionShare from './knowledge-revision-share.sql';
 
 /** All native structure and lifecycle writers take this lock first. It fences a current owner and
  * primary path against concurrent insertion/move, without locking unrelated documents or references. */
@@ -17,6 +19,26 @@ export async function lockKnowledgeNotebook(
   const row = result.rows[0];
   if (!row || row.owner_account_id !== ownerId) throw new KnowledgeNotFoundError();
   return row.structure_revision_id;
+}
+
+// FOR SHARE holds off moves, trash, erasure and grant changes. Title changes need
+// the exclusive lock from the outset because they update the notebook cursor.
+export async function lockKnowledgeRevisionNotebook(
+  tx: CommandTransaction,
+  owner: Readonly<{ route: number; notebook_id: string; owner_account_id: string }>,
+  documentId: string,
+  expectedHeadRevisionId: string,
+  title: string,
+): Promise<void> {
+  const shared = await nativeSourceQuery(tx, revisionShare, {
+    route: owner.route,
+    notebook_id: owner.notebook_id,
+    owner_account_id: owner.owner_account_id,
+    document_id: documentId,
+    expected_head_revision_id: expectedHeadRevisionId,
+    title,
+  });
+  if (!shared) await lockKnowledgeNotebook(tx, owner.route, owner.notebook_id, owner.owner_account_id);
 }
 
 /** Same current eligibility as public/private selection, also usable by subsequent subtree work. */

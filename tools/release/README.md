@@ -21,20 +21,27 @@ A workflow run is a supply chain input. Do not deploy untrusted branch code.
 ```sh
 bun run release build vault-web
 bun run release plan vault-web 123456789
-bun run release deploy vault-web 123456789
+bun run release deploy vault-web "$STAGING_PLAN"
 bun run release status
 bun run release status --env production
-bun run release plan vault-web 123456789 --env production
-bun run release deploy vault-web 123456789 --env production
+bun run release plan vault-web 123456789 --env production --rehearsed "$STAGING_BUILD"
+bun run release deploy vault-web "$PRODUCTION_PLAN" --env production
 bun run release status --env production
 ```
 
-Replace the example number with the successful workflow run ID printed in the Actions URL. Build defaults
-to main. A `--ref dev` build is staging-only. Plan and deploy default to staging. For production use the exact
-main candidate rehearsed in staging. Compare the digest again after any workflow rerun. Deploy is the manual
-approval. Neither a build nor a plan activates code. Plan downloads the candidate, checks the run and dependency
-graph, validates the selected Compose configuration or performs a Worker dry run, and checks live dependencies.
-The CLI never upgrades a neighbor. Missing capabilities must be deployed by their owner first.
+Replace the number with the successful Actions run ID. Set `STAGING_PLAN` and `PRODUCTION_PLAN`
+to the respective 64-character `Release plan` IDs printed by plan. Set `STAGING_BUILD` to the
+`Verified staging build` ID printed after staging activation. If the reply is lost, staging status
+prints the ID for each verified, healthy installation with no pending deployment. Verify the affected
+journeys before using that ID. It identifies the component, run, attempt, revision and digest. The staging and
+production profiles stay separate. Build defaults to main. A `--ref dev` build is staging-only.
+
+Plan downloads the candidate, checks the run and dependency graph, validates Compose or performs a
+Worker dry run and checks live dependencies. Keep `plan-<id>.json` in the operator profile. The plan
+binds the build to the environment, domain, Docker context, configuration revision and target stores.
+Production planning requires the rehearsed main build. Migrate and deploy compare the latest successful
+attempt with the selected plan before making changes. After a rerun, rehearse and plan the replacement.
+Deploy is manual approval. No command upgrades a neighbor.
 
 | Component | Runtime | Production ingress |
 | --- | --- | --- |
@@ -97,9 +104,10 @@ No permanent local Docker context is required. Preserve the profile across relea
 
 For schema changes verify [backups](https://github.com/rezics/ops/blob/main/docs/recovery.md),
 restore rehearsal and compatibility with current readers and writers. Run
-`bun run release migrate <component> <run-id> --env production` with the approved image only.
+`bun run release migrate <component> <plan-id> --env production` with the approved image only.
 Account API advances Platform and Auth, Platform advances its own store, and Main API and worker
-advance Kernel. Migrate only the intended writable store. Deploy the same build separately.
+advance Kernel. Migrate only the intended writable store. Deploy with the same plan ID. To change
+the approved candidate before activation, qualify and migrate its replacement first.
 
 After activation check status and the affected journey. Verify the other products and access rules.
 For an interrupted release inspect pending state and history before retrying. Use
@@ -148,8 +156,8 @@ docker volume create rezics-staging-erasures
    Cloudflare routes Auth pages to the Worker and native endpoints to the issuer origin.
    Neither the Main Worker nor a running Main API is required for the beta.
 5. Dispatch `account-api` and `account-web` builds. For hosted Vault also build `platform`, `vault-sync` and `vault-web`.
-   Run `bun run release migrate account-api <run-id>` before first startup. This explicit job applies Platform
-   and Auth migrations from the selected image. Each Account API activation produces public scope
+   Plan Account API, then run `bun run release migrate account-api <plan-id>` before first startup.
+   This explicit job applies Platform and Auth migrations from the selected image. Each Account API activation produces public scope
    bindings under its image digest. Workers read only the bindings of the last verified Account release.
    Rehearse and back up data before subsequent schema changes. An ordinary deploy never invokes this job.
    Use the same Account API candidate for migration and activation. Sync initializes its own fresh database.
@@ -234,15 +242,30 @@ authorization revocation and admission before reopening.
 ## Adding Main
 
 Main remains closed. Follow the [Main admission prerequisites](../../services/platform/README.md#future-main-admission)
-before deployment. Qualify Platform first with both `vault-access:1` and `main-authority:1`.
+before deployment. Qualify Platform first with both `vault-access:1` and `main-authority:2`.
+Both Main images require the private recovery probe and the lifecycle attribution field. A v1
+listener cannot serve them. A v1 reader rejects the new rows. Use a fresh isolated qualification
+environment if a v1 Main installation still exists. Preserve its data and outstanding decisions.
+The release tool rechecks installed peers before new migrations and activation, including saved
+plans and rollback targets. Resuming an interrupted schema job grants no activation permission.
 Verify Account sign-in and directly granted Vault entry with Main offline and again during
 Main schema maintenance. Keep the existing Vault protocol available through rollback.
 
 For isolated Main qualification, share a fresh `MAIN_AUTHORITY_SECRET` only among Platform,
 Main API and Main worker. Use 32 random bytes in unpadded base64url, separate from Vault.
 Set `MAIN_AUTHORITY_ENABLED=true` on Platform and `MAIN_AUTHORITY_URL=http://platform:8080`
-on both Main processes. Verify the private decision and recovery path before admitting any
-work. A build manifest declares protocol support even when the listener is disabled.
+on both Main processes. Compose sets `MAIN_AUTHORITY_REVISION` from each selected image's source
+revision. Plan both images from the same commit. They have separate run IDs, digests and plans.
+Use the [recovery prerequisites](../../services/platform/README.md#storage-and-recovery-prerequisites)
+to verify the private decision and recovery path before admitting any work. A build manifest declares
+protocol support even when the listener is disabled.
+
+For a staggered upgrade or rollback pause fresh writes. Install the recovery worker first and check
+its [recovery poll](../../services/kernel/docs/worker.md#relay-health), then install the matching API.
+The plan reports a missing worker or a source mismatch in `mainRecoveryIssue`. Status checks the
+revision in each running container and exits nonzero while the installed API lacks a matching worker.
+An installation can still succeed in that interval. Resume writes only after verifying the database
+observation and a fresh write with its receipt. Matching commits alone cannot grant a write.
 Keep compatible Main readers and writers together. Resolve interrupted deployments before
 rolling back a provider. The planner refuses a pre-authority Main fallback or a Platform
 rollback that strands an installed Main process.
@@ -394,6 +417,29 @@ requires a compatible Main archive. Code rollback reapplies today's profile and 
 retired route. Account changes must preserve registrations needed by active sites. Inspect pending
 state before retrying an interrupted change.
 
+## Interrupted migration
+
+Before the first installer starts, the release tool persists the plan and store order in `installed.json`.
+Run `bun run release status` with the original environment. Pending migrations return a nonzero status,
+even if the installed processes remain healthy. Each store shows the last confirmed result and the
+live count of this image's versions in its own dbmate ledger. An unavailable image, changed profile
+or unreadable database leaves the observation unknown. Status never acknowledges completion.
+
+Check the pending ID and the original configuration. Confirm any earlier installer has stopped.
+For a failed concurrent index build follow the [Platform repair instructions](../../services/platform/db/migrations/20261230231050_main_lifecycle_feed.sql)
+before retrying. Never edit the ledger. Use `bun run release resume <component> <plan-id>` with the
+same environment to select the exact pending image, even if Actions has since rerun. Resume rechecks
+each ledger and finishes outstanding work in order. An already-current ledger from before the job
+cannot confirm the SDK installer. An interrupted installer can run again under its own migration rules.
+
+Only operations sharing a pending store wait. After all stores confirm, history retains the plan and
+per-store results. A retry checks the original receipt position even if other releases have since
+appended to history. Until activation, status and deploy recheck each completed store. If the final
+reply was lost, repeating migrate or resume with the completed plan only rechecks those ledgers.
+A missing version or unavailable ledger keeps activation on hold. Resume never activates code,
+reverses committed changes or admits a restored database.
+Use the [restore procedure](../../docs/operations/database-restore.md) for damaged data.
+
 ## Recovery and compatibility
 
 The operator directory records installed digests, previous artifacts, pending changes and history. Keep
@@ -402,6 +448,11 @@ current approved settings so a rollback cannot restore old credentials or re-ena
 A failed update attempts to restore the previous compatible artifact of that component. A failed first
 deploy has no fallback. Repair the input and redeploy the component. An interrupted operation remains
 visible through status. Check the actual process, retry or use rollback. Never delete history to clear a fault.
+
+Retrying deploy with the pending plan can confirm an already live installation without activating
+it again. Docker must report the selected image, configuration, run and attempt. A Worker must
+report the pending binding ID. Dependencies, rollback compatibility and completed migration ledgers
+are rechecked. Any new activation still requires the selected workflow attempt and digest.
 
 A Vault Sync replacement interrupts sync briefly. Compose drains the previous process before starting
 the next writer. The writer checks its database lock and journal before listening. Never use two writers

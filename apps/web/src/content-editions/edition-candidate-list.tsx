@@ -1,3 +1,6 @@
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
@@ -8,7 +11,7 @@ import { editionRevisionDate } from './edition-format';
 import type { CandidateQuery, ReadCandidates } from './edition-candidates';
 import type { EditionSourceIdentity } from './edition-create';
 
-export type CandidatePosition = { kind: CandidateQuery['kind']; pages: string[] };
+export type CandidatePosition = { kind: CandidateQuery['kind']; pages: CursorPage[] };
 
 export function EditionCandidateList({
   position: { kind, pages },
@@ -23,14 +26,28 @@ export function EditionCandidateList({
   accountId: string;
   onChoose: (event: MouseEvent<HTMLButtonElement>, source: EditionSourceIdentity) => void;
 }) {
-  const cursor = pages.at(-1) ?? null;
-  const { data, isPending, isError, refetch } = useQuery({
+  const cursor = pages.at(-1)?.cursor ?? null;
+  const {
+    data: observed,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['edition-candidates', accountId, kind, cursor],
-    queryFn: () => read({ accountId, kind, cursor }),
+    queryFn: ({ signal }) =>
+      readSparseWindows({
+        cursor,
+        signal,
+        prior: pages.slice(0, -1).map(({ cursor }) => cursor),
+        read: (address) => read({ accountId, kind, cursor: address }).catch(() => null),
+        next: (value) => (value && !value.entries.length ? value.next : null),
+      }),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
+  const visible = resolvedCursorPages(pages, observed?.cursor);
+  const data = observed?.reason === 'cycle' ? null : observed?.value;
   const next = data?.next;
   const labels = {
     review: m.board_directory_reviews(),
@@ -49,7 +66,7 @@ export function EditionCandidateList({
             aria-pressed={kind === value}
             className="ui-control rounded-none border-0 px-3 text-muted-foreground aria-pressed:shadow-[inset_0_-2px_currentColor] aria-pressed:text-foreground"
             onClick={() => {
-              onMove({ kind: value, pages: [] });
+              onMove({ kind: value, pages: firstCursorPage() });
             }}
           >
             {labels[value]}
@@ -61,7 +78,11 @@ export function EditionCandidateList({
       ) : isError || !data ? (
         <div role="alert">
           <p>{m.edition_candidates_failed()}</p>
-          <Button type="button" variant="outline" onClick={() => void refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => (visible !== pages ? onMove({ kind, pages: visible }) : void refetch())}
+          >
             {m.edition_publication_retry()}
           </Button>
         </div>
@@ -96,20 +117,11 @@ export function EditionCandidateList({
           </a>
         </div>
       )}
-      {(cursor || next) && (
-        <div className="flex justify-between">
-          {cursor && (
-            <Button variant="outline" type="button" onClick={() => onMove({ kind, pages: pages.slice(0, -1) })}>
-              {m.own_drafts_previous()}
-            </Button>
-          )}
-          {next && (
-            <Button variant="outline" type="button" onClick={() => onMove({ kind, pages: [...pages, next] })}>
-              {m.creator_editions_next()}
-            </Button>
-          )}
-        </div>
-      )}
+      <VisitedPageNavigation
+        section={labels[kind]}
+        busy={isPending}
+        {...cursorPageNavigation(visible, next, (pages) => onMove({ kind, pages }))}
+      />
     </div>
   );
 }

@@ -280,3 +280,10 @@ export {
 } from './identity-public-output-capture.ts';
 export { lockPublicIdentityOutputCaptureDisposition } from './identity-scoped-public-source.ts';
 export type * from './identity-public-output-types.ts';
+export {
+  readSelectedEvents,
+  type SelectedEvent,
+  type SelectedEventInput,
+  type SelectedEventRead,
+} from './selected-events.ts';
+export { beginEventPopulation, seekEventPopulation } from './event-population.ts';

@@ -57,6 +57,11 @@ const recovered: Page = {
   cursorRestarted: true,
 };
 
+function pageLink(page: 1 | 2) {
+  const move = page === 1 ? m.search_window_previous() : m.search_window_next();
+  return { name: [move, m.library_window_number({ page }), m.library_collection_members()].join(' · ') };
+}
+
 export const OwnerReady: Story = {
   name: 'Owner, current unique-subject results',
   play: async (context) => {
@@ -99,12 +104,12 @@ export const OwnerReady: Story = {
     await expect(edit).toHaveFocus();
     await expect(canvas.queryByText(m.library_collection_builtin_rule())).toBeNull();
 
-    const more = canvas.getByRole('link', { name: m.library_dynamic_page_reader_continue() });
+    const more = canvas.getByRole('link', pageLink(2));
     more.focus();
     await expect(more).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const { edit: laterEdit } = await ownerWindow(later, laterTitle);
-    const previous = canvas.getByRole('link', { name: m.library_dynamic_page_reader_previous() });
+    const previous = canvas.getByRole('link', pageLink(1));
     await expect(new URL((previous as HTMLAnchorElement).href).searchParams.has('cursor')).toBe(false);
     laterEdit.focus();
     await expect(laterEdit).toHaveFocus();
@@ -137,8 +142,10 @@ export const OwnerReady: Story = {
     });
     await userEvent.click(leave);
     await ownerWindow(later, laterTitle);
-    await expect(canvas.queryByRole('link', { name: m.library_dynamic_page_reader_previous() })).toBeNull();
-    const restart = canvas.getByRole('link', { name: m.library_dynamic_page_reader_first_page() });
+    await expect(canvas.queryByRole('link', pageLink(1))).toBeNull();
+    const restart = canvas.getByRole('link', {
+      name: [m.library_collections_first_page(), m.library_collection_members()].join(' · '),
+    });
     await expect(restart).toHaveAttribute('href', first);
     restart.focus();
     await expect(restart).toHaveFocus();
@@ -239,9 +246,12 @@ export const Recovery: Story = {
     await expect(first).toBeVisible();
     first.focus();
     await expect(first).toHaveFocus();
-    await userEvent.tab();
-    const more = canvas.getByRole('link', { name: m.library_dynamic_page_reader_continue() });
-    await expect(more).toHaveFocus();
+    const more = canvas.getByRole('link', pageLink(2));
+    await expect(more).toHaveAttribute('rel', 'next');
+    await expect(canvas.getByRole('status', { name: m.library_window_number({ page: 1 }) })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const reset = new URL((first as HTMLAnchorElement).href).searchParams;
     const next = new URL((more as HTMLAnchorElement).href).searchParams;
     await expect(reset.has('cursor')).toBe(false);

@@ -22,12 +22,13 @@ import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } fr
 
 export type Viewer = { accountId: string; csrf: string };
 export type Failure = 'missing' | 'denied' | 'conflict' | 'invalid' | 'cursor' | 'unavailable' | 'uncertain';
-type Outcome<T> = { ok: true; value: T } | { ok: false; reason: Failure };
+type Outcome<T> = { ok: true; value: T } | { ok: false; reason: Failure; deferred?: true };
 const fail = (reason: Failure) => ({ ok: false, reason }) as const;
 const id = v.pipe(v.string(), v.uuid());
 const receipt = v.strictObject({ id });
 const read = v.strictObject({
   accountId: v.nullable(id),
+  continueEmpty: v.optional(v.boolean()),
   query: v.custom<BenchmarkQuery>((value) => Value.Check(benchmarkQuerySchema, value)),
 });
 const write = v.strictObject({
@@ -42,7 +43,16 @@ const connect = createServerOnlyFn(async (accountId: string | null) => {
   recordPageReadCacheControl(request, 'private, no-store');
   if (!hasKernelOrigin()) return fail('unavailable');
   try {
-    await prepareSession(request, env as Partial<SessionEnv>);
+    const guarded = request.method === 'GET' && request.headers.has('x-csrf-token');
+    if (await prepareSession(request, env as Partial<SessionEnv>, { refresh: !guarded })) return fail('denied');
+    if (
+      guarded &&
+      (request.headers.has('authorization') ||
+        !accountId ||
+        !requestCsrfToken(request) ||
+        requestCsrfToken(request) !== request.headers.get('x-csrf-token'))
+    )
+      return fail('denied');
   } catch (error) {
     return fail(error instanceof MediaProblem && error.problem.status === 403 ? 'denied' : 'unavailable');
   }
@@ -71,11 +81,20 @@ function refusal(status: number, mutation = false) {
 
 export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
   .validator((value: unknown) => v.parse(read, value))
-  .handler(async ({ data: { accountId, query } }): Promise<Outcome<BenchmarkPage>> => {
+  .handler(async ({ data: { accountId, query: first, continueEmpty } }): Promise<Outcome<BenchmarkPage>> => {
     const session = await connect(accountId);
     if (!session.ok) return session;
-    try {
-      const result = await session.client.benchmarks.get({ query, fetch: session.fetch });
+    const signal = AbortSignal.any([session.fetch.signal, AbortSignal.timeout(10_000)]);
+    const inspect = async (query: BenchmarkQuery): Promise<Outcome<BenchmarkPage>> => {
+      signal.throwIfAborted();
+      const result = await session.client.benchmarks.get({ query, fetch: { ...session.fetch, signal } });
+      if (
+        result.status !== 200 &&
+        result.response?.headers.has('Retry-After') &&
+        result.status !== 401 &&
+        result.status !== 403
+      )
+        return fail('unavailable');
       if (
         query.cursor &&
         ((result.status === 400 && problemCode(result.error) === 'invalid_cursor') ||
@@ -85,6 +104,22 @@ export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
       if (result.status !== 200 || result.error) return refusal(result.status);
       if (!Value.Check(benchmarkPageSchema, result.data)) return fail('unavailable');
       const page: BenchmarkPage = result.data;
+      if (query.mine || page.receipts) {
+        if (
+          !accountId ||
+          !query.mine ||
+          query.view !== 'reports' ||
+          !page.receipts ||
+          !page.reports ||
+          page.reports.length ||
+          page.comparison ||
+          page.detail ||
+          page.items.length ||
+          page.providers.length
+        )
+          return fail('unavailable');
+        return { ok: true, value: page };
+      }
       if (query.view === 'reports') {
         const reports = page.reports;
         if (
@@ -129,6 +164,20 @@ export const readBenchmarks = createServerFn({ method: 'GET', strict: false })
         return fail('unavailable');
       if (query.subjectId && page.items.some((row) => row.subjectId !== query.subjectId)) return fail('unavailable');
       return { ok: true, value: page };
+    };
+    try {
+      let query = first;
+      const seen = new Set<string>();
+      for (let i = 0; ; i++) {
+        if (query.cursor) seen.add(query.cursor);
+        const result = await inspect(query);
+        if (!result.ok || !continueEmpty || first.id) return result;
+        const page = result.value;
+        if (!page.nextCursor) return result;
+        if (seen.has(page.nextCursor)) return fail('unavailable');
+        if (i === 3 || page.items.length || page.reports?.length || page.receipts?.length) return result;
+        query = { ...first, cursor: page.nextCursor };
+      }
     } catch (error) {
       return fail(isPlatformClosedError(error) ? 'denied' : 'unavailable');
     }
@@ -197,7 +246,10 @@ const command = createServerFn({ method: 'POST', strict: false })
       headers: { 'idempotency-key': JSON.stringify(data.key) },
       fetch: session.fetch,
     });
-    if (result.error || result.status < 200 || result.status >= 300) return refusal(result.status, true);
+    if (result.error || result.status < 200 || result.status >= 300) {
+      const outcome = refusal(result.status, true);
+      return result.response?.headers.has('Retry-After') ? { ...outcome, deferred: true } : outcome;
+    }
     const parsed = v.safeParse(receipt, result.data);
     if (!parsed.success || ('id' in data.command && data.command.id !== parsed.output.id)) return fail('uncertain');
     return { ok: true, value: parsed.output };

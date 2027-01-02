@@ -1,3 +1,4 @@
+import { BookOpen } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { hostedOpeningHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
@@ -40,14 +41,16 @@ export function OpeningReaderLink({
   catalogueId,
   locale,
   current,
+  compact = false,
 }: {
+  compact?: boolean;
   catalogueId: string;
   locale: Locale;
   current: () => boolean;
 }) {
   return (
     <a
-      className="studio-skip"
+      className={compact ? 'ui-touch-target inline-flex items-center justify-center' : 'studio-skip'}
       href={hostedOpeningHref(catalogueId, locale)}
       target="_blank"
       rel="noopener"
@@ -55,7 +58,10 @@ export function OpeningReaderLink({
         if (!current()) event.preventDefault();
       }}
     >
-      {m.rw_studio_read_chapter({ title: manuscriptCopy[locale].opening }, { locale })}
+      {compact && <BookOpen className="size-4" aria-hidden />}
+      <span className={compact ? 'sr-only' : undefined}>
+        {m.rw_studio_read_chapter({ title: manuscriptCopy[locale].opening }, { locale })}
+      </span>
       <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
     </a>
   );

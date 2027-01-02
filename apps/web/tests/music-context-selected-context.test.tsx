@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { m } from '../src/paraglide/messages.js';
@@ -425,9 +426,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
     expect(subjectCalls[4]?.fetch).toEqual({ cache: 'no-store', redirect: 'manual', signal: expect.any(AbortSignal) });
     expect(relationCalls[4]?.fetch).toEqual({ cache: 'no-store', redirect: 'manual', signal: expect.any(AbortSignal) });
 
-    const next = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes(m.music_context_next_page({}, english)),
-    );
+    const next = pageButton(host, 'next', english);
     if (!next) throw new Error('The admitted Context did not expose its native continuation');
     await act(async () => {
       next.click();
@@ -445,9 +444,7 @@ test('selected Context stays bound through the Subject entry, route, session, ac
       cursor: 'music-cursor-1',
     });
 
-    const previous = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes(m.music_context_previous_page({}, english)),
-    );
+    const previous = pageButton(host, 'previous', english);
     if (!previous) throw new Error('The admitted Context did not retain its bounded Previous address');
     await act(async () => {
       previous.click();
@@ -506,7 +503,8 @@ test('selected Context stays bound through the Subject entry, route, session, ac
     expect(relationCalls.at(-1)?.query.context).toBe(contextA);
     expect(host.textContent).toContain(m.music_context_exact_target_unsupported({}, english));
     const generalTarget = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.href.includes(target) && link.textContent?.includes(m.music_context_open_general_target({}, english)),
+      (link) =>
+        link.href.includes(target) && link.textContent?.includes(m.music_context_open_general_target({}, english)),
     );
     if (!generalTarget) throw new Error('An unsupported target did not become an explicit general Subject visit');
     const generalVia = new URL(generalTarget.href).searchParams.get('via');

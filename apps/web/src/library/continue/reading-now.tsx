@@ -51,6 +51,16 @@ type Props = {
 const destination =
   'ui-control-sm inline-flex min-w-0 max-w-full items-center gap-x-1.5 rounded-sm text-start text-destination underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
+/** The list may predate a save on another device. Preserve the advertised action on arrival. */
+export function savedChapterAction(item: AvailableChapter, locale: Locale, bookHref: HostedCheckpointHref) {
+  return item.hasSavedPosition
+    ? { href: hostedCheckpointHref(item, locale, bookHref), label: m.book_reader_checkpoint_resume({}, { locale }) }
+    : {
+        href: hostedCheckpointHref(item, locale, bookHref, 'chapter'),
+        label: m.library_hosted_chapter_start({}, { locale }),
+      };
+}
+
 export function ReadingNow({ viewer, items, check, locale, bookHref, openChapter, listRef, clue, saveTime }: Props) {
   const observations = useReadingChanges(viewer, items, check);
   const adapter = useMemo(() => chapterMarkSync(viewer), [viewer]);
@@ -68,6 +78,7 @@ export function ReadingNow({ viewer, items, check, locale, bookHref, openChapter
             </li>
           );
         const observation = observations.get(item);
+        const action = savedChapterAction(item, locale, bookHref);
         const language = item.bodyLanguage ?? item.resolvedLanguage;
         const edition = clue(item);
         const link = {
@@ -96,11 +107,9 @@ export function ReadingNow({ viewer, items, check, locale, bookHref, openChapter
               </div>
               {observation?.state !== 'stale' && (
                 <div className="flex flex-wrap items-center gap-x-4 font-medium">
-                  <a {...link} href={hostedCheckpointHref(item, locale, bookHref)}>
+                  <a {...link} href={action.href}>
                     <Bookmark className="size-4 shrink-0" aria-hidden />
-                    {item.hasSavedPosition
-                      ? m.book_reader_checkpoint_resume({}, options)
-                      : m.library_hosted_chapter_start({}, options)}
+                    {action.label}
                     <span className="sr-only">{name}</span>
                   </a>
                   {item.hasSavedPosition && (

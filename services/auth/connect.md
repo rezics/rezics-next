@@ -118,16 +118,17 @@ and [OAuth security practice](https://www.rfc-editor.org/rfc/rfc9700.html) with 
 
 ## Review or withdraw sharing
 
-- Interactive, same-origin JSON `POST /connect/sharing` takes `{action:"list",after?:client_id}` and returns
+- Interactive, same-origin JSON `POST /connect/sharing` takes `{action:"list",after?:client_id,viewer?}` and returns
   up to 20 unexpired approvals in client ID order, with only their client IDs, labels, scope names,
-  deadlines and revisions. Use `next` for another page. The consent index bounds the time range.
-  `{action:"check",account_id,client_id}` checks the selected account against the interactive viewer and
+  deadlines and revisions. The page also includes its account and an opaque `viewer` tag. Use `next` for another page. The consent index bounds the time range.
+  `{action:"check",account_id,client_id,viewer?}` checks the selected account against the interactive viewer and
   uses the same approval criteria with exact client equality, independent of page position. It returns
-  `{account_id,client_id,grant}` with one approval or an explicit null. Both reads recheck the session before reply.
+  `{account_id,client_id,grant,viewer}` with one approval or an explicit null. Both reads reject a mismatched
+  [viewer tag](private-reads.md#recent-security-activity) before any grant lookup and recheck the session before reply.
   `{action:"revoke",account_id,client_id,revision,retain}` accepts only a strict subset of the displayed
   selection, including `[]`. Under the issuance and consent locks it rotates the sharing revision, preserves
-  the original deadline for any remaining fields and leaves sign-in intact. Reload after confirmation,
-  a stale review or a lost response. The list describes approvals even if source sessions ended early.
+  the original deadline for any remaining fields and leaves sign-in intact. The client checks the current
+  page once with its viewer tag after confirmation, a stale review or a lost response. The list describes approvals even if source sessions ended early.
 - Only the newest code for a user and client is outstanding. Its digest lives on the exact native consent
   row and is consumed once under the issuance and consent locks. The encrypted envelope carries the
   reviewed session and revision. Neither consent nor the code grants a Kernel action. Security sends the

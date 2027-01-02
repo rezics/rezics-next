@@ -30,3 +30,39 @@ export function productArrivals() {
     return { name: next.name, ordinal: next.ordinal++ };
   });
 }
+
+// An iteration ordinal identifies the intended action, not the instant the worker was free.
+// After an executor drop its original time slot cannot be reconstructed from the ordinal.
+export function arrivalTiming(windowStartMs, rate, ordinal, dispatchedMs, completedMs) {
+  const dueMs = windowStartMs + (ordinal * 1000) / rate;
+  const serviceMs = completedMs - dispatchedMs;
+  const dispatchDelayMs = Math.max(0, dispatchedMs - dueMs);
+  return { dispatchDelayMs, serviceMs, arrivalMs: dispatchDelayMs + serviceMs };
+}
+
+// The public and mixed k6 paths see the same Kernel Problem. A generic
+// unavailability response or a malformed error body is not a measured timeout.
+export function timeoutResponse(response) {
+  if (response.error_code === 1050 || response.status === 408 || response.status === 504) return true;
+  if (response.status !== 503) return false;
+  try {
+    return response.json()?.code === 'deadline_exceeded';
+  } catch {
+    return false;
+  }
+}
+
+export function arrivalCounts(offered, dispatched, correct, failed, timedOut, seconds) {
+  return {
+    offered,
+    dispatched,
+    completed: correct + failed,
+    timedOut,
+    unissued: offered - dispatched,
+    unfinished: dispatched - correct - failed,
+    correct,
+    failed,
+    correctPerSecond: correct / seconds,
+    allCorrect: offered > 0 && offered === dispatched && correct === offered && failed === 0 && timedOut === 0,
+  };
+}

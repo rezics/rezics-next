@@ -1,6 +1,8 @@
 import type { Pool } from 'pg';
 import { nativeQueryValues } from '../database/native-source-query.ts';
-import { withBoundedCommandConnection } from '../database/pool.ts';
+import { routeOf } from '../route/contract.ts';
+import { nativeErasureAcknowledged } from './erasure-native.ts';
+import { withBoundedCommandConnection, withConnection } from '../database/pool.ts';
 import { within } from './deadline.ts';
 import {
   MAIN_ERASURE_OWNERS,
@@ -14,6 +16,7 @@ import lock from './main-erasure-lock.sql';
 import observe from './main-erasure-observe.sql';
 import claim from './main-erasure-claim.sql';
 import sent from './main-erasure-sent.sql';
+import delivered from './main-erasure-delivered.sql';
 
 /** A single account-home lock spans the full observation. A native acknowledgement
  * is mandatory even for an unused product. Main's own shared-history ACK must come
@@ -33,7 +36,7 @@ export function readObservation(
       participants: [...MAIN_ERASURE_OWNERS],
     });
     if (!record) return null;
-    return parseMainErasureEvidence({
+    const evidence = parseMainErasureEvidence({
       route: input.route,
       accountId: input.account_id,
       version: input.version,
@@ -45,6 +48,9 @@ export function readObservation(
       lateItems: record.lateItems,
       outcomes: record.outcomes,
     });
+    // Keep invalidation independent of a blocked local consumer.
+    if (evidence && !evidence.lateItems && !(await nativeErasureAcknowledged(client, evidence))) return null;
+    return evidence;
   });
 }
 
@@ -60,7 +66,21 @@ export async function dispatchMainErasure(
   if (!item) return 'idle';
   const evidence = await readObservation(pool, item, deadline);
   if (!evidence || (await within(deadline, () => send(evidence, deadline))) !== true) return 'pending';
-  const values = nativeQueryValues(sent, { route: item.route, account_id: item.accountId, token: item.token });
+  const values = nativeQueryValues(sent, {
+    route: item.route,
+    account_id: item.accountId,
+    token: item.token,
+    revision: BigInt(evidence.revision),
+    late_items: evidence.lateItems,
+  });
   const result = await withBoundedCommandConnection(pool, deadline, (client) => client.query(sent.sql, values));
   return result.rowCount === 1 ? 'delivered' : 'pending';
+}
+
+/** Only a projected deletion can end its local coordinator this way. The
+ * durable delivery queue owns subsequent revisions even after DBOS retires. */
+export async function mainErasureDelivered(pool: Pool, accountId: string) {
+  const route = routeOf(accountId);
+  if (route === null) throw new TypeError('Invalid Main erasure route');
+  return withConnection(pool, async (client) => !!(await delivered.run(client, { route, account_id: accountId })));
 }

@@ -19,6 +19,7 @@ import { SOURCE_TAG_WEIGHT_PROPERTIES, SourceTagWeight } from '../catalogue/sour
 import { SubjectListPreview } from './subject-list-preview';
 import { WorkRatingHeadline } from './work-rating-headline';
 import { BookPersonalRating } from './book-ratings-authoring';
+import { eventDateLabel, eventStart } from './event-values';
 import { ReadingDate } from './reading-date';
 import { Members } from './member-list';
 import { ReactionSummary } from './reaction-summary';
@@ -1054,6 +1055,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         : CREATOR_PROPERTIES;
   const named: Record<string, Creator[]> = {};
   const dates: Record<string, ReactNode> = {};
+  const dateProperties = read.subject.type === 'schema:Event' ? eventStart : DATE_PROPERTIES;
   const bookForms: string[] = [];
   const editionFacts: string[] = [];
 
@@ -1210,10 +1212,12 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             if (form) bookForms.push(form);
           }
         }
-        if (DATE_PROPERTIES.includes(property) && isRecord(content) && !(property in dates)) {
+        if (dateProperties.includes(property) && isRecord(content) && !(property in dates)) {
+          const occurrence = dateProperties === eventStart && eventDateLabel(statement, options.locale);
           const date = timeText(content, options.locale);
           if (date)
-            dates[property] = options.naturalDates ? <ReadingDate value={content} locale={options.locale} /> : date;
+            dates[property] =
+              occurrence || (options.naturalDates ? <ReadingDate value={content} locale={options.locale} /> : date);
         }
       }
       const qualifiers = !translator && factQualifiers(statement, options.link);
@@ -1381,7 +1385,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           0,
           options.detailLead ? undefined : MAX_CREATORS,
         );
-  const date = dates[DATE_PROPERTIES.find((property) => property in dates) ?? ''] ?? null;
+  const date = dates[dateProperties.find((property) => property in dates) ?? ''] ?? null;
   return {
     header: subjectHeader(
       read,

@@ -8,7 +8,7 @@ import {
   publicCollectionDirectoryHref,
   type PublicCollectionDirectoryAddress,
 } from '../../search/contracts/collection-directory';
-import { type MouseEvent, useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
@@ -155,12 +155,10 @@ function Directory() {
     visit.revision === revision &&
     (!source || visit.source?.deref() === source) &&
     !visit.pending?.loading;
-  const move = (event: MouseEvent<HTMLAnchorElement>, movement: Movement, coordinate: Coordinate) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
+  const move = (trigger: HTMLElement, movement: Movement, coordinate: Coordinate) => {
     if (!current() || query.isFetching) return;
     const target = href(coordinate);
-    if (!visit.start(coordinate, movement, target, event.currentTarget)) return;
+    if (!visit.start(coordinate, movement, target, trigger)) return;
     router.history.push(target);
   };
   const onRetry = () => {
@@ -187,8 +185,7 @@ function Directory() {
       retrying={query.isFetching}
       onRetry={onRetry}
       navigation={{
-        ...(visit.previous === undefined ? {} : { previous: visit.previous }),
-        hasPrevious: visit.previous !== undefined,
+        trail: visit.trail,
         pending: !!visit.pending?.loading || query.isFetching,
         href,
         move,

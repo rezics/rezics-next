@@ -1,7 +1,9 @@
+import { useGameText } from './game-text';
+import { formatSize } from './file-size';
 import { Dialog, DialogContent } from '@rezics/ui/shadcn/dialog';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
-import type { CatalogInstallPreview, ModInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
+import type { CatalogInstallPreview, PackageInstallSpace, PackageInstallProgress } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,10 +24,11 @@ import { Failure, Pending, useAction, useRemote } from './actions';
 
 // Only navigation to Task Hub hands the confirmed attempt over to the host.
 export const InstallHandoff = createContext<RefObject<boolean> | null>(null);
+export const OpenTaskHub = createContext<(() => void) | null>(null);
 
 type PackageReviewChange = Pick<
   CatalogInstallPreview['changes'][number],
-  'title' | 'version' | 'installedVersion' | 'action' | 'enables'
+  'title' | 'version' | 'installedVersion' | 'action' | 'enables' | 'workshop'
 > & {
   key: string;
   releaseId: string;
@@ -34,7 +37,7 @@ type PackageReviewChange = Pick<
   sourceOrigins?: string[];
   requires?: CatalogInstallPreview['changes'][number]['requires'];
 };
-type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: ModInstallSpace };
+type PackageReview = { revision: string; changes: PackageReviewChange[]; space?: PackageInstallSpace };
 type ReviewControls = { locked: boolean; cancel: () => void; done: () => void; target?: string | undefined };
 type InstallNotifications = Pick<DesktopApi, 'cancelPackageInstall' | 'onPackageInstallProgress'>;
 
@@ -153,47 +156,145 @@ const phaseLabel: Record<PackageInstallProgress['phase'], string> = {
 };
 const number = new Intl.NumberFormat();
 
-function InstallSpace({ space, refresh }: { space: ModInstallSpace; refresh: () => void }) {
+function InstallSpace({ space, refresh, game }: { space: PackageInstallSpace; refresh: () => void; game: boolean }) {
+  const t = useGameText();
   if ('requiredBytes' in space) {
-    const required = number.format(BigInt(space.requiredBytes));
-    const available = number.format(BigInt(space.availableBytes));
-    const amounts = `Staging needs ${required} bytes. The target volume has ${available} bytes available.`;
+    const amount = (bytes: string) =>
+      game ? formatSize(Number(bytes)) : number.format(BigInt(bytes)) + t(' bytes', ' 字节', ' 位元組');
+    if (game && space.status === 'insufficient') {
+      const shortage = (drive: { requiredBytes: string; availableBytes: string }, name: string) => {
+        const bytes = BigInt(drive.requiredBytes) - BigInt(drive.availableBytes);
+        if (bytes <= 0n) return '';
+        const missing = formatSize(Number(bytes));
+        return t(
+          `Free about ${missing} on ${name}. ${amount(drive.requiredBytes)} needed, ${amount(drive.availableBytes)} available.`,
+          `${name}还差约 ${missing}。需要 ${amount(drive.requiredBytes)}，可用 ${amount(drive.availableBytes)}。`,
+          `${name}還差約 ${missing}。需要 ${amount(drive.requiredBytes)}，可用 ${amount(drive.availableBytes)}。`,
+        );
+      };
+      const message = [
+        shortage(
+          space,
+          space.destination ? t('the staging drive', '暂存盘', '暫存磁碟') : t('the game drive', '安装盘', '安裝磁碟'),
+        ),
+        space.destination && shortage(space.destination, t('the original game drive', '原安装盘', '原安裝磁碟')),
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return <Failure error={message} retry={refresh} />;
+    }
+    const amounts =
+      game && space.destination
+        ? t(
+            `Staging needs ${amount(space.requiredBytes)} with ${amount(space.availableBytes)} available. The original game drive needs ${amount(space.destination.requiredBytes)} with ${amount(space.destination.availableBytes)} available.`,
+            `暂存盘需要 ${amount(space.requiredBytes)}，可用 ${amount(space.availableBytes)}。原安装盘需要 ${amount(space.destination.requiredBytes)}，可用 ${amount(space.destination.availableBytes)}。`,
+            `暫存磁碟需要 ${amount(space.requiredBytes)}，可用 ${amount(space.availableBytes)}。原安裝磁碟需要 ${amount(space.destination.requiredBytes)}，可用 ${amount(space.destination.availableBytes)}。`,
+          )
+        : game
+          ? t(
+              `The game and recovery copy need ${amount(space.requiredBytes)} of free space. ${amount(space.availableBytes)} available.`,
+              `游戏和恢复副本需要 ${amount(space.requiredBytes)} 可用空间。目前可用 ${amount(space.availableBytes)}。`,
+              `遊戲和復原副本需要 ${amount(space.requiredBytes)} 可用空間。目前可用 ${amount(space.availableBytes)}。`,
+            )
+          : `Staging needs ${amount(space.requiredBytes)}. The target volume has ${amount(space.availableBytes)} available.`;
     return space.status === 'insufficient' ? (
-      <Failure error={`There is not enough space. ${amounts}`} retry={refresh} />
+      <Failure error={t('There is not enough space. ', '空间不足。', '空間不足。') + amounts} retry={refresh} />
     ) : (
       <p className="text-sm text-muted-foreground">{amounts}</p>
     );
   }
+  if (space.status === 'disconnected')
+    return (
+      <Failure
+        error={t(
+          'Reconnect the original game drive to reinstall.',
+          '请接入原安装盘后重装。',
+          '請連接原安裝磁碟後再重新安裝。',
+        )}
+        retry={refresh}
+      />
+    );
   return space.status === 'different-volume' ? (
-    <Failure error="The mod folder and Launcher staging are on different volumes." retry={refresh} />
+    <Failure
+      error={
+        game
+          ? t(
+              'The game folder and Launcher staging are on different volumes.',
+              '游戏目录和启动器暂存目录位于不同磁盘。',
+              '遊戲資料夾和啟動器暫存資料夾位於不同磁碟。',
+            )
+          : t(
+              'The mod folder and Launcher staging are on different volumes.',
+              '模组目录和启动器暂存目录位于不同磁盘。',
+              '模組資料夾和啟動器暫存資料夾位於不同磁碟。',
+            )
+      }
+      retry={refresh}
+    />
   ) : (
-    <p className="text-sm text-muted-foreground">Launcher could not read free space on this volume.</p>
+    <p className="text-sm text-muted-foreground">
+      {t(
+        'Launcher could not read free space on this volume.',
+        '无法读取此磁盘的可用空间。',
+        '無法讀取此磁碟的可用空間。',
+      )}
+    </p>
   );
 }
 
 export function DownloadOrigins({ origins }: { origins: string[] }) {
+  const t = useGameText();
   return (
     <div className="grid gap-0.5 text-xs wrap-anywhere">
       {origins.map((origin, index) => (
         <div key={index}>
-          {index ? 'Mirror ' + index : 'Download'} · <bdi className="select-text">{origin}</bdi>
+          {index ? t('Mirror ', '镜像 ', '鏡像 ') + index : t('Download', '下载', '下載')} ·{' '}
+          <bdi className="select-text">{origin}</bdi>
         </div>
       ))}
     </div>
   );
 }
 
-function InstallProgress({ progress }: { progress: PackageInstallProgress | undefined }) {
+function InstallProgress({ progress, game }: { progress: PackageInstallProgress | undefined; game: boolean }) {
+  const t = useGameText();
+  const status: typeof phaseLabel = {
+    checking: t(phaseLabel.checking, '正在核对已选版本…', '正在核對所選版本…'),
+    downloading: t(phaseLabel.downloading, '正在下载', '正在下載'),
+    verifying: t(phaseLabel.verifying, '正在验证', '正在驗證'),
+    staging: t(phaseLabel.staging, '正在准备安装文件…', '正在準備安裝檔案…'),
+    publishing: t(phaseLabel.publishing, '正在完成安装…', '正在完成安裝…'),
+  };
   if (progress?.phase !== 'downloading' && progress?.phase !== 'verifying') {
-    return <Pending>{progress ? phaseLabel[progress.phase] : 'Waiting to check reviewed releases…'}</Pending>;
+    return (
+      <Pending>
+        {progress
+          ? status[progress.phase]
+          : t('Waiting to check reviewed releases…', '正在排队，等待核对版本…', '正在排隊，等待核對版本…')}
+      </Pending>
+    );
   }
   const { phase, title, position, total, bytes, totalBytes } = progress;
-  const count = `${number.format(bytes)} of ${number.format(totalBytes)} bytes received`;
+  const count = game
+    ? t(
+        `${formatSize(bytes)} of ${formatSize(totalBytes)} saved`,
+        `已保存 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
+        `已儲存 ${formatSize(bytes)} / ${formatSize(totalBytes)}`,
+      )
+    : `${number.format(bytes)} of ${number.format(totalBytes)} bytes received`;
   return (
     <div className="grid min-w-0 gap-2">
       <Pending>
         <span className="min-w-0 wrap-anywhere">
-          {phaseLabel[phase]} {title} ({position} of {total})
+          {status[phase]} <bdi>{title}</bdi>
+          {game &&
+            total === 2 &&
+            ' · ' +
+              (position === 1 ? t('File index', '文件索引', '檔案索引') : t('Game files', '游戏文件', '遊戲檔案'))}
+          {game &&
+            !!progress.reusedBytes &&
+            ' · ' + formatSize(progress.reusedBytes) + ' ' + t('reused', '已复用', '已重用')}
+          {!game && ` (${position} of ${total})`}
           {progress.sourceOrigin && (
             <>
               {' '}
@@ -203,7 +304,7 @@ function InstallProgress({ progress }: { progress: PackageInstallProgress | unde
         </span>
       </Pending>
       <Progress
-        aria-label="Package download progress"
+        aria-label={t('Package download progress', '下载进度', '下載進度')}
         aria-valuetext={count}
         value={bytes}
         max={totalBytes}
@@ -219,6 +320,16 @@ function PackageDetails({ change }: { change: PackageReviewChange }) {
   return (
     <div className="grid w-full gap-1 text-xs text-muted-foreground wrap-anywhere">
       {change.size !== undefined && <div>{number.format(change.size)} bytes</div>}
+      {change.workshop && (
+        <div className="grid gap-1 text-sm wrap-anywhere">
+          <p>
+            Licence · <bdi>{change.workshop.license}</bdi>
+          </p>
+          <p>
+            Changes · <bdi>{change.workshop.changes}</bdi>
+          </p>
+        </div>
+      )}
       {!!change.requires?.length && (
         <p>
           {change.requires.length} required {change.requires.length === 1 ? 'release' : 'releases'}
@@ -405,6 +516,7 @@ function PackageInstallReview({
 export function PackageInstallControls<T>({
   revision,
   space,
+  gameDownload,
   install,
   stopInstall,
   onProgress,
@@ -414,7 +526,8 @@ export function PackageInstallControls<T>({
   done,
 }: {
   revision: string | undefined;
-  space?: ModInstallSpace;
+  space?: PackageInstallSpace;
+  gameDownload?: { retainedBytes: number; complete: boolean };
   install: (revision: string, attemptId: string) => Promise<T | false>;
   stopInstall: (attemptId: string) => Promise<boolean>;
   onProgress: DesktopApi['onPackageInstallProgress'];
@@ -425,7 +538,10 @@ export function PackageInstallControls<T>({
 }) {
   const action = useAction();
   const stop = useAction();
+  const t = useGameText();
   const handoff = useContext(InstallHandoff);
+  const openTasks = useContext(OpenTaskHub);
+  const background = useRef(false);
   const local = useRef<string | undefined>(undefined);
   const attempt = useContext(ReviewAttempt) ?? local;
   const active = useRef(false);
@@ -438,7 +554,8 @@ export function PackageInstallControls<T>({
   const [status, setStatus] = useState<'cancelling' | 'finishing' | 'cancelled'>();
   const [progress, setProgress] = useState<PackageInstallProgress>();
   const finishing = status === 'finishing' || progress?.phase === 'publishing';
-  const blockedBySpace = space?.status === 'insufficient' || space?.status === 'different-volume';
+  const blockedBySpace =
+    space?.status === 'insufficient' || space?.status === 'different-volume' || space?.status === 'disconnected';
 
   useEffect(
     () =>
@@ -451,12 +568,13 @@ export function PackageInstallControls<T>({
     active.current = true;
     return () => {
       active.current = false;
-      if (attempt.current && !handoff?.current) void stopInstall(attempt.current).catch(() => {});
+      if (attempt.current && !background.current && !handoff?.current)
+        void stopInstall(attempt.current).catch(() => {});
     };
   }, [stopInstall, handoff, attempt]);
   useEffect(() => {
-    if (status === 'cancelled' && !action.pending) confirm.current?.focus();
-  }, [status, action.pending]);
+    if (status === 'cancelled' && !action.pending && revision) confirm.current?.focus();
+  }, [status, action.pending, revision]);
 
   function cancelInstallation() {
     const id = attempt.current;
@@ -469,18 +587,51 @@ export function PackageInstallControls<T>({
 
   return (
     <>
-      {space && !action.pending && <InstallSpace space={space} refresh={retryReview} />}
+      {gameDownload && gameDownload.retainedBytes > 0 && !action.pending && !action.error && (
+        <p className="text-sm">
+          <strong>
+            {formatSize(gameDownload.retainedBytes)}
+            {t(' saved.', ' 已保存。', ' 已儲存。')}
+          </strong>{' '}
+          {gameDownload.complete
+            ? t(
+                'Library will verify this file before installing. If the check fails, it may download the file again.',
+                '安装前将验证此文件。验证失败时可能会重新下载。',
+                '安裝前將驗證此檔案。驗證失敗時可能會重新下載。',
+              )
+            : t(
+                'If the server cannot resume, Library downloads the whole file again.',
+                '如果服务器不支持续传，将重新下载整个文件。',
+                '如果伺服器不支援續傳，將重新下載整個檔案。',
+              )}
+        </p>
+      )}
+      {space && !action.pending && <InstallSpace space={space} refresh={retryReview} game={!!gameDownload} />}
       {action.pending &&
         (status === 'cancelling' ? (
-          <Pending>Cancelling installation…</Pending>
+          <Pending>
+            {gameDownload
+              ? t('Pausing download…', '正在暂停下载…', '正在暫停下載…')
+              : t('Cancelling installation…', '正在取消安装…', '正在取消安裝…')}
+          </Pending>
         ) : status === 'finishing' ? (
-          <Pending>Finishing installation…</Pending>
+          <Pending>{t('Finishing installation…', '正在完成安装…', '正在完成安裝…')}</Pending>
         ) : (
-          <InstallProgress progress={progress} />
+          <InstallProgress progress={progress} game={!!gameDownload} />
         ))}
       {status === 'cancelled' && !action.pending && (
         <p className="text-sm text-muted-foreground" role="status">
-          Installation cancelled. You can retry from this review.
+          {gameDownload
+            ? t(
+                'Download stopped. Any saved progress is available in Task Hub.',
+                '下载已停止。已保存的进度可在任务中心查看。',
+                '下載已停止。已儲存的進度可在工作中心查看。',
+              )
+            : t(
+                'Installation cancelled. You can retry from this review.',
+                '已取消安装，可从本页重试。',
+                '已取消安裝，可從本頁重試。',
+              )}
         </p>
       )}
       {action.error && (
@@ -497,10 +648,30 @@ export function PackageInstallControls<T>({
           focusableWhenDisabled={action.pending}
           onClick={action.pending ? cancelInstallation : cancel}
         >
-          {action.pending ? 'Cancel installation' : 'Cancel'}
+          {action.pending
+            ? gameDownload
+              ? t('Pause download', '暂停下载', '暫停下載')
+              : t('Cancel installation', '取消安装', '取消安裝')
+            : t('Cancel', '取消', '取消')}
         </Button>
+        {gameDownload && openTasks && (action.pending || status === 'cancelled' || action.error) && (
+          <Button
+            variant="outline"
+            disabled={stop.pending || (action.pending && status === 'cancelling')}
+            onClick={() => {
+              background.current = true;
+              cancel();
+              openTasks();
+            }}
+          >
+            {action.pending
+              ? t('Continue in Task Hub', '在任务中心继续', '在工作中心繼續')
+              : t('Open Task Hub', '打开任务中心', '開啟工作中心')}
+          </Button>
+        )}
         <Button
           ref={confirm}
+          hidden={!!gameDownload && (action.pending || !revision)}
           disabled={locked || !revision || blockedBySpace || action.pending || Boolean(action.error)}
           onClick={() => {
             if (!revision || blockedBySpace) return;
@@ -512,16 +683,22 @@ export function PackageInstallControls<T>({
               setProgress(undefined);
               try {
                 const result = await install(revision, id);
-                if (!active.current) return;
-                if (result === false) setStatus('cancelled');
-                else done(result);
+                if (!active.current || background.current) return;
+                if (result === false) {
+                  setStatus('cancelled');
+                  if (gameDownload) retryReview();
+                } else done(result);
               } finally {
                 attempt.current = undefined;
               }
             });
           }}
         >
-          Confirm install
+          {gameDownload?.complete
+            ? t('Verify and install', '验证并安装', '驗證並安裝')
+            : gameDownload?.retainedBytes
+              ? t('Resume download', '继续下载', '繼續下載')
+              : t('Confirm install', '确认安装', '確認安裝')}
         </Button>
       </div>
     </>

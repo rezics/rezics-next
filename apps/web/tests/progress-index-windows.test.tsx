@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   admitProgressIndexWindow,
   isProgressIndexCoordinate,
+  progressIndexTrail,
   progressIndexWindowCoordinates,
   progressIndexWindowQueryKey,
   progressIndexWindowRouteState,
@@ -12,14 +13,14 @@ import {
 
 const id = (n: number) => `019a1b2c-3d4e-7f00-8a00-${String(n).padStart(12, '0')}`;
 
-test('three native windows commit exact movement, retry keeps accepted predecessors, and Previous/First reread coordinates', () => {
+test('three native windows commit exact movement, retry keeps accepted predecessors, and choosing a retained page rereads its coordinate', () => {
   const identity = 'viewer/subject/filters/locale';
   const firstCursor = 'native/one+==';
   const secondCursor = 'native/two+==';
   let windows = startProgressIndexWindows(identity, null);
   const firstMove = {
     id: id(1),
-    kind: 'more' as const,
+    kind: 'next' as const,
     from: null,
     to: firstCursor,
     sourceLocation: 'location-1',
@@ -44,7 +45,7 @@ test('three native windows commit exact movement, retry keeps accepted predecess
   });
   expect(windows).toMatchObject({ current: firstCursor, predecessors: [null], lastMovement: firstMove.id });
 
-  const secondMove = { ...firstMove, id: id(2), kind: 'more' as const, from: firstCursor, to: secondCursor };
+  const secondMove = { ...firstMove, id: id(2), kind: 'next' as const, from: firstCursor, to: secondCursor };
   windows = stageProgressIndexWindow(windows, secondMove);
   windows = admitProgressIndexWindow(windows, {
     identity,
@@ -94,11 +95,11 @@ test('stale cursor admission starts a first-page path and direct later entry has
   const current = 'native/current';
   const stale = 'native/stale';
   const direct = startProgressIndexWindows(identity, current);
-  expect(direct.predecessors).toEqual([]);
+  expect(progressIndexTrail(direct)).toEqual({ page: null, prior: [] });
 
   const staged = stageProgressIndexWindow(direct, {
     id: id(5),
-    kind: 'more',
+    kind: 'next',
     from: current,
     to: stale,
     sourceLocation: 'location',
@@ -122,8 +123,11 @@ test('coordinate parsing enforces the native cursor boundary and eight-predecess
   expect(isProgressIndexCoordinate('x'.repeat(4097))).toBe(false);
   expect(isProgressIndexCoordinate('bad\ncoordinate')).toBe(false);
   expect(
-    progressIndexWindowCoordinates({ current: null, predecessors: [null, 'opaque'], rows: [{ id: id(9) }] }),
-  ).toEqual({ current: null, predecessors: [null, 'opaque'] });
+    progressIndexWindowCoordinates({ current: 'current', predecessors: [null, 'opaque'], rows: [{ id: id(9) }] }),
+  ).toEqual({ current: 'current', predecessors: [null, 'opaque'] });
+  expect(progressIndexWindowCoordinates({ current: null, predecessors: ['opaque'] })).toBeUndefined();
+  expect(progressIndexWindowCoordinates({ current: 'same', predecessors: ['same'] })).toBeUndefined();
+  expect(progressIndexWindowCoordinates({ current: 'now', predecessors: ['earlier'], page: 2 })).toBeUndefined();
   expect(progressIndexWindowCoordinates({ current: null, predecessors: Array(9).fill(null) })).toBeUndefined();
   expect(progressIndexWindowCoordinates({ current: 'x'.repeat(4097), predecessors: [] })).toBeUndefined();
   expect(
@@ -132,7 +136,7 @@ test('coordinate parsing enforces the native cursor boundary and eight-predecess
   expect(progressIndexWindowQueryKey(id(1))).toEqual(['library', 'progress', 'index-windows', id(1)]);
 });
 
-test('admitted forward movement retains only the eight nearest predecessor coordinates', () => {
+test('the eight retained predecessors keep their numbers through a return and a nonadjacent jump', () => {
   const identity = 'viewer/subject/filters/locale';
   let windows = startProgressIndexWindows(identity, null);
   for (let page = 1; page <= 10; page++) {
@@ -140,7 +144,7 @@ test('admitted forward movement retains only the eight nearest predecessor coord
     const to = `native/page-${page}`;
     const target = {
       id: id(100 + page),
-      kind: 'more' as const,
+      kind: 'next' as const,
       from,
       to,
       sourceLocation: `location-${page}`,
@@ -157,4 +161,22 @@ test('admitted forward movement retains only the eight nearest predecessor coord
   }
   expect(windows.predecessors).toEqual(Array.from({ length: 8 }, (_, index) => `native/page-${index + 2}`));
   expect(windows.current).toBe('native/page-10');
+  const saved = progressIndexWindowCoordinates(progressIndexWindowSnapshot(windows))!;
+  expect(progressIndexTrail(saved).page).toBe(11);
+  const jump = {
+    id: id(200),
+    kind: 'previous' as const,
+    from: saved.current,
+    to: 'native/page-4',
+    sourceLocation: 'location-10',
+    sourceRead: 'read-10',
+    keyboard: true,
+  };
+  const staged = stageProgressIndexWindow({ ...saved, identity }, jump);
+  const read = { identity, move: jump.id, requested: jump.to, admitted: jump.to };
+  expect(admitProgressIndexWindow(staged, { ...read, eligible: false })).toBe(staged);
+  const chosen = admitProgressIndexWindow(staged, { ...read, eligible: true });
+  expect(progressIndexTrail(chosen)).toEqual({ page: 5, prior: ['native/page-2', 'native/page-3'] });
+  expect(chosen.current).toBe(jump.to);
+  expect(chosen.lastMovement).toBe(jump.id);
 });

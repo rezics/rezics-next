@@ -13,6 +13,12 @@ UNION ALL
                           coalesce((input.frontier->'finalization'->>'route')::integer, -1))
  ORDER BY created_at, route LIMIT 8)
 UNION ALL
+(SELECT 'seenCommand'::text AS kind, created_at AS at, route FROM content.notice_seen_command CROSS JOIN input
+ WHERE created_at < input.cutoff
+   AND (created_at, route) > (coalesce((input.frontier->'seenCommand'->>'through')::timestamptz, '-infinity'),
+                          coalesce((input.frontier->'seenCommand'->>'route')::integer, -1))
+ ORDER BY created_at, route LIMIT 8)
+UNION ALL
 (SELECT 'threadWatch'::text AS kind, published_at AS at, route FROM content.thread_watch_notice_work CROSS JOIN input
  WHERE published_at < input.cutoff
    AND (published_at, route) > (coalesce((input.frontier->'threadWatch'->>'through')::timestamptz, '-infinity'),

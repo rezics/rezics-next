@@ -76,6 +76,7 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import type {
   Collection,
   CollectionMember,
+  CollectionMemberEdit,
   CollectionVisibility,
   MemberPosition,
   MemberReordering,
@@ -1532,14 +1533,18 @@ export function createCollectionCommands(config: {
     actor: Actor,
     collectionId: string,
     memberId: string,
-    change: { note: string | null; destination?: ReadingDestination | null },
+    change: CollectionMemberEdit,
     requestKey: string,
     expectedRevision?: number,
   ): Promise<CommandOutcome<CollectionMember & { collectionRevision?: number }>> {
     collectionRoute(memberId);
-    const note = optionalText(change.note, NOTE_LIMIT);
-    if (change.destination !== undefined && expectedRevision === undefined) throw invalid();
-    const destination = change.destination == null ? change.destination : destinationOf(change.destination);
+    if (('note' in change) === ('destination' in change)) throw invalid();
+    const patch: CollectionMemberEdit =
+      'note' in change
+        ? { note: optionalText(change.note, NOTE_LIMIT) }
+        : { destination: change.destination === null ? null : destinationOf(change.destination) };
+    const { destination } = patch;
+    if (destination !== undefined && expectedRevision === undefined) throw invalid();
     const route = collectionRoute(collectionId);
     return mutate(
       actor,
@@ -1550,13 +1555,12 @@ export function createCollectionCommands(config: {
       {
         collectionId,
         memberId,
-        note,
-        ...(destination === undefined ? {} : { destination }),
+        ...patch,
         ...(expectedRevision === undefined ? {} : { expectedRevision: revisionOf(expectedRevision) }),
       },
       async (tx, command) => {
         await activeCollection(tx, route, collectionId, expectedRevision);
-        const value = await updateMemberNoteRow(tx, route, collectionId, memberId, note, command, destination);
+        const value = await updateMemberNoteRow(tx, route, collectionId, memberId, patch, command);
         if (!value) throw notFound();
         const collectionRevision = await touchCollection(
           tx,

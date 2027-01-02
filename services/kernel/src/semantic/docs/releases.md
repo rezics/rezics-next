@@ -2,6 +2,30 @@
 
 [Kernel Semantic](../README.md)
 
+## Find Editions by ISBN
+
+The [public lookup](../isbn-editions.ts) and [Goodreads preview](../../composition/library-goodreads.ts)
+share one resolver. [Seek the normalized ISBN-13](../isbn-edition-keys.sql) in active Global selections.
+Each [compact assertion or adoption](../search-source-cost.md#selection-writes-and-cold-fold)
+maintains this locator in the same transaction. Unselected proposals and superseded or
+retracted assertions consume no keys. Hyphens do not distinguish ISBNs.
+
+One statement probes `search_selection_pending` and seeks up to nine distinct originals in
+`search_selected_isbn_edition_lookup`, ordered by route and Subject ID within the ISBN.
+Skip repeated statements by seeking strictly past each original. Each hit adds one latest revision
+probe. A selected ISBN statement costs one partial index entry, including during rebuild.
+An expanded adoption can replace up to 32 such entries. Check index plans and physical costs
+at scale before deployment.
+
+Check at most eight originals against current Global slots, releases, public disclosure,
+source fences and released canonical identity in that same snapshot. A redirect alone cannot
+establish a terminal ISBN. A ninth active original leaves the answer incomplete even if only
+one result survives. Pending selection anywhere also leaves the lookup incomplete, including an
+empty range. Only a complete answer can establish a unique Edition or the absence of a match.
+See the [lookup and import cases](../../../test/library/list-import-goodreads-http.test.ts).
+
+## Compare released works
+
 Check the [work and release card cost](../work-release-cards-cost.md) against the precise edition memberships and selected facts returned.
 
 Copy-work, release-card, list-presentation and facet reads enter through one Semantic reading application installed by runtime composition. Search validation and projection are supplied through a typed evidence port; current relations, release resolution and work accounting remain native reader producers.

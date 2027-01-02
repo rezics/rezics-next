@@ -1,7 +1,7 @@
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { getLocale } from '../paraglide/runtime.js';
-import { ReleaseSearchPage, releaseSearchQueryOptions, useReleaseWindowQuery } from '../search/release-window';
+import { ReleaseSearchPage, loadReleaseWindow, useReleaseWindowQuery } from '../search/release-window';
 
 export const Route = createFileRoute('/search_/releases')({
   staticData: {
@@ -11,8 +11,7 @@ export const Route = createFileRoute('/search_/releases')({
   },
   validateSearch: v.objectWithRest({}, v.unknown()),
   loaderDeps: ({ search }) => search,
-  loader: ({ deps, context }) =>
-    context.queryClient.fetchQuery(releaseSearchQueryOptions(getLocale(), deps, 'unknown')).then(() => null),
+  loader: ({ deps, context, location }) => loadReleaseWindow(getLocale(), deps, context.queryClient, location),
   component: ReleaseSearchRoute,
 });
 

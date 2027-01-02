@@ -33,7 +33,7 @@ export const LaterNotebooks: Story = {
     docs: {
       description: {
         story:
-          'Filter by The Little Prince or start from all notebooks. Choose More, compare the three Reading journals and open one. Your notebooks returns to the chosen journal on the same page.',
+          'Filter by The Little Prince or start from all notebooks. Choose page 2, compare the three Reading journals and open one. Your notebooks returns to the chosen journal on the same page.',
       },
     },
   },

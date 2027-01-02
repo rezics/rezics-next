@@ -65,13 +65,16 @@ export const benchmarkReportCommandSchema = t.Union([
   publishReportSchema,
   t.Object({ kind: t.Literal('withdrawReport'), id }, closed),
 ]);
+const receipt = t.Object({ id, createdAt: text(40), available: t.Boolean() }, closed);
+export type BenchmarkReportReceipt = Static<typeof receipt>;
 export const benchmarkReportQuerySchema = t.Object(
-  { ...filters, against: t.Optional(id), cursor: t.Optional(cursor) },
+  { ...filters, mine: t.Optional(t.Literal('1')), against: t.Optional(id), cursor: t.Optional(cursor) },
   closed,
 );
 export const benchmarkReportPageSchema = t.Object(
   {
     reports: t.Array(report),
+    receipts: t.Optional(t.Array(receipt, { maxItems: 12 })),
     comparison: t.Optional(reportComparison),
     nextCursor: t.Union([cursor, t.Null()]),
   },

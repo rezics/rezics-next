@@ -107,7 +107,7 @@ Home mounts four native TypeLists alongside the Home feed. Each preview returns 
 Films and series, and Recipes use collection order. The Visual novels section lists games with the reviewed
 visual novel genre in name order. Its See all link resolves the same scoped list, so a game that also belongs to other
 genres keeps one Subject and a single destination across those visits.
-The anime and visual-novel Realm pages retain their delivered native Space page and independently authorized
+The anime and visual-novel Realms each have a home and an independently authorized
 publication shelf. Native publication membership, not a Realm title or a source record, admits a work to that shelf. Neither
 page reads an Imports manifest, invents a featured seed card, or performs a per-hit detail fetch. The authentic
 Imports cross-media producer supplies selected identities and statements; a proposed statement is not a public
@@ -208,7 +208,9 @@ at 327,680 UTF-8 bytes and contains at most eight opaque cursors (8,192 UTF-16 u
 keys and an exact disclosed holder/statement focus; it carries no page, source, release, session or reveal payload.
 Eight worst-case four-byte cursors account for 262,144 bytes; the cap also covers the duplicated origin address and
 fixed keys. A target click adds no read. Returning performs one fresh current-page adapter read, and More, Previous,
-Retry or restart each perform one read through the private reader. The selected window requests at most 20 rows;
+Retry or restart use the [bounded private relation reader](relationships.md#work-parts).
+A return to an exact statement or Work stops at its requested page. An independently unreadable
+endpoint never counts as an empty page. Each selected window requests at most 20 rows;
 holder descriptors are deduplicated and read four at a time, related summaries admit at most 256 distinct IDs, and
 each statement is bounded to one main Snak, 16 qualifiers and 16 references of up to 16 parts (273 Snaks). Only the
 current response remains mounted; retained prior-page payload bytes are zero. Missing row or work identity is

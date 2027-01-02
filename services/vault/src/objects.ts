@@ -1,6 +1,7 @@
 import { checksum, type Revision } from '@rezics/vault/protocol';
+import type { Pool } from 'pg';
 import { input } from './input.ts';
-import { lockVault, requireThat, type Query, type Session } from './store.ts';
+import { lockVault, requireThat, type Session } from './store.ts';
 
 // A vault membership alone cannot reveal historical parts. Use the same live envelope
 // as changes delivery, including overlapping grants and the standby emergency boundary.
@@ -157,6 +158,47 @@ export async function discardRevokedUploads(s: Session, vault: string, actor: st
   );
 }
 
-export async function expireUploads(tx: Query) {
-  await tx.rows("DELETE FROM vault_objects WHERE touched < now() - interval '7 days'");
+// One transaction removes at most 32 parts from one upload. The remaining rows are
+// the restart position. Keep the low positions for a writer resuming in upload order.
+export async function expireUploadPage(pool: Pool, cutoff?: string): Promise<string | undefined> {
+  const db = await pool.connect();
+  try {
+    await db.query(`BEGIN ISOLATION LEVEL READ COMMITTED;
+      SET LOCAL lock_timeout = '500ms';
+      SET LOCAL statement_timeout = '5s'`);
+    // Take the same vault lock as putChunk and commit before reading the current
+    // staging state. A writer may have refreshed or published the candidate while we waited.
+    const { rows } = await db.query<{ id: string; cutoff: string }>(
+      `SELECT pending.id, pending.cutoff::text AS cutoff
+       FROM (
+         SELECT id, vault, COALESCE($1::timestamptz, now() - interval '7 days') AS cutoff
+         FROM vault_objects WHERE touched < COALESCE($1::timestamptz, now() - interval '7 days')
+         ORDER BY touched LIMIT 1
+       ) pending JOIN vaults v ON v.id=pending.vault FOR UPDATE OF v`,
+      [cutoff],
+    );
+    const candidate = rows[0];
+    if (candidate) {
+      await db.query(
+        `DELETE FROM vault_chunks
+         WHERE object_id=$1 AND EXISTS (SELECT 1 FROM vault_objects WHERE id=$1 AND touched<$2)
+           AND position=ANY(ARRAY(
+             SELECT position FROM vault_chunks WHERE object_id=$1 ORDER BY position DESC LIMIT 32
+           ))`,
+        [candidate.id, candidate.cutoff],
+      );
+      // Delete only an empty parent. The cascade must never do the paging work.
+      await db.query(
+        `DELETE FROM vault_objects WHERE id=$1 AND touched<$2
+           AND NOT EXISTS (SELECT 1 FROM vault_chunks WHERE object_id=$1)`,
+        [candidate.id, candidate.cutoff],
+      );
+    }
+    await db.query('COMMIT');
+    db.release();
+    return candidate?.cutoff;
+  } catch (error) {
+    db.release(true);
+    throw error;
+  }
 }

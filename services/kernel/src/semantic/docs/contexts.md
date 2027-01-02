@@ -31,7 +31,7 @@ including Auth/scopes, denials and the exclusive original thirty-day deadline. A
 The metadata is a retained native read, not an owner flag or another grant. Global is its actual seeded row and
 never has delete/restore availability. The existing viewerActions catalogue uses the same reader and native
 state constraints for read, create on Global, delete on active community Contexts and restore on retained tombstones.
-Realm/Space availability does not change independent Context discovery, authority or lifecycle.
+Realm availability does not change independent Context discovery, authority or lifecycle.
 
 The Source-owned candidate index stores bounded normalized label prefixes and technical keys, not authorization.
 Only the backend reads native Context rows and batches the current Access decisions by home. It releases Source
@@ -42,7 +42,8 @@ A request examines at most 100 raw candidate rows, including rejected matches an
 pages retain an opaque continuation. Native incomplete/moved/unknown coverage returns 503 `semantic_not_ready`,
 never a fabricated empty EOF. The existing maintenance workflow and outbox effect populate retained Contexts,
 including Global, and bridge creation, native label/owner changes, delete, restore and purge through retained
-route/key frontiers. Each step selects one Source Context; the request never enumerates all homes or history.
+route/key frontiers. Each step selects one Source Context in numeric erasure-key order within a route.
+The cursor preserves that key as decimal text. The request never enumerates all homes or history.
 Native epoch/write-state changes invalidate that home's coverage synchronously. Empty installed homes are certified
 at migration's writer cut. The existing worker starts a bounded initial population before relays start.
 

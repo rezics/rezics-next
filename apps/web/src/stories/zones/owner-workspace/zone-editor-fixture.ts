@@ -1,7 +1,12 @@
-import { zonePageIndex } from '@rezics/composition';
+import { planReads, platformRegistry, zonePageIndex } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { conditionMetadata } from '../../../search/condition-editor-model';
+import { eventExampleConfiguration } from '../../../kernel/fake/zone-candidates/events/configuration';
+import { eventCollectionId, languageIndex, type Example } from '../../../kernel/fake/zone-candidates/events/catalogue';
+import { mathematicsExample } from '../../../kernel/fake/zone-candidates/events/mathematics';
+import { exampleSource } from '../../../kernel/fake/zone-candidates/events/source';
+import { exampleWindow } from '../../../kernel/fake/zone-candidates/events/window';
 import type { Release } from '../../../subject/definitions';
 import { staticZoneHomeFake } from '../../../kernel/fixtures/static-zones';
 import { collections, loadConfiguration, mutate, preview } from '../../../features/zones/editor/api';
@@ -14,7 +19,16 @@ import type {
 } from '../../../features/zones/editor/model';
 
 /** Contract-shaped fake API for isolated UI outcomes; it does not prove native authorization. */
-export function zoneEditorFixture(visibility: Visibility = 'private') {
+export function zoneEditorFixture(
+  visibility: Visibility = 'private',
+  events: boolean | Example = false,
+  language = 'en',
+) {
+  const example = typeof events === 'object' ? events : undefined;
+  const includeEvents = !!events;
+  const availableCollections = example
+    ? [{ id: eventCollectionId, title: mathematicsExample.timelines[1]!.title[languageIndex(language)] }]
+    : [{ id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88', title: 'Reading list' }];
   const id = staticZoneHomeFake.zone.id;
   const authorization = 'Bearer current-zone-reader';
   let resource: ZoneConfigurationResponse = {
@@ -40,10 +54,21 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
     },
     mounts: [],
   };
+  if (example) {
+    const { configuration, mounts } = structuredClone(eventExampleConfiguration(example));
+    resource.configuration = configuration;
+    resource.mounts = mounts;
+    resource.zone.labels = { ...configuration.labels };
+    resource.zone.primaryLanguage = configuration.primaryLanguage;
+    resource.zone.navigation = configuration.pages.map(({ route }) => ({ route }));
+  }
   const release: Release = {
     ...(recorded.release as Release),
     digest: recorded.digest,
-    filters: { 'books/fiction': { filter: { type: { in: ['schema:Book'] } } } },
+    filters: {
+      'books/fiction': { filter: { type: { in: ['schema:Book'] } } },
+      ...(includeEvents ? { 'event/all': (recorded.release as Release).filters!['event/all']! } : {}),
+    },
   };
   const calls: Pick<Request, 'url' | 'headers' | 'method' | 'json'>[] = [];
   const mode = {
@@ -110,7 +135,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
       if (url.pathname === '/v1/collections')
         return mode.optionsAvailable
           ? response({
-              collections: [{ id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88', title: 'Reading list' }],
+              collections: availableCollections,
               next: null,
             })
           : problem(503, 'semantic_not_ready');
@@ -120,8 +145,9 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
           : problem(mode.readStatus, mode.readStatus === 404 ? 'not_found' : 'forbidden');
       if (url.pathname === `/v1/zones/${id}:readPage`) {
         const body = (await request.json()) as { target: { route: string } };
-        if (mode.previewStatus === 202) return response({ next: 'opaque-continuation' }, 202);
-        if (mode.previewStatus !== 200)
+        if (mode.previewStatus === 202 && url.searchParams.get('cursor') !== 'opaque-continuation')
+          return response({ next: 'opaque-continuation' }, 202);
+        if (mode.previewStatus !== 200 && mode.previewStatus !== 202)
           return problem(
             mode.previewStatus,
             mode.previewStatus === 503
@@ -134,13 +160,40 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
         const page = pages[zonePageIndex(pages, body.target.route)];
         if (!page) return problem(404, 'not_found');
         const { ownerId: _owner, deletedAt: _deleted, restoreUntil: _restore, ...zone } = resource.zone;
+        const reads: Record<string, unknown> = {};
+        if (includeEvents) {
+          const plan = planReads(platformRegistry, page.document, { subject: null });
+          for (const [key, descriptor] of Object.entries(plan.reads)) {
+            if (descriptor.kind === 'eventTimeline') {
+              if (example) {
+                const source = exampleSource(descriptor.source, descriptor.scope);
+                if (!source) return problem(404, 'not_found');
+                reads[key] = { status: 200, body: exampleWindow(source, {}, language, undefined, descriptor.limit) };
+                continue;
+              }
+              reads[key] = {
+                status: 200,
+                body: {
+                  representation: 'events-v1',
+                  state: 'ready',
+                  events: [],
+                  next: null,
+                  as_of: '2026-12-01T00:00:00Z',
+                },
+              };
+            }
+          }
+        }
         return response({
           zone,
           profile: staticZoneHomeFake.profile,
           template: { scope: 'route', key: page.route },
           ...(page.route === body.target.route ? {} : { alias: body.target.route }),
           document: page.document,
-          reads: {},
+          reads:
+            JSON.stringify(page.document) === JSON.stringify(staticZoneHomeFake.document)
+              ? staticZoneHomeFake.reads
+              : reads,
         });
       }
       if (request.method === 'DELETE' && url.pathname === `/v1/zones/${id}`) {
@@ -269,7 +322,8 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
         },
       };
     },
-    preview: (route) => preview(client, authorization, id, route, 'en'),
+    preview: (route, previous) =>
+      preview(client, authorization, id, route, language, previous?.kind === 'preparing' ? previous.cursor : undefined),
     collections: (cursor) => collections(client, authorization, cursor),
   };
   const initial: Loaded = {
@@ -279,7 +333,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
       scopes: { kind: 'ready', value: { metadata: conditionMetadata(release), ids: Object.keys(release.filters!) } },
       collections: {
         kind: 'ready',
-        value: { items: [{ id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88', title: 'Reading list' }], next: null },
+        value: { items: availableCollections, next: null },
       },
     },
   };

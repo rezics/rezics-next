@@ -50,16 +50,16 @@ the private result. Only the discussion itself offers marker changes.
 Open Saved discussions and choose Unread markers to find marked conversations, including ones without a
 saved place. A page examines four markers. Discussions with a confirmed next post come first on this
 page. A hidden opening drops the entry. A lost
-marker offers a restart. A sparse window with more replies offers a continuation without claiming
-the reader is caught up. Opening another page, switching tabs and refreshing each make a new private
-read.
+marker offers a restart. A sparse reply window offers a continuation without claiming the reader is
+caught up. Opening another page or switching tabs makes a new private read.
 
-Each tab keeps its own title phrase and position filter during this visit. Typing filters
-the visible page. **Next** and **Previous** keep the filters. To skip pages with no matching
-rows, choose [**Find next match**](../../../../docs/research/product-visits/threadfind.md).
-It checks up to three more pages in order. **Stop** interrupts the search. **Retry** reads
-the interrupted or failed page before you continue. Switching tabs keeps the page address
-but reads its contents again. Closing the dialog or losing access clears both searches
+Each tab keeps its own title phrase and position filter during this visit. Filter the visible page
+immediately. When no row matches after typing settles or an empty page has a continuation, check up to
+three further pages automatically. Keep the input mounted. Retire pending reads on an edit and recheck
+from the original page address when the new phrase could match a skipped row. Honor an explicit return
+to a previous page. [**Find next match**](../../../../docs/research/product-visits/threadfind.md) is
+for continuing past a match or beyond that limit. **Stop** interrupts the search. **Retry** reads
+the interrupted or failed page first. Switching tabs keeps the page address but reads its contents again. Closing the dialog or losing access clears both searches
 and their histories of up to eight prior cursors each. Search terms never enter a link or request.
 
 The [account marker](../../../../services/kernel/src/content/watches-contract.md#private-unread-markers) has a
@@ -81,15 +81,16 @@ A failed status read alone says nothing about whether a change was requested.
 
 A signed-in reader can watch one currently readable thread for replies. Watching grants no
 read access and sends no email. Open the bell beside the title to see the current state and the
-admitted action. Closing the panel preserves an unresolved command within that visit. Checking watch
-options keeps the panel open but replaces the private admission before offering a different action.
+admitted action. Closing the panel preserves an unresolved command within that visit. After a confirmed change, a page
+that supplies watch advice refreshes it once before offering the opposite action. Keep the panel open
+and preserve the keyboard destination. Offer **Check watch options** on unavailable or failed advice.
 The mounted control reads private state only for the current thread and viewer session.
 It uses a no-store read outside SSR/shared caches and retires the result when its target, access or credentials change.
 The generated native GET returns exactly `{watching}`; PUT and DELETE return 204. Each command freezes the thread,
 viewer/session stamp, original credential owner and requested state. There is no revision, command-key receipt or
-version lock. A 204 confirms the requested operation at its response. An unknown response offers explicit retry of the
-same naturally idempotent request or a fresh current-status read; a successful read does not establish a receipt for
-the earlier request. A failed recovery read retains the uncertain request for retry. There is no automatic write retry.
+version lock. A 204 confirms the requested operation at its response. After an unknown response, check the current status once while visible.
+A point read cannot confirm the earlier request or authorize its inverse. The original action remains an
+explicit retry. A failed recovery read retains the uncertain request for retry. There is no automatic write retry.
 Known refusals offer honest access/unavailable feedback; a fresh status read precedes another toggle.
 The existing in-memory browser session observation retires state synchronously on account, credentials or readiness
 replacement, including away/back. Target, admitted source, access loss and unmount also irreversibly retire the visit.
@@ -162,8 +163,10 @@ Each Realm and Global has an independent [answer policy](../../../../services/ke
 The signed-in reading page indicates whether this particular discussion allows answer selection. Only there does the client request a private
 selection witness. An opening author or moderator can select, replace or clear an answer only when that
 witness supplies `canChange` for the same opening revision, security revision and answer selection. The command uses the exact
-reply revision and current selection. Conflicts and permission changes require a fresh Thread read. The confirmed
-selection links to the exact revision. The [Content owner](../../../../services/kernel/src/content/README.md)
+reply revision and current selection. An acknowledgement, conflict or lost response triggers one visible read
+for that visit. Only an acknowledgement and a new matching selection confirm the change. A denied command,
+server wait or failed read leaves explicit recovery. A fresh choice always needs a new command. The
+confirmed selection links to the exact revision. The [Content owner](../../../../services/kernel/src/content/README.md)
 defines admission and moderation.
 
 ## Publication slow mode

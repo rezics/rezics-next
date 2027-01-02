@@ -10,6 +10,7 @@ import { readDiscussionLinks } from '../community/realm-community/public-discuss
 import { useDiscussionVisit } from '../community/realm-discussion-return';
 import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
+import { useSparseNavigation } from '../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, startTrail } from '../search/visited-pages';
 import { threadLocation } from './thread-href';
@@ -69,8 +70,16 @@ export function ThreadLinks({
   const write = useOperationAdmission('realm.discussion_links_set', undefined, true);
   const { loaded, result, session, viewer, locale, router, current, resultCurrent } = visit;
   const active = visit.enabled && !loaded.isFetching && resultCurrent();
+  const sparse = useSparseNavigation({
+    cursor: cursor ?? null,
+    next: active && expanded && result?.kind === 'ready' && !result.page.links.length ? result.page.nextCursor : null,
+    prior: trail.prior,
+    replace(next) {
+      if (resultCurrent()) move({ cursor: next, trail });
+    },
+  });
   useLayoutEffect(() => {
-    if (!active) return;
+    if (!active || sparse.pending) return;
     // A changed row has already unmounted its dialog. Return keyboard users
     // to the updated list without selecting the new target for them.
     if (
@@ -139,9 +148,37 @@ export function ThreadLinks({
             // move the pressed control out from under the pointer.
             if (open) report(undefined);
           },
-          onFinish(outcome: 'added' | 'removed' | 'reload') {
+          async observe(target: string, revision: string, relation: Link['relation']) {
+            const fresh = await visit.observePrivate();
+            if (!current() || fresh?.kind !== 'ready' || !fresh.page.canManage) return false;
+            const match = fresh.page.links.find((link) => link.id === target);
+            if (!match || match.relation !== relation || match.openingRevisionId !== revision) return false;
+            if (relation !== 'duplicateOf') expand(true);
+            report(m.tlink_exists());
+            focus.current = 'notice';
+            return true;
+          },
+          async compare(target: string, remove?: Link) {
+            if (!current()) return false;
+            const fresh = await loaded.refetch();
+            if (!current() || fresh.isError || fresh.fetchStatus !== 'idle' || fresh.data?.kind !== 'ready')
+              return false;
+            const next = fresh.data.page;
+            const match = next.links.find((link) => link.id === target);
+            // A different edge needs its own review. Do not lend a
+            // previous removal decision to the replacement.
+            if (next.canManage && (remove ? match && reviewKey(match) === reviewKey(remove) : !match)) return true;
+            if (match && match.relation !== 'duplicateOf') expand(true);
+            report(match && !remove ? m.tlink_exists() : m.tlink_failed());
+            focus.current = 'notice';
+            return false;
+          },
+          onFinish(outcome: 'added' | 'removed' | 'reload' | 'denied') {
             if (!current()) return;
-            if (outcome !== 'reload') {
+            if (outcome === 'denied') {
+              report(m.tlink_denied());
+              focus.current = 'notice';
+            } else if (outcome !== 'reload') {
               report(outcome === 'added' ? m.tlink_saved() : m.tlink_removed());
               focus.current = 'notice';
             }
@@ -226,7 +263,9 @@ export function ThreadLinks({
                 {m.tlink_list()}
               </DialogTitle>
               {feedback}
-              {others.length ? (
+              {sparse.pending ? (
+                <p role="status">{m.realm_shelf_loading()}</p>
+              ) : others.length ? (
                 <ul className="divide-y">
                   {others.map((link) => (
                     <li key={link.linkId} className="py-0.5">
@@ -241,7 +280,7 @@ export function ThreadLinks({
                 section={m.tlink_list()}
                 current={cursor}
                 trail={trail}
-                offered={page.nextCursor}
+                offered={sparse.pending || sparse.cycle ? null : page.nextCursor}
                 onSelect={(target, direction) => {
                   if (!resultCurrent()) return;
                   focus.current = 'heading';

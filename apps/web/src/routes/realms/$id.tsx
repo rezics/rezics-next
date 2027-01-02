@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useSession } from '../../session/query';
 import { personalRead } from '../../session/reading-policy';
+import { usePinRefresh } from '../../community/realm-community/pin-refresh';
 import { useCurrentCommunityRoutePage } from '../../community/current-route-page';
 import { realmPageQuery, RealmPageLifetimeHost } from '../../community';
 import { RealmPage } from '../../session/community-application';
@@ -80,6 +81,9 @@ function Home({ initial }: { initial: CommunityRoutePage }) {
     fetching: sessionPage.isPending || sessionPage.isFetching,
     refetch: sessionPage.refetch,
   });
+  const pinRead = usePinRefresh(current.admission, () =>
+    personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate({ sync: true }),
+  );
   return (
     <RealmPageLifetimeHost
       page={current.page}
@@ -93,7 +97,7 @@ function Home({ initial }: { initial: CommunityRoutePage }) {
         realmTabs
         membershipCheck={current.membershipCheck}
         onCheckMembership={() => (personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate())}
-        onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
+        pinRead={pinRead}
       />
     </RealmPageLifetimeHost>
   );

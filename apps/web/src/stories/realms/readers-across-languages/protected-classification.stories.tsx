@@ -111,6 +111,24 @@ export const AccessWithdrawn: Story = {
   },
 };
 
+export const WriterReturns: Story = {
+  ...PostingOnly,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await newThreadReady(context);
+    const view = within(context.canvasElement);
+    const summary = (await view.findByText(m.rfm_title(), { selector: 'summary span' })).closest('summary')!;
+    await userEvent.click(summary);
+    const choice = await view.findByRole('checkbox', { name: /Comparing editions/ });
+    await userEvent.click(choice);
+    choice.focus();
+    window.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(choice).not.toBeInTheDocument());
+    const current = await view.findByRole('checkbox', { name: /Comparing editions/ });
+    await expect(current).toBeChecked();
+    await expect(current).toHaveFocus();
+  },
+};
 export const WriterAccessWithdrawn: Story = {
   ...PostingOnly,
   tags: ['interaction', '!dev'],
@@ -123,7 +141,7 @@ export const WriterAccessWithdrawn: Story = {
     await userEvent.click(choice);
     await expect(choice).toBeChecked();
     withdrawClubAccess();
-    await userEvent.click(view.getByRole('button', { name: m.rfc_refresh() }));
+    window.dispatchEvent(new Event('visibilitychange'));
     await expect(await view.findByText(m.board_start_unavailable())).toBeVisible();
     await expect(view.queryByText('Comparing editions')).toBeNull();
   },

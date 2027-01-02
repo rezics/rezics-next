@@ -79,7 +79,7 @@ note to choose local sources. This works offline. Vault snapshots exclude notes.
 
 ## Save open tabs for later
 
-To find one tab first, [try a window with a hundred tabs](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--hundred-tabs).
+To find one tab first, [try a window with a hundred tabs](https://storybook.rezics.dev/browser/?path=/story/workspace-new-tab--hundred-tabs).
 Choose **All 100** and search for *Bridge count*. The numbers tell you where the two
 matching tabs are in that window. Return to the list to pick up the same search.
 

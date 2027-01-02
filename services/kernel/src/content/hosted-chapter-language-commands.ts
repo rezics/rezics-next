@@ -128,10 +128,19 @@ export async function bindHostedChapterLanguage(
     async (tx, { transactionId, time }) => {
       const current = await hostedCatalogue(tx, catalogueId, true);
       if (!current || current.head_revision_id !== input.expectedRevisionId) throw new RevisionPreconditionError();
+      const draftStart = chapter.bodyLanguages?.draftStart;
       // A repin changes the canonical chapter without rewriting its default binding.
       // Freeze that choice before the new version turns it into an independent alternative.
       if (input.makeDefault && previousDefault !== null && previousDefault !== input.language)
-        await writeHostedLanguageBinding(tx, catalogueId, occurrenceId, previousDefault, chapter.title, chapter.target);
+        await writeHostedLanguageBinding(
+          tx,
+          catalogueId,
+          occurrenceId,
+          previousDefault,
+          chapter.title,
+          chapter.target,
+          draftStart,
+        );
       const version = await writeHostedLanguageBinding(
         tx,
         catalogueId,
@@ -139,6 +148,7 @@ export async function bindHostedChapterLanguage(
         input.language,
         input.target === null ? null : input.title,
         input.target,
+        draftStart,
       );
       const defaultLanguage = input.makeDefault
         ? input.language
@@ -151,7 +161,7 @@ export async function bindHostedChapterLanguage(
         occurrenceId,
         title: defaultLanguage === input.language ? input.title : chapter.title,
         target: chapter.target,
-        bodyLanguages: { version, defaultLanguage },
+        bodyLanguages: { draftStart: draftStart ?? version, version, defaultLanguage },
         transactionId,
         recordedAt: authoritativeTimeValue(time),
       });

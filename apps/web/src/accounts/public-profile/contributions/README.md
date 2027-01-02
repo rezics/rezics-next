@@ -21,12 +21,8 @@ locale, view, cursor and query bytes and restores the exact surviving link witho
 
 The Posts list excludes the thread opening. Even a post without a parent is a reply here. Its row opens the
 exact post, and a separate link opens the thread. The supplied thread title and ID do not distinguish a review
-from a discussion. Only the two thread lists name those kinds. On a dedicated page with no disclosed rows
-and an admitted continuation, show the next-page hint in place of private action prompts.
-
-Decision: retain only accepted cursor coordinates in tab-local memory, keyed by canonical account, contribution
-view, creation order, locale and publication state; keep eight predecessors plus the current coordinate, reuse the localized First
-page label, and translate Previous in all eight supported locales.
+from a discussion. Only the two thread lists name those kinds. If no rows are disclosed but a
+continuation is available, keep the page links and omit private action prompts.
 
 ## Public contribution window navigation
 
@@ -34,10 +30,12 @@ The public profile supplies the author's identity once. Use account initials whe
 Do not repeat a matching author on every contribution. Keep a missing author explicit. The reply title opens
 that reply. Put the whole conversation and exact revision links together below the excerpt.
 
-The overview starts at newest creation and links to the full list even when the preview fits.
+The overview starts with the newest contributions and links to the full list even when the preview fits.
+Use the [profile page links](../README.md#moving-through-public-lists). Keep the history specific to
+the canonical account, contribution view, creation order, locale and publication state.
 The dedicated route keeps the author and handle next to the actions. Biography and external links stay
 on the overview. Choosing `order=oldest` starts a fresh native window, including a replacing list read
-without a cursor on page one. First page retains the order. Newest starts from the composition again.
+without a cursor on page one. Returning to page one keeps the order. Newest starts from the composition again.
 Realm author results use the same native direction within their exact Realm and account. Creation time
 belongs to the reply or thread itself. A later publication or reply does not move an opening.
 
@@ -45,30 +43,36 @@ An unavailable view returns to the overview with a generic notice. Drop its orde
 Keep the full address for a renamed handle. Withhold restored browser documents until fresh publication
 and contribution reads complete.
 
-Posts, Reviews and Discussion navigate through the existing named account route. One explicit movement retains the
-route's existing anonymous plan: `POST /v1/pages:read` for the named composition and overview, then one replacing
+Posts, Reviews and Discussion use the named public account route. It reads the named composition
+and overview anonymously via `POST /v1/pages:read`. A selected cursor adds one replacing read of
 `GET /v1/accounts/{id}/posts?limit=20&cursor=…` or
-`GET /v1/accounts/{id}/threads?kind=review|discussion&limit=20&cursor=…`. First omits the cursor. The list endpoint
-is Content's `author_posts.list` or `author_threads.list`; no cursor chain, row point reads or additional page bodies
-are retained. Collections and Realms keep their current readers.
+`GET /v1/accounts/{id}/threads?kind=review|discussion&limit=20&cursor=…`. Page one omits the
+cursor. A jump uses the selected address directly without reading intermediate pages.
+When a disclosed window is empty and has a continuation, the active route can replace up to three such addresses.
+An automatic replacement keeps the page number and moves keyboard focus only on final admission. Keep the
+actual resulting cursor for the public URL, viewer actions and Back. Preserve deliberate retry on read failure.
+Stop on a repeated cursor, changed account, view, order or publication.
 
 The native link and in-app movement use the same localized history address. Preserve unrelated query
 fields in order, including repeated keys and their original encoding, and keep the fragment. Starting
 or clearing a search replaces its own fields and drops the ordinary contribution cursor. Search hits
 restore focus only when the place, kind, thread, post, revision and destination still match.
+For each submitted search, follow at most three empty disclosed windows by replacing only the search cursor.
+The server compares the current reader and author for each read. A changed first page allows one fresh read of
+the same terms. At a later address the reader chooses whether to restart. An outage or refusal ends the turn.
 
-The live visit stores at most eight accepted predecessor cursor strings and one current coordinate (nine coordinates
-total), each within the route's 4096-character cursor limit. A direct cursor address starts with no predecessor.
-Only an admitted native replacement moves the history; failure keeps the exact attempted target for Retry and leaves
-the last accepted coordinates in place. The rendered replacement contains at most twenty contributions. Tab-local
-state does not contain rows, excerpts, disclosures, private advice or action state, and does not survive a reload.
-Canonical handle redirects carry a pending coordinate only when the resolved canonical account, view and locale match;
-a different account retires the prior visit.
+The live visit stores the current cursor and up to eight accepted predecessors, each within the route’s
+4096-character limit. A direct cursor address starts with no predecessor.
+An admitted replacement commits the selected address. Failure keeps the exact attempted target for Retry and
+leaves the last accepted addresses in place. The rendered replacement contains at most twenty contributions.
+This history never stores rows, excerpts, disclosures, private advice or action state. Reload clears it.
+Canonical handle redirects carry a pending address only when the resolved canonical account, view
+and locale match. A different account retires the prior visit.
 
 ## Cost: public contribution cursor movement
 
 - **Touches:** One named `POST /v1/pages:read`, one overview `POST /v1/pages:read` and one anonymous native list read for the selected cursor; Posts use `author_posts.list`, Reviews and Discussion use `author_threads.list` with the selected `kind`.
-- **Bound:** At most 20 contributions replace the displayed body; at most 9 cursor coordinates are retained. Reads do not grow with cursor depth or account history.
+- **Bound:** At most 20 contributions replace the displayed body; at most 9 cursor coordinates are retained. Each selected page can replace up to three empty addresses and check a pending response up to eight times. The limits are independent of cursor depth and account history.
 - **Growth check:** The served-route acceptance advances and rereads exact native cursors on Posts, Reviews and Discussion, checking the bounded request set and replacing row window.
 
 ## Native context seam

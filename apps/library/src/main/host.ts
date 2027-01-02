@@ -42,6 +42,7 @@ const commandsWhileQuitting = new Set<AutomationRequest['command']>([
   'quit-host',
   'game-status',
   'stop-game',
+  'confirm-game-closed',
   'launch-report',
   'launch-log',
   'list-installed',
@@ -94,15 +95,22 @@ export async function createLibraryHost({
       preferences,
       onOverlayPreferences,
     );
+    const tasks = new TaskHub(dataDir);
     const disconnect = core.subscribe((session) => {
+      tasks.setPlaying(!!session);
       links.setSession(session);
       overlay.setSession(session);
     });
     let imports = Promise.resolve();
     const preparationStarts = new Set<Promise<unknown>>();
     let quitPending = false;
-    const stopAutomation = automation && (await listenForAutomation(dataDir, automate));
-    const tasks = new TaskHub(dataDir);
+
+    const stopAutomation =
+      automation &&
+      (await listenForAutomation(dataDir, automate).catch(async (error: unknown) => {
+        await tasks.close();
+        throw error;
+      }));
     let closing: Promise<void> | undefined;
     return {
       core,
@@ -124,8 +132,13 @@ export async function createLibraryHost({
           'The terminal host is waiting to quit. You can inspect or stop the current game or preparation.',
         );
       }
+      if (request.command === 'confirm-game-closed') {
+        const session = await core.currentSession();
+        if (!automation?.onTerminalQuit || session?.protection || session?.lifetime === 'interrupted')
+          throw new Error('Confirm this session in the desktop Active game panel.');
+      }
       let work = runAutomation(
-        { core, overlay, library, importVisualNovels, requestTerminalQuit, quitPending },
+        { core, overlay, library, tasks, importVisualNovels, requestTerminalQuit, quitPending },
         request,
         signal,
       );

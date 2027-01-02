@@ -6,6 +6,7 @@ export type OperationSecurity = Readonly<{ scheme: OperationSecurityScheme }>;
 export type OperationAudience = 'account' | 'public';
 export const RATE_LIMIT_FAMILIES = Object.freeze([
   'write',
+  'preview',
   'upload',
   'video_part',
   'presence',

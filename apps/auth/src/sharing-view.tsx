@@ -200,6 +200,9 @@ export function SelectedAppSharing({
         ) : null}
       </div>
       {!grant ? identity : null}
+      {session.uncertain && !review && view.kind === 'ready' ? (
+        <AuthNotice role="status">{t.earlier}</AuthNotice>
+      ) : null}
       {!review ? <SharingOutcome view={view} message={t.updated} selected /> : null}
       {view.kind === 'loading' ? (
         <p role="status">{m.auth_inventory_loading()}</p>

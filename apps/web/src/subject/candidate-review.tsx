@@ -1,3 +1,6 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../search/read-sparse-windows';
+import { seenCursor, type CursorHistory } from '../search/visited-pages';
 import { CandidateSourceIdentity, candidateProviderName } from './candidate-source-identity';
 import { ArtworkProposal, ArtworkStatementPreview, artworkStatementLabel, cropCaptionIncludes } from './artwork-editor';
 import { useCatalogueOutcomeFocus } from '../features/catalogue/catalogue-return-focus';
@@ -35,6 +38,8 @@ import {
   candidateSourceRecords,
   nativeOperationAvailability,
   publicCandidateSelection,
+  sameCandidateSelection,
+  candidateIsPublic,
   publicSlotStatements,
   type Candidate,
   type CandidateCommand,
@@ -171,6 +176,11 @@ export function CandidateReview(props: Omit<ComponentProps<typeof CandidateRevie
   return <CandidateReviewLive key={work.generation} {...props} work={work} />;
 }
 
+type DecisionReceipt = Extract<CandidateResult, { ok: true }>;
+type FollowDecision =
+  | { command: CandidateCommand; receipt: DecisionReceipt }
+  | { refusal: CandidateFailure; observed?: Extract<CandidateRead, { ok: true }> };
+
 function CandidateReviewLive({
   id,
   locale,
@@ -244,10 +254,22 @@ function CandidateReviewLive({
   const mode = isContextReview ? (modes[property] ?? 'replace') : 'replace';
   const [busy, setBusy] = useState(false);
   const feedback = useCatalogueOutcomeFocus(busy);
-  const [requiresReload, setRequiresReload] = useState(false);
   const [failure, setFailure] = useState<CandidateFailure>();
   const [actionFailure, setActionFailure] = useState<'denied' | 'unavailable'>();
-  const [result, setResult] = useState<CandidateResult & { ok: true }>();
+  const [receipt, setReceipt] = useState<DecisionReceipt>();
+  const pendingSelection = !isContextReview && receipt?.kind === 'pending';
+  const follow = useRef<FollowDecision | undefined>(undefined);
+  const reading = useRef<AbortController | null>(null);
+  const history = useRef<CursorHistory | undefined>(undefined);
+  const addresses = useRef(new Map<string, string | undefined>());
+  // StrictMode remounts the same lease. Retire suspended reads only when the review really leaves.
+  useEffect(
+    () => () =>
+      queueMicrotask(() => {
+        if (!work.live()) reading.current?.abort();
+      }),
+    [work],
+  );
   const confirmationTitle = useId();
   const overviewId = useId();
   const comparison = useRef<HTMLDivElement>(null);
@@ -269,9 +291,9 @@ function CandidateReviewLive({
   const restoreConfirmationFocus = useRef(false);
   const request = useRef<CandidateCommand | null>(null);
   const running = useRef(false);
-  const reviewBlocked = busy || confirmation !== null || !!request.current;
-  const currentReview = useRef({ blocked: reviewBlocked, lifecycleCandidate });
-  currentReview.current = { blocked: reviewBlocked, lifecycleCandidate };
+  const locked = busy || confirmation !== null || !!request.current;
+  const currentReview = useRef({ blocked: locked, lifecycleCandidate });
+  currentReview.current = { blocked: locked, lifecycleCandidate };
   const sending = activity === 'sending';
   const session = useRef<string | undefined>(undefined);
   const openedTarget = useRef<string | null>(null);
@@ -324,24 +346,19 @@ function CandidateReviewLive({
         (!current.actions ||
           current.actions.context.state !== 'available' ||
           (context && current.actions.subject.state !== 'available'))));
-  const publicRead = isContextReview
-    ? (result?.contextReview?.reading ?? current?.contextReview?.reading)
-    : result
-      ? result.public
-      : current?.public;
+  const publicRead = isContextReview ? current?.contextReview?.reading : current?.public;
   const watches = watchDestinations([
     ...(publicRead?.subject.statements['rezics:watchUrl'] ?? []),
     ...(property === 'rezics:watchUrl' ? (current?.page?.candidates ?? []).map((item) => item.statement) : []),
   ]);
   const draft = drafts[property];
   const maximum = current?.fields.find((field) => field.id === property)?.multivalued ? MAX_SLOT_SELECTION : 1;
-  const locked = reviewBlocked || !!result;
   const safeReturnHref =
     returnHref && returnHref.startsWith('/') && !returnHref.startsWith('//') && !returnHref.includes('\\')
       ? returnHref
       : undefined;
   const publicStatements = isContextReview
-    ? (result?.contextReview?.selected ?? current?.contextReview?.selected ?? []).filter(
+    ? (current?.contextReview?.selected ?? []).filter(
         (statement) => statement.rank === 'normal' || statement.rank === 'preferred',
       )
     : publicRead
@@ -371,6 +388,9 @@ function CandidateReviewLive({
         : m.candidate_accept({}, options);
 
   function withdrawPrivateReview() {
+    follow.current = undefined;
+    addresses.current.clear();
+    history.current = undefined;
     exactPage.current = undefined;
     setNextExact(undefined);
     session.current = undefined;
@@ -381,7 +401,7 @@ function CandidateReviewLive({
     setLifecycleCandidate(undefined);
     setConfirmation(null);
     setDrafts({});
-    setResult(undefined);
+    setReceipt(undefined);
   }
 
   function hasExactCandidate(value: Extract<CandidateRead, { ok: true }>, field: string) {
@@ -414,6 +434,7 @@ function CandidateReviewLive({
   function closeReview() {
     followEntry.current = true;
     onClose?.();
+    follow.current = undefined;
     setOpened(false);
     setNextExact(undefined);
     exactPage.current = undefined;
@@ -421,7 +442,7 @@ function CandidateReviewLive({
     setComparisonId(null);
     setCandidate(undefined);
     setLifecycleCandidate(undefined);
-    setResult(undefined);
+    setReceipt(undefined);
     setFailure(undefined);
     setProperty(initialProperty ?? '');
   }
@@ -433,11 +454,14 @@ function CandidateReviewLive({
         setProperty(field);
         setLifecycleCandidate(exactCandidate && field === initialProperty ? exactCandidate : undefined);
       }
-      void readPage(field, cursor);
+      void readPage(field, cursor, field === property && cursor === exactPage.current ? follow.current : undefined);
     });
   }
 
-  async function readPage(field: string, cursor: string | undefined) {
+  async function readPage(field: string, cursor: string | undefined, after?: FollowDecision) {
+    const controller = new AbortController();
+    reading.current = controller;
+    follow.current = after;
     running.current = true;
     setOpened(true);
     setNextExact(undefined);
@@ -448,16 +472,49 @@ function CandidateReviewLive({
     setConfirmation(null);
     setComparisonId(null);
     setCandidate(undefined);
-    setResult(undefined);
+    setReceipt(undefined);
+    const saved = after && 'receipt' in after ? after.receipt : undefined;
+    const observed = after && 'observed' in after ? after.observed : undefined;
+    if (after) setRead(undefined);
     try {
-      const next = await transport.read(field || undefined, cursor, session.current, work, slot);
+      if (after && !observed)
+        await nextVisibleRead(controller.signal, !isContextReview && saved?.kind === 'pending' ? 450 : 0);
+      const append = !!cursor && !after && !!current?.page;
+      const turn = await readSparseWindows<CandidateRead>({
+        cursor: cursor ?? null,
+        signal: controller.signal,
+        current: work.live,
+        history: cursor && !after ? history.current : undefined,
+        read: async (address) => {
+          const value =
+            observed && address === (cursor ?? null)
+              ? observed
+              : await transport.read(field || undefined, address ?? undefined, session.current, work, slot);
+          if (work.live() && value.ok) session.current = value.session ?? session.current;
+          return value;
+        },
+        next: (value) =>
+          value.ok &&
+          value.page &&
+          (exactCandidate
+            ? !value.page.candidates.some((item) => item.id === exactCandidate)
+            : !value.page.candidates.length)
+            ? value.page.next
+            : null,
+      });
       if (!work.live()) return;
+      const next =
+        turn.value.ok && turn.value.page?.next && seenCursor(turn.history, turn.value.page.next)
+          ? { ...turn.value, page: { ...turn.value.page, next: null } }
+          : turn.value;
+      history.current = turn.history;
+      if (exactCandidate || after || !next.ok) exactPage.current = turn.cursor ?? undefined;
       if (!next.ok) {
         setFailure(next);
-        if (!isContextReview && (next.clearPrivate || next.reason === 'denied')) withdrawPrivateReview();
+        if (next.clearPrivate || next.reason === 'denied') withdrawPrivateReview();
         else {
           setRead(undefined);
-          if (next.reason === 'denied') setDrafts({});
+          setReceipt(saved);
         }
         return;
       }
@@ -472,17 +529,20 @@ function CandidateReviewLive({
         if (
           exactCandidate &&
           next.page?.next &&
-          next.page.next !== cursor &&
+          turn.reason === 'limit' &&
           !next.page.candidates.some((item) => item.id === exactCandidate)
         ) {
           session.current = observedSession;
+          history.current = turn.history;
           setNextExact(next.page.next);
         } else setFailure({ ok: false, reason: 'unavailable' });
         return;
       }
-      if (exactCandidate) exactPage.current = cursor;
+      if (!append) addresses.current.clear();
+      for (const item of next.page?.candidates ?? []) addresses.current.set(item.id, turn.cursor ?? undefined);
+      if (!exactCandidate) exactPage.current = undefined;
       setRead(
-        cursor && current?.page && next.page
+        append && current?.page && next.page
           ? {
               ...next,
               page: {
@@ -496,7 +556,24 @@ function CandidateReviewLive({
             }
           : next,
       );
-      if (!cursor) setRequiresReload(false);
+      follow.current = undefined;
+      if (after && 'refusal' in after) setFailure(after.refusal);
+      if (after && 'receipt' in after) {
+        // The command receipt survives separately. Only this current observation can describe public rank.
+        const { command } = after;
+        const kind =
+          isContextReview || command.operation === 'reject'
+            ? after.receipt.kind
+            : command.operation === 'accept'
+              ? candidateIsPublic(next.public, field, command.candidate, slot)
+                ? 'selected'
+                : 'accepted'
+              : sameCandidateSelection(publicCandidateSelection(next.public, field, slot), command.selection ?? [])
+                ? 'selected'
+                : 'pending';
+        if (!isContextReview && kind === 'pending') follow.current = after;
+        setReceipt({ ok: true, kind, public: next.public });
+      }
       if (isContextReview)
         setModes((previous) => ({
           ...previous,
@@ -528,6 +605,7 @@ function CandidateReviewLive({
     } catch {
       if (!work.live()) return;
       setRead(undefined);
+      setReceipt(saved);
       setFailure({ ok: false, reason: 'unavailable' });
     } finally {
       if (!work.live()) return;
@@ -560,7 +638,18 @@ function CandidateReviewLive({
   }, [confirmation]);
 
   function openConfirmation(operation: CandidateCommand['operation'], trigger: HTMLButtonElement) {
-    if (!work.live() || locked || requiresReload || running.current || request.current || contribution.current) return;
+    if (
+      !work.live() ||
+      locked ||
+      running.current ||
+      request.current ||
+      contribution.current ||
+      (operation === 'adopt' && pendingSelection)
+    )
+      return;
+    follow.current = undefined;
+    setReceipt(undefined);
+    setFailure(undefined);
     currentReview.current.blocked = true;
     confirmationTrigger.current = trigger;
     setComparisonId(null);
@@ -586,7 +675,6 @@ function CandidateReviewLive({
       !confirmation ||
       contribution.current ||
       running.current ||
-      requiresReload ||
       (confirmation === 'adopt' ? !valid : !candidate) ||
       (actionObservationRequired && (selectedAvailability !== 'allowed' || subjectActionUnavailable)) ||
       (selectedAvailability !== undefined && selectedAvailability !== 'allowed')
@@ -597,9 +685,10 @@ function CandidateReviewLive({
     setFailure(undefined);
     feedback.expectResult(work.live);
     try {
+      const address = exactPage.current ?? (candidate && addresses.current.get(candidate.id));
       let prepared = current;
       if (actionObservationRequired && !request.current) {
-        const latest = await transport.read(property, exactPage.current, session.current, work, slot);
+        const latest = await transport.read(property, address, session.current, work, slot);
         if (!work.live()) return;
         if (!latest.ok) {
           if (!isContextReview && (latest.clearPrivate || latest.reason === 'denied')) withdrawPrivateReview();
@@ -624,11 +713,7 @@ function CandidateReviewLive({
             ? latest.page?.adoption?.head !== current.page.adoption?.head
             : !latestCandidate || latestCandidate.head !== candidate?.head || latestCandidate.retracted !== null;
         if (changedHead) {
-          setFailure({ ok: false, reason: 'stale' });
-          setCandidate(latestCandidate);
-          setRequiresReload(true);
-          restoreConfirmationFocus.current = true;
-          setConfirmation(null);
+          await readPage(property, address, { refusal: { ok: false, reason: 'stale' }, observed: latest });
           return;
         }
         prepared = latest;
@@ -666,7 +751,8 @@ function CandidateReviewLive({
         ...(slot ? { slot: structuredClone(slot) } : {}),
         ...(context ? { context, mode } : {}),
       });
-      const next = await transport.confirm(request.current, work);
+      const command = request.current;
+      const next = await transport.confirm(command, work);
       if (!work.live()) return;
       if (!next.ok) {
         setFailure(next);
@@ -674,24 +760,15 @@ function CandidateReviewLive({
         if (next.reason !== 'unavailable') {
           setConfirmation(null);
           request.current = null;
-          setRequiresReload(true);
         }
-        if (!isContextReview && (next.clearPrivate || next.reason === 'denied')) withdrawPrivateReview();
-        else if (next.reason === 'denied') {
-          setRead(undefined);
-          setCandidate(undefined);
-          setDrafts({});
+        if (next.clearPrivate || next.reason === 'denied') withdrawPrivateReview();
+        else if (next.reason === 'stale' || next.reason === 'invalid') {
+          await readPage(property, address, { refusal: next });
         }
       } else {
         session.current = next.session ?? session.current;
-        setResult(next);
-        if (isContextReview && next.contextRefreshFailed) {
-          setRead(undefined);
-          setCandidate(undefined);
-        }
-        setConfirmation(null);
         request.current = null;
-        setRequiresReload(true);
+        await readPage(property, address, { command, receipt: next });
       }
     } catch {
       if (!work.live()) return;
@@ -705,6 +782,9 @@ function CandidateReviewLive({
 
   function edit(choice: string, rank: 'normal' | 'preferred' | null) {
     if (!work.live() || locked || !draft) return;
+    follow.current = undefined;
+    setReceipt(undefined);
+    setFailure(undefined);
     setDrafts((previous) => ({
       ...previous,
       [property]:
@@ -749,7 +829,6 @@ function CandidateReviewLive({
   function decisionDisabled(availability: typeof acceptanceAvailability) {
     return (
       locked ||
-      requiresReload ||
       (!!context && (subjectActionUnavailable || availability !== 'allowed')) ||
       availability === 'denied' ||
       availability === 'unavailable'
@@ -757,7 +836,7 @@ function CandidateReviewLive({
   }
 
   function decisionLabel(item: Candidate) {
-    if (locked || requiresReload || item.retracted !== null) return null;
+    if (locked || item.retracted !== null) return null;
     if (!current?.actions || actionProjectionUnavailable || actionFailure === 'unavailable')
       return m.wikicandidate_unknown({}, options);
     const accept = decisionOffered(item, 'accept') && !decisionDisabled(acceptanceAvailability);
@@ -775,14 +854,12 @@ function CandidateReviewLive({
     const decision = readOnly || readOnlyComparison ? null : decisionLabel(item);
     return (
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-        {!result && (
-          <span className={status === 'undecided' ? 'font-semibold text-primary' : 'font-medium'}>
-            {status === 'undecided' && item.decision === 'abstained'
-              ? m.relation_evidence_abstained({}, options)
-              : statusLabels[status]({}, options)}
-          </span>
-        )}
-        {!result && (status === 'selected' || status === 'pending') && item.decision === 'accepted' && (
+        <span className={status === 'undecided' ? 'font-semibold text-primary' : 'font-medium'}>
+          {status === 'undecided' && item.decision === 'abstained'
+            ? m.relation_evidence_abstained({}, options)
+            : statusLabels[status]({}, options)}
+        </span>
+        {(status === 'selected' || status === 'pending') && item.decision === 'accepted' && (
           <span>{m.relation_evidence_accepted({}, options)}</span>
         )}
         <span className="text-muted-foreground">
@@ -803,7 +880,7 @@ function CandidateReviewLive({
 
   // The second suggestion is a reading aid only. Resolve its identity against this same admitted field.
   const alternatives =
-    candidate && position >= 0 && !exactCandidate && !locked && !requiresReload
+    candidate && position >= 0 && !exactCandidate && !locked
       ? suggestions.flatMap((item, index) =>
           item.id !== candidate.id && item.retracted === null && item.statement.property.id === property
             ? [{ item, label: positionLabel(index) }]
@@ -837,6 +914,9 @@ function CandidateReviewLive({
   function compare(item: Candidate) {
     if (!work.live() || locked || running.current || item.retracted !== null) return;
     const select = () => {
+      setReceipt(undefined);
+      follow.current = undefined;
+      setFailure(undefined);
       reviewFocus.current = 'comparison';
       setComparisonId(null);
       setCandidate(item);
@@ -857,7 +937,7 @@ function CandidateReviewLive({
     } else lastReviewButton.current?.focus();
   }, [candidate, work]);
 
-  const jump = suggestions.length > 1 && undecided && !requiresReload && (
+  const jump = suggestions.length > 1 && undecided && (
     <Button
       className="ui-control"
       type="button"
@@ -1013,7 +1093,7 @@ function CandidateReviewLive({
       status={
         <>
           {returnUnavailable && <p role="status">{m.candidate_unavailable({}, options)}</p>}
-          {!actionObservationRequired && current && actionReadUnavailable && !result && (
+          {!actionObservationRequired && current && actionReadUnavailable && (
             <div role="status" className="space-y-2">
               <p>{m.candidate_actions_unavailable({}, options)}</p>
               <Button
@@ -1078,19 +1158,29 @@ function CandidateReviewLive({
                     ? m.candidate_denied({}, options)
                     : failure.reason === 'invalid'
                       ? m.candidate_invalid({}, options)
-                      : exactCandidate && !request.current
-                        ? m.provider_missing({}, options)
-                        : m.candidate_unavailable({}, options)}
+                      : follow.current
+                        ? m.candidate_current_unavailable({}, options)
+                        : exactCandidate && !request.current
+                          ? m.provider_missing({}, options)
+                          : m.candidate_unavailable({}, options)}
               </p>
-              <Button
-                className="ui-control"
-                variant="outline"
-
-                disabled={busy || sending}
-                onClick={() => void (request.current ? confirm() : load())}
-              >
-                {request.current ? m.candidate_retry({}, options) : m.candidate_reload({}, options)}
-              </Button>
+              {follow.current && 'refusal' in follow.current && !current && (
+                <p>
+                  {follow.current.refusal.reason === 'stale'
+                    ? m.candidate_draft_stale({}, options)
+                    : m.candidate_invalid({}, options)}
+                </p>
+              )}
+              {(!current || request.current) && (
+                <Button
+                  className="ui-control"
+                  variant="outline"
+                  disabled={busy || sending}
+                  onClick={() => void (request.current ? confirm() : load())}
+                >
+                  {request.current ? m.candidate_retry({}, options) : m.candidate_reload({}, options)}
+                </Button>
+              )}
             </div>
           )}
           {(actionFailure || actionProjectionUnavailable) && (
@@ -1105,36 +1195,36 @@ function CandidateReviewLive({
               </Button>
             </div>
           )}
-          {result && (
+          {receipt && (
             <div
-              ref={feedback.outcome}
+              ref={failure ? undefined : feedback.outcome}
               tabIndex={-1}
               role="status"
               className="scroll-my-24 space-y-2 rounded-lg bg-muted/40 p-3 focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {result.contextRefreshFailed && <p>{m.context_read_unavailable({}, options)}</p>}
+              {receipt.contextRefreshFailed && <p>{m.context_read_unavailable({}, options)}</p>}
               <p>
-                {isContextReview && confirmation === null && result.kind !== 'accepted' && result.kind !== 'rejected'
+                {isContextReview && confirmation === null && receipt.kind !== 'accepted' && receipt.kind !== 'rejected'
                   ? m.context_saved({}, options)
-                  : result.kind === 'selected'
+                  : receipt.kind === 'selected'
                     ? m.candidate_selection_confirmed({}, options)
-                    : result.kind === 'accepted'
+                    : receipt.kind === 'accepted'
                       ? isContextReview
                         ? m.context_accepted({}, options)
                         : m.candidate_accepted({}, options)
-                      : result.kind === 'rejected'
+                      : receipt.kind === 'rejected'
                         ? isContextReview
                           ? m.context_rejected({}, options)
                           : m.candidate_rejected({}, options)
                         : m.candidate_pending({}, options)}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                {!isContextReview && result.kind === 'selected' && result.public && (
+                {!isContextReview && receipt.kind === 'selected' && receipt.public && (
                   <a
                     className="ui-touch-target underline underline-offset-4"
                     href={
                       subjectHref(
-                        { id: result.public.subject.id, label: pageText(result.public.subject.labels, locale).text },
+                        { id: receipt.public.subject.id, label: pageText(receipt.public.subject.labels, locale).text },
                         locale,
                       ).href
                     }
@@ -1142,9 +1232,16 @@ function CandidateReviewLive({
                     {m.candidate_view_public({}, options)}
                   </a>
                 )}
-                <Button className="ui-control" variant="outline" disabled={busy || sending} onClick={() => void load()}>
-                  {m.candidate_reload({}, options)}
-                </Button>
+                {pendingSelection && !failure && (
+                  <Button
+                    className="ui-control"
+                    variant="outline"
+                    disabled={busy || sending}
+                    onClick={() => void load()}
+                  >
+                    {m.candidate_reload({}, options)}
+                  </Button>
+                )}
               </div>
             </div>
           )}
@@ -1180,17 +1277,11 @@ function CandidateReviewLive({
                   </SharedSelect.Select>
                 </Field>
               )}
-              {isContextReview && (
-                <ContextComparisonView
-                  read={result?.contextReview ? { ...current, contextReview: result.contextReview } : current}
-                  property={property}
-                  locale={locale}
-                />
-              )}
-              {current.page && (!isContextReview || !result) && (
+              {isContextReview && <ContextComparisonView read={current} property={property} locale={locale} />}
+              {current.page && (
                 <>
                   <div className="space-y-3">
-                    {!isContextReview && !readOnlyComparison && !result && (
+                    {!isContextReview && !readOnlyComparison && (
                       <p className="text-sm text-muted-foreground">{m.candidate_compare_hint({}, options)}</p>
                     )}
                     {!suggestions.length && (
@@ -1259,7 +1350,7 @@ function CandidateReviewLive({
                         className="ui-control"
                         variant="outline"
 
-                        disabled={locked || sending || requiresReload}
+                        disabled={locked || sending}
                         onClick={() => void load(property, current.page!.next!)}
                       >
                         {m.candidate_more({}, options)}
@@ -1411,7 +1502,7 @@ function CandidateReviewLive({
                                 className="ui-control"
                                 type="button"
                                 variant="outline"
-                                disabled={locked || requiresReload}
+                                disabled={locked}
                                 onClick={(event) => {
                                   if (work.live()) onRepair(candidate, work, session.current, event.currentTarget);
                                 }}
@@ -1481,7 +1572,7 @@ function CandidateReviewLive({
                             <FieldLabel htmlFor="context-mode">{m.context_mode({}, options)}</FieldLabel>
                             <SharedSelect.Select
                               value={mode}
-                              disabled={locked || requiresReload}
+                              disabled={locked}
                               items={[
                                 { value: 'replace', label: m.context_replace({}, options) },
                                 ...(current.contextReview.context.kind === 'community'
@@ -1633,7 +1724,7 @@ function CandidateReviewLive({
                             disabled={
                               locked ||
                               !!activity ||
-                              requiresReload ||
+                              pendingSelection ||
                               !valid ||
                               (!!context && (subjectActionUnavailable || selectionAvailability !== 'allowed')) ||
                               selectionAvailability === 'unavailable'
@@ -1660,7 +1751,7 @@ function CandidateReviewLive({
                   locale={locale}
                   localReview={{
                     report: reportContribution,
-                    blocked: reviewBlocked,
+                    blocked: locked,
                     canChange: () =>
                       work.live() &&
                       !running.current &&
@@ -1701,7 +1792,7 @@ function CandidateReviewLive({
             className="ui-control"
             variant="outline"
 
-            disabled={reviewBlocked || sending}
+            disabled={locked || sending}
             onClick={() => replaceReview(closeReview)}
           >
             {m.candidate_close({}, options)}

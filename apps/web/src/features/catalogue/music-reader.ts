@@ -87,7 +87,7 @@ export type AlbumEditionRead =
     };
 
 export const albumEditionHistoryLimit = 8;
-export type AlbumEditionMove = 'next' | 'previous' | 'retry' | AlbumEditionRequest;
+export type AlbumEditionMove = 'next' | 'previous' | 'retry' | number | AlbumEditionRequest;
 export type AlbumEditionRequest = {
   pageNumber?: number;
   address: AlbumEditionAddress;
@@ -104,7 +104,16 @@ export function moveAlbumEditionWindow(window: AlbumEditionWindow, move: AlbumEd
   if (window.pending) return window;
   let request: AlbumEditionRequest;
   const pageNumber = window.pageNumber ?? 1;
-  if (typeof move === 'object') {
+  if (typeof move === 'number') {
+    const index = window.history.length - (pageNumber - move);
+    if (move >= pageNumber || move < 1 || (index < 0 && move !== 1)) return window;
+    const { cursor: _cursor, ...start } = window.address;
+    request = {
+      address: window.history[index] ?? start,
+      history: window.history.slice(0, Math.max(0, index)),
+      pageNumber: move,
+    };
+  } else if (typeof move === 'object') {
     if (
       window.address.type ||
       move.address.type ||

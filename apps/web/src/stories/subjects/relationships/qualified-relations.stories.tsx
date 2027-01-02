@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { pageRelationProperties, SubjectPage } from '../../../features/pages/subject';
@@ -23,12 +24,17 @@ function QualifiedRelations({ error = false, long = false }: { error?: boolean; 
     : qualifiedRelationsPage(
         error ? { realm: qualifiedRealm, continuation: { node: 'cast', cursor: 'refuse' }, error: 409 } : {},
       );
+  if (long)
+    page.document.content = page.document.content.filter(
+      (node) => node.type === 'Credits' || node.type === 'SubjectHeader',
+    );
   const locale = getLocale();
   return (
     <PatternStory>
       <AppShell>
         <SubjectPage
           page={page}
+          view="credits"
           locale={locale}
           relations={relationDefinitions(definitions.release, pageRelationProperties(page), locale)}
           messages={subjectPageMessages()}
@@ -58,7 +64,7 @@ const completeCredit: Story['play'] = async ({ canvasElement }) => {
   await expect(credit.querySelector('[lang="ja"]')).toHaveTextContent(longCredit.name);
   await expect(credit.querySelector('[data-slot="cover-card-secondary"]')).toBeNull();
   const cast = person.closest('section')!;
-  await expect(within(cast).getByRole('link', { name: m.subject_connections_next() })).toHaveAttribute(
+  await expect(within(cast).getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
     'href',
     expect.stringContaining('node=cast&cursor=cast-next'),
   );

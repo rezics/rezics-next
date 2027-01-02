@@ -1,3 +1,4 @@
+import { ProgressHistoryControls } from '../progress/progress-history-windows/controls';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { ResultEmptyState } from '../../../search/result-empty-state';
 import { Exposure, useOperation } from '../../../kernel/exposure';
@@ -238,6 +239,7 @@ function PublishedLogs({
   const guardNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!isCurrent()) event.preventDefault();
   };
+  const cursor = page.restarted ? undefined : search.logs;
   const sessionSearch = {
     ...(search.changes !== undefined ? { changes: search.changes } : {}),
     ...(search.units !== undefined ? { units: search.units } : {}),
@@ -247,7 +249,7 @@ function PublishedLogs({
   return (
     <section role="region" aria-labelledby={headingId} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h2 id={headingId} className="text-xl font-semibold">
+        <h2 id={headingId} data-progress-history-heading="logs" tabIndex={-1} className="text-xl font-semibold">
           {m.library_logs_heading()}
         </h2>
         <Exposure operation="published_log.list">
@@ -281,43 +283,19 @@ function PublishedLogs({
       ) : (
         <ResultEmptyState
           locale={getLocale()}
-          title={search.logs || page.next ? m.library_progress_log_reader_page_empty() : m.library_logs_empty()}
+          title={cursor || page.next ? m.library_progress_log_reader_page_empty() : m.library_logs_empty()}
         />
       )}
-      {(!originating || mounted) && isCurrent() && (search.logs || page.next) ? (
-        <Exposure operation="published_log.list">
-          <div className="flex flex-wrap gap-2">
-            {search.logs ? (
-              <Link
-                to="/library/progress/$id"
-                params={{ id: sessionId }}
-                search={sessionSearch}
-                onClick={guardNavigation}
-                onAuxClick={guardNavigation}
-                onContextMenu={guardNavigation}
-                className={buttonClass}
-              >
-                {m.library_progress_log_reader_first_page()}
-              </Link>
-            ) : null}
-            {page.next ? (
-              <Link
-                to="/library/progress/$id"
-                params={{ id: sessionId }}
-                search={{
-                  logs: page.next,
-                  ...sessionSearch,
-                }}
-                onClick={guardNavigation}
-                onAuxClick={guardNavigation}
-                onContextMenu={guardNavigation}
-                className={buttonClass}
-              >
-                {m.library_logs_more()}
-              </Link>
-            ) : null}
-          </div>
-        </Exposure>
+      {page.restarted ? <p role="status">{m.library_my_logs_restarted()}</p> : null}
+      {(!originating || mounted) && isCurrent() && (cursor || page.next) ? (
+        <ProgressHistoryControls
+          section="logs"
+          id={sessionId}
+          cursor={cursor}
+          next={page.next}
+          originating={originating}
+          search={sessionSearch}
+        />
       ) : null}
     </section>
   );

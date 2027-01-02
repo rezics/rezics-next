@@ -76,7 +76,7 @@ async function waitForSuggestions(page: Page): Promise<void> {
     if ((await page.getByRole('checkbox').count()) > 0) return;
     const empty = page.getByRole('status').filter({ hasText: m.prq_empty() });
     if (await empty.count()) throw new Error('Queue presented a complete empty page before native rows were available');
-    for (const name of [m.prq_prepare(), m.prq_continue(), m.prq_retry()]) {
+    for (const name of [m.prq_prepare(), m.search_collection_check_start(), m.prq_retry()]) {
       const button = page.getByRole('button', { name, exact: true });
       if ((await button.count()) && (await button.isEnabled())) {
         await button.click();

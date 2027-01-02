@@ -231,6 +231,7 @@ test('same-name clients check the selected approval after a page move and refuse
   const client_id = 'app-b927cca5-d169-4d8d-b421-e797e6d44c1c';
   const t = sharingMessages();
   const target = { account_id: accountId, client_id };
+  const viewer = 'v'.repeat(43);
   const grant = {
     name,
     client_id,
@@ -248,11 +249,11 @@ test('same-name clients check the selected approval after a page move and refuse
   await flush(() => click(m.auth_inventory_next()));
   await waitText(name);
   const replies = [
-    { ...target, account_id: 'other', grant: null },
-    { ...target, grant: { ...grant, client_id: first } },
-    { ...target, grant },
+    { ...target, viewer, account_id: 'other', grant: null },
+    { ...target, viewer, grant: { ...grant, client_id: first } },
+    { ...target, viewer, grant },
     { ...target, revision: grant.revision, claims: ['profile'] },
-    { ...target, grant: { ...grant, claims: ['profile'], revision: 'e11e8935-f40e-4057-846d-923b7dc7832f' } },
+    { ...target, viewer, grant: { ...grant, claims: ['profile'], revision: 'e11e8935-f40e-4057-846d-923b7dc7832f' } },
   ];
   fetchHandler = async () => Response.json(replies.shift());
   await flush(() =>
@@ -279,7 +280,7 @@ test('same-name clients check the selected approval after a page move and refuse
     check,
     check,
     { action: 'revoke', ...target, revision: grant.revision, retain: ['profile'] },
-    check,
+    { ...check, viewer },
   ]);
   await flush(() => click(m.auth_security_connections()));
   expect(document.activeElement?.getAttribute('data-review-client')).toBe(client_id);

@@ -724,6 +724,7 @@ test('Existing and create Label choices expose their whole names, keep search or
   await click(m.library_subject_label_review_apply());
   expect(labels[0]!.data).toEqual({
     intent: 'capture-assign',
+    expectedLabelRevision: 6,
     subjectId: subject.id,
     labelId: id(28),
     idempotencyKey: id(32),
@@ -779,6 +780,7 @@ test('a lost create gate leaves an existing Label review and its admitted assign
   await click(m.library_subject_label_review_apply());
   expect(labels[0]!.data).toEqual({
     intent: 'capture-assign',
+    expectedLabelRevision: 6,
     subjectId: subject.id,
     labelId: id(28),
     idempotencyKey: id(32),

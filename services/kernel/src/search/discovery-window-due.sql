@@ -29,8 +29,8 @@ WHERE p.write_state='active' AND p.moved_to IS NULL
   AND b.coverage_publication IS NOT NULL AND b.publication_job IS NULL
   AND b.request_key='pit:'||b.bootstrap::text||':'||b.coverage_publication::text
   AND b.book_request_capture IS NULL AND b.book_withdrawals IS NULL
-  AND r.physical_target ~ 'discovery-g[1-9][0-9]*$'
-  AND regexp_replace(r.physical_target,'discovery-g[1-9][0-9]*$','')=:prefix::text
+  AND r.physical_target ~ '(subjects|discovery)-g[1-9][0-9]*$'
+  AND regexp_replace(r.physical_target,'(subjects|discovery)-g[1-9][0-9]*$','')=:prefix::text
   AND NOT EXISTS (SELECT FROM search.public_filter_pit_claim c
                   WHERE (c.partition_no,c.bootstrap)=(b.partition_no,b.bootstrap))
   AND NOT EXISTS (SELECT FROM search.public_preparation t

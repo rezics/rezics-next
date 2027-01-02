@@ -5,6 +5,8 @@ import { isManuscriptHistoryHref, sameManuscriptRoute } from './manuscript';
 
 type ReporterHistoryRoute = Kernel['~Routes']['v1']['reports']['me']['get'];
 export type ReporterHistoryQuery = ReporterHistoryRoute['query'];
+export const historyReadScope = (query: ReporterHistoryQuery) =>
+  JSON.stringify(['reporter-history', query.cursor ?? null, query.reportId ?? null]);
 export type ReporterHistoryPage = ReporterHistoryRoute['response'][200];
 export type ReporterHistoryEntry = ReporterHistoryPage['entries'][number];
 type Action = ReporterHistoryEntry['actions']['open'];

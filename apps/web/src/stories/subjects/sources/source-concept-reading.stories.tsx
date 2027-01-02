@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { LibraryApplicationBoundary } from '../../../session/library-application';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
@@ -125,10 +126,20 @@ function fixture(state: State, locale: string) {
               const membership = query.property === 'schema:genre' || query.property === 'schema:keywords';
               if (state === 'membership-unavailable' && membership)
                 return { status: 503, data: { code: 'dependency_unavailable' } };
-              if ((failure || state === 'preparing') && !membership)
+              if ((failure || (state === 'preparing' && calls === 1)) && !membership)
                 return {
                   status: 503,
+                  headers: { 'Retry-After': '1' },
                   data: { code: state === 'preparing' ? 'semantic_not_ready' : 'dependency_unavailable' },
+                };
+              if (state === 'membership' && !query.cursor)
+                return {
+                  status: 200,
+                  data: {
+                    links: [{ subject: id, summary: null }],
+                    next: query.property + '-private',
+                    freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+                  },
                 };
               if (membership) {
                 const work = '00000000-0000-4000-8000-00000000c010';
@@ -323,6 +334,7 @@ export const ChooseWorkScope: Story = {
   args: { state: 'discovery' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.thread_inspect_sections()));
     const jump = await canvas.findByRole('button', { name: m.rw_works_search() });
     jump.focus();
     await userEvent.keyboard('{Enter}');
@@ -341,13 +353,14 @@ export const CurrentMembership: Story = {
   args: { state: 'membership' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.thread_inspect_sections()));
     const jump = await canvas.findByRole('button', { name: m.concept_tagged_works_title() });
     jump.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('heading', { level: 2, name: m.concept_tagged_works_title() })).toHaveFocus();
     for (const name of [m.rw_works_genre(), m.rw_works_keywords()]) {
       const stream = within(canvas.getByRole('region', { name }));
-      await expect(stream.getByRole('link', { name: 'Clockwork Harbour' })).toHaveAttribute(
+      await expect(await stream.findByRole('link', { name: 'Clockwork Harbour' })).toHaveAttribute(
         'href',
         expect.stringContaining('00000000-0000-4000-8000-00000000c010'),
       );
@@ -364,7 +377,17 @@ export const SpoilerAssociation: Story = { args: { state: 'spoiler' } };
 export const InitialLoading: Story = { args: { state: 'loading' } };
 export const NoAdmittedConcept: Story = { args: { state: 'not-concept' } };
 export const UnsupportedInverse: Story = { args: { state: 'unsupported' } };
-export const Preparing: Story = { args: { state: 'preparing' } };
+export const Preparing: Story = {
+  args: { state: 'preparing' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    await expect(
+      await canvas.findByRole('link', { name: '元の下位概念 — Concept plus spécifique' }, { timeout: 4000 }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.search_collection_check_stop() })).toBeNull();
+  },
+};
 export const Lagging: Story = { args: { state: 'lagging' } };
 export const ExactEmpty: Story = { args: { state: 'empty' } };
 export const UnavailablePage: Story = { args: { state: 'unavailable' } };
@@ -379,7 +402,7 @@ export const RetainedAfterFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText('元の下位概念 — Concept plus spécifique');
-    await userEvent.click(canvas.getByRole('button', { name: m.concept_explore_more() }));
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     await expect(canvas.getByRole('alert')).toHaveTextContent(m.concept_explore_hierarchy_unavailable());
     await expect(canvas.getByText('元の下位概念 — Concept plus spécifique')).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="retained-hierarchy"]')).toBeVisible();

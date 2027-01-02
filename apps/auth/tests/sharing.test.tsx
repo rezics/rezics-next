@@ -16,7 +16,8 @@ const grant: SharingGrant = {
   revision: '9834ba3f-e652-49af-9c52-34f7b3d61f21',
 };
 const { client_id, revision } = grant;
-const page = { account_id, grants: [grant], next: null };
+const viewer = 's'.repeat(43);
+const page = { viewer, account_id, grants: [grant], next: null };
 const updated = { ...grant, claims: ['profile'], revision: 'e11e8935-f40e-4057-846d-923b7dc7832f' };
 
 test('stopping one-book access keeps both identity fields and each subsequent change spends the refreshed approval', async () => {
@@ -70,9 +71,9 @@ test('stopping one-book access keeps both identity fields and each subsequent ch
     await click(t.confirm);
     expect(text()).toContain(t.empty);
     const path = '/connect/sharing';
-    const read = { path, body: { action: 'list' } };
+    const read = { path, body: { action: 'list', viewer } };
     expect(requests).toEqual([
-      read,
+      { path, body: { action: 'list' } },
       {
         path,
         body: { action: 'revoke', account_id, client_id, revision: initial.revision, retain: ['profile', 'email'] },
@@ -106,10 +107,7 @@ test('expired approvals and mismatched acknowledgements require a new read witho
     await render(<Sharing transport={transport} />);
     await click(t.stopProfile);
     await click(t.confirm);
-    expect(text()).toContain(body ? t.unconfirmed : t.stale);
-    expect(text()).not.toContain(grant.name);
-    expect(actions).toEqual(['list', 'revoke']);
-    await click(m.auth_inventory_reload());
+    expect(text()).not.toContain(t.updated);
     expect(text()).toContain(grant.name);
     expect(text()).not.toContain(t.confirm);
     expect(text()).toContain(t.earlier);
@@ -124,7 +122,7 @@ test('same-name grants remain distinct and paging refuses another account or inv
   }));
   const next = grants[19]!.client_id;
   const pages = [
-    { account_id, grants, next },
+    { viewer, account_id, grants, next },
     { ...page, account_id: 'other', grants: [{ ...grant, name: 'Private app' }] },
     { ...page, grants: [{ ...grant, claims: ['future'] }] },
     { ...page, grants: [{ ...grant, claims: ['reading_status'], subject_id: '6abc226c-994e-4ff0-896c-3f5dc895ecd2' }] },
@@ -156,7 +154,7 @@ test('same-name grants remain distinct and paging refuses another account or inv
   }
   expect(requests).toEqual([
     { action: 'list' },
-    { action: 'list', after: next },
+    { action: 'list', after: next, viewer },
     { action: 'list' },
     { action: 'list' },
   ]);
@@ -182,13 +180,16 @@ test('an acknowledged change survives a failed refresh without showing the previ
   expect(actions).toEqual(['list', 'revoke', 'list', 'list']);
 });
 
-test('a persisted return during a stop shows only the new list and keeps the outcome uncertain', async () => {
+test('a persisted return during a stop cannot reveal a new session or confirm the original change', async () => {
   const actions: string[] = [];
   const pending = Promise.withResolvers<Awaited<ReturnType<SharingTransport>>>();
   const transport: SharingTransport = async (request) => {
     actions.push(request.action);
     if (request.action === 'revoke') return pending.promise;
-    return { ok: true, body: actions.length === 1 ? page : { account_id: 'second-reader', grants: [], next: null } };
+    return {
+      ok: true,
+      body: actions.length === 1 ? page : { account_id, viewer: 'b'.repeat(43), grants: [], next: null },
+    };
   };
   await render(<Sharing transport={transport} />);
   await click(t.stopAll);
@@ -199,7 +200,8 @@ test('a persisted return during a stop shows only the new list and keeps the out
   await tick(() => window.dispatchEvent(restore));
   await tick(() => pending.resolve({ ok: true, body: { account_id, client_id, revision, claims: [] } }));
   expect(text()).toContain(t.earlier);
-  expect(text()).toContain(t.empty);
+  expect(text()).toContain(t.stale);
+  expect(text()).not.toContain(t.empty);
   expect(text()).not.toContain(grant.name);
   expect(text()).not.toContain(client_id);
   expect(text()).not.toContain(t.updated);

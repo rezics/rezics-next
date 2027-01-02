@@ -1,6 +1,9 @@
 import recorded from '../recorded/library-collection-members.json';
 import { subjectOf } from '../../library/subject-summary';
-import type { PublicationPage, PublicationResult } from '../../library/collections/editor/publication/collection-publication';
+import type {
+  PublicationPage,
+  PublicationResult,
+} from '../../library/collections/editor/publication/collection-publication';
 import type { FakeRoute } from '../fake-modules';
 
 /** Consumer render examples from recorded summaries, not a native ready/empty/publication provider. */
@@ -96,11 +99,13 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/collections\/(publication-(?:example|denied|stale|unavailable|retry))(\/members)?$/,
-    story: ({ match }) => {
+    story: ({ match, request }) => {
       const id = match?.[1];
       if (!id || !readyIds.has(id)) return;
       if (match[2]) {
         if (id === publicationStoryIds.unavailable) return { status: 503, code: 'dependency_unavailable' };
+        if (new URL(request.url).searchParams.get('cursor') === 'another-native-page')
+          return { status: 200, next: null, members: [] };
         return publicationMembers();
       }
       return publicationCollection(id);

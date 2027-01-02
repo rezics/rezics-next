@@ -13,9 +13,14 @@ function actionButton(target: EventTarget | null): HTMLButtonElement | null {
   return null;
 }
 
-function recoverTarget(root: HTMLElement | null, source: HTMLButtonElement): HTMLElement | null {
+const nextAction = '[data-realm-page-action="next"] nav button:last-child';
+function recoverTarget(root: HTMLElement | null, source: HTMLButtonElement, next: boolean): HTMLElement | null {
   if (!root) return null;
   if (source.isConnected && !source.disabled) return source;
+  if (next) {
+    const continuation = root.querySelector<HTMLButtonElement>(nextAction);
+    if (continuation) return continuation;
+  }
   const label = source.textContent;
   for (const button of root.querySelectorAll<HTMLButtonElement>('button[data-realm-page-action]')) {
     if (!button.disabled && button.isConnected && button.textContent === label) return button;
@@ -32,6 +37,7 @@ export function useRealmPageFocus(owner: object, pending: boolean, phase: unknow
   const observedOwner = useRef(owner);
   const current = useRef<{
     source: HTMLButtonElement;
+    next: boolean;
     owner: object;
     moved: boolean;
     document: Document;
@@ -64,7 +70,7 @@ export function useRealmPageFocus(owner: object, pending: boolean, phase: unknow
     if (moved) return;
     const active = document.activeElement;
     if (active !== source && active !== document.body && active !== document.documentElement) return;
-    const target = recoverTarget(rootRef.current, source);
+    const target = recoverTarget(rootRef.current, source, request.next);
     if (target?.isConnected) target.focus();
   }, [owner, pending, phase]);
 
@@ -73,7 +79,7 @@ export function useRealmPageFocus(owner: object, pending: boolean, phase: unknow
     captureActivation(event: { target: EventTarget | null }) {
       const source = actionButton(event.target);
       if (
-        !source?.hasAttribute('data-realm-page-action') ||
+        !source?.closest('[data-realm-page-action]') ||
         source.disabled ||
         source.ownerDocument.activeElement !== source
       )
@@ -82,6 +88,7 @@ export function useRealmPageFocus(owner: object, pending: boolean, phase: unknow
       const document = source.ownerDocument;
       const request = {
         source,
+        next: source.matches(nextAction),
         owner,
         moved: false,
         document,

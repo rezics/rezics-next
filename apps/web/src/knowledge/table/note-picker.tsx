@@ -80,7 +80,8 @@ export function NotePicker({
       page={snapshot.page?.kind === 'owned' ? snapshot.page : null}
       busy={snapshot.state === 'preparing'}
       selectedId={null}
-      onMore={actions.more}
+      positions={directory.positions}
+      onPage={actions.turnPage}
       onRetry={snapshot.state === 'unavailable' ? actions.retry : actions.restart}
       onSelect={({ notebookId, title }, detail) => {
         const outline = new KnowledgeOutlineReading(

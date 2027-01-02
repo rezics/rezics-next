@@ -1,4 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { LoanReceipt, type RecordedLoan } from './loan-receipt';
 import { Link } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -50,6 +52,7 @@ function CopyLoanVisit({
   onLoanChange,
   onCommandLock,
 }: PanelProps) {
+  const [recorded, setRecorded] = useState<RecordedLoan>();
   const [read, setRead] = useState<OpenCopyLoanRead | null>(null);
   const [failed, setFailed] = useState(false);
   const [searching, setSearching] = useState(true);
@@ -72,6 +75,9 @@ function CopyLoanVisit({
   useLayoutEffect(() => () => onLockChange?.(false), [onLockChange]);
   const [source] = useState(originating);
   const current = !retired && source.isCurrent('copy.list');
+  useVisibleRead(recorded, recorded && current ? 0 : null, () => {
+    if (source.isCurrent('copy.list')) setRequest(++sequence.current);
+  });
   useLayoutEffect(() => {
     const destination = focusAfterExpansion.current;
     focusAfterExpansion.current = null;
@@ -89,32 +95,31 @@ function CopyLoanVisit({
     if (!current) setRetired(true);
   }, [current]);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     if (!source.isCurrent('copy.list')) return;
     void (async () => {
       let result: OpenCopyLoanRead;
       try {
         const { readOpenCopyLoan } = await import('./loans-actions');
-        result = await readOpenCopyLoan({
-          data: { copyId: copy.id },
-        });
+        if (controller.signal.aborted || !source.isCurrent('copy.list')) return;
+        result = await readOpenCopyLoan({ data: { copyId: copy.id }, signal: controller.signal });
       } catch {
-        if (active && sequence.current === request && source.isCurrent('copy.list')) {
+        if (!controller.signal.aborted && sequence.current === request && source.isCurrent('copy.list')) {
           setFailed(true);
           setSearching(false);
         }
         return;
       }
-      if (!active || sequence.current !== request || !source.isCurrent('copy.list')) return;
+      if (controller.signal.aborted || sequence.current !== request || !source.isCurrent('copy.list')) return;
+      if ('error' in result ? result.error === 'forbidden' : viewer !== undefined && result.sessionSubject !== viewer)
+        setRecorded(undefined);
       setRead(result);
       setFailed(false);
       setSearching(false);
       if (request > 0) setReadVersion((value) => value + 1);
     })();
-    return () => {
-      active = false;
-    };
-  }, [copy.id, request, source]);
+    return () => controller.abort();
+  }, [copy.id, request, source, viewer]);
   useEffect(() => {
     const trackFocus = (event: FocusEvent) => {
       const pending = refreshFocus.current;
@@ -126,12 +131,15 @@ function CopyLoanVisit({
   }, []);
   const answer = read && !('error' in read) ? read : null;
   const found = answer?.item;
+  const savedRevision = recorded && found?.loan.id === recorded.saved.loan.id ? recorded.saved.loan.revision : null;
+  const sameRevision = savedRevision !== null && found?.loan.revision === savedRevision;
   const unavailable =
     !!read &&
     (!answer ||
       (viewer !== undefined && answer.sessionSubject !== viewer) ||
       answer.copyId !== copy.id ||
       !answer.boundary ||
+      (savedRevision !== null && !!found && found.loan.revision < savedRevision) ||
       !!(found && (found.loan.copyId !== copy.id || found.copy.id !== copy.id)));
   useLayoutEffect(() => {
     const pending = refreshFocus.current;
@@ -227,8 +235,13 @@ function CopyLoanVisit({
           {m.library_copy_loan_scope()}
         </p>
       )}
-      {expanded && !failed && !unavailable && answer && (
-        <div className="group-has-[[data-slot=loan-command-form]]/loan:hidden group-has-[[data-slot=loan-receipt]]/loan:hidden">
+      {recorded && (
+        <div hidden={!expanded}>
+          <LoanReceipt recorded={recorded} copy={copy} />
+        </div>
+      )}
+      {expanded && !recorded && !failed && !unavailable && answer && (
+        <div className="group-has-[[data-slot=loan-command-form]]/loan:hidden">
           {found &&
           (found.copy.revision !== copy.revision ||
             found.copy.state !== 'available' ||
@@ -263,9 +276,9 @@ function CopyLoanVisit({
         <>
           {found ? (
             <>
-              <div className="space-y-2 group-has-[[data-slot=loan-receipt]]/loan:hidden group-has-[[data-slot=loan-command-form]]/loan:hidden">
+              <div className="space-y-2 group-has-[[data-slot=loan-command-form]]/loan:hidden">
                 {!searching && !failed ? <p className="text-sm">{m.library_loans_open_copy()}</p> : null}
-                {expanded && <LoanFacts loan={found.loan} today={answer.boundary.today} />}
+                {expanded && !sameRevision && <LoanFacts loan={found.loan} today={answer.boundary.today} />}
               </div>
               {expanded && loanId && !searching && !failed ? (
                 <Link
@@ -273,7 +286,7 @@ function CopyLoanVisit({
                   params={{ id: loanId }}
                   search={loanSearch ?? {}}
                   preload={false}
-                  className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4 group-has-[[data-slot=loan-command-form]]/loan:hidden group-has-[[data-slot=loan-receipt]]/loan:hidden"
+                  className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4 group-has-[[data-slot=loan-command-form]]/loan:hidden"
                   onClick={guardLoanLink}
                   onAuxClick={guardLoanLink}
                   onContextMenu={guardLoanLink}
@@ -286,7 +299,7 @@ function CopyLoanVisit({
             <p
               ref={availability}
               tabIndex={-1}
-              className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring group-has-[[data-operation=create]]/loan:hidden group-has-[[data-slot=loan-command-form]]/loan:hidden"
+              className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring group-has-[[data-slot=loan-command-form]]/loan:hidden"
             >
               {copyCanStartLoan ? m.library_loans_no_open_copy() : m.library_loans_copy_unavailable_action()}
             </p>
@@ -307,13 +320,20 @@ function CopyLoanVisit({
                 readVersion={readVersion}
                 editorScopeId={expanded ? editor?.scopeId : undefined}
                 {...(onLockChange ? { onLockChange } : {})}
-                onCreated={onLoanChange}
+                hasReceipt={!!sameRevision}
+                onSaved={(receipt) => {
+                  // A new loan blocks disposal immediately. Only a current lookup can release it.
+                  if (!receipt.previous) onLoanChange?.(true);
+                  setRecorded(receipt);
+                  setRead(null);
+                  setSearching(true);
+                }}
               />
             </section>
           ) : null}
         </>
       ) : null}
-      <div className="group-has-[[data-slot=loan-command-form]]/loan:hidden group-has-[[data-slot=loan-receipt]]/loan:hidden">
+      <div className="group-has-[[data-slot=loan-command-form]]/loan:hidden">
         <CopyLabel
           copyId={copy.id}
           title={title?.text}

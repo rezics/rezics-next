@@ -38,7 +38,7 @@ export async function mediaRequest(
       return await reserve(request, env as MediaEnv);
     }
     const path = /^\/media\/([A-Za-z0-9_-]+)(?:\/([^/]+))?$/.exec(pathname);
-    if (!path || (path[2] !== undefined && !validVariant(path[2]))) throw notFound();
+    if (!path || (path[2] !== undefined && path[2] !== 'blog' && !validVariant(path[2]))) throw notFound();
     const [, id, variant] = path;
     const allow = variant === undefined ? 'GET, PUT' : 'GET, HEAD';
     if (!(variant === undefined ? ['GET', 'PUT'] : ['GET', 'HEAD']).includes(request.method))

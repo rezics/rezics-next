@@ -123,12 +123,8 @@ export const preferenceControls: Story = {
     if (!replyLabel) throw new Error('Notice switch lost its touch label');
     await expect(replyLabel.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await userEvent.click(replyLabel);
-    // Reading changed the shared account version. Refresh the older notice baseline before dispatch.
-    await notices.findByText(m.settings_conflict_title());
-    await expect(writes()).toHaveLength(2);
-    await userEvent.click(notices.getByRole('button', { name: m.settings_reload() }));
-    await notices.findByText(m.settings_notifications_review_title());
-    await userEvent.click(notices.getByRole('button', { name: m.settings_notifications_save_draft() }));
+    // The current Reading GET already supplied the catalogue at this shared version.
+    await expect(notices.queryByText(m.settings_conflict_title())).toBeNull();
     await notices.findByText(m.settings_notifications_uncertain_title());
     await comfortableControls(noticesElement);
     await expect(writes()).toHaveLength(3);
@@ -138,7 +134,7 @@ export const preferenceControls: Story = {
     await expect(notices.getByRole('button', { name: m.settings_notifications_restore() })).toBeDisabled();
     await userEvent.click(mention);
     await expect(writes()).toHaveLength(3);
-    await expect(reads()).toHaveLength(initialReads + 2);
+    await expect(reads()).toHaveLength(initialReads + 1);
     // Real category navigation retains the unresolved original and later draft, without additional reads.
     await selectSettingsCategory(context.canvasElement, m.settings_reading_heading(), 'keyboard');
     await expect(spoiler).toBeChecked();
@@ -149,13 +145,13 @@ export const preferenceControls: Story = {
     await expect(reply).not.toBeChecked();
     await expect(mention).not.toBeChecked();
     await expect(writes()).toHaveLength(3);
-    await expect(reads()).toHaveLength(initialReads + 2);
+    await expect(reads()).toHaveLength(initialReads + 1);
     await userEvent.click(notices.getByRole('button', { name: m.settings_notifications_retry_original() }));
     await notices.findByText(m.settings_notifications_review_title());
     await comfortableControls(noticesElement);
     await expect(writes()).toHaveLength(4);
     await expect(writes()[3]).toEqual(noticeOriginal);
-    await expect(reads()).toHaveLength(initialReads + 3);
+    await expect(reads()).toHaveLength(initialReads + 2);
     await expect(reply).not.toBeChecked();
     await expect(mention).not.toBeChecked();
     await userEvent.click(notices.getByRole('button', { name: m.settings_notifications_save_draft() }));
@@ -166,7 +162,7 @@ export const preferenceControls: Story = {
       notifications: { mention: false },
     });
     await expect(writes()[4]!.key).not.toBe(noticeOriginal.key);
-    await expect(reads()).toHaveLength(initialReads + 3);
+    await expect(reads()).toHaveLength(initialReads + 2);
 
     await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
     const privacyElement = await view.findByRole('region', { name: m.library_collections_heading() });
@@ -174,8 +170,10 @@ export const preferenceControls: Story = {
     await privacy.findAllByRole('combobox', { name: m.settings_privacy_visibility_label() });
     await comfortableControls(privacyElement);
     await privacy.findByText(m.settings_collection_audience_help());
-    await expect(reads()).toHaveLength(initialReads + 4);
-    const pageRead = reads().at(-1)!;
+    // The notification receipt advanced the shared version without current visibility defaults.
+    await waitFor(() => expect(reads()).toHaveLength(initialReads + 4));
+    await expect(reads().filter((read) => read.path.endsWith('/preferences'))).toHaveLength(initialReads + 3);
+    const pageRead = reads().find((read) => read.path === '/v1/collections')!;
     await expect(pageRead.path).toBe('/v1/collections');
     await expect(new URLSearchParams(pageRead.search).get('curatorAccountId')).toBe('story-viewer');
     await expect(new URLSearchParams(pageRead.search).get('ownerManagement')).toBe('true');
@@ -204,14 +202,12 @@ export const preferenceControls: Story = {
     await expect(reads()).toHaveLength(initialReads + 4);
     await chooseVisibility(within(conflictRow).getByRole('combobox'), m.settings_privacy_private());
     await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_save_choice() }));
-    await within(conflictRow).findByText(m.settings_privacy_conflict_text());
+    await within(conflictRow).findByText(m.settings_privacy_review_title());
     await comfortableControls(privacyElement);
     await expect(writes()).toHaveLength(7);
     await expect(writes()[6]!.path).toBe('/v1/collections/settings-collection-conflict');
     await expect(JSON.parse(writes()[6]!.body)).toEqual({ revision: 9, visibility: 'private' });
-    await expect(reads()).toHaveLength(initialReads + 4);
-    await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_reload_row() }));
-    await within(conflictRow).findByText(m.settings_privacy_review_title());
+    await expect(within(conflictRow).queryByRole('button', { name: m.settings_privacy_reload_row() })).toBeNull();
     await expect(within(conflictRow).getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
     await userEvent.click(within(conflictRow).getByRole('button', { name: m.settings_privacy_use_current() }));
     await expect(within(conflictRow).getByRole('combobox')).toHaveTextContent(m.settings_privacy_public());

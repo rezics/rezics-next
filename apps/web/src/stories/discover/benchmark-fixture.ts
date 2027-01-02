@@ -407,6 +407,7 @@ export function prepareBenchmarks(
       1,
     );
   }
+  let withheld = canReport;
   let saved: BenchmarkReport | undefined;
   let receipt: string | undefined;
   let added: BenchmarkRun | undefined;
@@ -427,6 +428,10 @@ export function prepareBenchmarks(
     if (canReport && url.origin === storyKernelOrigin && request.method !== 'GET') {
       if (request.method !== 'POST' || !url.pathname.endsWith('/benchmarks')) return Response.json({}, { status: 405 });
       const command = (await request.json()) as BenchmarkCommand;
+      if (command.kind === 'withdrawReport' && command.id === id(95) && withheld) {
+        withheld = false;
+        return Response.json({ id: command.id });
+      }
       if (command.kind === 'withdrawReport' && command.id === saved?.id) {
         saved = undefined;
         receipt = undefined;
@@ -516,6 +521,14 @@ export function prepareBenchmarks(
           return { items: rows.slice(start, end), nextCursor };
         };
         if (url.searchParams.get('view') === 'reports') {
+          if (url.searchParams.get('mine') === '1') {
+            if (!request.headers.has('authorization')) return Response.json({}, { status: 403 });
+            const receipts = [
+              ...(withheld ? [{ id: id(95), createdAt: '2026-06-13T18:00:00Z', available: false }] : []),
+              ...(saved ? [{ id: saved.id, createdAt: saved.createdAt, available: true }] : []),
+            ];
+            return Response.json({ items: [], reports: [], providers: [], receipts, nextCursor: null });
+          }
           const page = reportPage(url.searchParams, select, saved ? [saved, ...availableReports] : availableReports);
           return page ? Response.json(page) : Response.json({}, { status: 404 });
         }

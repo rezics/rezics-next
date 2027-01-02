@@ -587,6 +587,10 @@ export async function nativeCapacity({
     missed: report.missedArrivals,
     errors: report.failures,
     throughput: report.successfulRps,
+    arrivalClock: report.arrivalClock,
+    incompleteOperations: report.incompleteOperations,
+    searchSteps: report.bookJourney?.searchSteps,
+    arrivals: Object.fromEntries(Object.entries(report.operations).map(([name, r]) => [name, r.arrivals])),
     operations: Object.fromEntries(
       Object.entries(report.operations).map(([name, r]) => [
         name,

@@ -176,11 +176,3 @@ export const PriceIntentJourney: Story = {
     await expect(args.onPriceChange).toHaveBeenLastCalledWith({ currency: 'eur', text: '12.99' });
   },
 };
-// Kept for links filed before Offer History became the owner of the list route.
-export const ActualOwnedOffers: Story = {
-  name: 'Archived Link to Offer History',
-  parameters: { controls: { disable: true } },
-  tags: ['!dev', '!test'],
-  render: () => <PageStory visitor="Signed In" path="/creator/offers" />,
-  play: pageReady,
-};

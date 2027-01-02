@@ -107,7 +107,9 @@ async function mountComposer() {
     });
   const editor = () => host.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]')!;
   const attach = async (alt: string) => {
-    await click(m.editor_image());
+    await click('Insert');
+    await settle(() => !!button(m.editor_image(), document.body));
+    await click(m.editor_image(), document.body);
     await settle(() => !!document.querySelector('[role="dialog"] input[type="file"]'));
     const dialog = document.querySelector('[role="dialog"]')!;
     await act(async () => {

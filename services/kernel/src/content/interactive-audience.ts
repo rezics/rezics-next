@@ -24,7 +24,6 @@ import type { ContentReadDependencies } from './reads.ts';
 import type { RealmSubjectReadContext } from './realm-subject-disclosure-work.ts';
 
 const group = 'interactive_post_read';
-const clientAction = INTERACTIVE_POST_SCOPES[group];
 
 /** An additional audience ceiling on the entire Thread, independent of its current
  * revision, publication place, visibility and ordinary resource permissions. */
@@ -33,6 +32,7 @@ export async function canReadInteractivePilot(
   context: RealmSubjectReadContext & { readonly time?: AuthoritativeTime },
 ): Promise<boolean> {
   const { actor, deadline, work, time } = context;
+  const clientAction = INTERACTIVE_POST_SCOPES[group];
   if (actor.kind !== 'account' || !actor.scopes.includes(clientAction)) return false;
   try {
     await admitGroup({
@@ -69,6 +69,7 @@ export async function prepareThreadReadDecisions(
     ...prepared,
     decide: (client, batch, at) => prepared.decide(client, batch, time ?? at),
     async allowsPilot(client, reader) {
+      const clientAction = INTERACTIVE_POST_SCOPES[group];
       if (reader !== actor || actor.kind !== 'account' || !actor.scopes.includes(clientAction)) return false;
       return authorizeExposureGroup({
         access,

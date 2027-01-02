@@ -4,7 +4,7 @@ The installed caller is `searchWorkModule.register` â†’ `startSearchIndexing` â†
 The worker composition root creates Content's authentic `createReviewDiscoverySource` with its Access, pool and token
 configuration. `search_review_discovery_receiving` consumes `com.rezics.content.review-discovery.changed.v1`
 as a wakeup. Each supervisor step calls `createReviewDiscoveryReceiving.next` once per writable mixed target.
-There is no additional executor, timer, population or Content producer. Missing Space/Collection producer
+There is no additional executor, timer, population or Content producer. Missing Realm or Collection producer
 coverage continues to refuse complete mixed activation. Review population remains a separate obligation.
 
 Decision: use a short durable claim before native refresh and validate it under the existing physical-target

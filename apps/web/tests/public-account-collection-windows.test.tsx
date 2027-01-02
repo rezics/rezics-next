@@ -53,7 +53,7 @@ const { loadPublicAccountJourney } = await import('../src/accounts/public-profil
 const requests: URL[] = [];
 let fail = false;
 let publication = 0;
-let listing: 'original' | 'withdrawn' | 'replacement' = 'original';
+let listing: 'original' | 'withdrawn' | 'replacement' | 'sparse' = 'original';
 let holdRead: Promise<'unavailable' | 'ready'> | undefined;
 let testLocale: 'en' | 'fr' = 'en';
 const native = createKernelClient('https://kernel.test', {
@@ -78,7 +78,10 @@ const native = createKernelClient('https://kernel.test', {
         }
         // The profile also has an unpaginated summary without a continuation field.
         if (body.collections && 'next' in body) {
-          if (listing === 'replacement') {
+          if (listing === 'sparse') {
+            body.collections = body.collections.slice(1);
+            body.next = null;
+          } else if (listing === 'replacement') {
             body.collections[0]!.title = 'New public shelf';
             body.next = null;
           } else body.next = 'second+/=';
@@ -91,7 +94,7 @@ const native = createKernelClient('https://kernel.test', {
     expect(url.pathname).toEndWith('/collections');
     expect(url.searchParams.get('view')).toBe('BASIC');
     expect(url.searchParams.get('limit')).toBe('24');
-    if (fail) {
+    if (fail && url.searchParams.get('cursor') === 'final') {
       fail = false;
       return Response.json({}, { status: 503 });
     }
@@ -155,8 +158,17 @@ async function mountCollections(href: string, overview = false) {
 
 test('served named Collections route replaces sparse/empty windows, survives cursor remount, retries exact failure and browses back/first', async () => {
   const { router, host, settle, close } = await mountCollections('/@mira/collections?keep=a%2fb&keep=2#anchor');
-  const link = (slot: string) =>
-    host.querySelector<HTMLAnchorElement>(`[data-slot="account-collections"] [data-slot="${slot}"]`);
+  const link = (slot: string) => {
+    const query =
+      slot === 'previous'
+        ? 'a[rel="prev"]'
+        : slot === 'continuation'
+          ? 'a[rel="next"]'
+          : slot === 'first'
+            ? 'nav a:not([href*="cursor="])'
+            : '[data-slot="' + slot + '"]';
+    return host.querySelector<HTMLAnchorElement>('[data-slot="account-collections"] ' + query);
+  };
   const click = async (slot: string) => {
     expect(link(slot)).not.toBeNull();
     await act(async () => {
@@ -164,16 +176,13 @@ test('served named Collections route replaces sparse/empty windows, survives cur
       link(slot)!.click();
       await settle();
     });
+    if (slot === 'continuation') await act(settle);
   };
   try {
     expect(link('previous')).toBeNull();
-    await click('continuation');
-    expect(requests.at(-1)!.searchParams.get('cursor')).toBe('second+/=');
-    expect(link('previous')).not.toBeNull();
-    expect(window.document.activeElement?.tagName).toBe('H2');
-    expect(requests).toHaveLength(1);
     fail = true;
     await click('continuation');
+    expect(requests.map((url) => url.searchParams.get('cursor'))).toEqual(['second+/=', 'final']);
     const retry =
       link('retry') ??
       [...host.querySelectorAll('button')].find((button) => button.textContent?.trim() === m.public_account_retry());
@@ -194,8 +203,7 @@ test('served named Collections route replaces sparse/empty windows, survives cur
     expect(link('continuation')).toBeNull();
     expect(link('previous')).not.toBeNull();
     await click('previous');
-    expect(requests.at(-1)!.searchParams.get('cursor')).toBe('second+/=');
-    await click('first');
+    expect(requests).toHaveLength(3);
     expect(router.history.location.search).toBe('?keep=a%2fb&keep=2');
     expect(router.state.location.hash).toBe('anchor');
     expect(link('previous')).toBeNull();
@@ -258,6 +266,38 @@ function transition(type: 'pagehide' | 'pageshow', persisted = true, isTrusted =
 }
 
 for (const surface of ['overview', 'named'] as const) {
+  test(`Profile ${surface} returns to a surviving sibling only after a new publication`, async () => {
+    const overview = surface === 'overview';
+    const { host, settle, close } = await mountCollections(overview ? '/@mira' : '/@mira/collections', overview);
+    const links = () => [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="account-collections"] a[href]')];
+    const row = (name: string) => links().find((link) => link.textContent?.includes(name));
+    const refresh = Promise.withResolvers<'ready'>();
+    try {
+      row('Shelf 1')!.focus();
+      holdRead = refresh.promise;
+      act(() => transition('pagehide'));
+      listing = 'sparse';
+      await act(async () => {
+        transition('pageshow');
+        await settle();
+      });
+      expect(links()).toHaveLength(0);
+      await act(async () => {
+        refresh.resolve('ready');
+        await settle();
+      });
+      expect(row('Shelf 1')).toBeUndefined();
+      expect(row('Shelf 2')).toBeDefined();
+      expect(window.document.activeElement).toBe(row('Shelf 2'));
+      expect(links().some((link) => link.href.includes('cursor='))).toBe(false);
+    } finally {
+      refresh.resolve('ready');
+      listing = 'original';
+      holdRead = undefined;
+      await close();
+    }
+  });
+
   test(`Profile ${surface} withholds the departing listing through a late response, failed refresh and retry`, async () => {
     const overview = surface === 'overview';
     const { client, host, settle, close } = await mountCollections(
@@ -266,7 +306,7 @@ for (const surface of ['overview', 'named'] as const) {
     );
     const query = overview ? agentPageQuery('mira', 'en') : agentViewQuery('mira', 'en', 'collections');
     const rows = () => host.querySelector('[data-slot="account-collections"]');
-    const next = () => host.querySelector('[data-slot="account-collections"] [data-slot="continuation"]');
+    const next = () => host.querySelector('[data-slot="account-collections"] a[rel="next"]');
     const withheld = () => {
       expect(rows()).toBeNull();
       expect(host.textContent).not.toContain('Shelf 1');
@@ -361,7 +401,7 @@ test('admitted coordinates are bounded, direct later entry invents none, failed 
   const visit = new CollectionVisit();
   const activator = window.document.createElement('a') as unknown as HTMLElement;
   visit.receive('direct', true);
-  expect(visit.previous).toBeUndefined();
+  expect(visit.trail).toEqual({ page: null, prior: [] });
   for (let index = 0; index < 12; index++) {
     visit.begin('next', String(index), activator);
     visit.receive(String(index), true);

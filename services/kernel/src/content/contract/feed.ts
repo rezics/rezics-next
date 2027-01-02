@@ -64,6 +64,8 @@ export type FeedPosition = Readonly<{
   turn: number;
   discovery: string | null | false;
   following: string | null | false;
+  /** Only the delivered source event whose reasons can straddle this inbox boundary. */
+  followingEvent?: string;
   continue: string | null | false;
   resume: Readonly<{ fingerprint: string; after: string }> | null;
   /** Recent private objects can suppress rediscovery, never grant disclosure. */
@@ -108,9 +110,11 @@ export type FeedSubjectIntroduction = Readonly<{
   photos?: readonly FeedPostPhoto[];
 }>;
 export type FeedWorkAuthor = Readonly<{ id: string; label: { value: string; language: string } }>;
+export type FeedBookTag = Readonly<{ id: string; label: { value: string; language: string } }>;
 export type FeedPublicSummary = SubjectSummary & {
   subjectReactions?: FeedSubjectReactions;
   authors?: FeedWorkAuthor[];
+  bookTags?: FeedBookTag[];
   about?: FeedSubjectIntroduction;
 };
 export type FeedContinuationSubject = ContinueSubject<FeedPublicSummary>;
@@ -346,6 +350,8 @@ export type PublishedFeedItem = FeedItemWithDiscovery<FeedPublicSummary & { abou
 
 export type FeedLaneCandidate = Readonly<{
   item: FeedItem | null;
+  /** The inbox preserves a raw event position even for an ineligible reason. */
+  followingEvent?: string;
   after?: string;
   /** Current Content witness carried by the source candidate; never serialized on FeedItem. */
   questionWitness?: Readonly<

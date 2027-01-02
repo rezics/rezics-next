@@ -122,15 +122,13 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
   const clock = spyOn(Date, 'now').mockImplementation(() => now);
   let releaseRetry: (() => void) | undefined;
   const schedule = globalThis.setTimeout;
-  const timer = spyOn(globalThis, 'setTimeout').mockImplementation(
-    ((callback: () => void, delay?: number) => {
-      if (delay === 30_000 || delay === 60_000) {
-        releaseRetry = callback;
-        return schedule(() => {}, delay);
-      }
-      return schedule(callback, delay);
-    }) as typeof setTimeout,
-  );
+  const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((callback: () => void, delay?: number) => {
+    if (delay === 30_000 || delay === 60_000) {
+      releaseRetry = callback;
+      return schedule(() => {}, delay);
+    }
+    return schedule(callback, delay);
+  }) as typeof setTimeout);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -232,8 +230,10 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
     }));
     const listing = () => list().querySelectorAll('[data-slot="cover-card"]');
     const more = () => list().querySelector<HTMLButtonElement>('button[aria-describedby]')!;
-    const pageButton = (label: string) =>
-      [...list().querySelectorAll('button')].find((candidate) => candidate.textContent === label)!;
+    const pageButton = (page: number) =>
+      [...list().querySelectorAll<HTMLButtonElement>('nav button')].find(
+        (candidate) => candidate.getAttribute('aria-label') === m.library_window_number({ page }),
+      )!;
     incarnation = 'archive';
     ready = { ok: true, read, body: { members: archive.slice(0, 12), next: 'archive/12' } };
     await render();
@@ -249,10 +249,10 @@ test('Retry waits for the captured instant, ignores equivalent rerenders, and on
     expect(listing()).toHaveLength(3);
     expect(listing()[2]?.textContent).toContain('Archive book 243');
     const fetched = calls.length;
-    await press(pageButton(m.subject_connections_previous()));
+    await press(pageButton(10));
     expect(listing()).toHaveLength(24);
     expect(listing()[0]?.textContent).toContain('Archive book 217');
-    await press(pageButton(m.subject_connections_next()));
+    await press(pageButton(11));
     expect(listing()).toHaveLength(3);
     expect(listing()[2]?.textContent).toContain('Archive book 243');
     expect(window.document.activeElement).toBe(list().querySelector('h2'));

@@ -17,8 +17,8 @@ export const windowSize = 4;
 // These keys never enter URLs or history. A null population must stay exhausted on a revisit.
 export function address(frontier: Frontier | null) {
   if (!frontier || !Object.values(frontier).some(Boolean)) return;
-  const { follows, organizations, members, books } = frontier;
-  return JSON.stringify({ follows, organizations, members, books });
+  const { follows, organizations, members, books, games } = frontier;
+  return JSON.stringify({ follows, organizations, members, books, games });
 }
 
 export function offered(batch: Batch) {

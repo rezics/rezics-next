@@ -1,3 +1,7 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { PersonalDirectoryPage } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -26,16 +30,18 @@ export type PersonalPort = {
   ) => Promise<QuestionResult>;
 };
 
-type Position = { cursor: string | null; previous: (string | null)[] };
+type Position = { cursor: string | undefined; trail: PageTrail };
 type Directory = Position & { state: PersonalState; prefix: string };
 type Visit = {
   directory: Directory;
   answers: (Position & { questionId: string }) | null;
   focus?: string;
+  notice?: string;
 };
-const first: Position = { cursor: null, previous: [] };
+const first: Position = { cursor: undefined, trail: startTrail(undefined) };
 const start: Visit = { directory: { ...first, state: 'active', prefix: '' }, answers: null };
-const back = 'inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline';
+const back =
+  'inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline';
 
 export function PersonalQuestionsPage({ port, locale }: { port: PersonalPort; locale: string }) {
   const [visit, setVisit] = useState({ number: 0, address: start });
@@ -94,7 +100,15 @@ export function PersonalQuestionsPage({ port, locale }: { port: PersonalPort; lo
 type Move = (visit: Visit) => void;
 
 function Window({
-  visit, port, locale, move, focus, locked, lock, turn, position,
+  visit: requested,
+  port,
+  locale,
+  move,
+  focus,
+  locked,
+  lock,
+  turn,
+  position: initial,
 }: {
   visit: Visit;
   port: PersonalPort;
@@ -106,7 +120,13 @@ function Window({
   turn: (position: Position) => void;
   position: Position;
 }) {
-  const { directory, answers } = visit;
+  const [position, setPosition] = useState(initial);
+  const directory = requested.answers ? requested.directory : { ...requested.directory, ...position };
+  const visit: Visit = {
+    ...requested,
+    directory,
+    answers: requested.answers && { ...requested.answers, ...position },
+  };
   const [result, setResult] = useState<Inventory | { kind: 'saved-denied' } | null>(null);
   const region = useRef<HTMLElement>(null);
   const selected = useRef<HTMLButtonElement>(null);
@@ -116,44 +136,67 @@ function Window({
     const controller = new AbortController();
     const { signal } = controller;
     if (!source.current()) return;
-    const input = position.cursor ? { cursor: position.cursor } : {};
-    const selection: Selection = answers
-      ? { kind: 'answers', input: { questionId: answers.questionId, ...input } }
-      : { kind: 'directory', input: { state: directory.state, prefix: directory.prefix, ...input } };
-    void source.read(selection, signal).then(
-      (response) => {
-        if (!signal.aborted && source.current()) setResult(response);
-      },
-      () => {
-        if (!signal.aborted && source.current()) setResult({ kind: 'unavailable' });
-      },
-    );
+    const { directory, answers } = requested;
+    async function load() {
+      if (requested.notice) await nextVisibleRead(signal);
+      const response = await readSparseWindows<Inventory>({
+        cursor: initial.cursor ?? null,
+        signal,
+        current: () => source.current(),
+        prior: initial.trail.prior,
+        read: async (cursor) => {
+          const input = cursor ? { cursor } : {};
+          const selection: Selection = answers
+            ? { kind: 'answers', input: { questionId: answers.questionId, ...input } }
+            : { kind: 'directory', input: { state: directory.state, prefix: directory.prefix, ...input } };
+          try {
+            return await source.read(selection, signal);
+          } catch {
+            return { kind: 'unavailable' };
+          }
+        },
+        next: (value) => {
+          if (value.kind === 'directory' && !value.page.questions.length) return value.page.next;
+          if (value.kind === 'answers' && !value.page.answers.length) return value.page.next;
+          return null;
+        },
+      });
+      if (signal.aborted || !source.current()) return;
+      if (response.reads > 1) setPosition({ cursor: response.cursor ?? undefined, trail: initial.trail });
+      setResult(response.reason === 'cycle' ? { kind: 'invalid' } : response.value);
+    }
+    void load().catch(() => {
+      if (!signal.aborted && source.current()) setResult({ kind: 'unavailable' });
+    });
     return () => controller.abort();
-  }, [source, position, answers, directory]);
+  }, [source, initial, requested]);
   useLayoutEffect(() => {
     if (focus && result) (selected.current ?? region.current)?.focus();
   }, [focus, result]);
 
-  if (!result) return <p role="status">{m.library_my_ratings_preparing()}</p>;
+  const notice = requested.notice && <p role="status">{requested.notice}</p>;
+  if (!result)
+    return (
+      <>
+        {notice}
+        <p role="status">{m.library_my_ratings_preparing()}</p>
+      </>
+    );
   const next = 'page' in result ? result.page.next : null;
-  const { cursor, previous } = position;
+  const { cursor, trail } = position;
   return (
     <section ref={region} tabIndex={-1} className="min-w-0 space-y-4 scroll-mt-24">
+      {result.kind !== 'denied' && result.kind !== 'saved-denied' && result.kind !== 'answers' && notice}
       {result.kind === 'directory' ? (
-        <Directory
-          address={directory}
-          page={result.page}
-          move={move}
-          selected={selected}
-          focus={visit.focus}
-        />
+        <Directory address={directory} page={result.page} move={move} selected={selected} focus={visit.focus} />
       ) : result.kind === 'answers' ? (
         <AnswerList
           page={result.page}
           port={port}
           locale={locale}
           lock={lock}
-          reload={() => move(visit)}
+          initialNotice={requested.notice}
+          reload={(message) => move({ ...visit, notice: message })}
           deny={(saved) => setResult({ kind: saved ? 'saved-denied' : 'denied' })}
         />
       ) : result.kind === 'saved-denied' ? (
@@ -166,41 +209,39 @@ function Window({
             {result.kind === 'invalid' ? m.library_my_ratings_invalid_cursor() : m.library_my_ratings_unavailable()}
           </p>
           {result.kind === 'invalid' ? (
-            <Button onClick={() => cursor ? turn(first) : move(start)}>{m.library_label_first_page()}</Button>
+            <Button onClick={() => (cursor ? turn(first) : move(start))}>{m.library_label_first_page()}</Button>
           ) : (
             <Button onClick={() => move(visit)}>{m.library_my_ratings_retry_page()}</Button>
           )}
         </div>
       )}
       {('page' in result || result.kind === 'unavailable') && (
-        <div className="flex flex-wrap items-center gap-2">
-          {cursor && previous.at(-1) !== null && (
-            <Button variant="ghost" disabled={locked} onClick={() => turn(first)}>{m.library_label_first_page()}</Button>
-          )}
-          {previous.length > 0 && (
-            <Button
-              variant="outline"
-              disabled={locked}
-              onClick={() => turn({ cursor: previous.at(-1)!, previous: previous.slice(0, -1) })}
-            >
-              {m.library_label_previous_page()}
-            </Button>
-          )}
-          {next && (
-            <Button variant="outline" disabled={locked} onClick={() => turn({
-              cursor: next,
-              previous: [...previous, cursor].slice(-OWN_VOTES_PREDECESSOR_LIMIT),
-            })}>
-              {m.library_next_page()}
-            </Button>
-          )}
-        </div>
+        <VisitedPageNavigation
+          current={cursor}
+          offered={next}
+          trail={trail}
+          locale={locale}
+          section={m.library_my_ratings_heading()}
+          busy={locked}
+          onSelect={(target, movement) =>
+            turn({
+              cursor: target,
+              trail: advanceTrail(trail, cursor, target, movement, OWN_VOTES_PREDECESSOR_LIMIT),
+            })
+          }
+        />
       )}
     </section>
   );
 }
 
-function Directory({ address, page, move, selected, focus }: {
+function Directory({
+  address,
+  page,
+  move,
+  selected,
+  focus,
+}: {
   address: Directory;
   page: PersonalDirectoryPage;
   move: Move;
@@ -209,8 +250,13 @@ function Directory({ address, page, move, selected, focus }: {
 }) {
   const [prefix, setPrefix] = useState(address.prefix);
   const valid = !prefix.includes('\0') && [...prefix].length <= 64 && [...prefix.normalize('NFKC')].length <= 64;
-  const choose = (state: PersonalState, prefix: string) => move({ directory: { state, prefix, ...first }, answers: null });
-  const peers = identityPeers(page.questions, (q) => q.id, (q) => [q.label]);
+  const choose = (state: PersonalState, prefix: string) =>
+    move({ directory: { state, prefix, ...first }, answers: null });
+  const peers = identityPeers(
+    page.questions,
+    (q) => q.id,
+    (q) => [q.label],
+  );
   return (
     <>
       <div className="flex flex-wrap gap-1">
@@ -244,17 +290,23 @@ function Directory({ address, page, move, selected, focus }: {
             onChange={(event) => setPrefix(event.target.value)}
           />
         </label>
-        <Button type="submit" disabled={!valid}>{m.nav_search()}</Button>
+        <Button type="submit" disabled={!valid}>
+          {m.nav_search()}
+        </Button>
         {address.prefix && (
-          <Button type="button" variant="ghost" onClick={() => choose(address.state, '')}>{m.header_search_clear()}</Button>
+          <Button type="button" variant="ghost" onClick={() => choose(address.state, '')}>
+            {m.header_search_clear()}
+          </Button>
         )}
       </form>
       {!valid && <p role="alert">{m.rating_personal_prefix_limit()}</p>}
       {page.questions.length === 0 ? (
         <p role="status">
-          {address.prefix || address.cursor
+          {page.next || address.prefix || address.cursor
             ? m.rating_personal_no_match()
-            : address.state === 'active' ? m.rating_personal_start() : m.rating_personal_retired_empty()}
+            : address.state === 'active'
+              ? m.rating_personal_start()
+              : m.rating_personal_retired_empty()}
         </p>
       ) : (
         <ol className="divide-y">

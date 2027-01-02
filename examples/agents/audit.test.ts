@@ -72,6 +72,14 @@ test('offline paths separate optional sources, paired restrictions and extra hos
   expect(report.separateHosts.some((host) => host.tools.includes('discussion_publish'))).toBe(true);
 });
 
+test('Page operations share endpoints without grouping release and setup permissions', () => {
+  expect(scopes('blog_draft')).toEqual(['agent_blog:read']);
+  expect(scopes('blog_write')).toEqual(['agent_blog:draft']);
+  expect(scopes('blog_release')).toEqual(['agent_blog:draft', 'agent_blog:publish']);
+  expect(scopes('page_configure')).toEqual(['agent_blog:draft', 'agent_blog:manage']);
+  for (const name of ['blog_trash', 'blog_comment', 'page_follow']) expect(report.pairing.manualOnly).toContain(name);
+});
+
 test('community discovery separates author lookup, joint Subject reads and private classifications', () => {
   const community = ['agent_community:read'];
   const joint = ['agent_community:read', 'agent_subjects:read'];

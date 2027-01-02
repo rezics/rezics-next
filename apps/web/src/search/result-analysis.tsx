@@ -47,7 +47,9 @@ export function analyzeResults({ hits, ...presentation }: Presentation) {
     const preview = comparison?.preview ?? resultPreview(hit, title, presentation);
     const recorded = preview.dateFact;
     const detail =
-      comparison && titles.repeated.has(title) ? comparison.cue : recorded && releaseDateText(recorded.date, locale);
+      comparison && titles.repeated.has(title)
+        ? comparison.cue
+        : (titles.releases.get(hit.id) ?? (recorded && releaseDateText(recorded.date, locale)));
     const target = { id: hit.id, label: title };
     const entry: Entry = {
       id: hit.id,

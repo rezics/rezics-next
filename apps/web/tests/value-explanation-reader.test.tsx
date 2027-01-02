@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
@@ -8,6 +9,7 @@ import type { ValueRead } from '../src/features/catalogue/value-explanation';
 const alice = '00000000-0000-8000-8000-000000000001',
   bob = '00000000-0000-8000-8000-000000000002';
 let reader: string | null = alice;
+let pauseContinuation = false;
 let hold: Promise<void> | undefined;
 const envelopes: Array<{ data: Record<string, unknown>; headers?: HeadersInit }> = [];
 mock.module('cloudflare:workers', () => ({
@@ -47,8 +49,11 @@ mock.module('@tanstack/react-start', () => ({
       },
       handler(fn: (input: { data: unknown }) => Promise<unknown>) {
         return async (input: { data: Record<string, unknown>; headers?: HeadersInit }) => {
-          const pause = hold;
-          hold = undefined;
+          const pause = !pauseContinuation || input.data.cursor ? hold : undefined;
+          if (pause) {
+            hold = undefined;
+            pauseContinuation = false;
+          }
           envelopes.push(input);
           const result = await fn({ data: validate(input.data) });
           await pause;
@@ -97,28 +102,34 @@ test('prepared value entry, refresh, reader retirement and public reentry cannot
       ),
     );
   const button = (name: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === name)!;
-  const savedClick = (node: object) =>
-    Reflect.get(
+  const savedClick = (node: object) => {
+    const click = Reflect.get(
       node,
       Object.keys(node).find((key) => key.startsWith('__reactProps$'))!,
-    ).onClick as () => void;
+    ).onClick as (event: { currentTarget: object; detail: number }) => void;
+    return () => click({ currentTarget: node, detail: 1 });
+  };
   let release!: () => void;
-  const pause = () => {
+  const accepted = () => host.textContent?.includes(m.value_accepted()) === true;
+  const pause = (continuation = false) => {
+    pauseContinuation = continuation;
     hold = new Promise<void>((resolve) => {
       release = resolve;
     });
   };
   try {
     await render();
+    await awaitVisibleRead(accepted);
     expect(host.textContent).toContain('9780156012195');
     expect(envelopes.at(-1)?.data.expectedReader).toBe(alice);
     expect(new Headers(envelopes.at(-1)?.headers).get('X-CSRF-Token')).toBe('A'.repeat(22));
     const healthy = envelopes.length;
     await render();
     expect(envelopes).toHaveLength(healthy);
-    const staleMore = savedClick(button(m.value_more()));
-    pause();
-    await act(async () => button(m.value_more()).click());
+    const staleMore = savedClick(button(m.candidate_reload()));
+    pause(true);
+    await act(async () => button(m.candidate_reload()).click());
+    await awaitVisibleRead(() => !!envelopes.at(-1)?.data.cursor);
     expect(envelopes.at(-1)?.data.session).toBe('value-session');
     reader = bob;
     fixture.selected.value = { type: 'value', content: 'Bob current value' };
@@ -127,8 +138,13 @@ test('prepared value entry, refresh, reader retirement and public reentry cannot
       staleMore();
     });
     expect(host.textContent).toContain('Bob current value');
-    expect(envelopes.at(-1)?.data).toMatchObject({ expectedReader: bob, cursor: undefined, session: undefined });
+    expect(envelopes.find(({ data }) => data.expectedReader === bob)?.data).toMatchObject({
+      expectedReader: bob,
+      cursor: undefined,
+      session: undefined,
+    });
     await act(async () => release());
+    await awaitVisibleRead(accepted);
     expect(host.textContent).not.toContain('9780156012195');
     const calls = fixture.calls.length;
     expect(await loadValueExplanation({ data: { ...fixture.address, expectedReader: alice } })).toEqual({
@@ -145,11 +161,13 @@ test('prepared value entry, refresh, reader retirement and public reentry cannot
     episode = { kind: 'unavailable' };
     await render();
     await act(async () => lost());
+    await awaitVisibleRead(accepted);
     expect(host.textContent).toContain('Refreshed current value');
     reader = null;
     await act(async () => observe());
     expect(host.textContent).toContain('Refreshed current value');
     expect(fixture.calls.at(-1)?.authorization).toBeNull();
+    const beforeSwitch = envelopes.length;
     await act(async () => {
       reader = alice;
       observe();
@@ -158,7 +176,11 @@ test('prepared value entry, refresh, reader retirement and public reentry cannot
       reader = alice;
       observe();
     });
-    expect(envelopes.at(-1)?.data).toMatchObject({ expectedReader: alice, session: undefined });
+    await awaitVisibleRead(accepted);
+    expect(envelopes.slice(beforeSwitch).find(({ data }) => data.expectedReader === alice)?.data).toMatchObject({
+      expectedReader: alice,
+      session: undefined,
+    });
     pause();
     await act(async () => button(m.candidate_reload()).click());
     const retired = savedClick(button(m.candidate_reload()));

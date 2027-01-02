@@ -15,10 +15,30 @@ native windows only on request. A Global Package can request its existing outgoi
 graph even with an empty preview. Keep its truncation notice and the preview's own version
 expressions. An empty preview alone cannot establish the graph result.
 
+An open [group](relation-stream.tsx) with no visible result follows up to three admitted continuations,
+as does the public inverse list. Each group replaces its empty position. The next visible item keeps
+the current page number and returns to the exact admitted cursor. Concrete evidence and saved row
+returns keep their requested window. Changing the viewer, query or group retires outstanding reads.
+Rate limits, refused or malformed results and repeated positions stop the turn. A fresh continuation
+after the bound remains available as a deliberate next step.
+
+The [Subject view loader](subject-frame-model.ts) fills a selected, released Contents or Editions list
+for books and manga before returning the composed window. A selected Global collection list uses
+its own bounded endpoint. These reads stop at the first row or after three more native windows,
+without selecting among unrequested groups or following a different Context or release.
+The overview is read once. The general relationship reader handles its own continuations.
+
 The [Connections window](subject-connections-window.ts) keeps eight addresses per group.
+One visible turn can follow three concealed-only addresses per group. At most three groups can be open.
+Each successor is an ordinary bounded read for that group. It checks the same Subject, release,
+stream and Context before using a new cursor. A fingerprinted return, a partial source or a failure
+stays at the requested address. Numbering counts the admitted visible pages.
 For an uninterrupted forward walk it also stores one cursor checkpoint per group to detect
 cycles longer than that history. Invalid continuations offer a restart for their own stream.
-Previous and direct visits reset the checkpoint so their successors can be read again.
+A [numbered page](../../../../../docs/design/lists.md#moving-through-a-list) can reopen any retained
+address for the selected group. Commit the new position only after admission. Revisiting an address
+resets the checkpoint so its successor can be read again. Direct links with unknown rank keep their
+native recovery actions. Cast links retain the current grouping and the bounded history before their target.
 
 ## Work relation region returns
 

@@ -125,8 +125,11 @@ atlas revision and preserves the original Post references in the same kind of ho
 copy stays in that Realm under current management.
 
 An unsuccessful save leaves the working draft in the open editor. Retry an unchanged submission
-to reuse its command key. After a conflict, open the current version separately to compare, or
-save the edits as a new atlas. Unsaved changes live only in this visit. Switching accounts
+to reuse its command key. After a version conflict or interrupted edit, compare the submitted
+draft with the current working version in place. This reads only the same editable atlas and
+keeps the submitted snapshot even if you continue editing. A matching version cannot confirm
+a save. You can still open the latest version or save your edits as a new atlas. Unsaved changes
+live only in this visit. Switching accounts
 clears the editor. [Publication contract](../../../../services/kernel/src/atlas/README.md)
 
 ## Change a drawing

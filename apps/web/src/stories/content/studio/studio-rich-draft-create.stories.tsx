@@ -1,3 +1,4 @@
+import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import { draftChoices } from './draft-choices';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -171,6 +172,7 @@ async function compose(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = await canvas.findByRole('form', { name: m.studio_account_create() });
   const fields = within(form);
+  await userEvent.click(fields.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
   await userEvent.click(fields.getByRole('button', { name: m.realm_picker_choose() }));
   await userEvent.type(
     await within(canvasElement.ownerDocument.body).findByRole('textbox', { name: m.realm_picker_input() }),
@@ -180,6 +182,7 @@ async function compose(canvasElement: HTMLElement) {
     await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.home_realm_select() }),
   );
   await expect(fields.getByText('Harbour letters')).toBeVisible();
+  await userEvent.click(fields.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
   await userEvent.type(fields.getByRole('textbox', { name: m.studio_account_title() }), title);
   const editor = await fields.findByRole('textbox', { name: m.studio_account_body() });
   await userEvent.click(editor);
@@ -271,6 +274,7 @@ export const VisitReplacement: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Finish old response' }));
     await expect(editor).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
+    await userEvent.click(await canvas.findByRole('button', { name: writingControlsCopy(getLocale()).properties }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_picker_choose() }));
     const destination = await within(canvasElement.ownerDocument.body).findByRole('textbox', {
       name: m.realm_picker_input(),

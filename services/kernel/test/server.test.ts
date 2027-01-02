@@ -142,6 +142,7 @@ test.skipIf(process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')(
         KERNEL_PORT: '0',
         MAIN_AUTHORITY_URL: 'http://127.0.0.1:1',
         MAIN_AUTHORITY_SECRET: key(),
+        MAIN_AUTHORITY_REVISION: 'a'.repeat(40),
       });
       for (let boot = 0; boot < 2; boot++) {
         server = await startServer(config);

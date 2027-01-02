@@ -946,7 +946,7 @@ export const FilterBranch: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'Browse documents and expand The promise and its cost. Filter by the first sample book, The Little Prince. Choose More on the empty page to find The last ferry home, child 129. Clear the subject to see the first lantern signal in the same branch.',
+        story: 'Browse documents and expand The promise and its cost. Filter by the first sample book, The Little Prince. The first matching row appears automatically at child 129, The last ferry home. Clear the subject to see the first lantern signal in the same branch.',
       },
     },
   },
@@ -989,8 +989,6 @@ export const NestedOutlineDraftAndBranchRecovery: Story = {
       name: titledAction(m.knowledge_navigation_open_document({}, options), 'The offered cup: scene connections'),
     });
     await expect(sibling).toBeVisible();
-    await expect(outline.getByText(m.knowledge_navigation_sparse({}, options))).toBeVisible();
-    await userEvent.click(outline.getByRole('button', { name: m.knowledge_navigation_more({}, options) }));
     await expect(await outline.findByText(m.knowledge_navigation_unavailable({}, options))).toBeVisible();
     await expect(sibling).toBeVisible();
     await userEvent.click(await outline.findByRole('button', { name: m.knowledge_navigation_retry({}, options) }));

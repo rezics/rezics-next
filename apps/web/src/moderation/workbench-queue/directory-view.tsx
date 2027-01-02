@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -8,7 +9,7 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { queueLabel } from './navigation';
-import { directoryList, continueDirectory, rows, keyOf, type ReadMore } from './directory-list';
+import { directoryList, continueDirectory, replaceDirectory, rows, keyOf, type ReadMore } from './directory-list';
 import { moderationDirectoryPage, type ModerationDirectoryPage } from './directory';
 import { rememberQueue, returningQueue } from './directory-visit';
 import { workbenchDirectorySearch, workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './scope';
@@ -89,6 +90,41 @@ function DirectoryVisit({
       ),
   );
   const auto = useRef(false);
+  const restarted = useRef<string | undefined>(undefined);
+  const retryHead =
+    !!readMore && !!restarted.current && !list.cursor && (failure === 'unavailable' || failure === 'preparing');
+  const restarting = !!readMore && !!list.rejectedCursor && !restarted.current && !elapsed && Date.now() < list.until;
+  useVisibleRead(list, restarting && !busy ? 0 : null, () => void recover());
+  async function recover(control?: HTMLElement) {
+    const rejected = control ? restarted.current : list.rejectedCursor;
+    if (
+      !rejected ||
+      !(control ? retryHead : restarting && !restarted.current) ||
+      !readMore ||
+      latest.current !== list ||
+      request.current ||
+      !visitCurrent() ||
+      Date.now() >= list.until
+    )
+      return;
+    restarted.current = rejected;
+    if (control) focus.current = { control, before: new Set() };
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    try {
+      const head = moderationDirectoryPage(await readMore(undefined, controller.signal).catch(() => undefined));
+      if (controller.signal.aborted || !visitCurrent() || latest.current !== list || Date.now() >= list.until) return;
+      const source = initial.state === 'ready' && !search.directoryCursor ? initial.source : undefined;
+      auto.current = false;
+      setList(replaceDirectory(head, rejected, source, list.until));
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  }
   async function more(control?: HTMLElement) {
     if (latest.current !== list || !visitCurrent() || !list.cursor || request.current || Date.now() >= list.until)
       return;
@@ -107,18 +143,15 @@ function DirectoryVisit({
       }
     }
   }
-  useEffect(() => {
-    if (!readMore || initial.state !== 'ready' || initial.items.length || !initial.next || auto.current) return;
-    const timer = setTimeout(() => {
-      if (live()) {
-        auto.current = true;
-        void more();
-      }
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [page]);
+  const sparse = !!readMore && !failure && !entries.size && !!list.cursor && !auto.current;
+  useVisibleRead(list, sparse && !busy ? 0 : null, () => {
+    if (live()) {
+      auto.current = true;
+      void more();
+    }
+  });
   useLayoutEffect(() => {
-    if (!frame.current || busy || initial.state === 'preparing') return;
+    if (!frame.current || busy || restarting || sparse || initial.state === 'preparing') return;
     const links = [...frame.current.querySelectorAll<HTMLAnchorElement>('a[data-moderation-scope]')];
     const pending = focus.current;
     focus.current = null;
@@ -142,7 +175,7 @@ function DirectoryVisit({
       anchor?.focus({ preventScroll: true });
       anchor?.scrollIntoView?.({ block: 'center' });
     }
-  }, [list, busy]);
+  }, [list, busy, restarting, sparse]);
   function restart(event: MouseEvent<HTMLButtonElement>) {
     if (latest.current !== list || !visitCurrent()) return;
     if (!search.directoryCursor && onRetry) onRetry(event);
@@ -153,6 +186,13 @@ function DirectoryVisit({
       {m.moderation_directory_heading()}
     </h2>
   );
+  if (restarting || (busy && list.rejectedCursor))
+    return (
+      <section ref={frame} aria-label={m.moderation_directory_heading()} className="min-w-0 space-y-4">
+        {heading}
+        <p role="status">{m.moderation_directory_preparing()}</p>
+      </section>
+    );
   if (failure) {
     const message =
       failure === 'repeated'
@@ -163,7 +203,7 @@ function DirectoryVisit({
             ? m.moderation_workbench_denied()
             : failure === 'stale'
               ? m.moderation_directory_expired()
-              : list.cursor || search.directoryCursor
+              : list.cursor || (search.directoryCursor && !retryHead)
                 ? m.moderation_directory_continuation_failed()
                 : m.moderation_directory_unavailable();
     return (
@@ -171,21 +211,22 @@ function DirectoryVisit({
         {heading}
         <p role={failure === 'unavailable' ? 'alert' : 'status'}>{message}</p>
         <div className="flex flex-wrap gap-2">
-          {(onRetry || list.cursor) && (failure === 'unavailable' || failure === 'preparing') ? (
+          {(onRetry || list.cursor || retryHead) && (failure === 'unavailable' || failure === 'preparing') ? (
             <Button
               data-workbench-retry
               className={control}
               disabled={busy}
               onClick={(event) => {
                 if (latest.current !== list || !visitCurrent()) return;
-                if (list.cursor) void more(event.currentTarget);
+                if (retryHead) void recover(event.currentTarget);
+                else if (list.cursor) void more(event.currentTarget);
                 else onRetry?.(event);
               }}
             >
               {m.moderation_queue_retry()}
             </Button>
           ) : null}
-          {failure !== 'denied' && (failure === 'stale' || list.cursor || search.directoryCursor) ? (
+          {!retryHead && failure !== 'denied' && (failure === 'stale' || list.cursor || search.directoryCursor) ? (
             <Button variant="outline" className={control} onClick={restart}>
               {failure === 'stale' ? m.moderation_directory_restart() : m.moderation_directory_start()}
             </Button>
@@ -194,7 +235,7 @@ function DirectoryVisit({
       </section>
     );
   }
-  const searching = busy || (!auto.current && readMore && !entries.size && list.cursor);
+  const searching = busy || sparse;
   return (
     <section ref={frame} aria-label={m.moderation_directory_heading()} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -336,7 +377,7 @@ function DirectoryVisit({
         })}
       </ul>
       {searching ? <p role="status">{m.moderation_directory_preparing()}</p> : null}
-      {list.cursor || search.directoryCursor || list.seen.size ? (
+      {list.cursor || (search.directoryCursor && !restarted.current) || list.seen.size > (restarted.current ? 1 : 0) ? (
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
           {list.cursor ? (
             <Button

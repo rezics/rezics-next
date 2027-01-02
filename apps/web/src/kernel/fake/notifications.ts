@@ -138,7 +138,8 @@ function composeNotice(
     : decision
       ? { kind: 'moderation_decision' as const, decisionId: item.decisionId! }
       : item.threadId && item.postId
-        ? { kind: 'thread_post' as const, threadId: item.threadId, postId: item.postId }
+        ? { kind: 'thread_post' as const, threadId: item.threadId, postId: item.postId,
+            ...(item.kind === 'answer_change' ? { revisionId: recordedReply.revisionId } : {}) }
         : board && item.threadId
           ? { kind: 'thread' as const, threadId: item.threadId }
           : null;
@@ -524,6 +525,7 @@ export const inboxReadRecoveryStory = { reads: 0 };
 export const inboxSeenRecoveryStory = { commands: [] as { through: unknown; key: string | null }[] };
 export const inboxSeenAccessStory = { pageReads: 0, sessionReads: 0 };
 export const inboxTriageStory = {
+  sparseCounts: 0,
   pageReads: 0,
   writes: [] as { through: unknown; key: string | null; body: unknown }[],
   denyNextRead: false,
@@ -535,6 +537,7 @@ export function inboxTriageVisit() {
 }
 
 export function resetInboxTriageStory() {
+  inboxTriageStory.sparseCounts = 0;
   inboxTriageStory.pageReads = 0;
   inboxTriageStory.writes = [];
   inboxTriageStory.denyNextRead = false;
@@ -577,7 +580,8 @@ const list: FakeRoute = {
           retryable: true,
           request_id: 'story-inbox-count-observation',
         };
-      const count = fixtureUnreadCount(fixture);
+      const count =
+        fixture === 'sparse-unread' && ++inboxTriageStory.sparseCounts === 1 ? 0 : fixtureUnreadCount(fixture);
       return count !== undefined
         ? {
             status: 200,

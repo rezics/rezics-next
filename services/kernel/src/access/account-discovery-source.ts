@@ -31,6 +31,7 @@ type AccountRow = {
   handle: string | null;
   displayName: string | null;
   revision: string;
+  automated: boolean;
   operatorId: string | null;
   avatar: string | null;
   agent: string | null;
@@ -40,9 +41,12 @@ type AccountRow = {
 type ClaimRow = { route: number; handle: string; id: string; revision: string };
 const columns = `route, account_id::text AS id, kind AS "accountKind", handle,
   display_name AS "displayName", discovery_revision::text AS revision,
-  operator_account_id::text AS "operatorId", avatar::text,
-  CASE WHEN agent_verified THEN agent_subject_id::text END AS agent,
-  CASE WHEN agent_verified THEN agent_verification_receipt_id::text END AS "agentReceipt"`;
+  (main_automated OR (main_source_position IS NULL AND operator_account_id IS NOT NULL)) AS automated,
+  CASE WHEN main_source_position IS NULL THEN operator_account_id::text END AS "operatorId", avatar::text,
+  CASE WHEN agent_verified AND NOT main_automated AND (main_source_position IS NOT NULL OR operator_account_id IS NULL)
+       THEN agent_subject_id::text END AS agent,
+  CASE WHEN agent_verified AND NOT main_automated AND (main_source_position IS NOT NULL OR operator_account_id IS NULL)
+       THEN agent_verification_receipt_id::text END AS "agentReceipt"`;
 
 function partitionKey(partition: number): void {
   if (!Number.isInteger(partition) || partition < 0 || partition > 4095)
@@ -568,7 +572,7 @@ function summary(
     accountKind: row.accountKind,
     handle,
     displayName: row.displayName,
-    automated: row.operatorId !== null,
+    automated: row.automated,
     operatorId: row.operatorId,
     avatar,
     verifiedAgent,

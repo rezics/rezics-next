@@ -150,7 +150,8 @@ follow action or copy action in the discussion pane.
   All types clears the selection. Browser Back restores the exact history entry and opener
   after reauthorization, including the local filter and title order. Suggestions are never replayed.
 - Directory paging preserves `subject` and `threadCursor`. Discussion paging preserves the directory.
-  Each offers First, a known Previous where distinct, and continuation even on an empty window.
+  Each list numbers its own retained positions and offers continuation even on an empty window.
+  A direct cursor without a known page number keeps First and any visited previous address.
   A sparse selection can advance before a name is available. Incomplete coverage offers retry.
   Restart clears both cursors and preserves valid selection coordinates.
 - The separate Realm catalogue retains its own search and return address. A hidden catalogue
@@ -200,6 +201,10 @@ revision. Signed-in readers can check their explicit unread boundary without mov
 page even when the current window is empty. The Thread breadcrumb restores the private selection, cursor
 and disclosed discussion row. A missing row returns focus to the results heading.
 
+**Other questions in this list** reads the same filtered window from an open question. Page links open the full
+list while keeping the Subject, answer filters and sort order. Only an admitted continuation carries its page
+position to the matching directory. A direct cursor supplies no rank.
+
 A submitted `query` matches a [literal phrase](../../../../services/kernel/src/content/managed-search.md)
 in a visible title or opening. [Search replies](../../../../services/kernel/src/content/managed-search.md#search-replies-privately)
 covers the full selection with a separate private phrase. Results open the reply in context or its
@@ -230,10 +235,15 @@ both allow it. A current participant can file their own opening. A
 file other participants' openings in that Realm. Both preserve reserved choices and
 Subject approvals. Only a manager can change them.
 
-Use the private read's `filingAs` capacity for the complete replacement. Reload on a
-revision conflict. A definitive refusal discards the command and requires a new read.
-An uncertain response retains the exact original command for retry under the same
-capacity. If that capacity changes, discard the draft and any retry. A former manager
+Use the private read's `filingAs` capacity for the complete replacement. On a revision
+conflict, read the current assignment automatically. Apply only the local additions and
+removals to the proposed selection, preserving intervening changes to other choices.
+Check the current rules and capacity before showing it. A changed proposal needs a
+new Save. If the two selections cannot coexist, show the current choices for correction.
+A definitive refusal discards the command and requires a new read.
+On an uncertain response, check once for a later admitted assignment with exactly
+the requested choices. A match establishes the current state. Otherwise retain the
+exact original command for retry under the same capacity. If that capacity changes, discard the draft and any retry. A former manager
 who can still file as author or delegate can start a new decision.
 The [field editor](realm-management/discussion-fields/README.md)
 manages the policy separately. Posting uses the destination's own form even when the private

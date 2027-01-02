@@ -1,13 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { AuthoringRecoveryExample, originalRequestJourney } from '../../community/posts/post-editor.stories';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { documentText, fromPlainText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
-import { LocalWritingDraftControls } from '../../../threads/local-writing-draft-controls';
+import {
+  LocalWritingDraftControls,
+  WritingToolsDialog,
+  useLocalWritingDraft,
+} from '../../../threads/local-writing-draft-controls';
 import {
   BrowserWritingStore,
-  LocalWritingDraft,
+  type WritingPayload,
   prepareWriting,
   writingIndexKey,
   writingScope,
@@ -57,9 +61,15 @@ function Example({ scenario, long }: { scenario: Scenario; long: boolean }) {
   });
   const [epoch, setEpoch] = useState(0);
   const [retired, setRetired] = useState(false);
+  const [store] = useState(() => new BrowserWritingStore(storage));
+  const [exportOpen, setExportOpen] = useState(false);
   const [body, setBody] = useState(() =>
     fromPlainText(
-      scenario === 'writing' || scenario === 'storage' || scenario === 'corrupt' ? initialText : '',
+      scenario === 'preview'
+        ? 'Another paragraph already in this editor.'
+        : scenario === 'storage' || scenario === 'corrupt'
+          ? initialText
+          : '',
       'blocks',
     ),
   );
@@ -68,23 +78,28 @@ function Example({ scenario, long }: { scenario: Scenario; long: boolean }) {
   const [unknown, setUnknown] = useState(false);
   const [notice, setNotice] = useState(false);
   const [owner, setOwner] = useState(() => new AbortController());
-  const [draft, setDraft] = useState<LocalWritingDraft | null>(null);
-  useEffect(() => {
-    const next = new LocalWritingDraft(
-      () => new BrowserWritingStore(storage),
+  const onRestore = (payload: WritingPayload) => {
+    setTitle(payload.title);
+    setBody(payload.body);
+    setNotice(payload.attachmentRepair);
+  };
+  const { draft, read, state } = useLocalWritingDraft(
+    {
       actor,
       scope,
-      () => !owner.signal.aborted,
-      owner.signal,
-    );
-    setDraft(next);
-    next.load();
-    return () => next.retire();
-  }, [epoch, owner, storage]);
-  const read = () => prepareWriting(title, body);
-  useEffect(() => {
-    if (!unknown) draft?.schedule(read);
-  }, [draft, title, body, unknown]);
+      title,
+      body,
+      signal: owner.signal,
+      current: () => !owner.signal.aborted,
+      admitted: !retired,
+      live: () => ({ title, body }),
+      suspended: unknown,
+      restoreDisabled: false,
+      flushEditor: () => !unknown,
+      onRestore,
+    },
+    store,
+  );
   const reload = () => {
     owner.abort();
     setOwner(new AbortController());
@@ -99,8 +114,8 @@ function Example({ scenario, long }: { scenario: Scenario; long: boolean }) {
     <div className="w-full min-w-0">
       <main className="min-h-screen min-w-0 space-y-4 bg-background p-4 text-foreground">
         <p className="rounded border border-border p-3 text-sm">
-          Prepared fixture: isolated browser storage and admitted account. Reload, account changes and submission
-          outcomes below are supplied controls; no native request is sent.
+          This example uses isolated storage and a signed-in writer. The controls simulate a reload, account changes and
+          submission outcomes without sending a request.
         </p>
         {retired ? (
           <p role="alert">{m.thread_authoring_session_changed()}</p>
@@ -123,20 +138,26 @@ function Example({ scenario, long }: { scenario: Scenario; long: boolean }) {
                 key={epoch}
                 draft={draft}
                 read={read}
-                live={() => ({ title, body })}
                 suspended={unknown}
                 restoreDisabled={false}
-                hasLiveWriting={Boolean(title || documentText(body))}
-                onRestore={(payload) => {
-                  setTitle(payload.title);
-                  setBody(payload.body);
-                  setNotice(payload.attachmentRepair);
-                }}
+                onRestore={onRestore}
               />
             ) : null}
+            {state?.pending && <p role="status">{m.thread_draft_unknown()}</p>}
+            {exportOpen && (
+              <WritingToolsDialog
+                mode="export"
+                source={read()}
+                signal={owner.signal}
+                onClose={() => setExportOpen(false)}
+                onClear={() => {}}
+              />
+            )}
             {notice ? <p role="status">{m.thread_draft_attachments()}</p> : null}
             <div className="flex flex-wrap gap-2">
               <Button onClick={reload}>Prepared reload</Button>
+              <Button onClick={() => setExportOpen(true)}>{m.thread_draft_export()}</Button>
+              <output aria-label="Prepared storage">{state?.saved?.state ?? 'empty'}</output>
               <Button
                 onClick={() => {
                   if (draft?.beginSubmission()) {
@@ -175,7 +196,7 @@ function Example({ scenario, long }: { scenario: Scenario; long: boolean }) {
                 Prepared account away/back
               </Button>
             </div>
-            {confirmed ? <p role="status">Prepared confirmed submission; exact browser copy removed.</p> : null}
+            {confirmed ? <p role="status">Confirmed submission removed its browser copy.</p> : null}
           </>
         )}
       </main>
@@ -195,21 +216,23 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const journey: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const view = within(canvasElement);
-  await userEvent.click(await view.findByRole('button', { name: m.thread_draft_save() }));
-  await waitFor(() => expect(view.queryByRole('button', { name: m.thread_draft_discard() })).toBeInTheDocument(), {
-    timeout: 3000,
-  });
+  const body = await view.findByRole('textbox', { name: m.thread_new_body_label() });
+  await userEvent.click(body);
+  await userEvent.paste(initialText);
+  await waitFor(() => expect(view.getByLabelText('Prepared storage')).toHaveTextContent('unsent'), { timeout: 3000 });
+  await expect(view.queryByText(m.thread_draft_heading())).toBeNull();
   await userEvent.click(view.getByRole('button', { name: 'Prepared reload' }));
-  await userEvent.click(await view.findByRole('button', { name: m.thread_draft_restore() }));
-  await expect(view.getByRole('textbox', { name: m.thread_new_body_label() })).toHaveValue(initialText);
+  await waitFor(() => expect(body).toHaveValue(initialText));
+  await expect(view.queryByRole('button', { name: m.thread_draft_restore() })).toBeNull();
   await userEvent.click(view.getByRole('button', { name: m.thread_draft_export() }));
-  const exported = view.getByRole('textbox', { name: m.thread_draft_export_hint() });
-  await expect(exported).toHaveFocus();
-  await userEvent.tab();
-  await expect(view.getByRole('button', { name: m.thread_draft_copy() })).toHaveFocus();
+  const exported = await screen.findByRole('textbox', { name: m.thread_draft_export_hint() });
+  await waitFor(() => expect(exported).toHaveFocus());
+  await expect(exported).toHaveValue(initialText);
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(view.getByRole('button', { name: 'Prepared confirmed submit' }));
   await userEvent.click(view.getByRole('button', { name: 'Prepared reload' }));
-  await expect(view.queryByRole('button', { name: m.thread_draft_restore() })).not.toBeInTheDocument();
+  await expect(body).toHaveValue('');
+  await expect(view.getByLabelText('Prepared storage')).toHaveTextContent('empty');
 };
 export const Journey: Story = { play: journey };
 
@@ -227,9 +250,11 @@ export const UnknownNeverReplays: Story = {
   args: { scenario: 'unknown' },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByRole('button', { name: m.thread_draft_restore() })).toBeDisabled();
+    await view.findByText(m.thread_draft_unknown());
+    await expect(view.getByRole('textbox', { name: m.thread_new_body_label() })).toHaveValue('');
     await userEvent.click(view.getByRole('button', { name: 'Prepared refusal' }));
-    await expect(view.getByRole('button', { name: m.thread_draft_restore() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.thread_draft_restore() })).toBeNull();
+    await expect(view.getByRole('textbox', { name: m.thread_new_body_label() })).toHaveValue('');
   },
 };
 export const StorageDeniedExport: Story = {
@@ -238,7 +263,7 @@ export const StorageDeniedExport: Story = {
     const view = within(canvasElement);
     await view.findByText(m.thread_draft_storage_error());
     await userEvent.click(view.getByRole('button', { name: m.thread_draft_export() }));
-    await expect(view.getByRole('textbox', { name: m.thread_draft_export_hint() })).toHaveValue(initialText);
+    await expect(await screen.findByRole('textbox', { name: m.thread_draft_export_hint() })).toHaveValue(initialText);
   },
 };
 export const CorruptStorage: Story = { args: { scenario: 'corrupt' } };
@@ -247,8 +272,7 @@ export const AttachmentRepair: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.thread_draft_attachments());
-    await userEvent.click(view.getByRole('button', { name: m.thread_draft_restore() }));
-    await view.findByText(m.thread_draft_attachments());
+    await expect(view.getByRole('textbox', { name: m.thread_new_body_label() })).toHaveValue(initialText);
   },
 };
 export const AwayBackRedactsPreview: Story = {

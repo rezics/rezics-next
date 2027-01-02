@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -153,7 +154,7 @@ async function openSecondPage(beforeMount?: 'header' | 'withdrawn Zone') {
       </QueryClientProvider>,
     ),
   );
-  await activate(button(m.realm_discovery_continue({}, locale)));
+  await activate(pageButton(host, 'next', locale)!);
   const anchor = host.querySelector<HTMLAnchorElement>(`a[href="${selectedHref}"]`);
   expect(anchor?.textContent).toContain('Old name');
   const sourceKey = router.history.location.state.__TSR_key;

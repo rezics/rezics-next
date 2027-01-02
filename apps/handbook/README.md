@@ -1,6 +1,6 @@
 # Publishing the REZICS Handbook
 
-[How REZICS works](../../docs/README.md) opens at [handbook.rezics.com](https://handbook.rezics.com/).
+[How REZICS works](../../docs/README.md) opens at [handbook.rezics.dev](https://handbook.rezics.dev/).
 The site serves [repository development](../../docs/development/documentation.md#write-for-a-change).
 The [engineering reference](../../docs/engineering/README.md) links product decisions to code and verification.
 The [product map](../../docs/products/README.md) describes the interfaces used in those journeys.
@@ -23,12 +23,10 @@ a concrete publication failure. Keep the existing checks in a requested publicat
   The [sidebar](src/navigation.ts) follows the directory tree. Section links in the repository
   homepage determine its order. Each README opens its folder. Put old published addresses
   in the [redirects](public/_redirects) when moving a page.
-- **Show a task.** [Reader journeys](../../docs/journeys/README.md) feeds Storybook, the CLI and
-  the [large collection list](src/LargeCollections.astro). Follow the
-  [authoring format](../web/.storybook/README.md#sidebar-organization). Publication checks the rendered
-  [task, owner and evidence anchors](scripts/check-journeys.ts).
+- **Show a task.** [Reader journeys](../../docs/journeys/README.md) is the directory for walkthroughs.
+  [Write the steps](#write-a-journey) beside the product guides. Link to each working Storybook example.
 - **Explain the evidence.** Put a comparison under [research](../../docs/research/README.md).
-  Its first link leads to the current owner in Git and the [topic directory](https://handbook.rezics.com/research/#reports).
+  Its first link leads to the current owner in Git and the [topic directory](https://handbook.rezics.dev/research/#reports).
   Use [performance guides](../../docs/development/performance/README.md) to explain how to measure a workload.
   Keep raw work files outside Git.
 
@@ -42,6 +40,36 @@ Module guides stay with their code and appear in [Engineering](../../docs/engine
 The [collection](src/content.config.ts) keeps studies, interface references and detailed acceptance
 evidence in their own directories. [Search titles](src/Title.astro) identify the owning section.
 Clear the content cache on static builds to refresh revision links across untouched articles.
+
+## Write a journey
+
+Author a task once in [Reader journeys](../../docs/journeys/README.md). The [Handbook filter](src/JourneyDirectory.astro)
+and [CLI](../../scripts/guide.ts) use the same [index](../../scripts/journeys/index.ts). Storybook
+lists the related tasks in the toolbar of each example. Keep a separate story for a distinct
+starting state. A step that depends on an earlier action needs to work inside that same story.
+
+Follow [Find books by tags](../../docs/journeys/discovery.md#try-find-books-by-tags).
+Separate these parts with a blank line.
+
+1. Keep a unique `<a id="try-task-key"></a>` across title changes. Follow it with the task’s H2.
+2. Put search terms, including local names, in `<!-- terms: alias | another alias -->`.
+3. Begin with the audience in bold, a middle dot and the reader’s goal.
+4. Number visible Storybook links from 1, one per line. Name the action or result.
+   For guest steps, include `&globals=visitor:guest` in the [example URL](../../docs/development/storybook/preview.md#visitor).
+5. Describe the expected change and return. For a [large collection](../../docs/design/README.md#research-and-capacity),
+   add a quoted paragraph beginning with `**Large collections**`. Use `**Start with this large collection**`
+   for the opening example.
+6. End with a relative link to the decision owner, a middle dot and a relative link to evidence.
+
+List each topic on one line under **Choose a topic**. Match the topic H1 to the link text.
+Use the filename without its extension for the `?topic=` filter. Include a link to the stable task
+anchor beside the relevant product decision. Keep [cross-product examples](../../docs/products/journeys.md)
+at their existing address.
+
+Try the action before recommending it. Update links with the [story change](../../docs/development/storybook.md#catalogue-and-ownership).
+Handbook publication checks the rendered [task, guide and evidence anchors](scripts/check-journeys.ts).
+Storybook publication checks [linked examples](../web/scripts/storybook-links.ts) in all published guides,
+catalogue MDX and Developer Hub shortcuts against the six indexes, including on cache hits.
 
 ## Match the applications
 
@@ -76,8 +104,7 @@ directory. The [site setting](astro.config.ts) supplies canonical links and the 
 
 [Deploy handbook](../../.github/workflows/handbook-deploy.yml) uploads only `apps/handbook/dist/`.
 A push to `dev` that changes documentation, Handbook or its build inputs publishes automatically.
-The [static Worker](cloudflare.config.ts) serves `handbook.rezics.com` on its custom domain
-and matching fetch route. Missing articles return HTTP 404.
+The [static Worker](cloudflare.config.ts) serves `handbook.rezics.dev` on its custom domain. Missing articles return HTTP 404.
 
 Open **Actions → Deploy handbook → Run workflow** and select `dev`. Check **Build and check the handbook
 without uploading to Cloudflare** for a credential-free preview. Leave it unchecked to deploy. The workflow
@@ -91,17 +118,8 @@ for the environment, domain and rollback procedures.
 After publishing, follow the module map from the home page. Search for Benchmarks, open its contract
 and follow a code link to the published revision.
 
-## Keep older links working
+## Developer Hub search
 
-The [redirect Worker](redirect/cloudflare.config.ts) owns `docs.rezics.com`. It sends a
-[permanent redirect](redirect/public/_redirects) to the same path and query on the Handbook.
-The Handbook then applies the [article redirects](public/_redirects). Keep the fetch route
-for `rezics-docs` on `handbook.rezics.com/*`. A matching route on the old host would bypass
-the redirect Worker.
-
-CI publishes only the Handbook version. To change the old host, run `cf deploy public --dry-run`
-and then `cf deploy public` from `apps/handbook/redirect/` with the operator profile.
-Check that `https://docs.rezics.com/guides/books/?from=library` reaches the
-[books guide](../../docs/products/guides/books.md) with the query intact.
-When public documentation takes over the old domain, transfer its binding and retire the
-redirect Worker. Keep the article redirects on the Handbook.
+The [search feed](src/pages/developer-index.json.ts) uses published titles and reader tasks.
+Keep each search alias with its journey. The [Hub](../developer-hub/README.md) fetches the feed
+from the [Handbook domain](../../docs/operations/README.md#developer-domains) on demand.

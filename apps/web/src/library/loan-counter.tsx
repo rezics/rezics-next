@@ -1,5 +1,9 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { LoanReceipt, type RecordedLoan } from './loan-receipt';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
@@ -31,6 +35,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
   const copy = loanCounterCopy(locale);
   const [query, setQuery] = useState('');
   const [request, setRequest] = useState<LoansAddress>({ locale, filter: 'open', cursor: null });
+  const [pages, setPages] = useState(() => firstCursorPage(request.cursor ?? undefined));
   const [page, setPage] = useState<LoansPageData>();
   const [kept, setKept] = useState(new Map<string, LoanItem>());
   const [review, setReview] = useState(false);
@@ -91,7 +96,10 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
     return () => controller.abort();
   }, [request, viewer, isCurrent, review, denied, deny]);
 
-  const read = (cursor: string | null) => {
+  const read = (next: CursorPage[]) => {
+    const cursor = next.at(-1)?.cursor ?? null;
+    if (!isCurrent('copy.list')) return;
+    setPages(next);
     setPage(undefined);
     setRequest({ ...request, cursor });
     setReview(false);
@@ -101,7 +109,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
     const next = new Map(kept);
     if (!next.delete(item.loan.id) && next.size < limit) next.set(item.loan.id, item);
     setKept(next);
-    if (!next.size && review) read(null);
+    if (!next.size && review) read(firstCursorPage());
     else if (review) heading.current?.focus();
   };
 
@@ -139,7 +147,7 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
         <>
           <p className="text-sm text-muted-foreground">{review ? copy.hint : copy.scope}</p>
           {review ? (
-            <Button variant="outline" className="ui-control" onClick={() => read(null)}>
+            <Button variant="outline" className="ui-control" onClick={() => read(firstCursorPage())}>
               {copy.find}
             </Button>
           ) : (
@@ -174,20 +182,22 @@ export function LoanCounter({ origin, locale, onClose }: Visit & { onClose: () =
                   </p>
                 )}
                 {unavailable === 'unavailable' && (
-                  <Button className="ui-control" variant="outline" onClick={() => read(request.cursor)}>
+                  <Button className="ui-control" variant="outline" onClick={() => read([...pages])}>
                     {m.subject_view_retry()}
                   </Button>
                 )}
-                {request.cursor && page && (
-                  <Button className="ui-control" variant="outline" onClick={() => read(null)}>
-                    {m.library_collections_first_page()}
-                  </Button>
-                )}
-                {page?.next && (
-                  <Button className="ui-control" variant="outline" onClick={() => read(page.next)}>
-                    {copy.next}
-                  </Button>
-                )}
+                {page &&
+                  (unavailable && request.cursor ? (
+                    <Button className="ui-control" variant="outline" onClick={() => read(firstCursorPage())}>
+                      {m.library_collections_first_page()}
+                    </Button>
+                  ) : (
+                    <VisitedPageNavigation
+                      section={copy.find}
+                      locale={locale}
+                      {...cursorPageNavigation(pages, page.next, read)}
+                    />
+                  ))}
               </div>
             </>
           )}
@@ -247,14 +257,16 @@ function CounterReview({
   const [result, setResult] = useState<ExactLoanResult>();
   const [version, setVersion] = useState(0);
   const [locked, setLocked] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const acknowledge = useCallback(() => setSaved(true), []);
+  const [recorded, setRecorded] = useState<RecordedLoan>();
+  useVisibleRead(recorded, recorded ? 0 : null, () => {
+    if (isCurrent('copy.list')) setVersion((current) => current + 1);
+  });
   const [invalid, setInvalid] = useState(false);
   const invalidate = useCallback(() => setInvalid(true), []);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
-    heading.current?.focus();
-  }, [version]);
+    if (!recorded) heading.current?.focus();
+  }, [version, recorded]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -279,6 +291,7 @@ function CounterReview({
           setResult({ state: 'forbidden' });
           return;
         }
+        if (next.state === 'closed') return onDenied();
         setResult(next);
       } catch {
         if (active()) setResult({ state: 'unavailable' });
@@ -292,6 +305,8 @@ function CounterReview({
     setVersion(version + 1);
   };
   const item = result?.state === 'ready' ? result.item : undefined;
+  const stale = recorded && item && item.loan.revision < recorded.saved.loan.revision;
+  const same = recorded && item?.loan.revision === recorded.saved.loan.revision;
   const closed = item?.loan.state === 'returned' || item?.loan.state === 'voided';
   const changed =
     item && (original.loan.revision !== item.loan.revision || original.copy.revision !== item.copy.revision);
@@ -306,37 +321,43 @@ function CounterReview({
           className="ui-control"
           disabled={locked}
           onClick={() =>
-            onBack(saved || closed || invalid || result?.state === 'forbidden' ? undefined : (item ?? original))
+            onBack(recorded || closed || invalid || result?.state === 'forbidden' ? undefined : (item ?? original))
           }
         >
           {copy.review}
         </Button>
       </header>
+      {recorded && result?.state !== 'forbidden' && (
+        <LoanReceipt recorded={recorded} item={item ?? (!result ? recorded.previous : undefined)} />
+      )}
       {!result ? (
         <p role="status">{m.library_loan_exact_loading()}</p>
-      ) : result.state === 'ready' && item ? (
+      ) : result.state === 'ready' && item && !stale ? (
         <>
-          <div className="space-y-3 border-y border-border py-4 group-has-[[data-slot=loan-receipt]]/loan:hidden group-has-[[data-slot=loan-command-form]]/loan:hidden">
-            {closed ? (
-              <p role="status">{copy.closed}</p>
-            ) : changed ? (
-              <p role="status" className="font-medium">
-                {copy.changed}{' '}
-                {original.loan.dueOn !== item.loan.dueOn && (
-                  <span className="mt-1 block tabular-nums">
-                    {original.loan.dueOn ?? m.library_loans_undated()} → {item.loan.dueOn ?? m.library_loans_undated()}
-                  </span>
-                )}
-              </p>
-            ) : null}
-            {invalid ? (
-              <LoanReferences loan={item.loan} />
-            ) : (
-              <LoanIdentity item={item} exact reviewed={!closed && isCurrent('copy.get')} />
-            )}
-            <LoanFacts loan={item.loan} today={result.boundary.today} />
-          </div>
-          {!closed && (
+          {!same && (
+            <div className="space-y-3 border-y border-border py-4 group-has-[[data-slot=loan-command-form]]/loan:hidden">
+              {closed ? (
+                <p role="status">{copy.closed}</p>
+              ) : changed ? (
+                <p role="status" className="font-medium">
+                  {copy.changed}{' '}
+                  {original.loan.dueOn !== item.loan.dueOn && (
+                    <span className="mt-1 block tabular-nums">
+                      {original.loan.dueOn ?? m.library_loans_undated()} →{' '}
+                      {item.loan.dueOn ?? m.library_loans_undated()}
+                    </span>
+                  )}
+                </p>
+              ) : null}
+              {invalid ? (
+                <LoanReferences loan={item.loan} />
+              ) : (
+                <LoanIdentity item={item} exact reviewed={!closed && isCurrent('copy.get')} />
+              )}
+              <LoanFacts loan={item.loan} today={result.boundary.today} />
+            </div>
+          )}
+          {!closed && !recorded && (
             <LoanControls
               key={version}
               item={item}
@@ -344,10 +365,13 @@ function CounterReview({
               originating={origin}
               returnOnly
               onLockChange={setLocked}
-              onSaved={acknowledge}
+              onSaved={(receipt) => {
+                setRecorded(receipt);
+                setResult(undefined);
+              }}
               onInvalidHolding={invalidate}
               onRefresh={refresh}
-              exactRefresh={{ label: m.library_loan_exact_refresh(), receiptHelp: m.library_loan_exact_receipt_help() }}
+              exactRefresh
             />
           )}
         </>

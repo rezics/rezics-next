@@ -1,4 +1,5 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { pageButton } from './support/visited-page';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type {
@@ -244,7 +245,11 @@ test('catalogue and current Subject reads use native response shapes, exact cont
   const { client, requests } = nativeClient(async (request) => {
     const url = new URL(request.url);
     if (url.pathname === '/v1/catalogue/reports')
-      return Response.json({ reports: [report], next: 'next-native-cursor' });
+      return Response.json(
+        url.searchParams.get('cursor') === cursor
+          ? { reports: [], next: 'sparse/+ page' }
+          : { reports: [report], next: 'next-native-cursor' },
+      );
     if (url.pathname === `/v1/subjects/${subjectId}/reports`) return Response.json({ reports: [report], next: null });
     if (url.pathname === `/v1/subjects/${subjectId}`)
       return Response.json({
@@ -278,7 +283,13 @@ test('catalogue and current Subject reads use native response shapes, exact cont
   });
   expect(JSON.stringify(page)).not.toContain(reporterId);
   expect(requests[0]!.url.searchParams.get('limit')).toBe('50');
-  expect(requests[0]!.url.searchParams.get('cursor')).toBe(cursor);
+  expect(
+    requests.slice(0, 2).map(({ url }) => [url.searchParams.get('targetKind'), url.searchParams.get('cursor')]),
+  ).toEqual([
+    ['subject', cursor],
+    ['subject', 'sparse/+ page'],
+  ]);
+  expect(page.cursor).toBe(cursor);
   expect(current.result).toMatchObject({
     state: 'loaded',
     subject: {
@@ -442,7 +453,7 @@ test('mounted queue can dismiss a pending report with an unavailable Subject and
   try {
     expect(mounted.host.textContent).toContain(m.moderation_target_unavailable());
     expect(button(mounted.host, m.catalogue_reports_hide_subject())).toBeUndefined();
-    await act(async () => button(mounted.host, m.threads_next_page())?.click());
+    await act(async () => pageButton(mounted.host, 2)!.click());
     expect(continued).toBe('native-cursor / exact');
     await act(async () => button(mounted.host, m.moderation_dismiss())?.click());
     expect(mounted.host.textContent).toContain(m.moderation_queue_uncertain());
@@ -713,7 +724,7 @@ test('browsing another submission retains one uncertain command and keeps its re
     expect(document.activeElement).toBe(host.querySelector('article h2'));
     expect(subjectReads).toBe(initialReads);
     await act(async () => button(host, m.moderation_dismiss())!.click());
-    expect(button(host, m.threads_next_page())?.disabled).toBe(true);
+    expect(pageButton(host, 2)?.getAttribute('aria-disabled')).toBe('true');
     await act(async () => button(host, shortenIdentifier(other.id))!.click());
     const detail = host.querySelector('article')!;
     expect(detail.textContent).toContain(other.evidence);
@@ -849,7 +860,7 @@ test('an empty Subject queue can refresh in place and still offers an explicit m
     await act(async () => refresh.click());
     expect(document.activeElement).toBe(button(mounted.host, m.moderation_queue_refresh()));
     expect(mounted.host.textContent).toContain(m.moderation_reports_empty());
-    expect(button(mounted.host, m.threads_next_page())).toBeUndefined();
+    expect(pageButton(mounted.host, 'next')).toBeUndefined();
     const control = button(mounted.host, m.catalogue_reports_manuscript_reports())!;
     expect(control.getAttribute('aria-pressed')).toBe('false');
     await act(async () => control.click());
@@ -935,7 +946,9 @@ test('the manuscript filter keeps its own continuation, exact inspection and dis
     ).toBeNull();
     expect(button(host, m.moderation_dismiss())).toBeUndefined();
     expect(button(host, m.catalogue_reports_take_down_manuscript())).toBeUndefined();
-    await act(async () => button(host, m.threads_next_page())!.click());
+    expect(pageButton(host, 2)).toBeUndefined();
+    expect(pageButton(host, 'first')).toBeDefined();
+    await act(async () => pageButton(host, 'next')!.click());
     expect(continued).toBe(next);
     await act(async () => button(host, m.catalogue_reports_subject_reports())!.click());
     expect(filterSelection).toBe('subject');
@@ -983,8 +996,15 @@ test('a manuscript point inspection rejects a different kind, missing revision, 
 test('a manuscript takedown pins the reported revision, retries only that intent and never fabricates report resolution', async () => {
   const { cache, origin } = await privateCache();
   const { client, requests } = nativeClient((request) => {
-    if (request.method === 'GET')
-      return Response.json({ report: manuscriptReport, inspection: manuscriptInspection(true, false, true) });
+    if (request.method === 'GET') {
+      const resolved = requests.length === 5;
+      return Response.json({
+        report: resolved
+          ? { ...manuscriptReport, outcome: 'actioned', resolvedAt: '2026-10-28T10:00:00.000Z' }
+          : manuscriptReport,
+        inspection: manuscriptInspection(!resolved, false, !resolved),
+      });
+    }
     if (requests.length === 2) throw new Error('Lost response');
     return Response.json({ securityRevision: '41' });
   });
@@ -999,8 +1019,9 @@ test('a manuscript takedown pins the reported revision, retries only that intent
   const journey = createCatalogueReportsJourney({
     cache,
     initial,
-    readPage: async () => {
-      throw new Error('Duplicate point read');
+    readPage: async (input, check) => {
+      expect(new Headers(check?.headers).has('X-Moderation-Visit')).toBe(true);
+      return readCatalogueReports(client, input, authorization, origin);
     },
     readSubject: async () => {
       throw new Error('Unexpected Subject read');
@@ -1020,7 +1041,12 @@ test('a manuscript takedown pins the reported revision, retries only that intent
       new Promise<void>((resolve) => {
         const stop = journey.subscribe(() => {
           const page = journey.snapshot();
-          if (page.state === 'loaded' && page.action.state === 'sending') return;
+          if (
+            page.state === 'loaded' &&
+            (page.action.state === 'sending' ||
+              (page.action.state === 'confirmed' && page.action.check?.state === 'checking'))
+          )
+            return;
           stop();
           resolve();
         });
@@ -1036,9 +1062,20 @@ test('a manuscript takedown pins the reported revision, retries only that intent
       action: { state: 'confirmed', result: { kind: 'taken-down', securityRevision: '41' } },
       reports: [{ id: reportId, outcome: null }],
     });
-    expect(requests).toHaveLength(3);
+    const lagging = journey.snapshot();
+    if (lagging.state !== 'loaded') throw new Error('Lost report');
+    await journey.checkOutcome(lagging.action);
+    await journey.checkOutcome(lagging.action);
+    expect(journey.snapshot()).toMatchObject({
+      action: { state: 'confirmed' },
+      reports: [{ id: reportId, outcome: 'actioned' }],
+    });
+    expect(requests.slice(3).map(({ method, url }) => [method, url.pathname])).toEqual([
+      ['GET', `/v1/reports/${reportId}`],
+      ['GET', `/v1/reports/${reportId}`],
+    ]);
     expect(requests[1]!.headers.get('idempotency-key')).toBeTruthy();
-    for (const request of requests.slice(1)) {
+    for (const request of requests.slice(1, 3)) {
       expect(request.url.pathname).toBe(`/v1/manuscript-documents/${manuscriptReport.target.id}:takeDown`);
       expect(request.headers.get('idempotency-key')).toBe(requests[1]!.headers.get('idempotency-key'));
       expect(JSON.parse(request.body)).toEqual({

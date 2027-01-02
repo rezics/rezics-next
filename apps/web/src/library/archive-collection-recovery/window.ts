@@ -1,3 +1,5 @@
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
+
 export const RECOVERY_PREVIOUS_CURSORS = 8;
 
 export type RecoveryReader = 'collections' | 'occurrences' | 'outcomes';
@@ -12,24 +14,24 @@ export type RecoveryReadAdmission = {
 
 export type RecoveryReadTarget = {
   cursor: RecoveryCursor;
-  direction: 'first' | 'next' | 'previous';
+  direction: PageMove;
   admission: RecoveryReadAdmission;
 };
 
 export type RecoveryReadWindow = {
   current: RecoveryCursor;
-  previous: RecoveryCursor[];
+  trail: PageTrail;
   staged: RecoveryReadTarget | null;
   revision: number;
 };
 
 export function emptyRecoveryReadWindow(): RecoveryReadWindow {
-  return { current: null, previous: [], staged: null, revision: 0 };
+  return { current: null, trail: startTrail(undefined), staged: null, revision: 0 };
 }
 
 export function recoveryReadTarget(
   window: RecoveryReadWindow,
-  direction: 'first' | 'next' | 'previous',
+  direction: PageMove,
   admission: RecoveryReadAdmission,
   cursor?: string,
 ): RecoveryReadTarget | null {
@@ -38,8 +40,8 @@ export function recoveryReadTarget(
     return { cursor, direction, admission };
   }
   if (direction === 'previous') {
-    if (!window.previous.length) return null;
-    return { cursor: window.previous.at(-1)!, direction, admission };
+    if (cursor === undefined || !window.trail.prior.includes(cursor)) return null;
+    return { cursor, direction, admission };
   }
   return { cursor: null, direction, admission };
 }
@@ -54,15 +56,15 @@ export function sameRecoveryReadAdmission(a: RecoveryReadAdmission, b: RecoveryR
 }
 
 export function commitRecoveryRead(window: RecoveryReadWindow, target: RecoveryReadTarget): RecoveryReadWindow {
-  const previous =
-    target.direction === 'next'
-      ? [...window.previous, window.current].slice(-RECOVERY_PREVIOUS_CURSORS)
-      : target.direction === 'previous'
-        ? window.previous.slice(0, -1)
-        : [];
   return {
     current: target.cursor,
-    previous,
+    trail: advanceTrail(
+      window.trail,
+      window.current ?? undefined,
+      target.cursor ?? undefined,
+      target.direction,
+      RECOVERY_PREVIOUS_CURSORS,
+    ),
     staged: null,
     revision: window.revision + 1,
   };

@@ -68,9 +68,12 @@ bookmarks and reached endings for that edition on every device. Other editions a
 chapter bookmarks stay in place. To replay without deleting anything, choose **Start again**
 at an ending.
 
-An unconfirmed deletion offers **Retry and verify save** with the same operation key and
-revision. A conflict requires a fresh read before another decision. A confirmed deletion
-returns to the newest saves.
+After an interrupted deletion, Continue checks the selected edition’s generation, revision
+and write access once. This private check also works after publication withdrawal. Only
+matching writable progress offers **Retry deletion**, which repeats the original key and
+preconditions on request. **Reload saved progress** repeats a failed check without deleting
+anything. Changed or absent progress, a conflict or a confirmed deletion returns to the newest
+saves. Only a command receipt confirms deletion.
 
 ## Account bookmarks
 
@@ -88,6 +91,15 @@ trail, return choice and any reading report draft in memory for the same router,
 language and history entry. Reread the page on Back and focus the same row if still present.
 A missing bookmark or withdrawn chapter never redirects to a sibling. An expired page can restart
 at the first page. The jump is independent of Subjects, checkpoints, archives and device bookmarks.
+
+**Remove** is available after selecting a bookmark, including when the publication
+has been withdrawn. Confirm the name, publication and short bookmark reference.
+The [directory action](../continue/remove-directory-bookmark.tsx) sends only the
+publication pair and bookmark ID to Library. A retry keeps the same request key.
+After acknowledgement, check the private publication list for removal and refresh
+the current page. No readable chapter, text or Subject association is required.
+In the [withdrawn publication preview](../../stories/library/shelf/library-page-states.stories.tsx),
+remove the second of two namesakes and recover the lost reply. The first stays.
 
 [Write a passage note](../../../../../docs/capabilities/library/passage-notebook.md#passage-notes)
 to keep a private explanation on one bookmark in this browser. Library checks

@@ -247,6 +247,7 @@ export type LoaderState = LoaderSelection & {
 export type ModAction =
   | { action: 'toggle'; name: string; enabled: boolean }
   | { action: 'move'; name: string; direction: 'up' | 'down' }
+  | { action: 'order'; files: ModFile[] }
   | { action: 'restore' };
 export type ModRequest = LoaderSelection & ModAction;
 export type ModReview = LoaderState & {

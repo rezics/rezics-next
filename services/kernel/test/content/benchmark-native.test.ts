@@ -254,7 +254,15 @@ test('a report compares only disclosed, independent observations without creatin
     expect((await compare(pair)).status).toBe(404);
     expect((await publicRead(detail)).status).toBe(200);
     expect(JSON.stringify((await byRelease()).value)).not.toContain(pair);
+    const receipts = route + '&mine=1';
+    expect((await publicRead(receipts)).status).toBe(403);
+    expect((await f.call('GET', receipts, undefined, { other: true })).value.receipts).toEqual([]);
+    const mine = (await f.call('GET', receipts)).value;
+    expect(mine.reports).toEqual([]);
+    expect(mine.receipts).toContainEqual({ id: pair, available: false, createdAt: expect.any(String) });
+    expect(JSON.stringify(mine)).not.toContain(secondRelease);
     await f.command(owner, { kind: 'withdrawReport', id: pair }, 200);
+    expect(JSON.stringify((await f.call('GET', receipts)).value)).not.toContain(pair);
   } finally {
     await f.close();
   }
@@ -369,6 +377,13 @@ test('a fully withheld benchmark window continues without exposing its last cand
     await invalid(reports + '&releaseId=' + visible, page.nextCursor);
     await invalid(reports, page.nextCursor, false);
     const personal = (await read(reports, false)).nextCursor;
+    const mine = '/v1/benchmarks?view=reports&mine=1';
+    await invalid(mine, (await read('/v1/benchmarks?view=reports', false)).nextCursor, false);
+    const submissions = await read(mine, false);
+    expect(submissions.receipts).toHaveLength(12);
+    expect((await read(mine + '&cursor=' + submissions.nextCursor, false)).receipts).toMatchObject([
+      { id: oldest.id, available: true },
+    ]);
     expect(await f.call('GET', reports + '&cursor=' + personal, undefined, { other: true })).toMatchObject({
       status: 400,
       value: { code: 'invalid_cursor' },

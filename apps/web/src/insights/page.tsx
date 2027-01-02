@@ -1,3 +1,6 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { insightHeaders } from './reader-visit';
+import { insightCursor, readInsightWindow, selectInsightWindow, startInsightWindow } from './windows';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -21,12 +24,20 @@ export function InsightsPage(props: Props) {
   const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const admitted = source.read()?.state === 'signed-in';
   const session = privateReaderSessionSource(client);
-  const reader = JSON.stringify([session.id, session.snapshot(), revision, getLocale()]);
+  const generation = useSyncExternalStore(session.subscribe, session.snapshot, source.serverSnapshot);
+  const reader = JSON.stringify([session.id, generation, revision, getLocale()]);
   const identity = JSON.stringify([reader, props.scope]);
   return admitted ? (
     <Visit key={identity} {...props} reader={reader} />
   ) : (
-    <InsightsView {...props} busy={false} result={{ kind: 'denied' }} onRead={() => {}} />
+    <InsightsView
+      request={startInsightWindow(props.scope)}
+      days={props.days}
+      onDays={props.onDays}
+      busy={false}
+      result={{ kind: 'denied' }}
+      onRead={() => {}}
+    />
   );
 }
 
@@ -34,9 +45,19 @@ function Visit({ scope, days, onDays, reader }: Props & { reader: string }) {
   const client = useQueryClient();
   const router = useRouter();
   const locale = getLocale();
-  const [request, setRequest] = useState({ scope });
-  const [state, setState] = useState<{ request: typeof request; result: Result }>();
-  const busy = state?.request !== request;
+  const [request, setRequest] = useState(() => startInsightWindow(scope));
+  const [state, setState] = useState<{ owner: typeof request; request: typeof request; result: Result }>();
+  const expired =
+    state?.owner === request &&
+    state.result.kind === 'stale' &&
+    !!insightCursor(state.request.scope) &&
+    !request.restarted;
+  useVisibleRead(request, expired ? 0 : null, () => {
+    if (!expired) return;
+    const first = selectInsightWindow(state.request, state.result, undefined, 'first');
+    if (first) setRequest({ ...first, restarted: true });
+  });
+  const busy = state?.owner !== request || expired;
   const visit = useRecordVisit(reader, days, state?.result ?? null);
   useLoadingFeedback(busy, state ? 'activity' : 'cover');
 
@@ -51,28 +72,39 @@ function Visit({ scope, days, onDays, reader }: Props & { reader: string }) {
       if (!sameInsightsSource(fromLocation, toLocation)) retire();
     });
     const release = readerSessionSource(client).subscribe(retire);
+    const stopOrigin = privateReaderSessionSource(client).subscribe(retire);
     const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) setRequest({ scope: request.scope });
+      if (event.persisted) setRequest({ ...request });
     };
     window.addEventListener('pagehide', retire);
     window.addEventListener('pageshow', restore);
-    void observeInsights(
-      client,
-      request.scope,
-      () => loadInsights({ data: { scope: request.scope, locale }, signal }),
+    void readInsightWindow(
+      request,
       signal,
+      (scope) => {
+        const data = { scope, locale };
+        return observeInsights(
+          client,
+          scope,
+          async () => loadInsights({ data, signal, headers: await insightHeaders(client, data, signal) }),
+          signal,
+        );
+      },
+      () => getLocale() === locale,
     )
       .then((result) => {
         if (signal.aborted || getLocale() !== locale) return;
-        setState({ request, result });
+        setState({ owner: request, ...result });
       })
       .catch(() => {
-        if (!signal.aborted && getLocale() === locale) setState({ request, result: { kind: 'unavailable' } });
+        if (!signal.aborted && getLocale() === locale)
+          setState({ owner: request, request, result: { kind: 'unavailable' } });
       });
     return () => {
       controller.abort();
       stop();
       release();
+      stopOrigin();
       window.removeEventListener('pagehide', retire);
       window.removeEventListener('pageshow', restore);
     };
@@ -81,12 +113,12 @@ function Visit({ scope, days, onDays, reader }: Props & { reader: string }) {
   return (
     <InsightsView
       visit={visit}
-      scope={request.scope}
+      request={state?.request ?? request}
       days={days}
       onDays={onDays}
-      result={state?.result ?? null}
+      result={expired || (busy && state?.result.kind === 'stale') ? null : (state?.result ?? null)}
       busy={busy}
-      onRead={(selection) => setRequest({ scope: selection })}
+      onRead={setRequest}
     />
   );
 }

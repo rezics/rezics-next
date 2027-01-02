@@ -138,6 +138,28 @@ test('a return rereads its own page and preserves the accepted cursor until a re
   page.dispose();
 });
 
+test('a terminal Realm window keeps its address until the requested first page succeeds', async () => {
+  const calls: (string | undefined)[] = [];
+  const results = [ready('Terminal', null), { kind: 'unavailable' }, ready('Start', 'again')];
+  const page = createRealmPageProgress({
+    startCursor: cursor,
+    read: async ({ cursor }) => {
+      calls.push(cursor);
+      return results.shift();
+    },
+    publish: () => {},
+  });
+  await page.start();
+  await page.first();
+  expect(page.currentCursor()).toBe(cursor);
+  expect(page.snapshot()).toMatchObject({ state: ready('Terminal', null), retry: true });
+  await page.retry();
+  expect(page.currentCursor()).toBeUndefined();
+  expect(page.snapshot().state).toEqual(ready('Start', 'again'));
+  expect(calls).toEqual([cursor, undefined, undefined]);
+  page.dispose();
+});
+
 test('a repeated return cursor offers a first-page restart without disclosing its invalid window', async () => {
   const calls: Array<string | undefined> = [];
   const page = createRealmPageProgress({

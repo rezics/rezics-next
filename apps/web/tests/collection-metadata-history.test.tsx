@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
@@ -248,7 +249,7 @@ test('page replacement and curator, viewer, session, locale or visit retirement 
   await select(4);
   await select(3);
   await click(m.library_collection_metadata_history_compare());
-  await click(m.library_collection_metadata_history_next_page());
+  await act(() => numberedPageButton(host, 2).click());
   expect(pages[1]!.input.cursor).toBe('opaque+/=?%25');
   await act(() => pages[1]!.work.resolve({ state: 'unavailable' }));
   await click(m.library_collection_move_retry());
@@ -262,7 +263,7 @@ test('page replacement and curator, viewer, session, locale or visit retirement 
   });
   expect(host.textContent).toContain(m.library_collection_metadata_history_complete());
   expect(host.querySelector('table')).toBeNull();
-  await click(m.library_collection_metadata_history_next_page());
+  await act(() => numberedPageButton(host, 2).click());
   await act(() =>
     pages[4]!.work.resolve({ state: 'available', value: { ...page('complete'), items: [], next: null } }),
   );

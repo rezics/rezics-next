@@ -20,8 +20,8 @@ SELECT
     OR EXISTS (SELECT FROM content.report_outcome_delivery WHERE route = i.route AND recipient_id = i.id) AS notices,
   EXISTS (SELECT FROM access.erasure_late_item WHERE route = i.route AND account_id = i.id
     AND participant = 'community' AND resolved_at IS NULL) AS late,
-  (SELECT due_at::text FROM community.party_locator
-   WHERE route = i.route AND account_id = i.id AND kind = 'ban_actor' ORDER BY due_at LIMIT 1) AS earliest,
-  (SELECT due_at::text FROM community.party_locator
-   WHERE route = i.route AND account_id = i.id AND kind = 'ban_actor' ORDER BY due_at DESC LIMIT 1) AS latest
+  (SELECT due_at::text FROM community.party_locator p
+   WHERE route = i.route AND account_id = i.id AND kind = 'ban_actor' ORDER BY p.due_at LIMIT 1) AS earliest,
+  (SELECT due_at::text FROM community.party_locator p
+   WHERE route = i.route AND account_id = i.id AND kind = 'ban_actor' ORDER BY p.due_at DESC LIMIT 1) AS latest
 FROM input i LIMIT 1;

@@ -593,9 +593,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     expect(host.textContent).toContain(m.library_follow_removed());
     expect(host.textContent).toContain(m.library_following_page_empty());
     expect(host.querySelector('[data-slot="empty-state"] a')).toBeNull();
-    const more = [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find(
-      (link) => link.textContent === m.library_next_page(),
-    );
+    const more = [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find((link) => link.rel === 'next');
     expect(new URL(more!.href).searchParams.get('cursor')).toBe('bounded-more');
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'unknown', subject: null, csrfToken: null });
@@ -745,9 +743,9 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     );
   const link = (label: string) =>
     [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find((item) => item.textContent === label);
-  const previousLink = () => link(m.following_navigation_previous());
+  const previousLink = () => host.querySelector<HTMLAnchorElement>('nav a[rel="prev"]') ?? undefined;
   const subjects = { kind: m.following_kind_subject() };
-  const next = () => link(m.following_navigation_next_kind(subjects));
+  const next = () => host.querySelector<HTMLAnchorElement>('nav a[rel="next"]') ?? undefined;
   const expectPageEmpty = () => {
     expect(host.querySelector('[data-slot="list-row"]')).toBeNull();
     expect(host.textContent).toContain(m.library_following_page_empty());
@@ -904,9 +902,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     expect(host.textContent).toContain('Reset first-page row');
     expect(router.state.location.search).toEqual({ cursor: 'expired/page+' });
     const oldRestart = restart()!;
-    const oldNext = [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find(
-      (link) => link.textContent === m.library_next_page(),
-    )!;
+    const oldNext = [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find((link) => link.rel === 'next')!;
     expect(new URL(oldNext.href).searchParams.get('cursor')).toBe('bounded/next+');
     await remove();
     const oldRemoval = writes.at(-1)!;
@@ -964,13 +960,13 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     await remove();
     const pendingRemoval = writes.at(-1)!;
     const beforeBlockedMove = reads.length;
-    const blockedNext = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === m.library_next_page(),
+    const blockedNext = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.getAttribute('aria-label')?.startsWith(m.search_window_next()),
     )!;
     const blockedKind = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === m.following_kind_subject(),
     )!;
-    expect(blockedNext.disabled).toBe(true);
+    expect(blockedNext.getAttribute('aria-disabled')).toBe('true');
     expect(blockedKind.disabled).toBe(true);
     expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.disabled).toBe(true);
     await act(async () => {

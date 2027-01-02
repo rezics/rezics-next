@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import * as start from '../.storybook/react-start';
@@ -116,7 +117,7 @@ test('bounded recovery repeats failed Next/Previous, refuses stale choices and e
     await settle(() => view.render());
     await settle(() => pending.resolve(catalogue('c2')));
     pending = deferred();
-    await view.click(m.library_collection_move_more_destinations());
+    await settle(() => numberedPageButton(view.host, 2).click());
     expect(choiceRead.mock.calls.at(-1)![0]).toEqual({ data: 'c2' });
     await settle(() => pending.reject(new Error('offline')));
     expect(view.row('target').disabled).toBe(true);
@@ -131,20 +132,18 @@ test('bounded recovery repeats failed Next/Previous, refuses stale choices and e
     expect(choiceRead.mock.calls.at(-1)![0]).toEqual({ data: 'c2' });
     await settle(() => pending.resolve(catalogue('c3')));
     pending = deferred();
-    await view.click(m.library_collection_move_more_destinations());
+    await settle(() => numberedPageButton(view.host, 3).click());
     await settle(() => pending.resolve(catalogue()));
     pending = deferred();
-    await view.click(m.library_collection_move_previous());
+    await settle(() => numberedPageButton(view.host, 2).click());
     await settle(() => pending.reject(new Error('offline')));
     pending = deferred();
     await view.click(m.library_collection_move_retry());
     expect(choiceRead.mock.calls.at(-1)![0]).toEqual({ data: 'c2' });
     await settle(() => pending.resolve(catalogue('c3')));
-    expect(
-      [...view.host.querySelectorAll('button')].some((b) => b.textContent === m.library_collection_move_previous()),
-    ).toBe(false);
+    expect(numberedPageButton(view.host, 1).textContent).toBe('1');
     pending = deferred();
-    await view.click(m.library_collection_move_more_destinations());
+    await settle(() => numberedPageButton(view.host, 3).click());
     await settle(() => pending.reject(new Error('stale_cursor')));
     pending = deferred();
     await view.click(m.library_collection_move_restart());
@@ -153,28 +152,26 @@ test('bounded recovery repeats failed Next/Previous, refuses stale choices and e
     await settle(() => view.row('target').click());
     let placement = deferred<MovePlacements>();
     pageRead.mockImplementation(() => placement.promise);
-    await view.click(m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(view.host.querySelector('[data-placement-browse]')!, 2).click());
     await settle(() => placement.reject(new Error('offline')));
     placement = deferred();
     await view.click(m.library_collection_move_retry());
     expect(pageRead.mock.calls.at(-1)![0]).toEqual({ data: { collectionId: 'target', revision: 7, cursor: 'p2' } });
     await settle(() => placement.resolve(anchors('p3')));
     placement = deferred();
-    await view.click(m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(view.host.querySelector('[data-placement-browse]')!, 3).click());
     await settle(() => placement.resolve(anchors()));
     placement = deferred();
-    await view.click(m.library_collection_move_previous());
+    await settle(() => numberedPageButton(view.host.querySelector('[data-placement-browse]')!, 2).click());
     await settle(() => placement.reject(new Error('offline')));
     placement = deferred();
     await view.click(m.library_collection_move_retry());
     expect(pageRead.mock.calls.at(-1)![0].data.cursor).toBe('p2');
     await settle(() => placement.resolve(anchors('p3')));
     const browse = view.host.querySelector('[data-placement-browse]')!;
-    expect(
-      [...browse.querySelectorAll('button')].some((b) => b.textContent === m.library_collection_move_previous()),
-    ).toBe(false);
+    expect(numberedPageButton(browse, 1).textContent).toBe('1');
     placement = deferred();
-    await view.click(m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(view.host.querySelector('[data-placement-browse]')!, 3).click());
     await settle(() => placement.reject(new Error('stale_cursor')));
     placement = deferred();
     await view.click(m.library_collection_move_restart());
@@ -211,7 +208,7 @@ test('recovery keeps exact revision/occurrence, requires re-selection and retire
       anchor: { id: 'occurrence-b', title: 'Repeated subject', page: 1, position: 2 },
     });
     pending = deferred();
-    await view.click(m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(view.host.querySelector('[data-placement-browse]')!, 2).click());
     await settle(() => pending.reject(new Error('offline')));
     expect(view.choice()).toBeNull();
     pending = deferred();
@@ -223,7 +220,7 @@ test('recovery keeps exact revision/occurrence, requires re-selection and retire
     await settle(() => view.host.querySelector<HTMLButtonElement>('[data-move-anchor="occurrence-a"]')!.click());
     expect(view.choice()!.anchor).toEqual({ id: 'occurrence-a', title: 'Repeated subject', page: 2, position: 1 });
     pending = deferred();
-    await view.click(m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(view.host.querySelector('[data-placement-browse]')!, 3).click());
     await settle(() => pending.reject(new Error('offline')));
     pending = deferred();
     await view.click(m.library_collection_move_retry());
@@ -237,7 +234,7 @@ test('recovery keeps exact revision/occurrence, requires re-selection and retire
     await settle(() => pending.resolve(anchors('new-frontier')));
     expect(view.choice()!.destination.id).toBe('other');
     pending = deferred();
-    await view.click(m.library_collection_move_more_members());
+    await settle(() => numberedPageButton(view.host.querySelector('[data-placement-browse]')!, 2).click());
     await settle(() => pending.reject(new Error('offline')));
     pending = deferred();
     await view.click(m.library_collection_move_retry());

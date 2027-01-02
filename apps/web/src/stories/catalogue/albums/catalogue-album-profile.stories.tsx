@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { inspectCorrectionIdentity } from '../../support/correction-identity';
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -574,7 +575,7 @@ function editionWindowStory(sparseRetry = false): Story {
       const facts = canvasElement.querySelector('[data-slot="profile-group-credits"]');
       await expect(facts?.textContent).toContain('The Harbour Ensemble');
       await expect(Array.from(section.querySelectorAll('a'), (link) => link.textContent)).toEqual(['Z vinyl', 'A CD']);
-      const next = editions.getByRole('button', { name: m.music_context_next_page() });
+      const next = editions.getByRole('button', { name: visitedPageName('next') });
       next.focus();
       await userEvent.keyboard('{Enter}');
       if (sparseRetry) {
@@ -586,24 +587,25 @@ function editionWindowStory(sparseRetry = false): Story {
         await userEvent.keyboard('{Enter}');
         await editions.findByText(m.music_context_empty_page());
         await expect(editions.getByText(m.work_parts_pending())).toBeVisible();
-        await expect(next).toBeEnabled();
-        next.focus();
+        const third = editions.getByRole('button', { name: visitedPageName(3) });
+        third.focus();
         await userEvent.keyboard('{Enter}');
       }
       const destination = await editions.findByRole('link', { name: 'Digital edition' });
       await expect(destination).not.toHaveAttribute('target');
       await expect(editions.getByText(m.album_tracks_current())).toBeVisible();
-      await expect(next).toBeDisabled();
+      await expect(editions.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
       await expect(section.querySelector('h2, h3')).toHaveFocus();
-      const previous = editions.getByRole('button', { name: m.music_context_previous_page() });
+      const previous = editions.getByRole('button', { name: visitedPageName('previous') });
       previous.focus();
       await userEvent.keyboard('{Enter}');
       if (sparseRetry) {
         await editions.findByText(m.music_context_empty_page());
+        editions.getByRole('button', { name: visitedPageName(1) }).focus();
         await userEvent.keyboard('{Enter}');
       }
       await editions.findByRole('link', { name: 'Z vinyl' });
-      await expect(previous).toBeDisabled();
+      await expect(editions.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
       await expect(section.querySelector('h2, h3')).toHaveFocus();
       await expect(canvasElement.querySelector('[data-slot="profile-group-credits"]')).toBe(facts);
       const compact = canvasElement.ownerDocument.defaultView?.matchMedia('(max-width: 639px)').matches;

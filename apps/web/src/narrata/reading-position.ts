@@ -175,6 +175,15 @@ export function useReadingPosition({ session, reading, display, active, heading,
       window.clearTimeout(timer);
       timer = window.setTimeout(flush, 300);
     };
+    // A backgrounded tab may never run the frame queued by the last scroll.
+    const persist = () => {
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+        if (root.isConnected && !appearance?.open) position.anchor = measure(blocks) ?? position.anchor;
+      }
+      flush();
+    };
     const scroll = () => {
       if (window.scrollY === restoredTop || appearance?.open) return;
       restoredTop = undefined;
@@ -184,15 +193,14 @@ export function useReadingPosition({ session, reading, display, active, heading,
     appearance?.addEventListener('toggle', closeAppearance);
     window.addEventListener('scroll', scroll, { passive: true });
     window.addEventListener('resize', resize);
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', persist);
     return () => {
       observer?.disconnect();
       appearance?.removeEventListener('toggle', closeAppearance);
-      window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', scroll);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('pagehide', flush);
-      flush();
+      window.removeEventListener('pagehide', persist);
+      persist();
     };
   }, [key, generation, trial, offerId, visit, end, ready, step, display, active, heading, inline, waitingForReply]);
 }

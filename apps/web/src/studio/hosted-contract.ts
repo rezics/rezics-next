@@ -352,6 +352,60 @@ export type HostedOwnerInventory = v.InferOutput<typeof hostedOwnerInventoryResp
 export type HostedOwnedBook = v.InferOutput<typeof hostedOwnerBookResponse>;
 
 const language = hostedBindLanguage.entries.language;
+const chapterOffset = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const chapterNumber = v.pipe(chapterOffset, v.minValue(1));
+const chapterSearch = v.exactOptional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(512)));
+export const hostedChapterWindowRequest = v.strictObject({
+  catalogueId: hostedId,
+  revisionId: hostedId,
+  expectedViewer: hostedOwnerViewer,
+  query: v.union([
+    v.strictObject({ around: hostedId }),
+    v.strictObject({ fromChapter: chapterNumber, search: chapterSearch }),
+    v.strictObject({ throughChapter: chapterNumber, search: chapterSearch }),
+  ]),
+});
+export const hostedChapterWindowPage = v.pipe(
+  v.strictObject({
+    catalogueId: hostedId,
+    revisionId: hostedId,
+    chapterCount: chapterOffset,
+    firstChapter: chapterOffset,
+    lastChapter: chapterOffset,
+    items: v.pipe(
+      v.array(
+        v.strictObject({
+          number: chapterNumber,
+          occurrenceId: hostedId,
+          title,
+          parts: v.pipe(v.array(title), v.maxLength(hostedDepthLimit)),
+          target: hostedTarget,
+          selectedLanguage: v.exactOptional(v.nullable(language)),
+        }),
+      ),
+      v.maxLength(20),
+    ),
+  }),
+  v.check(({ catalogueId, chapterCount, firstChapter, lastChapter, items }) => {
+    if (!chapterCount) return !firstChapter && !lastChapter && !items.length;
+    return (
+      firstChapter > 0 &&
+      firstChapter <= lastChapter &&
+      lastChapter <= chapterCount &&
+      new Set(items.map((row) => row.occurrenceId)).size === items.length &&
+      items.every(
+        (row, i) =>
+          row.number >= firstChapter &&
+          row.number <= lastChapter &&
+          (!i || row.number > items[i - 1]!.number) &&
+          hostedChapterFor(catalogueId, row.target),
+      )
+    );
+  }),
+);
+export type HostedChapterWindowRequest = v.InferOutput<typeof hostedChapterWindowRequest>;
+export type HostedChapterWindowPage = v.InferOutput<typeof hostedChapterWindowPage>;
+
 const languageCursor = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096)));
 export const hostedDraftLanguageRequest = v.strictObject({
   catalogueId: hostedId,

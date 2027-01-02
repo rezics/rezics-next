@@ -74,6 +74,14 @@ export function facetRequest(context: Omit<FacetRequest, 'facets'>, facets: Requ
   return { ...context, facets };
 }
 
+/** A Collection index has its own progress protocol. Accept only explicit preparation elsewhere. */
+export function facetPreparing(state: FacetState | undefined, collection: boolean) {
+  return (
+    state?.status === 'preparing' &&
+    (state.httpStatus === 202 || (!collection && state.httpStatus === 503 && state.retryAt !== undefined))
+  );
+}
+
 /** A legacy preview cannot prove exhaustion. Keep native order and reject count metadata. */
 export async function readFacetPage(
   request: FacetRequest,
@@ -92,9 +100,8 @@ export async function readFacetPage(
             : response.status === 403 || response.status === 404
               ? 'refused'
               : response.status === 202 ||
-                  code === 'index_not_ready' ||
-                  code === 'semantic_not_ready' ||
-                  code === 'preparing'
+                  (response.status === 503 &&
+                    (code === 'index_not_ready' || code === 'semantic_not_ready' || code === 'preparing'))
                 ? 'preparing'
                 : response.status === 400 || response.status === 422 || code === 'invalid_request'
                   ? 'invalid'

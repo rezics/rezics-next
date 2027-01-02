@@ -150,12 +150,25 @@ def score(label, path):
         missed=report['missedArrivals'], failed=report['failed'], late=report['successfulAfterWindow'],
         wrong=proof['errors']['wrong_result'],
     )
+    row['arrival_clock'] = report['arrivalClock']
     for key in ('subject', 'search', 'create'):
+        lane = counts.get(key, {})
+        for metric in ('offered', 'dispatched', 'completed', 'unissued', 'unfinished', 'timedOut', 'failed'):
+            row[key + '_' + metric] = lane.get('arrivals', {}).get(metric, '')
+        for clock in ('dispatchDelayMs', 'serviceMs'):
+            for p in (95, 99):
+                row[key + '_' + clock + str(p)] = lane.get(clock, {}).get(f'p({p})', '')
         latency = counts.get(key, {}).get('successfulLatencyMs') or {}
         row[key + '_rps'] = rate(timely[key], seconds) if key in timely else ''
         for percentile in (95, 99):
             value = latency.get(f'p({percentile})')
             row[key + f'_p{percentile}'] = round(value, 2) if value is not None else ''
+    for step in ('first', 'second', 'detail'):
+        visit = report.get('bookJourney', {}).get('searchSteps', {}).get(step, {})
+        for metric in ('offered', 'unissued', 'timedOut', 'failed', 'correctPerSecond'):
+            row[step + '_' + metric] = visit.get('arrivals', {}).get(metric, '')
+        for p in (95, 99):
+            row[step + '_arrival_ms' + str(p)] = visit.get('arrivalMs', {}).get(f'p({p})', '')
     if not math.isclose(row['on_time'], proof['throughput'], abs_tol=0.001):
         raise ValueError('Timely throughput mismatch')
     row.update(

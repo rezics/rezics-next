@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
 import { shelfDisplay, validateShelfSearch } from '../../../library/shelf/shelf-params';
@@ -164,9 +165,21 @@ export const TypePickerSecondPage: Story = {
     await waitFor(() => expect(action).toBeEnabled());
     await userEvent.click(action);
     const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
-    await userEvent.click(await dialog.findByRole('button', { name: m.library_types_next() }));
-    await expect(await dialog.findByRole('button', { name: m.library_types_first() })).toBeVisible();
-    await expect(dialog.queryByRole('button', { name: m.library_types_next() })).toBeNull();
+    await userEvent.click(
+      await dialog.findByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_types_heading()].join(' · '),
+      }),
+    );
+    await expect(
+      await dialog.findByRole('button', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.library_types_heading()].join(' · '),
+      }),
+    ).toBeVisible();
+    await expect(
+      dialog.queryByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 3 }), m.library_types_heading()].join(' · '),
+      }),
+    ).toBeNull();
     await expect(dialog.getByRole('link', { name: m.library_types_all() })).toBeVisible();
   },
 };
@@ -253,7 +266,11 @@ export const ChronologicalOrder: Story = {
         name: [m.library_sort_by(), m.library_sort_finished(), m.library_sort_oldest()].join(' '),
       }),
     ).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.library_next_page() })).toHaveAttribute(
+    await expect(
+      canvas.getByRole('link', {
+        name: (name) => name.includes(m.prq_next()) && name.includes(m.rwshelfspot_page_links()),
+      }),
+    ).toHaveAttribute(
       'href',
       `/${getLocale()}/library?orderBy=finishedAt&direction=asc&layout=table&cursor=constructed-next-page`,
     );
@@ -322,6 +339,37 @@ function selectionEntries(
     };
   });
 }
+function RefreshedStatusShelf() {
+  const [entries, setEntries] = useState(() => selectionEntries());
+  return (
+    <PersonalLibraryPage
+      page={{ signedIn: true, entries, next: null }}
+      continueState={{ state: 'loaded', entries: [], next: null }}
+      locale={getLocale()}
+      display={{ layout: 'list', size: 'm' }}
+      isCurrent={() => true}
+      refreshAfterBulk={async () => {
+        const status = entries[0]!.stateOptions![1]!;
+        return () =>
+          setEntries(
+            entries.map((entry, index) =>
+              index
+                ? entry
+                : {
+                    ...entry,
+                    revision: entry.revision + 1,
+                    state: status.id,
+                    stateLabel: status.label.text,
+                    changeKey: crypto.randomUUID(),
+                    removeKey: crypto.randomUUID(),
+                  },
+            ),
+          );
+      }}
+    />
+  );
+}
+
 function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' | 'editions' = 'standard'): Story {
   return {
     parameters: {
@@ -608,6 +656,13 @@ export const SelectedPartialOutcomes: Story = {
   ...selectionExample(),
   name: 'Selected entries, partial outcomes',
   beforeEach: () => statusResponses(),
+  render: () => (
+    <PatternStory visitor="Signed In" path="/library">
+      <AppShell>
+        <RefreshedStatusShelf />
+      </AppShell>
+    </PatternStory>
+  ),
   play: async ({ canvasElement }) => {
     await confirmStatus(canvasElement);
     await within(canvasElement).findByRole('heading', { name: m.library_selection_results() });
@@ -615,7 +670,8 @@ export const SelectedPartialOutcomes: Story = {
     await expect(
       within(canvasElement).getByText(m.library_bulk_status_requested({ status: options[1]!.label.text })),
     ).toBeVisible();
-    await expect(within(canvasElement).getByText(m.library_bulk_status_result_shelf())).toBeVisible();
+    const shelf = within(canvasElement.querySelector<HTMLElement>('[data-personal-library-shelf-focus]')!);
+    await waitFor(() => expect(shelf.getAllByText(options[1]!.label.text)).toHaveLength(2));
     for (const state of ['applied', 'conflict', 'denied', 'no_effect']) {
       await expect(canvasElement.querySelectorAll(`[data-bulk-status-outcome="${state}"]`)).toHaveLength(1);
     }
@@ -630,6 +686,9 @@ export const SelectedUnknownRecovered: Story = {
     await confirmStatus(canvasElement);
     const canvas = within(canvasElement);
     await canvas.findByText(m.library_bulk_status_confirmation_uncertain());
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: m.library_bulk_status_retry_confirmation() })).toBeEnabled(),
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.library_bulk_status_retry_confirmation() }));
     await expect(await canvas.findByRole('heading', { name: m.library_selection_results() })).toBeVisible();
   },
@@ -643,10 +702,10 @@ export const SelectedAmbiguousTitles: Story = {
     await expect(review.getByText('Min Park')).toBeVisible();
     await expect(review.queryByText(selectionId(1))).toBeNull();
     await expect(review.getByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
+    await userEvent.click(review.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(review.getByText('Elena Costa')).toBeVisible();
     await expect(review.queryByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeNull();
-    await userEvent.click(review.getByRole('button', { name: m.library_window_previous() }));
+    await userEvent.click(review.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     await expect(review.getByText('Min Park')).toBeVisible();
   },
 };
@@ -668,7 +727,7 @@ export const SelectedStatusAcrossPages: Story = {
   play: async ({ canvasElement }) => {
     const review = await reviewSelection(canvasElement);
     const options = libraryStateOptions(recordedDefinitions.release as unknown as Release, 'schema:Book', getLocale());
-    await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
+    await userEvent.click(review.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(review.getByText('Elena Costa')).toBeVisible();
     await userEvent.click(review.getByRole('combobox', { name: m.library_selection_state() }));
     await userEvent.click(await within(document.body).findByRole('option', { name: options[1]!.label.text }));

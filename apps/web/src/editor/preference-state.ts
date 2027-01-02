@@ -117,7 +117,7 @@ export class EditorAccountPreferences {
       }, 450);
   };
   private async read() {
-    const page = await withManagedReadDeadline(() => this.io.read(), undefined, this.owner.timer);
+    const page = await withManagedReadDeadline((signal) => this.io.read(signal), undefined, this.owner.timer);
     if (
       !this.active() ||
       !page.signedIn ||

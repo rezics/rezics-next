@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
+import { useSparseNavigation } from '../../../search/use-sparse-navigation';
 import { PublicAccountState } from '../state';
 import { PublicRealmsPage } from '../view';
 import type { PublicRealms, PublicReadState } from '../read';
@@ -14,15 +15,17 @@ export type RealmsRouteSource =
       realms?: PublicRealms;
       publicRealms: boolean;
     }
-  | { kind: 'state'; state: PublicReadState };
+  | { kind: 'state'; state: PublicReadState; retryAt?: number };
 
 /** Loader data is the replacing native page. No query observer retains earlier Realm projections. */
 export function PublicRealmsRoute({
   source,
+  revision: receipt = source,
   locale,
   cursor,
 }: {
   source: RealmsRouteSource;
+  revision?: unknown;
   locale: string;
   cursor?: string | undefined;
 }) {
@@ -67,25 +70,47 @@ export function PublicRealmsRoute({
     if (!current()) return;
     const pending = visit.pending;
     if (pending) {
-      visit.start(pending.target, pending.movement, pending.href);
+      visit.start(pending.target, pending.movement, pending.href, undefined, pending.replace);
       void router.invalidate();
     } else void router.invalidate();
   };
-  if (source.kind === 'state') return <PublicAccountState page state={source.state} retry={retry} />;
+  const sparse = useSparseNavigation({
+    turn: visit.sparse,
+    cursor: cursor ?? null,
+    next: account && published && result?.state === 'ready' && !result.realms.length ? result.next : null,
+    prior: visit.trail.prior,
+    replace: (target) => {
+      if (!current() || !account) return;
+      const href = realmsWindowHref(account.handle, locale, searchStr, hash, target);
+      visit.start(target, 'next', href, undefined, true);
+      router.history.replace(href);
+    },
+  });
+  const check = { owner: router.history.location.href, receipt, read: retry };
+  if (source.kind === 'state')
+    return <PublicAccountState page state={source.state} retryAt={source.retryAt} check={check} retry={retry} />;
   return (
     <PublicRealmsPage
       handle={account!.handle}
       title={source.title}
       locale={locale}
-      result={published ? (result ?? { state: 'unavailable' }) : { state: 'denied' }}
+      result={
+        !published
+          ? { state: 'denied' }
+          : sparse.pending
+            ? { state: 'preparing' }
+            : sparse.cycle
+              ? { state: 'invalid-cursor' }
+              : (result ?? { state: 'unavailable' })
+      }
+      check={sparse.pending ? undefined : check}
       search={searchStr}
       hash={hash}
       retry={retry}
       regionRef={region}
       navigation={{
-        previous: visit.coordinates.length > 1 ? visit.coordinates[visit.coordinates.length - 2] : undefined,
-        hasPrevious: visit.coordinates.length > 1,
-        later: cursor !== undefined && result?.state === 'ready' && published,
+        cursor,
+        trail: visit.trail,
         move: (movement, target, action) =>
           move(movement, target, realmsWindowHref(account!.handle, locale, searchStr, hash, target), action),
       }}

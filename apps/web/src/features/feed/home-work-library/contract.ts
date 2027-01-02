@@ -154,6 +154,7 @@ export function admittedFeedWorkId(item: FeedItem): string | undefined {
     item.key.id !== destination.id ||
     !record(summary) ||
     summary.creativeWork !== true ||
+    item.key.kind !== summary.type ||
     summary.id !== destination.id ||
     !validWorkId(destination.id)
   )

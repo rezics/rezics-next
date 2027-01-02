@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
 import type { ManualModStatus } from '@rezics/launcher-core';
@@ -18,7 +19,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ExternalLink, FileUp } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { modSourceSite, type ManualModApi, type ModExportReview } from '../shared/manual-mods';
-import { Failure, Pager, Pending, useAction, useRemote } from './actions';
+import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
 
 type FileItem = ManualModStatus['items'][number];
@@ -335,10 +336,14 @@ function Collection({ api, job, onAvailability, onRemoved }: CollectionProps) {
           );
         })}
       </ul>
-      <Pager
-        cursor={start ? String(start) : undefined}
-        previous={() => page(start - pageSize)}
-        next={!busy && items.length > start + pageSize ? () => page(start + pageSize) : undefined}
+      <OffsetPageNavigation
+        label="Collection files"
+        total={items.length}
+        offset={start}
+        size={pageSize}
+        onOffsetChange={page}
+        disabled={busy}
+        showRange={false}
       />
       {onRemoved && (
         <div className="actions">

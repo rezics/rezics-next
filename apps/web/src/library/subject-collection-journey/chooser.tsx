@@ -1,3 +1,4 @@
+import { CollectionVisitPages } from '../collections/collection-visit-pages';
 import { capabilityLabels } from '../collections/collection-capabilities';
 import { useConfirmedPlacements } from './confirmed';
 import { collectionItemCount } from '../../shell/collection-item-count';
@@ -892,44 +893,16 @@ function ChooserVisit({
                   {m.library_subject_chooser_more({ count: destinations.length - visible.length })}
                 </Button>
               )}
-              {previousCollectionVisit(page.visit) ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !hydrated}
-                  onClick={(event) => {
-                    const previous = previousCollectionVisit(page.visit);
-                    if (previous) void load(previous, event.currentTarget, event.detail === 0);
-                  }}
-                >
-                  {m.library_subject_continuation_previous()}
-                </Button>
-              ) : null}
-              {page.visit.page > 1 ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !hydrated}
-                  onClick={(event) => void load(firstCollectionVisit(), event.currentTarget, event.detail === 0)}
-                >
-                  {m.library_subject_continuation_restart()}
-                </Button>
-              ) : null}
-              {page.next && !collapsed ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !hydrated}
-                  onClick={(event) =>
-                    void load(nextCollectionVisit(page.visit, page.next), event.currentTarget, event.detail === 0)
-                  }
-                >
-                  {m.library_subject_continuation_next()}
-                </Button>
-              ) : null}
+              <CollectionVisitPages
+                section={m.library_subject_chooser_heading()}
+                visit={page.visit}
+                previous={previousCollectionVisit(page.visit)}
+                offered={collapsed ? null : page.next}
+                busy={busy || !hydrated}
+                restart={(trigger, keyboard) => void load(firstCollectionVisit(), trigger, keyboard)}
+                advance={nextCollectionVisit}
+                load={(visit, trigger, keyboard) => void load(visit, trigger, keyboard)}
+              />
             </div>
           ) : null}
         </>

@@ -110,10 +110,38 @@ export class ConsolidationVisit {
     if (!this.confirmationValue || this.staleStep) return null;
     const result = this.resultValue;
     // Confirmation creates a new plan at item zero. A replay can find it further along.
-    if (!result) return 0;
+    if (!result) return this.confirmationValue.status === 'active' ? 0 : null;
     if (result.status !== 'active' || result.items.some(({ status }) => status === 'processing')) return null;
     return result.items.find(({ status }) => status === 'pending')?.item ?? null;
   }
+  get remainingRun() {
+    const first = this.nextItem;
+    if (first === null || !this.confirmationValue || this.hasRetainedCommand) return 0;
+    const result = this.resultValue;
+    if (!result) return this.confirmationValue.itemCount;
+    if (
+      result.items.some(({ status }) => status === 'inaccessible') ||
+      !result.items.slice(first).every((row) => row.status === 'pending' && row.selected)
+    )
+      return 0;
+    return result.items.length - first;
+  }
+  /** Only this receipt can authorize the adjacent item of an approved run. */
+  movedExactly(first: number, item: number) {
+    const result = this.resultValue;
+    if (!result || this.nextItem !== item + 1 || !this.remainingRun) return false;
+    return result.items
+      .slice(first, item + 1)
+      .every(
+        (row) =>
+          row?.status === 'moved' &&
+          !!row.targetAssignment?.id &&
+          Number.isSafeInteger(row.targetAssignment.revision) &&
+          row.targetAssignment.revision > 0 &&
+          !!this.removal(row.item),
+      );
+  }
+
   get reviewNeedsRefresh() {
     return (
       !this.retired &&
@@ -175,7 +203,11 @@ export class ConsolidationVisit {
   async cancel(): Promise<VisitOutcome> {
     if (this.retired) return 'retired';
     if (this.busy || this.command || !this.confirmationValue) return 'unavailable';
-    return this.dispatch({ operation: 'cancel', confirmationId: this.confirmationValue.confirmationId, key: this.key() });
+    return this.dispatch({
+      operation: 'cancel',
+      confirmationId: this.confirmationValue.confirmationId,
+      key: this.key(),
+    });
   }
   async retry(item: number): Promise<VisitOutcome> {
     if (this.retired) return 'retired';
@@ -245,7 +277,12 @@ export class ConsolidationVisit {
           this.rejectionValue = consolidationError(response.error);
           return 'rejected';
         }
-        if (response.data.itemCount !== this.review.total) return this.discard();
+        if (
+          response.data.itemCount !== this.review.total ||
+          !response.data.confirmationId ||
+          !Number.isFinite(Date.parse(response.data.expiresAt))
+        )
+          throw new Error('Invalid consolidation confirmation');
         this.confirmationValue = structuredClone(response.data);
       } else {
         const response =
@@ -363,6 +400,7 @@ export class ConsolidationVisit {
     if (
       !this.confirmationValue ||
       value.confirmationId !== this.confirmationValue.confirmationId ||
+      value.expiresAt !== this.confirmationValue.expiresAt ||
       value.sourceLabelId !== this.review.sourceLabelId ||
       value.targetLabelId !== this.review.targetLabelId ||
       value.items.length !== this.confirmationValue.itemCount ||

@@ -8,12 +8,20 @@ import { m } from '../../../paraglide/messages.js';
 
 let visit: PageStoryContext | undefined;
 
-function ReviewFeed({ visitor, selected }: { visitor: 'Signed In' | 'Signed Out'; selected: boolean }) {
+function ReviewFeed({
+  visitor,
+  selected,
+  interruption,
+}: {
+  visitor: 'Signed In' | 'Signed Out';
+  selected: boolean;
+  interruption?: 'review-vote-lost' | 'review-vote-interrupted';
+}) {
   return (
     <PageStory
       visitor={visitor}
       path={pagePaths.home}
-      homeFeedFixture={selected ? 'review-selected' : 'review-omitted'}
+      homeFeedFixture={interruption ?? (selected ? 'review-selected' : 'review-omitted')}
       prepareFixture={prepareStoryServerRequests}
       onReady={(context) => {
         visit = context;
@@ -51,6 +59,15 @@ export const CurrentViewer: Story = {
 export const Anonymous: Story = {
   name: 'Sign in to vote on a review',
   args: { visitor: 'Signed Out', selected: true },
+};
+
+export const LostVote: Story = {
+  name: 'Downvote recorded before a lost response',
+  args: { selected: true, interruption: 'review-vote-lost' },
+};
+export const InterruptedVote: Story = {
+  name: 'Downvote interrupted before recording',
+  args: { selected: true, interruption: 'review-vote-interrupted' },
 };
 
 export const ReviewWithCurrentAdvice: Story = {

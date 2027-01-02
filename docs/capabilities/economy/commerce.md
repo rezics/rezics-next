@@ -139,8 +139,12 @@ benefit's confirmation. Paid orders retain their receipt after revocation, and a
 override native paid settlement. Unavailable access, no entitlement and access requiring refresh remain distinct.
 An authoritative failed payment retains its explanation and return-to-offer link after a success return URL.
 The known benefit's primary reader link requires an active, associated current native entitlement, unrevoked state
-and matching captured terms. The Content reader reauthorizes the viewer and source when opened. Status polling
-updates only settlement and marks access for refresh; it cannot authorize a reader link.
+and matching captured terms. The Content reader reauthorizes the viewer and source when opened. A visible
+receipt checks settlement at most fifteen times after its initial read. A buyer-bound status can identify
+the associated entitlement on payment. It cannot authorize a reader link. When payment is confirmed, or a
+requested reconciliation first observes paid status, check the grant separately once for the original buyer
+and captured terms. This reads no new amounts and cannot repeat a payment. An absent grant leaves no access,
+a changed association requires a fresh receipt and an unavailable read retains explicit recovery.
 
 The five current-access examples use the existing `PatternStory` provider harness. The recorded-charge page example
 uses `PageStory` and the ordinary loader with explicitly constructed financial inputs; those amounts do not amend
@@ -192,10 +196,19 @@ an entitlement or add a private [Copy](../library/README.md) on REZICS. When nat
 closed, the page can still offer disclosed external links without querying the native directory.
 
 A healthy signed-in session reads the embedded Subject offer directory without a CSRF token; commands retain their
-separate mutation credential and explicit terms acceptance. Anonymous visitors use public discovery. Each page,
-retry and restart performs one bounded directory read, preserving native offer order and exact target identities.
-Missing or denied read authority remains distinct from an empty directory; there is no anonymous fallback or
-per-offer entitlement read.
+separate mutation credential and explicit terms acceptance. Anonymous visitors use public discovery. A native
+directory page can be empty after filtering unavailable references. When a ready page has no offers and an
+advancing cursor, follow it while visible and online within the same read scope. Stop after four native pages
+or 15 seconds, at the first offer, on a failed or preparing read, or when the viewer or purchase access changes.
+Keep the continuation at the limit. Restart a cyclic path only on request. Retry an interrupted page from its
+own cursor. Preserve native offer order and exact target identities. Missing or denied read authority remains
+distinct from an empty directory. Never fall back to anonymous reads or request entitlements per offer.
+
+Before a first offer can be displayed, a visible directory may repeat the same initial read after 1.5, 3
+and 6 seconds. Keep provisional rows hidden. Stop at the first ready projection, denial, failed read or
+viewer change. Never replace a review or a displayed price this way. Access history and an opened access
+record use the same bound when their admitted response is still preparing, preserving the viewer and cursor
+or record ID. If preparation persists, let the viewer retry explicitly.
 
 Optional discovery leaves the Subject controls in place while loading, including when no offers are found.
 Checking an unchanged session or purchase grant preserves the page and selection. While refreshing offers

@@ -128,7 +128,9 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     refetchOnReconnect: 'always',
   });
   const result = loaded.data;
-  const owner = JSON.stringify([realmId, path, locale, viewer?.subject, options.publicRealm, publicRead, incarnation]);
+  const ownerForPath = (directory: string) =>
+    JSON.stringify([realmId, directory, locale, viewer?.subject, options.publicRealm, publicRead, incarnation]);
+  const owner = ownerForPath(path);
   const refreshed = useRef<string | null>(null);
   useEffect(() => {
     if (
@@ -154,6 +156,23 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     );
   }
 
+  // After an uncertain command one fresh private snapshot can establish
+  // the visible state, never the receipt. A transient read failure must
+  // not unmount the pending editor or erase its exact retry key.
+  const observing = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => observing.current?.abort(), [enabled, positionOwner, cursor]);
+  async function observePrivate() {
+    if (!enabled || publicRead || !viewer || !resultCurrent() || document.hidden || !navigator.onLine) return;
+    const controller = new AbortController();
+    observing.current?.abort();
+    observing.current = controller;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    const fresh = await options.read({ subject: viewer.subject, locale, signal }, cursor).catch(() => undefined);
+    if (!fresh || signal.aborted || !resultCurrent() || (fresh.kind !== 'ready' && fresh.kind !== 'denied')) return;
+    client.setQueryData(queryKey, fresh);
+    return fresh;
+  }
+
   // Keep protected filters out of the header's composer and management links until the list confirms them.
   const { onPrivateRead } = options;
   const confirmed = !options.publicRealm && enabled && loaded.isSuccess && result?.kind === 'ready' && resultCurrent();
@@ -176,6 +195,8 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     locale,
     origin,
     owner,
+    observePrivate,
+    ownerForPath,
     positionOwner,
     publicRead,
     reader,

@@ -1,6 +1,6 @@
 import { m } from '../paraglide/messages.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import { initialVersionNavigation, admitVersionAddress } from './version-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../search/visited-pages';
 import type { StudioFailure, StudioResult } from './contract';
 import {
   sameHostedViewer,
@@ -25,7 +25,7 @@ export class HostedInventoryVisit {
   private readonly unsubscribe: () => void;
   private readonly listeners = new Set<() => void>();
   private readonly consumed = new Set<string>();
-  private navigation = initialVersionNavigation();
+  private navigation: { cursor: string | undefined; trail: PageTrail };
   private request: AbortController | null = null;
   private retired = false;
 
@@ -36,6 +36,7 @@ export class HostedInventoryVisit {
     cursor: string | null = null,
   ) {
     this.origin = source.read();
+    this.navigation = { cursor: cursor ?? undefined, trail: startTrail(cursor ?? undefined) };
     this.state = { kind: 'loading', cursor };
     this.unsubscribe = source.subscribe(() => {
       if (!this.isCurrent()) this.retire();
@@ -83,7 +84,7 @@ export class HostedInventoryVisit {
     this.request?.abort();
     this.request = null;
     this.binding = undefined;
-    this.navigation = initialVersionNavigation();
+    this.navigation = { cursor: undefined, trail: startTrail(undefined) };
     this.consumed.clear();
     this.update({ kind: 'ended' });
   }
@@ -105,7 +106,7 @@ export class HostedInventoryVisit {
     }
     // A fresh traversal can legitimately return a previously consumed page boundary.
     const from = this.navigation;
-    const back = cursor !== null && from.predecessors.at(-1) === cursor;
+    const back = cursor !== null ? from.trail.prior.lastIndexOf(cursor) : -1;
     if (cursor === null) this.consumed.clear();
     const request = new AbortController();
     this.request = request;
@@ -146,8 +147,11 @@ export class HostedInventoryVisit {
         });
         return;
       }
-      // Going back may legitimately return the cursor of the page we just left.
-      if (back && from.cursor !== null) this.consumed.delete(from.cursor);
+      // The selected page may offer any boundary we just passed on the return trip.
+      if (back >= 0) {
+        for (const skipped of [...from.trail.prior.slice(back + 1), from.cursor])
+          if (skipped !== undefined) this.consumed.delete(skipped);
+      }
       if (page.nextCursor !== null && (page.nextCursor === cursor || this.consumed.has(page.nextCursor))) {
         this.update({
           kind: 'failed',
@@ -158,11 +162,11 @@ export class HostedInventoryVisit {
       }
       // Sparse native pages can be empty and still have an exact raw-key continuation.
       if (cursor !== null) this.consumed.add(cursor);
-      if (!from.admitted || cursor !== from.cursor)
-        this.navigation = admitVersionAddress(from, {
-          cursor,
-          movement: !from.admitted || cursor === null ? 'first' : back ? 'previous' : 'next',
-        });
+      const target = cursor ?? undefined;
+      if (target !== from.cursor) {
+        const movement = cursor === null ? 'first' : back >= 0 ? 'previous' : 'next';
+        this.navigation = { cursor: target, trail: advanceTrail(from.trail, from.cursor, target, movement) };
+      }
       this.binding = { scope: page.scope, viewer: this.binding?.viewer ?? page.viewer };
       this.update({ kind: 'ready', cursor, page });
     } catch {
@@ -200,12 +204,8 @@ export class HostedInventoryVisit {
     return result;
   }
 
-  hasPrevious = () => this.navigation.predecessors.at(-1) != null;
-
-  previous = async (): Promise<void> => {
-    const cursor = this.navigation.predecessors.at(-1);
-    if (this.state.kind === 'ready' && cursor !== undefined) await this.load(cursor);
-  };
+  /** Keep old page choices in place and inert until a replacement is admitted. */
+  position = () => this.navigation;
 
   next = async (): Promise<void> => {
     if (this.state.kind === 'ready' && this.state.page.nextCursor !== null) await this.load(this.state.page.nextCursor);

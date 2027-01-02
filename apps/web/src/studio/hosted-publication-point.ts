@@ -312,8 +312,8 @@ export class HostedPublicationPointVisit {
         }
       : null;
   }
-  observeDraft = (occurrenceId: string) => {
-    if (this.state.kind !== 'active') return;
+  observeDraft = async (occurrenceId: string) => {
+    if (!this.current() || !this.canEdit() || this.state.kind !== 'active') return;
     const anchor = this.row(this.state.draft, occurrenceId);
     if (!anchor) return;
     this.edit((state) =>
@@ -332,6 +332,9 @@ export class HostedPublicationPointVisit {
             ].slice(-15),
           },
     );
+    if (anchor.item.kind === 'chapter' && this.state.kind === 'active' && this.state.chapter === anchor) {
+      await this.readVersion();
+    }
   };
   observePublic = (occurrenceId: string, role: 'parent' | 'before' | 'replacement' | 'ancestor') => {
     if (this.state.kind !== 'active') return;
@@ -421,7 +424,10 @@ export class HostedPublicationPointVisit {
       state.phase === 'review'
     )
       throw new Changed();
-    await Promise.all([state.draft.load(row.draft.cursor), state.publication.load(row.release?.cursor ?? null)]);
+    await Promise.all([
+      state.draft.loadExact(row.draft.cursor),
+      state.publication.loadExact(row.release?.cursor ?? null),
+    ]);
     signal.throwIfAborted();
     if (this.state !== state || !this.current()) throw new Changed();
     const match = (outline: HostedOutlineWindow, expected: ReturnType<typeof chapter>) => {
@@ -456,7 +462,7 @@ export class HostedPublicationPointVisit {
     }));
   }
 
-  /** Explicit refresh retires review even when a concurrent change returns the same pointers. */
+  /** Reopening the snapshots retires review even when a concurrent change returns the same pointers. */
   refresh = async () => {
     if (
       !this.current() ||
@@ -534,6 +540,8 @@ export class HostedPublicationPointVisit {
       await draft.load();
       if (this.current(request) && (this.state as Active).phase === 'loading')
         this.update({ ...(this.state as Active), phase: 'idle' });
+    } catch {
+      if (this.current(request)) this.update({ ...(this.state as Active), phase: 'stale' });
     } finally {
       if (this.request === request) this.request = null;
     }
@@ -613,11 +621,19 @@ export class HostedPublicationPointVisit {
       );
       if (!this.current(request)) return;
       if (!result.ok) {
-        this.update({
-          ...state,
-          phase: result.error.kind === 'uncertain' ? 'uncertain' : result.error.kind === 'stale' ? 'stale' : 'rejected',
-          error: result.error,
-        });
+        if (result.error.kind === 'stale') {
+          this.update({ ...state, phase: 'stale', intent: null, error: result.error });
+          if (this.current(request)) {
+            this.request = null;
+            await this.refresh();
+          }
+        } else {
+          this.update({
+            ...state,
+            phase: result.error.kind === 'uncertain' ? 'uncertain' : 'rejected',
+            error: result.error,
+          });
+        }
         return;
       }
       state.publication?.dispose();

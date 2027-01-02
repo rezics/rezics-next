@@ -90,7 +90,7 @@ test('explicit activity save recovers refusal and uncertainty without losing lat
     expect(editor.snapshot().known?.publicViews.posts).toBe(true);
 
     await click(button(m.settings_profile_save_activity()));
-    expect(host.textContent).toContain(m.settings_public_activity_conflict());
+    expect(host.textContent).toContain(m.settings_profile_review_needed());
     expect(posts.getAttribute('aria-checked')).toBe('false');
     expect(button(m.settings_profile_save_activity()).disabled).toBe(false);
     await click(button(m.settings_profile_save_activity()));
@@ -98,7 +98,6 @@ test('explicit activity save recovers refusal and uncertainty without losing lat
     expect(original.patch).toEqual({ publicViews: { posts: false }, speakersListed: false });
     expect(original.idempotencyKey).not.toBe(sent[0]!.idempotencyKey);
     expect(host.textContent).toContain(m.settings_public_activity_unknown());
-    await click(button(m.settings_profile_reload_current()));
     expect(sent).toHaveLength(2);
     expect(editor.snapshot().attempt).toBe(original);
     expect(posts.getAttribute('aria-checked')).toBe('false');

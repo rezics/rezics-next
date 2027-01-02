@@ -1,3 +1,5 @@
+import { PlayInvitationSchema, type PlayInvitationView } from '@rezics/operations/presence';
+import { Value } from 'typebox/value';
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { messagingId } from './address';
@@ -192,3 +194,13 @@ export const readMessaging = createServerFn({ method: 'GET' })
 export const writeMessaging = createServerFn({ method: 'POST' })
   .validator(commandInput)
   .handler(({ data }) => useNative(data.subject, (port, signal) => port.command(data.command, signal), 10_000));
+
+export const playTogether = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const envelope = fields(value);
+    if (!Value.Check(PlayInvitationSchema, envelope.input)) throw new Error('Invalid invitation');
+    return { subject: text(envelope.subject, 256), input: envelope.input };
+  })
+  .handler(({ data }) =>
+    useNative<PlayInvitationView>(data.subject, (port, signal) => port.invitation!(data.input, signal), 5000),
+  );

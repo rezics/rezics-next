@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { withDocumentIds, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/editor';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
@@ -246,26 +247,14 @@ function SourceVisit({ body, scope, current, append, disabled, reveal }: Props) 
                   );
                 })}
               </ul>
-              {sources && sources.length > sourceWindow && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!offset}
-                    onClick={() => void check(offset - sourceWindow)}
-                  >
-                    {m.board_directory_previous()}
-                  </Button>
-                  {offset + 1}–{offset + citations.length} / {sources.length}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={offset + sourceWindow >= sources.length}
-                    onClick={() => void check(offset + sourceWindow)}
-                  >
-                    {m.board_directory_next()}
-                  </Button>
-                </div>
+              {sources && (
+                <OffsetPageNavigation
+                  label={m.review_sources_cited()}
+                  offset={offset}
+                  size={sourceWindow}
+                  total={sources.length}
+                  onOffsetChange={(offset) => void check(offset)}
+                />
               )}
             </section>
           )}

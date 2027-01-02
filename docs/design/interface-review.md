@@ -36,6 +36,13 @@ and primary action priority. Separate reading from management. Carry the target 
 to the result. Keep guest actions consistent with member actions and request sign-in on use. Follow shared
 changes to another real caller. Open the changed page cold and look for anything that still needs explanation.
 
+[Stop at the last decision](README.md#finish-after-the-last-decision) and observe what happens
+without another click, reload or copied value. Does the requested result arrive and survive
+return? Trace any pause through the owner and other callers, including keyboard and agent
+paths. Try a delayed response, a changed target or an interrupted operation. Check for stale
+results, lost edits, repeated writes and unnecessary reads. A fallback button alone tells
+you little about whether anyone needs to press it.
+
 Review the effect of a control in its caller. For a field, compare its initial label, the changed value and
 what the form submits or the route restores. For a command, check its target and what changes immediately.
 Dismiss it with the keyboard, follow focus and check that cancelling leaves the original state intact.
@@ -99,10 +106,21 @@ The scan lists tracked and unignored sources. TS/TSX imports include types and r
 shared TSX imports and markup are hints that can miss dynamic paths or match unrelated controls. Indexes
 may describe another revision. Counts establish neither distinct screens nor review status.
 
+Open `*.decisions.generated.tsv` to trace [unnecessary steps](README.md#finish-after-the-last-decision).
+Join its source column to the inventory for callers, examples and owners. Start with a polling notice,
+a draft action, a manual restart, a second batch, a resume control or two nearby clicks on the same target.
+Trace the visible result after the first action. A deliberate toggle, an interrupted read and an ordinary
+wait can share the same words. Follow service state even when no label matches.
+
+The detector looks at inline text, English message calls in their own workspace, native controls, guides
+and witnesses. It misses computed labels and interactions spread across callbacks. The anchor summarizes
+one normalized line. Matching anchors can repeat, and a changed anchor alone says nothing about a fix.
+Compare only runs of the same detector. Keep local source references out of shared examples.
+
 Keep decisions in journey journals. Optionally record assignments in `surface-map/assignments.tsv`, one
 repository-relative file, journey owner and journal path per line separated by tabs, without a header.
 Assigned files move out of the queue. Missing files stay visible. Reruns replace only the named
-`*.generated.md` and `*.generated.tsv` pair (default `inventory`). Refresh links from a live checkout after cleanup.
+report, sources and decision leads (default prefix `inventory`). Refresh links from a live checkout after cleanup.
 
 ## Review workspace
 

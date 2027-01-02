@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, createElement, useState } from 'react';
@@ -117,8 +118,10 @@ async function show(
   );
 }
 
-const labelled = (key: 'realm_discovery_continue' | 'realm_discovery_retry') =>
-  [...host.querySelectorAll('button')].find((button) => button.textContent === m[key]({}, options));
+const labelled = (key: 'next' | 'realm_discovery_retry') =>
+  key === 'next'
+    ? pageButton(host, key, options)
+    : [...host.querySelectorAll('button')].find((button) => button.textContent === m[key]({}, options));
 const region = () => host.querySelector<HTMLElement>('[data-slot="realm-discovery"]');
 const elsewhere = () => host.querySelector<HTMLButtonElement>('[data-move-focus]')!;
 
@@ -182,7 +185,7 @@ test('only ranked Realm lists offer their exact sortable help', async () => {
 test('activated Realm Retry or terminal More recovers only for the current owner while focus has not moved', async () => {
   for (const surface of ['search', 'header'] as const) {
     let work = await present(surface, ready('Alpha', 'next'));
-    await activate(labelled('realm_discovery_continue')!);
+    await activate(labelled('next')!);
     await act(async () => work.queue.shift()!.resolve(ready('Beta', null)));
     expect(document.activeElement).toBe(region());
 
@@ -195,11 +198,11 @@ test('activated Realm Retry or terminal More recovers only for the current owner
     await act(async () => work.queue.shift()!.resolve(ready('Gamma', 'kept')));
     expect(document.activeElement).toBe(region());
 
-    await activate(labelled('realm_discovery_continue')!);
+    await activate(labelled('next')!);
     await act(async () => work.queue.shift()!.resolve(ready('Delta', 'more')));
-    expect(document.activeElement).toBe(labelled('realm_discovery_continue'));
+    expect(document.activeElement).toBe(labelled('next'));
 
-    await activate(labelled('realm_discovery_continue')!);
+    await activate(labelled('next')!);
     elsewhere().focus();
     await act(async () => work.queue.shift()!.resolve(ready('Epsilon', null)));
     expect(document.activeElement).toBe(elsewhere());

@@ -1,3 +1,4 @@
+import { HistoryNavigationContext, ProgressHistoryControls } from './progress-history-windows/controls';
 import { measureInput, measureText } from './elapsed-time';
 import { ReaderPositionFile } from './reader-position';
 import { ProgressReadingAction, completionLabel } from '../reading-finish/action';
@@ -33,11 +34,11 @@ import { fullDateTime } from '../../../threads/byline-time';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { isNotFound, Link, useLocation, useRouter } from '@tanstack/react-router';
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   admitHistory,
+  historyCoordinates,
   historyPaths,
-  historySearch,
   type HistoryPaths,
   type HistorySection,
   type HistoryTarget,
@@ -149,14 +150,6 @@ export type ProgressDetailOrigin = {
   lifetime?: object | undefined;
 };
 const detailReads = detailOperations.slice(0, 4);
-type HistoryNavigation = {
-  blockedTraversal: () => void;
-  paths: HistoryPaths;
-  refresh: (changes: string | undefined, units: string | undefined) => void;
-  stage: (target: HistoryTarget, address: ProgressDetailAddress, keyboard: boolean) => () => void;
-};
-const HistoryNavigationContext = createContext<HistoryNavigation | undefined>(undefined);
-
 /** The actual viewer observation owns the read; loader identity only rejects mismatches. */
 export function CurrentProgressDetail({
   loaded,
@@ -175,7 +168,6 @@ export function CurrentProgressDetail({
   const historyScope = JSON.stringify([
     viewer,
     address.id,
-    address.logs,
     locale,
     location.pathname,
     location.hash,
@@ -423,12 +415,7 @@ export function CurrentProgressDetail({
             enrolled.identity === boundary.identity &&
             store.current(enrolled, detailReads, true);
           if (!current()) return { signedIn: false, idempotencyKey: '' };
-          const admittedAddress = { ...address };
-          delete admittedAddress.changes;
-          delete admittedAddress.units;
-          const paths = visitRef.current!.paths;
-          if (paths.changes.current !== undefined) admittedAddress.changes = paths.changes.current;
-          if (paths.units.current !== undefined) admittedAddress.units = paths.units.current;
+          const admittedAddress = { id: address.id, ...historyCoordinates(visitRef.current!.paths) };
           const fresh = await readDetail(admittedAddress, current);
           // A refused editor refresh retires the entire admitted visit, including its history and journal.
           if (current() && (fresh.state === 'forbidden' || fresh.state === 'refused')) {
@@ -460,7 +447,13 @@ export function CurrentProgressDetail({
     const staged = visit.staged;
     const target = staged && sameAddress(staged.address, address) ? staged.target : undefined;
     if (visit.admitted && !target) visit.paths = historyPaths();
-    admitHistory(visit.paths, target, detail.progress.changesCursor, detail.progress.unitsCursor);
+    admitHistory(
+      visit.paths,
+      target,
+      detail.progress.changesCursor,
+      detail.progress.unitsCursor,
+      detail.logs.restarted ? undefined : address.logs,
+    );
     visit.admitted = admission;
     if (target && staged?.keyboard) focus.current = { visit, section: target.section, element: staged.focus };
     delete visit.staged;
@@ -535,7 +528,7 @@ export function CurrentProgressDetail({
         },
         refresh: (changes, units) => {
           if (visitRef.current === visit && originating.isCurrent())
-            admitHistory(visit.paths, undefined, changes, units);
+            admitHistory(visit.paths, undefined, changes, units, visit.paths.logs.current);
         },
         stage: (target, destination, keyboard) => {
           const from = router.state.location;
@@ -550,7 +543,7 @@ export function CurrentProgressDetail({
       <ProgressSessionPage
         key={`${instance}:${boundary.epoch}`}
         page={detail.progress}
-        logsCursor={address.logs}
+        logsCursor={visit.paths.logs.current}
         originating={originating}
         returnContext={currentReturnContext}
       >
@@ -741,140 +734,6 @@ function ProgressHistoryUnit({ value, occurrence }: { value: string; occurrence:
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{value}</p>
       </details>
     </div>
-  );
-}
-
-/** Read-only navigation captures this render's current authority without joining editor custody. */
-function ProgressHistoryLink({
-  operation,
-  id,
-  search,
-  originating,
-  children,
-  target,
-}: {
-  operation: 'progress_session.changes' | 'progress_session.units';
-  id: string;
-  search: { changes?: string; units?: string; logs?: string };
-  originating: ProgressDetailOrigin | undefined;
-  children: ReactNode;
-  target?: HistoryTarget;
-}) {
-  const navigation = useContext(HistoryNavigationContext);
-  const router = useRouter();
-  const admitted = exposure.useOperation(operation);
-  const locale = getLocale();
-  const guard = originating?.capture?.();
-  const token = {};
-  const rendered = useRef(token);
-  rendered.current = token;
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const current = () =>
-    mounted.current &&
-    rendered.current === token &&
-    admitted &&
-    getLocale() === locale &&
-    (guard ? guard.isCurrent() : !originating || originating.isCurrent());
-  if (!admitted) return null;
-  return (
-    <Link
-      to="/library/progress/$id"
-      params={{ id }}
-      search={(previous) => {
-        if (!target || !navigation) return search;
-        return historySearch(previous, search);
-      }}
-      state={(previous) => previous}
-      hash={true}
-      preload={false}
-      onClick={(event) => {
-        if (!current()) {
-          event.preventDefault();
-          return;
-        }
-        if (
-          navigation &&
-          target &&
-          !event.ctrlKey &&
-          !event.metaKey &&
-          !event.altKey &&
-          !event.shiftKey &&
-          event.button === 0
-        ) {
-          event.preventDefault();
-          const previous = router.state.location.search;
-          const destination = { id, ...search };
-          const nextSearch = historySearch(previous, search);
-          const cancel = navigation.stage(target, destination, event.detail === 0);
-          void router
-            .navigate({
-              to: '/library/progress/$id',
-              params: { id },
-              search: nextSearch,
-              state: (previous) => previous,
-              hash: true,
-            })
-            .then(cancel);
-        }
-      }}
-      onAuxClick={(event) => {
-        if (!current()) event.preventDefault();
-      }}
-      className={buttonClass}
-    >
-      {children}
-    </Link>
-  );
-}
-
-function ProgressHistoryControls({
-  section,
-  cursor,
-  next,
-  id,
-  originating,
-  search,
-}: {
-  section: HistorySection;
-  cursor: string | undefined;
-  next: string | null;
-  id: string;
-  originating: ProgressDetailOrigin | undefined;
-  search: { changes?: string; units?: string; logs?: string };
-}) {
-  const navigation = useContext(HistoryNavigationContext);
-  const path = navigation?.paths[section];
-  const link = (movement: HistoryTarget['movement'], at: string | undefined, label: string) => {
-    const destination = { ...search };
-    delete destination[section];
-    if (at !== undefined) destination[section] = at;
-    return (
-      <ProgressHistoryLink
-        operation={section === 'changes' ? 'progress_session.changes' : 'progress_session.units'}
-        id={id}
-        originating={originating}
-        search={destination}
-        target={{ section, movement, cursor: at }}
-      >
-        {label}
-      </ProgressHistoryLink>
-    );
-  };
-  return (
-    <>
-      {originating?.address[section] && !cursor ? <p role="status">{m.library_progress_history_restarted()}</p> : null}
-      <div className="flex flex-wrap gap-3">
-        {path?.previous.length ? link('previous', path.previous.at(-1), m.library_window_previous()) : null}
-        {cursor ? link('first', undefined, m.library_collections_first_page()) : null}
-        {next ? link('more', next, m.library_progress_more()) : null}
-      </div>
-    </>
   );
 }
 

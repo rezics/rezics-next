@@ -119,7 +119,7 @@ export function createMentionNoticeEffect(pool: Pool, access: Access): Effect {
             decisionId: null,
             reportId: null,
             sourceId: row.post_id,
-            createdAt: new Date(event.time),
+            createdAt: event.time,
           },
           readable,
           deadline,

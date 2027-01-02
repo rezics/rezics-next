@@ -144,10 +144,6 @@
 .rail-section {
   margin-block: 2px;
 }
-.rail-section [data-slot='library-rail-row'][data-current] {
-  background: var(--soft);
-  color: var(--tint);
-}
 .rail-section [data-slot='library-rail-thumbnail'] {
   width: 22px;
   height: 22px;

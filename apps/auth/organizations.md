@@ -212,7 +212,7 @@ Content-Length cannot raise a limit. Malformed/excess/stalled replies are unavai
 after dispatch. Retirement releases the wait, prevents installing approval or starting the next stage, and cannot
 undo native work. The submitted marker is installed at the actual send boundary. Approval resolution, fresh human
 proof, exact expectedHandle, management profile, Access preparation, native context deadline and workflow CAS/replay
-remain authoritative. No automatic replay, native query, permission or effect is added.
+remain authoritative. The follow-up reads only the original visit's current page. It repeats no command.
 
 Refused, signed-out and management-auth-required review hides private labels and controls immediately while generic
 history remains. Same-account step-up uses the existing exact continuation and requires current advice and separate
@@ -222,7 +222,7 @@ descriptor. Known unsent drafts can be discarded. Focus, locale changes and cach
 
 Rename-page retains `RENAME_PAGE_MAX_RESPONSE_BYTES`, independent of scope catalogues. SessionProof `securityId`
 allows nonempty opaque IDs up to 1,024 UTF-16 units. The bound includes closed keys/punctuation, two worst-case
-escaped identities, nullable ASCII handle64, exact management client and scope, safe-integer epoch and time,
+escaped identities, a 43-character visit tag, nullable ASCII handle64, exact management client and scope, safe-integer epoch and time,
 the [three-entry authentication array](../../packages/auth-contract/src/rename-response-bounds.ts) and up to eight rename actions with UUID36 resource IDs and signed safe-integer routes.
 Retained actions force both account copies to UUID36; the allowance takes the larger compatible case. Oversized
 projected IDs return unavailable without truncation. Each existing read has its five-second body-inclusive lifetime;
@@ -239,8 +239,10 @@ clear does nothing. Failed writes still permit the exact live send/retry but can
 read Retry cannot repair storage or erase unknown work. No storage, modal or queue is added.
 
 `nativeRenameSource` current review costs one `GET /session` plus one cookie-authenticated rename-page POST.
-Entry, cached return and read Retry cost two requests and zero commands. A fresh acknowledged turn costs six:
-preflight pair, one approval, one execution, observation pair. Unknown execution costs four; exact live-reference
-retry costs three while unknown or five when acknowledged. Renewing expired approval adds one. A supported 409
-uses the second pair for current advice instead of readback; failed/changed readback adds no probe. Authentication
-retains its existing sign-in/session costs and sends no rename command on return. No polling or native read is added.
+Entry, cached return and read Retry cost two requests and zero commands. A fresh turn costs up to five
+requests, including that preflight pair, one approval, one execution and one status read. An exact live-reference
+retry costs up to four. Renewal after expiry adds one. After acknowledgement, a lost execution reply or a
+supported conflict, the same [issuer page](../../services/auth/management.md#review-and-acknowledge-a-rename)
+checks the preflight visit before reading the handle. A wait instruction, denial or failed read adds no probe.
+Current information never acknowledges an unknown rename. Only deliberate confirmation can resend it.
+Authentication retains its existing sign-in/session costs and sends no rename command on return.

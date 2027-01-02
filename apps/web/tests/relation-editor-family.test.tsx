@@ -46,7 +46,7 @@ async function mounted() {
       ? m.candidate_choose_field()
       : value === 'preferred'
         ? m.relation_preferred()
-        : definitions[value]?.labels.en ?? value;
+        : (definitions[value]?.labels.en ?? value);
     await chooseSelect(within(region).getByRole('combobox', { name: label }), name);
   };
   const region = () => within(host).getByRole('region', { name: m.relation_title() }) as HTMLElement;
@@ -62,6 +62,10 @@ async function mounted() {
     await act(async () => user.tab({ shift: true }));
     expect(window.document.activeElement).toBe(submit);
     await act(async () => user.keyboard('{Enter}'));
+    if (scope.getAttribute('aria-busy') === 'true')
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
   };
   return {
     window,
@@ -139,6 +143,37 @@ test('Editing a namesake series keeps the volume as holder and its exact target 
   }
 });
 
+test('A late voice correction identifies the game port alongside both the original and proposed credit', async () => {
+  const ui = await mounted();
+  const { render, RelationEditor, relationFixture, within, region, click, m } = ui;
+  try {
+    const fixture = relationFixture('game-port');
+    await render(
+      h(RelationEditor, {
+        id: fixture.id,
+        locale: 'en',
+        initial: await fixture.transport.read(fixture.slot),
+        initialProperty: fixture.slot.property,
+        initialSlot: fixture.slot,
+        initialStatement: fixture.original.id,
+        transport: fixture.transport,
+        search: async () => [],
+      }),
+    );
+    const scope = region();
+    await click(scope, m.relation_edit_existing());
+    await click(scope, m.relation_propose());
+    const confirmation = within(scope).getByRole('group', {
+      name: m.candidate_confirm_title({ action: m.relation_propose() }),
+    });
+    for (const detail of ['Lantern Crossing', 'Windows', '2.1.4', '2026', 'The traveler', fixture.id.slice(-6)])
+      expect(confirmation.textContent).toContain(detail);
+    expect(confirmation.textContent).not.toContain('The narrator');
+  } finally {
+    await ui.close();
+  }
+});
+
 test('A namesake translator starts a separate proposal while a correction to the original keeps its evidence', async () => {
   const ui = await mounted();
   const { render, RelationEditor, relationFixture, within, user, region, click, confirm, m } = ui;
@@ -199,7 +234,17 @@ test('A namesake translator starts a separate proposal while a correction to the
         expect(scope.ownerDocument.activeElement).toBe(target());
         expect(credit.value).toBe('Louise V.');
         expect(url().value).toBe('https://example.org/unsent-a');
-        await act(async () => user.clear(url()));
+        const propose = () => form.getByRole('button', { name: m.relation_propose() }) as HTMLButtonElement;
+        expect(propose().disabled).toBe(true);
+        await click(scope, m.relation_add_citation());
+        const attached = form.getByRole('textbox', { name: m.relation_citation() + ' 2' });
+        await act(async () => user.clear(attached));
+        expect(propose().disabled).toBe(true);
+        await act(async () => user.type(attached, 'https://example.org/printing-a'));
+        await act(async () => user.type(url(), 'https://example.org/extra'));
+        await click(scope, m.relation_add_citation());
+        await click(scope, m.correction_remove_reference() + ' 3');
+        expect(scope.ownerDocument.activeElement).toBe(url());
       }
       await confirm(scope, m.relation_propose());
       const snak = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
@@ -217,6 +262,7 @@ test('A namesake translator starts a separate proposal while a correction to the
                     snak('schema:url', changePerson ? 'https://example.org/printing-b' : 'https://example.org/credits'),
                   ],
                 },
+                ...(changePerson ? [] : [{ parts: [snak('schema:url', 'https://example.org/printing-a')] }]),
               ],
             },
           },
@@ -477,8 +523,10 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
     await confirm(region(), m.relation_propose());
     expect(region().textContent).toContain(m.relation_proposed());
     expect(region().textContent).not.toContain(m.candidate_pending());
-    expect(journey.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
-    const proposal = journey.calls.find((call) => call.method === 'POST')!;
+    const decisions = () =>
+      journey.calls.filter((call) => call.method === 'POST' && !call.path.endsWith('/viewerActions'));
+    expect(decisions()).toHaveLength(1);
+    const proposal = decisions()[0]!;
     expect(proposal.body).toEqual({
       statement: {
         property: { id: relationProperty },
@@ -505,8 +553,6 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
     expect(region().textContent).toContain(m.candidate_accepted());
     expect(journey.adopted).toBe(false);
     expect(within(region()).queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
-    await click(region(), m.candidate_reload());
-    await act(async () => user.click(within(region()).getAllByRole('button', { name: m.candidate_review() }).at(-1)!));
     ownLabels(region());
     expect(within(region()).getByRole('heading', { level: 2, name: m.relation_review_slot() })).toBeTruthy();
     for (const name of [m.candidate_current(), m.candidate_proposed()])
@@ -523,8 +569,7 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
       expected_head: 7,
       selection: [{ candidate: journey.candidates.at(-1)!.id, rank: 'preferred' }],
     });
-    expect(journey.calls.filter((call) => call.method === 'GET')).toHaveLength(13);
-    expect(journey.calls.filter((call) => call.method === 'POST')).toHaveLength(3);
+    expect(decisions()).toHaveLength(3);
 
     // Exact immutable uncertain replay and truthful empty/denied/stale/invalid/unavailable/pending states.
     for (const scenario of [
@@ -584,15 +629,18 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
         expect(within(region()).getByRole('alert').textContent).toContain(
           scenario === 'stale' ? m.relation_stale() : m.candidate_invalid(),
         );
-        const group = within(region()).getByRole('group', {
-          name: m.candidate_confirm_title({ action: decision }),
-        });
-        expect((within(group).getByRole('button', { name: decision }) as HTMLButtonElement).disabled).toBe(true);
+        expect(
+          within(region()).queryByRole('group', {
+            name: m.candidate_confirm_title({ action: decision }),
+          }),
+        ).toBeNull();
+        expect((within(region()).getByRole('button', { name: decision }) as HTMLButtonElement).disabled).toBe(false);
+        expect(
+          fixture.calls.filter((call) => call.path.endsWith(':accept') || call.path.endsWith(':adopt')),
+        ).toHaveLength(1);
         expect(region().textContent).toContain('Original credit');
         continue;
       }
-      await click(region(), m.candidate_reload());
-      await click(region(), m.candidate_review());
       await confirm(region(), m.candidate_adopt());
       if (scenario === 'pending') {
         expect(region().textContent).toContain(m.candidate_pending());
@@ -1074,11 +1122,12 @@ test('Relation candidate recovery repeats the failed page and explicitly restart
       });
     await render(editor());
     await click(region(), m.candidate_review());
-    await click(region(), m.relation_review_slot());
-    expect(region().textContent).toContain(m.candidate_empty());
-    expect(within(region()).queryByRole('button', { name: m.candidate_accept() })).toBeNull();
     outcome = 'failed';
-    await click(region(), m.candidate_more());
+    await click(region(), m.relation_review_slot());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(within(region()).queryByRole('button', { name: m.candidate_accept() })).toBeNull();
     const failedAddress = structuredClone(calls.at(-1));
     expect(failedAddress).toEqual([fixture.slot, 'next-page', 'read-token']);
     expect(within(region()).queryByRole('button', { name: m.candidate_more() })).toBeNull();
@@ -1086,9 +1135,16 @@ test('Relation candidate recovery repeats the failed page and explicitly restart
     expect(calls.at(-1)).toEqual(failedAddress);
     outcome = 'empty';
     await click(region(), m.statement_consent_restart());
-    expect(calls.at(-1)).toEqual([fixture.slot, undefined, 'read-token']);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(calls.slice(-2)).toEqual([
+      [fixture.slot, undefined, 'read-token'],
+      [fixture.slot, 'next-page', 'read-token'],
+    ]);
+    expect(within(region()).queryByRole('button', { name: m.candidate_more() })).toBeNull();
     outcome = 'denied';
-    await click(region(), m.candidate_more());
+    await click(region(), m.candidate_reload());
     expect(region().querySelector('[data-relation-statement]')).toBeNull();
     expect(within(region()).queryByRole('button', { name: m.candidate_review() })).toBeNull();
     outcome = 'late';
@@ -1100,7 +1156,13 @@ test('Relation candidate recovery repeats the failed page and explicitly restart
     expect(region().textContent).not.toContain(m.candidate_denied());
     outcome = 'empty';
     await click(region(), m.relation_review_slot());
-    expect(calls.at(-1)).toEqual([nextSlot, undefined, 'original-token']);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(calls.slice(-2)).toEqual([
+      [nextSlot, undefined, 'original-token'],
+      [nextSlot, 'next-page', 'read-token'],
+    ]);
   } finally {
     await ui.close();
   }
@@ -1149,7 +1211,7 @@ test('Relation page completion belongs only to its initiating current keyboard r
       outside.focus();
       await render(editor(scenario));
       if (action === 'restart') {
-        await ui.click(region(), m.candidate_reload());
+        await ui.click(region(), m.candidate_more());
         await act(async () => finish(page));
         calls.length = 0;
       }
@@ -1193,7 +1255,7 @@ test('Relation page completion belongs only to its initiating current keyboard r
       expect(calls.at(-1)).toEqual([
         fixture.slot,
         action === 'more' || action === 'retry' ? 'next-page' : undefined,
-        'original-token',
+        action === 'restart' ? page.session : 'original-token',
       ]);
       if (mode === 'page' || mode === 'lost')
         expect(window.document.activeElement).toBe(

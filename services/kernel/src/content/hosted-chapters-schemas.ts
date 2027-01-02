@@ -209,6 +209,42 @@ export const HostedOutlinePageSchema = t.Object(
   { ...HostedPageSchema.properties, items: t.Array(outlineOccurrence, { maxItems: HOSTED_PAGE_LIMIT }) },
   closed,
 );
+const chapterNumber = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+const chapterBoundary = t.String({ pattern: '^[1-9][0-9]{0,15}$' });
+export const HostedChapterWindowQuerySchema = t.Object(
+  {
+    revisionId: HostedIdSchema,
+    around: t.Optional(HostedIdSchema),
+    fromChapter: t.Optional(chapterBoundary),
+    throughChapter: t.Optional(chapterBoundary),
+    search: t.Optional(t.String({ minLength: 1, maxLength: 512 })),
+  },
+  closed,
+);
+export const HostedChapterWindowSchema = t.Object(
+  {
+    catalogueId: HostedIdSchema,
+    revisionId: HostedIdSchema,
+    chapterCount: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    firstChapter: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    lastChapter: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+    items: t.Array(
+      t.Object(
+        {
+          occurrenceId: HostedIdSchema,
+          number: chapterNumber,
+          parts: t.Array(title, { maxItems: HOSTED_DEPTH_LIMIT }),
+          title,
+          target,
+          selectedLanguage,
+        },
+        closed,
+      ),
+      { maxItems: HOSTED_PAGE_LIMIT },
+    ),
+  },
+  closed,
+);
 export const HostedOccurrenceMetadataSchema = t.Object({ ...revision, occurrence, selectedLanguage }, closed);
 export const HostedPartPathQuerySchema = t.Object({ revisionId: HostedIdSchema }, closed);
 const publicationRevision = { ...revision, kind: t.Literal('publication') };

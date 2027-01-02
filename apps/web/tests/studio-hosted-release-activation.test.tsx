@@ -23,6 +23,7 @@ import {
 } from '../src/studio/hosted-release-activation-contract';
 import { createHostedReleaseActivationTransport } from '../src/studio/hosted-release-activation-native';
 import { HostedReleaseActivationVisit, preparedActivationReview } from '../src/studio/hosted-release-activation';
+import { sealedStageLocator } from '../src/studio/hosted-release-preparation-locator';
 import { HostedReleasePreparationVisit } from '../src/studio/hosted-release-preparation';
 import { activationCopy } from '../src/studio/hosted-release-activation-copy';
 import { comparisonCopy } from '../src/studio/hosted-release-comparison-copy';
@@ -32,7 +33,7 @@ import { installPostReadingDom } from './post-reading-dom';
 const dom = installPostReadingDom();
 const { openResourceDetails, closeResourceDetails } = await import('./support/resource-details');
 const { createRoot } = await import('react-dom/client');
-const { getByRole, queryByRole, within } = await import('@testing-library/dom');
+const { getByRole, queryByRole, within, waitFor } = await import('@testing-library/dom');
 const { HostedReleaseActivationView } = await import('../src/studio/hosted-release-activation-view');
 const { HostedReleaseActivationEntry } = await import('../src/studio/hosted-release-activation-entry');
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
@@ -241,8 +242,6 @@ function fixture({
 }
 async function ready(visit: HostedReleaseActivationVisit) {
   await visit.start();
-  await visit.checkNext();
-  await visit.checkNext();
 }
 async function mounted(run: (container: HTMLDivElement, root: ReturnType<typeof createRoot>) => Promise<void>) {
   const container = document.createElement('div');
@@ -259,7 +258,7 @@ async function click(container: HTMLElement, name: string) {
   await act(async () => (getByRole(container, 'button', { name }) as HTMLButtonElement).click());
 }
 
-test('the preparation composition checks one page per action, pauses, and requires explicit activation before exact reader admission', async () => {
+test('one authority check reaches the end of the pass and requires explicit activation before exact reader admission', async () => {
   const f = fixture();
   const preparation = new HostedReleasePreparationVisit({
     ...f.options,
@@ -281,15 +280,7 @@ test('the preparation composition checks one page per action, pauses, and requir
     );
     const copy = activationCopy.en;
     await click(container, copy.start);
-    expect(f.calls.map((call) => call.kind)).toEqual(['start']);
-    expect(queryByRole(container, 'button', { name: copy.activate })).toBeNull();
-    await click(container, copy.next);
-    await click(container, copy.pause);
-    expect(container.textContent).toContain(copy.paused);
-    expect(f.calls).toHaveLength(2);
-    await click(container, copy.resume);
-    expect(f.calls).toHaveLength(2);
-    await click(container, copy.next);
+    await waitFor(() => expect(queryByRole(container, 'button', { name: copy.activate })).toBeTruthy());
     expect(f.calls.map((call) => call.kind)).toEqual(['start', 'advance', 'advance']);
     expect(f.operations.readOwn).not.toHaveBeenCalled();
     expect(f.operations.admitPublic).not.toHaveBeenCalled();
@@ -298,6 +289,7 @@ test('the preparation composition checks one page per action, pauses, and requir
     await click(container, copy.activate);
     expect(f.calls.at(-1)!.kind).toBe('activate');
     expect(container.textContent).toContain(copy.activated);
+    expect(queryByRole(container, 'button', { name: copy.read })).toBeNull();
     expect(container.textContent).not.toContain(releaseCopy.en.prepared);
     expect(f.operations.readMetadata).toHaveBeenCalledWith(
       { catalogueId: id(1), kind: 'publication', revisionId: id(60) },
@@ -331,15 +323,14 @@ test('authority restart preserves the candidate and uses a fresh explicit advanc
   });
   expect(f.operations.readOwn).not.toHaveBeenCalled();
   const before = f.calls.length;
-  await f.visit.checkNext();
+  await f.visit.start();
   await f.visit.activate();
   expect(f.calls).toHaveLength(before);
   await f.visit.restartAuthority();
   expect(f.visit.snapshot()).toMatchObject({
-    phase: 'checking',
-    progress: { passId: id(41), checkedTargetCount: '20', candidateGenerationId: id(31) },
+    phase: 'ready',
+    progress: { passId: id(41), checkedTargetCount: '22', candidateGenerationId: id(31) },
   });
-  await f.visit.checkNext();
   expect(f.visit.snapshot()).toMatchObject({ phase: 'ready', receipt: null });
   await f.visit.activate();
   expect(f.visit.readerLink.snapshot()).toEqual({ catalogueId: id(1), releaseRevisionId: id(60) });
@@ -347,6 +338,7 @@ test('authority restart preserves the candidate and uses a fresh explicit advanc
   f.visit.dispose();
   let reply!: (value: StudioResult<unknown>) => void;
   const slow = fixture();
+  const entered = Promise.withResolvers<void>();
   const pending = new HostedReleaseActivationVisit({
     ...slow.options,
     native: createHostedReleaseActivationTransport({
@@ -355,20 +347,21 @@ test('authority restart preserves the candidate and uses a fresh explicit advanc
         () =>
           new Promise((resolve) => {
             reply = resolve;
+            entered.resolve();
           }),
       ),
     }),
   });
-  await pending.start();
-  const inFlight = pending.checkNext();
+  const inFlight = pending.start();
+  await entered.promise;
   pending.pause();
-  await pending.checkNext();
+  await pending.start();
   await pending.activate();
   expect(pending.snapshot()).toMatchObject({ busy: true, paused: true });
   reply({ ok: true, value: progress('checking', '20') });
   await inFlight;
   expect(pending.snapshot()).toMatchObject({ phase: 'checking', paused: true, busy: false });
-  await pending.checkNext();
+  await pending.start();
   expect(pending.snapshot()).toMatchObject({ paused: true });
   pending.dispose();
   slow.visit.dispose();
@@ -386,7 +379,7 @@ test('lost activation replay retains original body/key/credential; observations 
   });
   expect(lost.input.body).toEqual({});
   const pending = f.visit.snapshot();
-  await f.visit.readPublication();
+  expect(f.operations.readOwn).toHaveBeenCalledTimes(1);
   expect(f.visit.snapshot()).toMatchObject({
     phase: 'unknown',
     receipt: null,
@@ -706,7 +699,7 @@ const comparisonRequestAnchors = {
   candidateGenerationId: id(31),
   expectedPublicationId: id(5),
 };
-const comparisonAnchors = { ...comparisonRequestAnchors, sourceRevisionId: id(4) };
+const comparisonAnchors = { ...comparisonRequestAnchors, outline: [], sourceRevisionId: id(4) };
 
 function bodyPin(title: string, revision: number, isDefault = false): ComparisonBody {
   return {
@@ -719,7 +712,12 @@ function bodyPin(title: string, revision: number, isDefault = false): Comparison
 test('the writer opens the sealed comparison, retries the exact sparse page, and sees the native language changes', async () => {
   const f = fixture();
   let failed = false;
+  let retryFirst = false;
   const readComparison = mock(async (input: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    if (input.cursor === null && failed && !retryFirst) {
+      retryFirst = true;
+      return { ok: false, error: { kind: 'unavailable', message: 'First page unavailable' } };
+    }
     if (input.cursor === null)
       return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'sparse-next' } };
     if (!failed) {
@@ -763,17 +761,16 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     const report = within(getByRole(container, 'region', { name: copy.heading }));
     expect(readComparison).not.toHaveBeenCalled();
     await act(async () => report.getByRole('button', { name: copy.first }).click());
-    expect(report.getByText(copy.empty)).toBeDefined();
     expect(readComparison).toHaveBeenCalledWith(
       { ...comparisonRequestAnchors, expectedViewer: owner.viewer, cursor: null },
       expect.any(AbortSignal),
     );
-    await act(async () => report.getByRole('button', { name: copy.next }).click());
     expect(report.getByRole('alert').textContent).toBe(copy.failed);
     expect(getByRole(container, 'button', { name: activationCopy.en.start }).hasAttribute('disabled')).toBe(false);
     await act(async () => report.getByRole('button', { name: copy.retry }).click());
     expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'sparse-next', 'sparse-next']);
     expect(readComparison.mock.calls[1]![0]).toEqual(readComparison.mock.calls[2]![0]);
+    expect(report.getByRole('button', { name: /Previous · Page 1/ })).toBeDefined();
     const [added, replaced, removed, unavailable, details] = report.getAllByRole('listitem').map((row) => within(row));
     expect(added!.getByText(copy.added)).toBeDefined();
     expect(added!.getByText('ja')).toBeDefined();
@@ -795,6 +792,13 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
     expect(unavailable!.getByText(copy.unavailable)).toBeDefined();
     expect(unavailable!.queryByText(id(82))).toBeNull();
     expect(details!.getByText(copy.details)).toBeDefined();
+    await act(async () => report.getByRole('button', { name: /Previous · Page 1/ }).click());
+    expect(report.getByRole('alert').textContent).toBe(copy.failed);
+    await act(async () => report.getByRole('button', { name: copy.retry }).click());
+    expect(report.getByText(copy.empty)).toBeDefined();
+    await act(async () => report.getByRole('button', { name: /Next · Page 2/ }).click());
+    expect(readComparison.mock.calls.slice(-2).map(([input]) => input.cursor)).toEqual([null, 'sparse-next']);
+    expect(report.getByText(copy.removed)).toBeDefined();
     expect(f.calls).toHaveLength(0);
   } finally {
     await act(async () => {
@@ -803,6 +807,37 @@ test('the writer opens the sealed comparison, retries the exact sparse page, and
       f.visit.dispose();
     });
     container.remove();
+  }
+});
+
+test('review pauses for a move even when no chapter body changed', async () => {
+  const f = fixture();
+  const before = {
+    kind: 'chapter' as const,
+    ordinal: 512,
+    title: 'Night ferry',
+    parentId: id(60),
+    parentTitle: 'Winter',
+  };
+  const outline = [{ occurrenceId: id(61), unavailable: false, before, after: { ...before, ordinal: 511 } }];
+  const first = { ...comparisonAnchors, outline, items: [], nextCursor: 'later' };
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: {
+      ...f.native,
+      readComparison: async ({ cursor }) => ({
+        ok: true,
+        value: cursor ? { ...first, outline: [], nextCursor: null } : first,
+      }),
+    },
+  });
+  try {
+    await visit.readComparison();
+    expect(visit.snapshot().comparison).toMatchObject({ kind: 'ready', page: first });
+    expect(v.is(comparisonPage, { ...first, outline: [{ ...outline[0], unavailable: true }] })).toBe(false);
+  } finally {
+    visit.dispose();
+    f.visit.dispose();
   }
 });
 
@@ -980,4 +1015,177 @@ test('a private original opening gives visibility guidance without publishing an
     visit.dispose();
     f.visit.dispose();
   }
+});
+
+test('after closing a tab, only the same selection reopens the last removal until restart', async () => {
+  const f = fixture();
+  const stage = sealedStageLocator(owner);
+  stage.remember(prepared.stageId);
+  const requests: Array<string | null> = [];
+  const readComparison = async ({ cursor }: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    requests.push(cursor);
+    // Simulate 99,999 selected and 100,000 previous ranks, 100 per empty step.
+    const page = cursor === null ? 0 : Number(cursor);
+    if (page < 1999) return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: String(page + 1) } };
+    return {
+      ok: true,
+      value: {
+        ...comparisonAnchors,
+        items: [{ occurrenceId: id(81), language: null, change: 'removed', before: bodyPin('Tail', 75), after: null }],
+        nextCursor: null,
+      },
+    };
+  };
+  const open = () => new HostedReleaseActivationVisit({ ...f.options, native: { ...f.native, readComparison } });
+  const original = open();
+  const reading = original.readComparison();
+  original.pauseComparison();
+  await reading;
+  expect(requests).toEqual([null]);
+  original.dispose();
+  window.sessionStorage.clear();
+  expect(stage.read()).toBe(prepared.stageId);
+  for (const changed of [
+    { candidateGenerationId: id(32) },
+    { sourceRevisionId: id(92), expectedHeadRevisionId: id(92) },
+    { expectedPublicationId: id(91) },
+  ]) {
+    const review = { ...f.options.review, ...changed };
+    const foreign = new HostedReleaseActivationVisit({
+      ...f.options,
+      owner: {
+        ...owner,
+        item: {
+          ...owner.item,
+          headRevisionId: review.expectedHeadRevisionId,
+          publicationId: review.expectedPublicationId,
+        },
+      },
+      review,
+      native: { ...f.native, readComparison },
+    });
+    await foreign.readComparison('resume');
+    expect(foreign.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+    foreign.dispose();
+  }
+  expect(requests).toEqual([null]);
+  const resumed = open();
+  await resumed.readComparison('resume');
+  expect(requests).toEqual([null, ...Array.from({ length: 1999 }, (_, i) => String(i + 1))]);
+  expect(resumed.snapshot()).toMatchObject({
+    comparison: { kind: 'ready', page: { items: [{ change: 'removed' }], nextCursor: null } },
+  });
+  // An explicit return stops on that empty page, including in the next visit.
+  await resumed.readComparison('previous');
+  expect(requests.at(-1)).toBe('1998');
+  resumed.dispose();
+  window.sessionStorage.clear();
+  const returned = open();
+  await returned.readComparison('resume');
+  expect(requests.slice(1999)).toEqual(['1999', '1998', '1998']);
+  await returned.readComparison('next');
+  returned.dispose();
+  const reopened = open();
+  await reopened.readComparison('resume');
+  expect(requests.slice(-2)).toEqual(['1999', '1999']);
+  const restart = reopened.readComparison();
+  reopened.dispose();
+  await restart;
+  const fresh = open();
+  expect(fresh.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+  fresh.dispose();
+  expect(f.calls).toHaveLength(0);
+  stage.forget(prepared.stageId);
+  f.visit.dispose();
+});
+
+test('a rejected saved position offers a fresh comparison without retrying the rejected seek', async () => {
+  const f = fixture();
+  const readComparison = mock(async ({ cursor }: ComparisonRequest): Promise<StudioResult<ComparisonPage>> => {
+    if (cursor) return { ok: false, error: { kind: 'invalid', message: 'Position expired' } };
+    return { ok: true, value: { ...comparisonAnchors, items: [], nextCursor: 'expired' } };
+  });
+  const open = () => new HostedReleaseActivationVisit({ ...f.options, native: { ...f.native, readComparison } });
+  const first = open();
+  const reading = first.readComparison();
+  first.pauseComparison();
+  await reading;
+  first.dispose();
+  const visit = open();
+  await visit.readComparison('resume');
+  await mounted(async (container, root) => {
+    await act(async () => root.render(<HostedReleaseActivationView visit={visit} locale="en" />));
+    const copy = comparisonCopy.en;
+    const report = within(getByRole(container, 'region', { name: copy.heading }));
+    expect(report.getByRole('alert').textContent).toBe(copy.invalid);
+    expect(report.queryByRole('button', { name: copy.retry })).toBeNull();
+    expect(report.getByRole('button', { name: copy.back })).toBeDefined();
+  });
+  visit.dispose();
+  const reopened = open();
+  await reopened.readComparison('resume');
+  expect(readComparison.mock.calls.map(([input]) => input.cursor)).toEqual([null, 'expired']);
+  expect(reopened.snapshot()).toMatchObject({ comparison: { kind: 'idle', cursor: null } });
+  reopened.dispose();
+  f.visit.dispose();
+});
+
+test('a 513 chapter authority pass pauses after its in-flight page and never publishes by itself', async () => {
+  const f = fixture();
+  const keys = new Set<string>();
+  const entered = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const page = (n: number) => ({
+    ...progress(n === 514 ? 'ready' : 'checking', String(n)),
+    totalTargetCount: '514',
+  });
+  let checked = 0;
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: createHostedReleaseActivationTransport({
+      ...f.operations,
+      startHostedPublicationActivation: async () => ({ ok: true, value: page(0) }),
+      advanceHostedPublicationActivationAuthority: async ({ idempotencyKey }) => {
+        keys.add(idempotencyKey);
+        if (checked === 20) {
+          entered.resolve();
+          await finish.promise;
+        }
+        checked = Math.min(514, checked + 20);
+        return { ok: true, value: page(checked) };
+      },
+    }),
+  });
+  const run = visit.start();
+  await entered.promise;
+  visit.pause();
+  finish.resolve();
+  await run;
+  expect(visit.snapshot()).toMatchObject({ paused: true, progress: { checkedTargetCount: '40' } });
+  await visit.resume();
+  expect(keys.size).toBe(26);
+  expect(visit.snapshot()).toMatchObject({ phase: 'ready', receipt: null, progress: { checkedTargetCount: '514' } });
+  expect(f.calls).toHaveLength(0);
+  visit.dispose();
+  f.visit.dispose();
+});
+
+test('a stalled check cannot repeat a native page or publish the candidate', async () => {
+  const f = fixture();
+  let steps = 0;
+  const visit = new HostedReleaseActivationVisit({
+    ...f.options,
+    native: {
+      ...f.native,
+      command: async (input) => {
+        if (input.kind === 'advance') steps++;
+        return { ok: true, value: progress('checking', '0') };
+      },
+    },
+  });
+  await visit.start();
+  expect(steps).toBe(1);
+  expect(visit.snapshot()).toMatchObject({ phase: 'checking', paused: true, receipt: null });
+  visit.dispose();
+  f.visit.dispose();
 });

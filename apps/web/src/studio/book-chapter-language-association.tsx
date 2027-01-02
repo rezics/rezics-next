@@ -1,6 +1,8 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { ResourceDetailsDialog } from '../resource-details';
 import { RevisionReference } from './version-reference';
-import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -63,11 +65,32 @@ type OriginalVersion = { exact: HostedDocumentTarget; title: string; historical:
 type SourceChoice = ExactDocument | OriginalVersion | null;
 type LanguageRow = Extract<HostedDraftLanguages, { items: unknown }>['items'][number];
 type DraftRequest = {
-  cursor: string | null;
+  pages: CursorPage[];
+  chapters?: CursorPage[];
   documentId?: string;
   target?: HostedDocumentTarget;
   inspect?: boolean;
 };
+
+function useListFocus(ready: boolean) {
+  const region = useRef<HTMLElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!ready || !trigger.current) return;
+    const button = trigger.current;
+    trigger.current = null;
+    const doc = button.ownerDocument;
+    const target = retry.current ?? region.current;
+    if (
+      doc.activeElement === button ||
+      doc.activeElement === doc.body ||
+      doc.activeElement === target?.closest('[role="dialog"]')
+    )
+      target?.focus();
+  }, [ready]);
+  return { region, retry, trigger };
+}
 
 /** Read one private page at a time. Only an exact authenticated read can become a candidate. */
 function ChapterDraftVersions({
@@ -92,6 +115,7 @@ function ChapterDraftVersions({
   const [page, setPage] = useState<ManuscriptPage>();
   const [inspection, setInspection] = useState<{ source: ManuscriptView; head: ManuscriptView }>();
   const [error, setError] = useState<string>();
+  const focus = useListFocus(!!page || error !== undefined);
   const choose = useEffectEvent(onChoose);
   const { documentId, target } = request;
   useEffect(() => {
@@ -145,7 +169,12 @@ function ChapterDraftVersions({
         choose({ exact: target, title: view.title, historical: view.headRevisionId !== target.revisionId });
         return;
       }
-      const address = { expectedViewer: owner.viewer, locale, catalogueId, cursor: request.cursor };
+      const address = {
+        expectedViewer: owner.viewer,
+        locale,
+        catalogueId,
+        cursor: request.pages.at(-1)?.cursor ?? null,
+      };
       const result = documentId
         ? await manuscriptNative.listRevisions({ ...address, documentId }, signal)
         : await manuscriptNative.listDocuments(address, signal);
@@ -165,7 +194,9 @@ function ChapterDraftVersions({
     return () => abort.abort();
   }, [controller, owner, basis, locale, request, documentId, target]);
 
-  function open(next: DraftRequest) {
+  function open(next: DraftRequest, trigger?: HTMLButtonElement) {
+    if (latest.current !== request || !controller.current()) return;
+    focus.trigger.current = trigger ?? null;
     latest.current = next;
     setPage(undefined);
     setInspection(undefined);
@@ -173,12 +204,19 @@ function ChapterDraftVersions({
     setRequest(next);
   }
   const chapters = manuscriptCopy[locale].chapters;
+  const heading = documentId ? m.studio_workspace_versions({}, options) : chapters;
   return (
-    <section className="studio-stack" aria-label={documentId ? m.studio_workspace_versions({}, options) : chapters}>
+    <section ref={focus.region} tabIndex={-1} className="studio-stack" aria-label={heading}>
       {error !== undefined ? (
         <div role="alert">
           <p>{error || m.studio_workspace_failure_unavailable({}, options)}</p>
-          <Button className="ui-control" type="button" variant="outline" onClick={() => open({ ...request })}>
+          <Button
+            ref={focus.retry}
+            className="ui-control"
+            type="button"
+            variant="outline"
+            onClick={(event) => open({ ...request }, event.detail ? undefined : event.currentTarget)}
+          >
             {m.studio_workspace_retry({}, options)}
           </Button>
         </div>
@@ -225,7 +263,7 @@ function ChapterDraftVersions({
             className="ui-control"
             type="button"
             variant="outline"
-            onClick={() => open({ documentId: inspection.source.documentId, cursor: null })}
+            onClick={() => open({ documentId: inspection.source.documentId, pages: firstCursorPage() })}
           >
             {m.studio_workspace_versions({}, options)}
           </Button>
@@ -279,7 +317,12 @@ function ChapterDraftVersions({
                     size="sm"
                     type="button"
                     variant="outline"
-                    onClick={() => open({ documentId: id, cursor: null })}
+                    onClick={(event) =>
+                      open(
+                        { documentId: id, pages: firstCursorPage(), chapters: request.pages },
+                        event.detail ? undefined : event.currentTarget,
+                      )
+                    }
                   >
                     {m.studio_workspace_versions({}, options)}
                   </Button>
@@ -289,23 +332,34 @@ function ChapterDraftVersions({
           ))}
         </ol>
       )}
-      <div className="studio-action-row">
-        {documentId || request.cursor || target ? (
-          <Button className="ui-control" type="button" variant="outline" onClick={() => open({ cursor: null })}>
-            {chapters}
-          </Button>
-        ) : null}
-        {page?.nextCursor ? (
+      {page ? (
+        <VisitedPageNavigation
+          section={heading}
+          locale={locale}
+          {...cursorPageNavigation(request.pages, page.nextCursor, (pages, button, keyboard) =>
+            open({ ...request, pages }, keyboard ? button : undefined),
+          )}
+        />
+      ) : null}
+      {documentId || target || (error !== undefined && request.pages.at(-1)?.cursor) ? (
+        <div className="studio-action-row">
           <Button
             className="ui-control"
             type="button"
             variant="outline"
-            onClick={() => open({ ...request, cursor: page.nextCursor })}
+            onClick={(event) =>
+              open(
+                {
+                  pages: request.chapters ?? (!documentId && target ? request.pages : firstCursorPage()),
+                },
+                event.detail ? undefined : event.currentTarget,
+              )
+            }
           >
-            {documentId ? m.studio_revision_next({}, options) : m.studio_workspace_next({}, options)}
+            {chapters}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -398,16 +452,22 @@ function DraftLanguageInspection({
   const options = { locale };
   const { catalogueId } = owner.item;
   const { occurrenceId, defaultLanguage } = chapter;
-  const [query, setQuery] = useState<HostedDraftLanguageRequest['query']>(() =>
-    review ? { language: review.change.language } : { cursor: null },
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const latest = useRef(pages);
+  const language = review?.change.language;
+  const query = useMemo<HostedDraftLanguageRequest['query']>(
+    () => (language === undefined ? { cursor: pages.at(-1)?.cursor ?? null } : { language }),
+    [language, pages],
   );
   const [result, setResult] = useState<StudioResult<HostedDraftLanguages>>();
+  const focus = useListFocus(!!result);
   useEffect(() => {
     const request = new AbortController();
     const { signal } = request;
     const current = () => {
       const live = controller.snapshot();
       return (
+        latest.current === pages &&
         !signal.aborted &&
         controller.current() &&
         live.structure?.catalogueId === catalogueId &&
@@ -432,18 +492,27 @@ function DraftLanguageInspection({
         });
     });
     return () => request.abort();
-  }, [controller, catalogueId, revision, occurrenceId, owner, query, locale]);
+  }, [controller, catalogueId, revision, occurrenceId, owner, query, locale, pages]);
 
-  function load(next: typeof query) {
+  function load(next: CursorPage[], button: HTMLButtonElement, keyboard: boolean) {
+    if (latest.current !== pages || !controller.current()) return;
+    focus.trigger.current = keyboard ? button : null;
+    latest.current = next;
     setResult(undefined);
-    setQuery(next);
+    setPages(next);
   }
   if (!result) return <p role="status">{m.studio_draft_point_loading({}, options)}</p>;
   if (!result.ok)
     return (
       <div role="alert">
         <p>{result.error.message}</p>
-        <Button className="ui-control" type="button" variant="outline" onClick={() => load({ ...query })}>
+        <Button
+          ref={focus.retry}
+          className="ui-control"
+          type="button"
+          variant="outline"
+          onClick={(event) => load([...pages], event.currentTarget, !event.detail)}
+        >
           {m.book_reader_language_retry({}, options)}
         </Button>
       </div>
@@ -465,7 +534,12 @@ function DraftLanguageInspection({
     )
       return mismatch;
     return (
-      <section className="studio-stack">
+      <section
+        ref={focus.region}
+        tabIndex={-1}
+        className="studio-stack"
+        aria-label={m.arc_webt_language_current({}, options)}
+      >
         <h4>{m.arc_webt_language_current({}, options)}</h4>
         {!data.items.length ? <p>{m.book_reader_language_empty({}, options)}</p> : null}
         {data.items.map((item) => (
@@ -483,23 +557,11 @@ function DraftLanguageInspection({
             <ExactVersionDetails exact={item.target} />
           </div>
         ))}
-        <div className="studio-action-row">
-          {query.cursor ? (
-            <Button className="ui-control" type="button" variant="outline" onClick={() => load({ cursor: null })}>
-              {m.book_reader_language_first({}, options)}
-            </Button>
-          ) : null}
-          {data.nextCursor ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              onClick={() => load({ cursor: data.nextCursor })}
-            >
-              {m.book_reader_language_more({}, options)}
-            </Button>
-          ) : null}
-        </div>
+        <VisitedPageNavigation
+          section={m.arc_webt_language_current({}, options)}
+          locale={locale}
+          {...cursorPageNavigation(pages, data.nextCursor, load)}
+        />
       </section>
     );
   }
@@ -593,7 +655,7 @@ export function BookChapterLanguageAssociation({
   const [language, setLanguage] = useState('');
   const committedLanguage = useRef('');
   const [observed, setObserved] = useState<LanguageRow | null>(null);
-  const [pickerStart, setPickerStart] = useState<DraftRequest>({ cursor: null });
+  const [pickerStart, setPickerStart] = useState<DraftRequest>(() => ({ pages: firstCursorPage() }));
   const pinned =
     originalBook &&
     observed &&
@@ -960,7 +1022,12 @@ export function BookChapterLanguageAssociation({
               aria-expanded={browsing && !!pickerStart.inspect}
               onClick={(event) => {
                 browseButton.current = event.currentTarget;
-                setPickerStart({ cursor: null, documentId: pinned.documentId, target: pinned, inspect: true });
+                setPickerStart({
+                  pages: firstCursorPage(),
+                  documentId: pinned.documentId,
+                  target: pinned,
+                  inspect: true,
+                });
                 setBrowsing(true);
               }}
             >
@@ -981,7 +1048,7 @@ export function BookChapterLanguageAssociation({
               disabled={!allowed || changed || !!review}
               onClick={(event) => {
                 browseButton.current = event.currentTarget;
-                setPickerStart({ cursor: null });
+                setPickerStart({ pages: firstCursorPage() });
                 setBrowsing(true);
               }}
             >

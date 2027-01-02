@@ -3,6 +3,7 @@
 -- undelivered tombstone away: its position stops the caller's entire page.
 WITH window_rows AS MATERIALIZED (
   SELECT route, account_id, kind, state, authn_fenced, operator_account_id, minimum_authn_epoch,
+         handle, display_name,
          transaction_id, fence_receipt_id, discovery_revision
   FROM access.account
   WHERE (route >> 4) = :partition_no::integer AND discovery_revision > :after_revision::bigint
@@ -10,7 +11,11 @@ WITH window_rows AS MATERIALIZED (
   LIMIT :page_size::integer
 )
 SELECT w.account_id AS "accountId", w.kind, w.state,
-       (w.authn_fenced OR w.operator_account_id IS NOT NULL) AS fenced,
+       w.authn_fenced AS fenced,
+       CASE WHEN w.state IN ('active','suspended') THEN jsonb_build_object(
+         'handle', w.handle, 'displayName', w.display_name,
+         'automated', w.operator_account_id IS NOT NULL
+       ) END AS attribution,
        w.minimum_authn_epoch::text AS "minimumAuthnEpoch",
        w.transaction_id AS "transactionId", w.discovery_revision::text AS revision,
        d.pending_actor IS NOT NULL AS blocked,

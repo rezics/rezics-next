@@ -165,6 +165,10 @@ Every visible mutation defaults to a single write unit. GET, HEAD and OPTIONS
 are reads. Declare `x-read-only: true` for a custom read using POST and
 `x-rate-limit` for a distinct family or a batch. Client scopes and action names
 do not select cost. A missing or invalid policy on a mutation fails closed.
+Copy selection, Conversation publication preview and Board pin advice are bounded POST reads.
+They retain the action and body limits required to inspect the selection. They share a separate
+`preview` counter with the same default per-minute limits as `write`. Each inspection costs
+one unit. A refusal reports `effect_status=not_applicable` and preserves the capacity to confirm.
 The mounted policy adds the 429 and 503 budget problems and the `Retry-After`
 delay in seconds to OpenAPI alongside the owner's errors.
 

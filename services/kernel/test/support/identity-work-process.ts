@@ -17,7 +17,6 @@ export type IdentityWorkProcessConfig = {
   workModules?: readonly string[];
   effectsRelay?: boolean;
   receiptKeys?: string;
-  selectedFollowsIdentity?: boolean;
 };
 
 /** Starts the production kernel work executor in a child process (identity-work-child.ts). The parent keeps its
@@ -100,7 +99,6 @@ export async function startAccountIdentityPublication(config: {
   routeKey: string;
   searchPrefix: string;
   openSearchUrl?: string | undefined;
-  selectedFollowsIdentity?: boolean;
   effectsRelay?: boolean;
 }): Promise<AccountIdentityPublicationRuntime> {
   const workClient = await createWorkClient(config.databaseUrl);
@@ -113,7 +111,6 @@ export async function startAccountIdentityPublication(config: {
       executorId: `identity-publication-${randomUUID()}`,
       ...(config.openSearchUrl === undefined ? {} : { openSearchUrl: config.openSearchUrl }),
       ...(config.effectsRelay ? { effectsRelay: true } : {}),
-      ...(config.selectedFollowsIdentity ? { selectedFollowsIdentity: true } : {}),
     });
     let stopping: Promise<void> | undefined;
     return {

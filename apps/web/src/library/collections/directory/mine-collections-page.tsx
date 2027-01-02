@@ -1,6 +1,15 @@
 import { ListsStart, NewListLink } from '../collection-lists-start';
-import { CollectionPageTrail, useCollectionPages, type PageLink } from './collection-page-trail';
+import { useSparseNavigation, type SparseTurn } from '../../../search/use-sparse-navigation';
+import {
+  shownDirectoryPages,
+  skipDirectoryPage,
+  collectionPosition,
+  CollectionPageTrail,
+  useCollectionPages,
+  type PageLink,
+} from './collection-page-trail';
 import { Input } from '@rezics/ui/shadcn/input';
+import { cn } from '@rezics/ui/utils';
 import { useRegisterHeaderSearchPreset } from '../../../search/header-search/preset';
 import { ResultEmptyState } from '../../../search/result-empty-state';
 import {
@@ -11,11 +20,11 @@ import {
 import { MineCollectionsAddressRecovery } from './mine-collections-address-recovery';
 import { Exposure, useOperation, useOperationAdmission } from '../../../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { pageActionClass, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { numberedPageClass, pageActionClass, PageNavigation } from '@rezics/ui/page-navigation';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { rememberCollection, restoreCollection } from './mine-collections-return';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
-import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, PlusIcon, LibraryBig } from 'lucide-react';
+import { PlusIcon, LibraryBig } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -149,6 +158,7 @@ export function MineCollectionsCurrentViewer({
   const authorityKey = admittedAddress.addressError
     ? null
     : mineCollectionsWindowAuthority(origin, locale, address.title);
+  const sparseTurn = useMemo<SparseTurn>(() => ({}), [path, authorityKey, address.layout]);
   useLayoutEffect(() => {
     windows?.observe(authorityKey, address.cursor, address.layout, locationKey);
   }, [windows, authorityKey, address.cursor, address.layout, locationKey]);
@@ -184,6 +194,7 @@ export function MineCollectionsCurrentViewer({
       seed={lifetime.seed}
       {...(windows ? { windows } : {})}
       authorityKey={authorityKey}
+      sparseTurn={sparseTurn}
     />
   );
 }
@@ -228,6 +239,7 @@ function MineCollectionsViewerRead({
   seed,
   windows,
   authorityKey,
+  sparseTurn,
 }: {
   subject: string;
   address: MineCollectionsAddress;
@@ -241,6 +253,7 @@ function MineCollectionsViewerRead({
   seed: boolean;
   windows?: MineCollectionsWindowsVisit;
   authorityKey: string | null;
+  sparseTurn: SparseTurn;
 }) {
   // A retired admission/address cannot reuse a previous lifetime's private cache, including ABA returns.
   const [lifetime] = useState(() => crypto.randomUUID());
@@ -302,7 +315,6 @@ function MineCollectionsViewerRead({
       : { state: 'closed' as const };
   const current = useRef(false);
   current.current = !!accepted && pins.state === 'loaded';
-  const preparingWindow = !!accepted?.preparation && accepted.page.state === 'preparing';
   const admittedCollections =
     !!accepted &&
     collectionsAdmitted &&
@@ -312,22 +324,68 @@ function MineCollectionsViewerRead({
     origin.collectionsCurrent() &&
     accepted.page.signedIn &&
     (!accepted.page.state || accepted.page.state === 'loaded');
+  const path = useContext(DirectoryPath);
+  const router = useRouter();
+  const navigate = useNavigate();
+  const [stay, setStay] = useState(false);
+  const scope = JSON.stringify([path, authorityKey, address.layout]);
+  const shown = shownDirectoryPages(router, scope);
+  const movement = windows?.getSnapshot().movement;
+  const cursor = address.cursor ?? null;
+  // Library displays both kinds. My lists alone can have a window of only built-ins and saved rules.
+  const sparse = useSparseNavigation({
+    turn: sparseTurn,
+    cursor,
+    prior: shown,
+    next:
+      path === '/collections/mine' &&
+      windows &&
+      authorityKey &&
+      !stay &&
+      admittedCollections &&
+      accepted &&
+      !accepted.page.cursorReset &&
+      movement?.action !== 'previous' &&
+      !shown.includes(cursor) &&
+      !accepted.page.collections.some(manualList)
+        ? accepted.page.next
+        : null,
+    replace: (target) => {
+      if (!windows || !authorityKey || !origin.mounted() || !origin.isCurrent() || !origin.collectionsCurrent()) return;
+      if (
+        document.activeElement?.closest('input,textarea,[contenteditable=true],[role=dialog]') ||
+        !windows.skipEmpty(authorityKey, cursor, target)
+      ) {
+        setStay(true);
+        return;
+      }
+      skipDirectoryPage(router, scope, cursor, target);
+      void navigate({
+        to: path,
+        search: { layout: address.layout, ...(address.title ? { title: address.title } : {}), cursor: target },
+        replace: true,
+        resetScroll: false,
+      });
+    },
+  });
+  const preparingWindow = sparse.pending || (!!accepted?.preparation && accepted.page.state === 'preparing');
   useEffect(() => {
     if (!windows || !authorityKey || preparingWindow) return;
-    if (admittedCollections && accepted) {
+    if (admittedCollections && accepted && !sparse.cycle) {
       windows.accept(authorityKey, address.cursor ?? null, accepted.page.cursorReset === true);
       return;
     }
     if (
       origin.mounted() &&
       origin.collectionsCurrent() &&
-      (query.isError || (!!accepted && accepted.page.state !== 'loaded'))
+      (query.isError || sparse.cycle || (!!accepted && accepted.page.state !== 'loaded'))
     )
       windows.failMovement(authorityKey, address.cursor ?? null);
   }, [
     windows,
     authorityKey,
     preparingWindow,
+    sparse.cycle,
     admittedCollections,
     accepted,
     address.cursor,
@@ -343,14 +401,16 @@ function MineCollectionsViewerRead({
   return (
     <MineCollectionsPageView
       page={
-        accepted && collectionsAdmitted && origin.collectionsCurrent()
-          ? accepted.page
-          : {
-              signedIn: true,
-              state: !collectionsAdmitted ? 'denied' : query.isError || query.data ? 'unavailable' : 'preparing',
-              collections: [],
-              next: null,
-            }
+        sparse.pending || sparse.cycle
+          ? { signedIn: true, state: sparse.cycle ? 'unavailable' : 'preparing', collections: [], next: null }
+          : accepted && collectionsAdmitted && origin.collectionsCurrent()
+            ? accepted.page
+            : {
+                signedIn: true,
+                state: !collectionsAdmitted ? 'denied' : query.isError || query.data ? 'unavailable' : 'preparing',
+                collections: [],
+                next: null,
+              }
       }
       preparingWindow={preparingWindow}
       pins={pins}
@@ -378,6 +438,10 @@ function MineCollectionsViewerRead({
       {...(address.cursor ? { cursor: address.cursor } : {})}
     />
   );
+}
+
+function manualList(row: MineCollection) {
+  return !row.builtinKind && row.membershipKind !== 'dynamic';
 }
 
 function browseRecords(
@@ -514,12 +578,28 @@ export function MineCollectionsPageView({
     ready: loaded && !!windowAuthorityKey && !!windowCurrent?.(),
     reset: !!page.cursorReset,
   });
-  const pageLink: PageLink = (target, label, content) => (
+  const pageSearch = (target: string | null) => ({ ...criteria, layout, ...(target ? { cursor: target } : {}) });
+  function admitPage(target: string | null, trigger: HTMLElement) {
+    const action =
+      target === null
+        ? 'first'
+        : target === page.next
+          ? 'next'
+          : hasCurrentCoordinate && windowSnapshot.coordinates.at(-2) === target
+            ? 'previous'
+            : 'jump';
+    return !onMove || onMove(action, target, trigger);
+  }
+  function jump(target: string | null, trigger: HTMLButtonElement) {
+    if (admitPage(target, trigger)) void navigate({ to: path, search: pageSearch(target) });
+  }
+  const pageLink: PageLink = (target, label, content, rel) => (
     <Link
       to={path}
       activeOptions={{ exact: true }}
       aria-label={label}
-      search={{ ...criteria, layout, ...(target ? { cursor: target } : {}) }}
+      rel={rel}
+      search={pageSearch(target)}
       onClick={(event) => {
         if (
           event.defaultPrevented ||
@@ -530,17 +610,9 @@ export function MineCollectionsPageView({
           event.altKey
         )
           return;
-        const action =
-          target === null
-            ? 'first'
-            : target === page.next
-              ? 'next'
-              : hasCurrentCoordinate && windowSnapshot.coordinates.at(-2) === target
-                ? 'previous'
-                : 'jump';
-        if (onMove && !onMove(action, target, event.currentTarget)) event.preventDefault();
+        if (!admitPage(target, event.currentTarget)) event.preventDefault();
       }}
-      className={pageActionClass}
+      className={cn(pageActionClass, numberedPageClass)}
     >
       {content}
     </Link>
@@ -552,12 +624,11 @@ export function MineCollectionsPageView({
       windows.cancelMovementFocus(windowAuthorityKey);
       return;
     }
-    if (windows.consumeFocus(windowAuthorityKey)) (trail.positionRef.current ?? collectionRegion.current)?.focus();
+    if (windows.consumeFocus(windowAuthorityKey))
+      (collectionPosition(trail.positionRef.current) ?? collectionRegion.current)?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent, trail.positionRef]);
   // Native order and cursors belong to the whole account window. A sparse window can still continue.
-  const matches = lists
-    ? page.collections.filter((row) => !row.builtinKind && row.membershipKind !== 'dynamic')
-    : page.collections;
+  const matches = lists ? page.collections.filter(manualList) : page.collections;
   const navigationCollections = loaded ? (page.navigationCollections ?? matches) : [];
   const { collections, comparisons, pinLabels } = distinguishCollections(
     loaded ? browseRecords(matches, returnHref, viewerId) : [],
@@ -719,7 +790,7 @@ export function MineCollectionsPageView({
         >
           {paged ? (
             <Exposure operation="collection.list">
-              <CollectionPageTrail trail={trail} link={pageLink} />
+              <CollectionPageTrail trail={trail} link={pageLink} jump={jump} />
             </Exposure>
           ) : null}
           {title && matches.length ? (
@@ -787,41 +858,9 @@ export function MineCollectionsPageView({
         <Exposure operation="collection.list">
           <PageNavigation
             aria-label={lists ? m.collection_lists_mine() : m.library_collections_heading()}
-            className="border-t border-border pt-3"
+            className="gap-0 border-t border-border pt-3"
           >
-            {currentCursor &&
-              trail.previous !== null &&
-              pageLink(
-                null,
-                m.library_collections_first_page(),
-                <>
-                  <ChevronsLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
-                  <span className="max-sm:sr-only">{m.library_collections_first_page()}</span>
-                </>,
-              )}
-            {trail.previous !== undefined &&
-              pageLink(
-                trail.previous,
-                m.library_collections_previous(),
-                <>
-                  <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
-                  {m.library_collections_previous()}
-                </>,
-              )}
-            <PagePosition>
-              {trail.start === null
-                ? m.subject_connections_current_page()
-                : m.subject_connections_page_status({ page: trail.start + trail.index })}
-            </PagePosition>
-            {trail.next &&
-              pageLink(
-                trail.next,
-                m.library_next_page(),
-                <>
-                  {m.library_next_page()}
-                  <ChevronRightIcon aria-hidden className="size-4 rtl:rotate-180" />
-                </>,
-              )}
+            <CollectionPageTrail trail={trail} link={pageLink} jump={jump} footer />
           </PageNavigation>
         </Exposure>
       ) : null}

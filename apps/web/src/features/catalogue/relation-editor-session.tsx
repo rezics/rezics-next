@@ -1,3 +1,4 @@
+import { forwardCreditReturn } from '../pages/forward-credit-return';
 import { ChapterAnnotations } from './chapter-annotations';
 import { partAction } from './catalogue-part-editor';
 import { RelationSignIn, RelationSubject } from './relation-visit';
@@ -25,6 +26,7 @@ function RelationEditorSessionLive({
   id,
   locale,
   initialSlot,
+  initialStatement,
   embedded,
   addArtist,
   addPart,
@@ -41,6 +43,7 @@ function RelationEditorSessionLive({
   locator?: string | undefined;
   embedded?: boolean;
   initialSlot?: RelationSlot | undefined;
+  initialStatement?: string | undefined;
   creditHandoffToken?: string;
   relatedWorkHandoffToken?: string;
 }) {
@@ -143,6 +146,7 @@ function RelationEditorSessionLive({
         !!(
           part ||
           addArtist ||
+          initialStatement ||
           creditHandoff ||
           relatedWorkHandoff ||
           (initialSlot &&
@@ -152,6 +156,7 @@ function RelationEditorSessionLive({
         )
       }
       initialSlot={initialSlot}
+      initialStatement={initialStatement}
       handoffReader={editorWork.reader}
       handoffReaderLive={editorWork.live}
       {...(creditHandoff ? { creditTargetHandoff: creditHandoff } : {})}
@@ -215,7 +220,9 @@ export function RelationEditorHeader({
       ) : via ? (
         <p>
           <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={via}>
-            {m.recording_reader_return()}
+            {forwardCreditReturn(new URL(via, 'https://rezics.invalid').hash)
+              ? m.relation_credit_return()
+              : m.recording_reader_return()}
           </a>
         </p>
       ) : null}

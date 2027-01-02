@@ -54,8 +54,8 @@ A repeated work can represent two occurrences.
 | [Vault](../../apps/vault/items.md) | Apply order before slicing the list. Keep folders first. A reversed order starts a fresh window. Secret reveal, copy, access and timer controls stay with their records. |
 | Account, desktop, mobile, Overlay and Handbook | Account directories keep server cursor order. The native shells reuse Web for browsing. Window, game focus, updater, recovery and documentation controls keep their platform semantics. |
 
-The [shelf](https://storybook.rezics.com/?path=/story/pages-library-entries--mixed-shelf) and
-[current list](https://storybook.rezics.com/?path=/story/pages-library-entries--shelf-record) examples
+The [shelf](https://storybook.rezics.dev/?path=/story/pages-library-entries--mixed-shelf) and
+[current list](https://storybook.rezics.dev/?path=/story/pages-library-entries--shelf-record) examples
 use the same records. Compare the action of a Collection title with its adjacent disclosure.
 On a phone, open the Library chooser to reach the same source and placements.
 

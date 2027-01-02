@@ -2,6 +2,7 @@ import { referenceId } from '../../subject/pasted-reference';
 import type { KernelClient } from '@rezics/client';
 import type { ManagedAuthNavigation } from './auth-navigation';
 import type { AccountIdentity as Identity } from '../reference';
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import { readWithin } from './read-deadline';
 
 export type { Identity };
@@ -83,22 +84,42 @@ export async function loadInventory(
   authorization: string,
   cursors: Cursors,
   signal?: AbortSignal,
+  viewerId?: string,
 ) {
   try {
     const result = await readWithin(
       (signal) =>
-        client.me.managedAccounts.get({
-          fetch: { signal },
-          headers: { authorization },
-          query: {
-            ...(cursors.organizationsCursor ? { organizationsCursor: cursors.organizationsCursor } : {}),
-            ...(cursors.operatorsCursor ? { operatorsCursor: cursors.operatorsCursor } : {}),
+        readNativeWindow(
+          cursors.organizationsCursor,
+          signal,
+          (organizationsCursor) =>
+            client.me.managedAccounts.get({
+              fetch: { signal },
+              headers: { authorization },
+              query: {
+                ...(organizationsCursor ? { organizationsCursor } : {}),
+                ...(cursors.operatorsCursor ? { operatorsCursor: cursors.operatorsCursor } : {}),
+              },
+            }),
+          (reply) => {
+            if (reply.error || !reply.data || reply.status !== 200) return null;
+            const { account, viewer, organizations } = reply.data;
+            viewerId ??= account.id;
+            if (
+              account.kind !== 'actor' ||
+              account.id !== viewerId ||
+              viewer.state !== 'current' ||
+              viewer.account.id !== viewerId
+            )
+              throw new Error('Changed account directory viewer');
+            return organizations.state === 'ready' && !new Headers(reply.headers).has('retry-after')
+              ? { empty: organizations.items.length === 0, next: organizations.next }
+              : null;
           },
-        }),
+        ),
       signal,
-      10_000,
     );
-    return result.error || !result.data
+    return result.error || !result.data || result.status !== 200
       ? failure(result.status, result.error?.value)
       : { state: 'ready' as const, value: result.data as Inventory };
   } catch {
@@ -114,20 +135,39 @@ export async function loadDetail(
   signal?: AbortSignal,
 ): Promise<DetailLoad> {
   try {
+    let role: Detail['role'] | undefined;
     const result = await readWithin(
       (signal) =>
-        client.accounts({ accountId }).management.get({
-          fetch: { signal },
-          headers: { authorization },
-          query: {
-            ...(cursors.membersCursor ? { membersCursor: cursors.membersCursor } : {}),
-            ...(cursors.operatorsCursor ? { operatorsCursor: cursors.operatorsCursor } : {}),
+        readNativeWindow(
+          cursors.membersCursor,
+          signal,
+          (membersCursor) =>
+            client.accounts({ accountId }).management.get({
+              fetch: { signal },
+              headers: { authorization },
+              query: {
+                ...(membersCursor ? { membersCursor } : {}),
+                ...(cursors.operatorsCursor ? { operatorsCursor: cursors.operatorsCursor } : {}),
+              },
+            }),
+          (reply) => {
+            if (reply.error || !reply.data || reply.status !== 200) return null;
+            const { account, members, responsibilities } = reply.data;
+            if (account.id.toLowerCase() !== accountId.toLowerCase()) throw new Error('Changed managed account');
+            if (role === undefined) role = reply.data.role;
+            return account.kind === 'organization' &&
+              role &&
+              role === reply.data.role &&
+              responsibilities &&
+              members.state === 'ready' &&
+              !new Headers(reply.headers).has('retry-after')
+              ? { empty: members.items.length === 0, next: members.next }
+              : null;
           },
-        }),
+        ),
       signal,
-      10_000,
     );
-    if (result.error || !result.data) return failure(result.status, result.error?.value);
+    if (result.error || !result.data || result.status !== 200) return failure(result.status, result.error?.value);
     const data = result.data as Detail & { authActions?: unknown };
     const { authActions, ...value } = data;
     return {
@@ -136,7 +176,7 @@ export async function loadDetail(
       ...(authActions === undefined ? {} : { authActions }),
     };
   } catch {
-    return { state: 'unavailable' as const };
+    return { state: 'unavailable' };
   }
 }
 

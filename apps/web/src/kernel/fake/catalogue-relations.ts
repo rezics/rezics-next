@@ -1,4 +1,5 @@
 import { createKernelClient, type SubjectRead } from '@rezics/client';
+import { singleParentSlot } from '@rezics/definitions/contract';
 import type { Release } from '@rezics/definitions';
 import {
   readRelationEditor,
@@ -21,7 +22,9 @@ const otherRole = '00000000-0000-8000-8000-000000000103';
 const otherActor = '00000000-0000-8000-8000-000000000104';
 export type RelationScenario =
   | 'ready'
+  | 'story-event'
   | 'translators'
+  | 'game-port'
   | 'consent'
   | 'empty'
   | 'denied'
@@ -68,6 +71,26 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       relationCounts: { 'schema:translator': 1 },
     });
   }
+  if (scenario === 'game-port') {
+    Object.assign(publicRead.subject, {
+      type: 'wd:Q20631656',
+      release: definitions.digest,
+      labels: { en: 'Lantern Crossing' },
+      descriptions: { en: 'Restored edition' },
+      aliases: {},
+      relationCounts: {},
+    });
+  }
+  if (scenario === 'story-event') {
+    Object.assign(publicRead.subject, {
+      type: 'schema:Event',
+      release: definitions.digest,
+      labels: { en: 'The tide gate opens', 'zh-Hans': '潮闸开启' },
+      descriptions: { en: 'An earlier incident revealed in a flashback.' },
+      aliases: {},
+      relationCounts: { 'rezics:storyWork': 1 },
+    });
+  }
   if (work) Object.assign(publicRead, structuredClone(work));
   publicRead.subject.context = candidateContext;
   let descriptor = exactDescriptor(release, publicRead.subject.type, publicRead.subject.release);
@@ -77,9 +100,11 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
   let concealedSubjects: string[] = [];
   const id = publicRead.subject.id;
   const slot: RelationSlot =
-    scenario === 'translators'
-      ? { property: 'schema:translator', target: relationActor }
-      : { property: relationProperty, target: relationActor, key: relationRole };
+    scenario === 'story-event'
+      ? { property: 'rezics:storyWork', target: relationActor }
+      : scenario === 'translators'
+        ? { property: 'schema:translator', target: relationActor }
+        : { property: relationProperty, target: relationActor, key: relationRole };
   const snak = (
     property: string,
     content: string,
@@ -120,6 +145,58 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
     original.qualifiers = [snak('wdt:P1932', 'L. Vidal', 'string'), snak('schema:inLanguage', 'fr', 'string')];
     publicRead.subject.statements = { [slot.property]: [original] };
   }
+  if (scenario === 'game-port') {
+    const platform = '00000000-0000-8000-8000-000000000812';
+    publicRead.related[platform] = { type: 'skos:Concept', labels: { en: 'Windows' } };
+    const base = { qualifiers: [], references: [], rank: 'normal' as const, rezics: original.rezics };
+    const date = publicRead.subject.statements['schema:datePublished']![0]!;
+    publicRead.subject.statements = {
+      'schema:gamePlatform': [
+        { ...base, ...snak('schema:gamePlatform', platform), id: '00000000-0000-8000-8000-000000000813' },
+      ],
+      'schema:softwareVersion': [
+        { ...base, ...snak('schema:softwareVersion', '2.1.4', 'string'), id: '00000000-0000-8000-8000-000000000814' },
+      ],
+      'schema:datePublished': [{
+        ...date,
+        ...base,
+        value: { type: 'value', content: {
+          time: '+2026-04-03T00:00:00Z', precision: 11, calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+        } },
+      }],
+      [relationProperty]: [
+        sibling,
+        ...Array.from({ length: 11 }, (_, index) =>
+          statement(String(710 + index), otherActor, `00000000-0000-8000-8000-000000000${740 + index}`),
+        ),
+        original,
+      ],
+    };
+  }
+  if (scenario === 'story-event') {
+    publicRead.summary = null;
+    publicRead.related = {
+      [relationActor]: { labels: { en: 'The Lantern Ferry', 'zh-Hans': '灯火渡船' }, type: 'schema:Book' },
+      [otherActor]: { labels: { en: 'The Lantern Ferry series' }, type: 'schema:BookSeries' },
+    };
+    original.property.id = slot.property;
+    original.qualifiers = [
+      {
+        property: { id: 'rezics:revealAt', data_type: 'quantity' },
+        value: { type: 'value', content: { amount: '+19', unit: '1' } },
+      },
+      {
+        property: { id: 'rezics:storyPosition', data_type: 'quantity' },
+        value: { type: 'value', content: { amount: '+7', unit: '1' } },
+      },
+      snak('rezics:storyDate', '02-29', 'string'),
+      snak('rezics:storyPeriod', 'evening', 'string'),
+    ];
+    original.references = [{ hash: 'episode', parts: [snak('schema:url', 'https://example.org/lantern/19', 'url')] }];
+    publicRead.subject.statements = { [slot.property]: [original] };
+    for (const { property } of [original, ...original.qualifiers])
+      publicRead.related[property.id] = { labels: release.properties[property.id]!.labels };
+  }
   const candidate: Candidate = {
     id: '00000000-0000-8000-8000-000000000301',
     source: null,
@@ -132,7 +209,10 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
     rank: null,
     statement: { ...structuredClone(original), id: '00000000-0000-8000-8000-000000000301' },
   };
-  const candidates = scenario === 'empty' || scenario === 'translators' || scenario === 'consent' ? [] : [candidate];
+  const candidates =
+    scenario === 'empty' || scenario === 'translators' || scenario === 'consent' || scenario === 'story-event'
+      ? []
+      : [candidate];
   let adoptionHead = 7;
   let revision = 2;
   let adopted = false;
@@ -158,6 +238,8 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       },
     });
   const matches = (item: Candidate['statement'], address: Record<string, unknown>) => {
+    if (singleParentSlot(item.property.id, publicRead.subject.type))
+      return address.property === item.property.id && !address.target && !address.sameAs;
     const slotKey = release.properties[item.property.id]?.relation?.slotKey;
     const key = item.qualifiers.find((snak) => snak.property.id === slotKey);
     return (
@@ -189,7 +271,23 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       session: request.headers.get('rezics-session-token'),
       key,
     });
-    if (url.pathname === `/v1/subjects/${id}` && request.method === 'GET') return json(publicRead);
+    if (url.pathname === `/v1/subjects/${id}` && request.method === 'GET') {
+      const preview = structuredClone(publicRead);
+      for (const [property, rows] of Object.entries(preview.subject.statements))
+        preview.subject.statements[property] = rows.slice(0, 12);
+      return json(preview);
+    }
+    if (url.pathname === `/v1/subjects/${id}/relations` && request.method === 'GET') {
+      const address = Object.fromEntries(url.searchParams);
+      const rows = publicRead.subject.statements[address.property!] ?? [];
+      return json({
+        relations: rows.filter((row) => matches(row, address)).map((statement) => ({
+          statement, target: address.target, external: null, summary: null,
+        })),
+        next: null,
+        freshness: { consistency: 'eventual', target_seconds: 10, caught_up: scenario !== 'pending' },
+      });
+    }
     if (scenario === 'denied') return json({ code: 'forbidden' }, 403);
     if (url.pathname === '/v1/viewerActions' && body) {
       if (!actionsAvailable) return json({ code: 'dependency_unavailable' }, 503);

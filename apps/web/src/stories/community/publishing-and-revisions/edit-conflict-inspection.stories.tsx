@@ -211,7 +211,7 @@ const inspect: NonNullable<Story['play']> = async (context) => {
   const dialog = screen.getByRole('alertdialog');
   const sides = dialog.querySelectorAll<HTMLElement>('[data-conflict-reading]');
   const retained = within(sides[0]!);
-  await userEvent.click(retained.getByRole('button', { name: m.thread_inspect_next_sections() }));
+  await userEvent.click(retained.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
   await userEvent.click(sides[0]!.querySelector<HTMLButtonElement>('[data-conflict-section]')!);
   await retained.findByRole('heading', { name: m.thread_inspect_selected_section({ number: 11 }) });
   await userEvent.click(retained.getByRole('button', { name: m.thread_inspect_full_document() }));

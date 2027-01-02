@@ -1,7 +1,12 @@
 import { CollectionDesignationControl } from '../../../features/catalogue/collection-designation';
 import { CollectionCapabilityFields } from '../editor/collection-capability-fields';
 import { PrivateReading } from '../plan/reading';
-import { CollectionPageTrail, memberPageLabel, useCollectionPages } from '../directory/collection-page-trail';
+import {
+  CollectionPageTrail,
+  memberPageLabel,
+  useCollectionPages,
+  type PageLink as CollectionLink,
+} from '../directory/collection-page-trail';
 import { ReadingShift } from '../editor/reading-shift';
 import { ListAssistant } from '../editor/list-assistant';
 import { admitsOrder, sameList, type ReadOrderPage } from '../editor/list-order';
@@ -61,7 +66,7 @@ import {
   myListsHref,
   openCollectionDirectory,
 } from '../directory/mine-collections-return';
-import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, ChevronsLeftIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
   collectionPageIsFiltered,
@@ -85,7 +90,7 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { PageLink, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { numberedPageClass, PageLink, PageNavigation } from '@rezics/ui/page-navigation';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
@@ -1595,9 +1600,7 @@ function CollectionPageLifetime({
       );
       filteredRemovalRef.current = journey;
       setFilteredRemoval(journey);
-      void journey.preview().then((ok) => {
-        if (ok) void journey.read();
-      });
+      void journey.preview();
     } catch {
       setFailure(m.library_filtered_occurrence_remove_unavailable());
     }
@@ -1823,6 +1826,23 @@ function CollectionPageLifetime({
     bulkOccurrenceRemoveRestoreAvailable(episode.purgeAfter, currentRestore, Date.now(), episode.uncertain),
   );
   const memberDraftChanged = editing && savePlan.operations.length > 0;
+  const removalMatchesSelection =
+    editing &&
+    !conflict &&
+    !memberDraftChanged &&
+    !!bulkOccurrenceCapture &&
+    bulkOccurrenceCapture.source.id === draftPage.id &&
+    bulkOccurrenceCapture.source.visibility === draftPage.visibility &&
+    bulkOccurrenceCapture.targets.length === selectedIds.size &&
+    bulkOccurrenceCapture.targets.every(({ memberId }) => selectedIds.has(memberId));
+  useLayoutEffect(() => {
+    if (!bulkOccurrenceRemove || bulkOccurrenceRemoveRef.current !== bulkOccurrenceRemove) return;
+    if (!removalMatchesSelection) bulkOccurrenceRemove.invalidateSelection();
+    if (bulkOccurrenceRemove.state.phase === 'retired') {
+      bulkOccurrenceRemoveRef.current = null;
+      setBulkOccurrenceRemove(null);
+    }
+  }, [bulkOccurrenceRemove, bulkOccurrenceRemoveRevision, removalMatchesSelection]);
   const removalIds = savePlan.operations
     .filter((entry) => entry.operation.kind === 'remove')
     .map((entry) => entry.operation.memberId);
@@ -2039,12 +2059,32 @@ function CollectionPageLifetime({
   function openPage(event: MouseEvent<HTMLAnchorElement>) {
     if (!navigateReading || !plainClick(event)) return;
     event.preventDefault();
-    if (!find && event.currentTarget.closest('[data-collection-pager]')) {
-      reading.departPage();
-      trail.move(new URL(event.currentTarget.href).searchParams.get('cursor'));
-    }
     navigateReading(event.currentTarget.getAttribute('href')!);
   }
+  function jump(target: string | null) {
+    const href = readingAddress(layout, target ?? undefined);
+    if (!navigateReading) return window.location.assign(href);
+    if (!find) {
+      reading.departPage();
+      trail.move(target);
+    }
+    navigateReading(href);
+  }
+  const memberPageLink: CollectionLink = (target, label, content, rel) => (
+    <PageLink
+      className={numberedPageClass}
+      aria-label={label}
+      rel={rel}
+      onClick={(event) => {
+        if (!navigateReading || !plainClick(event)) return;
+        event.preventDefault();
+        jump(target);
+      }}
+      href={readingAddress(layout, target ?? undefined)}
+    >
+      {content}
+    </PageLink>
+  );
   if (editing && !ownerCurrent)
     return (
       <>
@@ -2599,14 +2639,7 @@ function CollectionPageLifetime({
           </p>
         ) : null}
         {mayContinueMembers && (laterMembersPage || trail.next) ? (
-          <CollectionPageTrail
-            trail={trail}
-            link={(target, label, content) => (
-              <PageLink aria-label={label} onClick={openPage} href={readingAddress(layout, target ?? undefined)}>
-                {content}
-              </PageLink>
-            )}
-          />
+          <CollectionPageTrail trail={trail} link={memberPageLink} jump={jump} />
         ) : null}
         <CollectionFilterFeedback
           id={page.id}
@@ -2953,20 +2986,17 @@ function CollectionPageLifetime({
                         state={bulkOccurrenceRemove.state}
                         source={bulkOccurrenceCapture.source}
                         canPreview={occurrenceAdmission.preview()}
-                        canConfirm={occurrenceAdmission.confirm()}
+                        canConfirm={
+                          occurrenceAdmission.confirm() &&
+                          (removalMatchesSelection || bulkOccurrenceRemove.state.phase === 'confirmation_uncertain')
+                        }
                         canRead={occurrenceAdmission.read()}
                         onPreview={() => void bulkOccurrenceRemove.preview()}
                         onRetryPreview={() => void bulkOccurrenceRemove.preview(true)}
-                        onConfirm={() =>
-                          void bulkOccurrenceRemove.confirm().then((confirmed) => {
-                            if (confirmed) void bulkOccurrenceRemove.read();
-                          })
-                        }
-                        onRetryConfirm={() =>
-                          void bulkOccurrenceRemove.confirm(true).then((confirmed) => {
-                            if (confirmed) void bulkOccurrenceRemove.read();
-                          })
-                        }
+                        onConfirm={() => {
+                          if (removalMatchesSelection) void bulkOccurrenceRemove.confirm();
+                        }}
+                        onRetryConfirm={() => void bulkOccurrenceRemove.confirm(true)}
                         onRead={() => void bulkOccurrenceRemove.read()}
                         onReadMore={(cursor) => void bulkOccurrenceRemove.read(cursor)}
                       />
@@ -3402,44 +3432,10 @@ function CollectionPageLifetime({
                 ? `${page.title} · ${collectionPositionScopeMessage(readPositionScope)}`
                 : undefined
             }
-            className="border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="gap-0 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {laterMembersPage ? (
-              <PageLink
-                onClick={openPage}
-                href={readingAddress(layout, undefined)}
-                aria-label={memberPageLabel(m.library_dynamic_page_reader_first_page())}
-              >
-                <ChevronsLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
-                <span className="max-sm:sr-only">{m.library_dynamic_page_reader_first_page()}</span>
-              </PageLink>
-            ) : null}
-            {trail.previous != null ? (
-              <PageLink
-                direction="previous"
-                onClick={openPage}
-                href={readingAddress(layout, trail.previous)}
-                aria-label={memberPageLabel(m.library_collections_previous())}
-              >
-                {m.library_collections_previous()}
-              </PageLink>
-            ) : null}
             {laterMembersPage || trail.next ? (
-              <PagePosition>
-                {trail.start === null
-                  ? m.subject_connections_current_page()
-                  : memberPageLabel(m.subject_connections_page_status({ page: trail.start + trail.index }))}
-              </PagePosition>
-            ) : null}
-            {trail.next ? (
-              <PageLink
-                direction="next"
-                onClick={openPage}
-                href={readingAddress(layout, trail.next)}
-                aria-label={memberPageLabel(m.library_next_page())}
-              >
-                {m.library_next_page()}
-              </PageLink>
+              <CollectionPageTrail trail={trail} link={memberPageLink} jump={jump} footer />
             ) : null}
             {readMembers.length > 1 ? (
               <Button

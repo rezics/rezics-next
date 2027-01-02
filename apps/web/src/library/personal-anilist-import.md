@@ -27,7 +27,7 @@ per-row vote hydration.
 | Preview  | `GET :importId?after=-1` pages of 20                                                                         | Current page only; titles assist display/search, never automatic identity                   |
 | Question | `GET /v1/rating-questions/{standard-question-id}`                                                            | One current point read on visit entry, before a vote/clear review, and on refresh           |
 | Review   | `POST :importId:review` `{ ordinal, subjectId?, skip?, fields, replace, score? }`                            | Status and native score choices are reviewed together; source score is never converted      |
-| Confirm  | `POST :importId:apply` `{ confirmations: [{ ordinal, reviewId, confirmNativeVoteEffects? }] }` batches of 20 | Vote consent is separate and bound to the exact score review; `complete:false` is resumable |
+| Confirm  | `POST :importId:apply` `{ confirmations: [{ ordinal, reviewId, confirmNativeVoteEffects? }] }` batches of 20 | Vote consent is separate and bound to the exact score review; `complete:false` needs review |
 | Readback | `GET :importId?after=...` owner page supplies each reviewed row's `currentScore`                             | Fresh owner observation after apply/refresh; not a command receipt                          |
 | Source   | `POST /v1/libraryEntries/{subjectId}/sourceObservations` after apply                                         | Separate typed command; only after privacy and original-timestamp confirmation              |
 | Stop     | `POST :importId:cancel` `{ remove:false }`                                                                   | Stops new admission; acknowledged effects remain                                            |
@@ -42,8 +42,13 @@ omission is unknown scale. Only unique released CURRENT/PLANNING/COMPLETED/DROPP
 
 Match states are matched, unmatched, ambiguous and unavailable as delivered. Apply outcomes are applied,
 skipped, stale, unsupported and failed. Stale unstarted reviews refresh; started original work is inspected
-or retried with its identity. Exact review id, fields, replace flag and key survive retry. Cancellation does
-not roll back admitted rows.
+or retried with its identity. Exact review id, fields, replace flag and key survive retry.
+
+Continue after a complete ordered receipt for a settled batch. Stop before later batches or source
+observations on partial progress, refusal, failed or stale outcomes and uncertain delivery. A missing
+receipt can follow an effect within a row. Preserve the original command for explicit recovery and
+report missing results separately from confirmed effects. Stop waits for the active receipt before
+closing admission. It leaves admitted rows in place.
 
 Score review keeps the exact source score value, lexeme, declared scale, validity and reason. Owners choose
 native units within the current question or explicitly clear; source zero means unrated and native zero is a

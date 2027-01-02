@@ -1,3 +1,5 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import type { VersionMovement } from './version-navigation';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import {
@@ -6,7 +8,7 @@ import {
   type HostedOutlineWindowNative,
   type HostedOwnedBook,
 } from './hosted-contract';
-import type { StudioFailure } from './contract';
+import type { StudioFailure, StudioResult } from './contract';
 import { hostedOccurrenceId } from './hosted-structure';
 import {
   releaseReadiness,
@@ -26,7 +28,6 @@ export type ReleaseReview = Readonly<{
 }>;
 export type ReleasePhase =
   | 'review'
-  | 'reviewed'
   | 'selecting'
   | 'paused'
   | 'unknown'
@@ -50,6 +51,7 @@ export type ReleaseState =
       progress: ReleaseProgress | null;
       pending: ReleaseRequest | null;
       selection: ReleaseSelectionState | null;
+      changedSelection?: boolean;
       gamebook: { entryId: string | null; title?: string } | null;
       busy: boolean;
       running: boolean;
@@ -66,6 +68,21 @@ type Options = {
   locate?: (stageId: string | null) => void;
 };
 
+const preparationPhases = ['building', 'closing', 'ready', 'sealed'];
+
+function advanced(before: ReleaseProgress, after: ReleaseProgress) {
+  const { stage, candidate } = after;
+  if (stage.state !== before.stage.state)
+    return preparationPhases.indexOf(stage.state) > preparationPhases.indexOf(before.stage.state);
+  return (
+    BigInt(stage.candidateCount) > BigInt(before.stage.candidateCount) ||
+    (!before.stage.sourceExhausted && stage.sourceExhausted) ||
+    BigInt(stage.settledInputCount) > BigInt(before.stage.settledInputCount) ||
+    BigInt(stage.closureCheckedCount) > BigInt(before.stage.closureCheckedCount) ||
+    (!!candidate && (!before.candidate || BigInt(candidate.placementCount) > BigInt(before.candidate.placementCount)))
+  );
+}
+
 /** Native input is authoritative. This visit retains one outline window and one exact pending command. */
 export class HostedReleasePreparationVisit {
   private state: ReleaseState;
@@ -75,7 +92,8 @@ export class HostedReleasePreparationVisit {
   private request: AbortController | null = null;
   private selectionWindow: HostedReleaseSelectionWindow | null = null;
   private retired = false;
-  private advanceRun: symbol | null = null;
+  private afterBatch: 'prepare' | 'next' | null = null;
+  private advanceRun: AbortController | null = null;
 
   constructor(private readonly options: Options) {
     this.origin = options.source.read();
@@ -127,12 +145,14 @@ export class HostedReleasePreparationVisit {
     for (const listener of this.listeners) listener();
   }
   private closeSelection() {
+    this.afterBatch = null;
     this.selectionWindow?.dispose();
     this.selectionWindow = null;
   }
   private retire(reason: 'session' | 'denied' = 'session') {
     if (this.retired) return;
     this.retired = true;
+    this.advanceRun?.abort();
     this.advanceRun = null;
     this.request?.abort();
     this.request = null;
@@ -159,30 +179,9 @@ export class HostedReleasePreparationVisit {
     );
   }
 
-  /** This explicit action is the only place where current owner pointers become release operands. */
-  confirmReview = () => {
-    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'review') return;
-    const { catalogueId, title, headRevisionId, publicationId } = this.state.owner.item;
-    this.update({
-      ...this.state,
-      phase: 'reviewed',
-      review: {
-        catalogueId,
-        title: title ?? '',
-        expectedRevisionId: headRevisionId,
-        expectedPublicationId: publicationId,
-      },
-      error: null,
-    });
-  };
   canChooseEntry = () => Boolean(this.options.selectionNative);
   enableGamebook = (enabled: boolean) => {
-    if (
-      !this.idle() ||
-      this.state.kind !== 'active' ||
-      this.state.phase !== 'reviewed' ||
-      !this.options.selectionNative
-    )
+    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'review' || !this.options.selectionNative)
       return;
     this.closeSelection();
     if (!enabled) {
@@ -192,13 +191,13 @@ export class HostedReleasePreparationVisit {
     const window = this.openWindow(
       this.options.selectionNative,
       this.state.owner,
-      this.state.review!.expectedRevisionId,
+      this.state.owner.item.headRevisionId,
     );
     this.update({ ...this.state, gamebook: { entryId: null }, selection: window.snapshot() });
     void window.load();
   };
   chooseEntry = (entryId: string | null) => {
-    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'reviewed' || !this.state.gamebook) return;
+    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'review' || !this.state.gamebook) return;
     const outline = this.state.selection?.outline;
     if (outline?.kind !== 'ready') return;
     const chapter = outline.page.items.find((item) => item.occurrenceId === entryId);
@@ -206,14 +205,31 @@ export class HostedReleasePreparationVisit {
     this.update({ ...this.state, gamebook: { entryId: chapter.occurrenceId, title: chapter.title } });
   };
   start = async (mode: ReleaseMode = 'whole') => {
-    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'reviewed') return;
+    if (!this.idle() || this.state.kind !== 'active' || this.state.phase !== 'review') return;
     if (this.state.gamebook && !this.state.gamebook.entryId) return;
+    // The chosen scope binds exactly the two pointers shown in this review.
+    const { catalogueId, title, headRevisionId, publicationId } = this.state.owner.item;
     this.closeSelection();
-    this.update({ ...this.state, mode, selection: null });
-    await this.perform('start');
+    this.update({
+      ...this.state,
+      mode,
+      selection: null,
+      review: {
+        catalogueId,
+        title: title ?? '',
+        expectedRevisionId: headRevisionId,
+        expectedPublicationId: publicationId,
+      },
+    });
+    if (mode === 'whole') await this.build('start');
+    else await this.perform('start');
   };
   retry = async () => {
-    if (this.state.kind === 'active' && this.state.phase === 'unknown') await this.perform('retry');
+    if (this.state.kind !== 'active' || this.state.phase !== 'unknown' || !this.state.pending) return;
+    const prior = this.state.pending;
+    if (prior.kind === 'advance' || prior.kind === 'freeze' || (prior.kind === 'start' && prior.body.mode === 'whole'))
+      await this.build('retry');
+    else await this.perform('retry');
   };
   readProgress = async () => {
     if (this.state.kind === 'active' && this.state.stageId && this.state.phase !== 'unknown' && !this.advanceRun)
@@ -222,21 +238,37 @@ export class HostedReleasePreparationVisit {
   choosePlacement = (occurrenceId: string) => {
     if (this.collecting()) this.selectionWindow?.toggle(occurrenceId);
   };
-  loadSelectionPage = async (direction: 'next' | 'first' | 'retry') => {
+  parentTitle(id: string) {
+    return this.selectionWindow?.title(id);
+  }
+  get selectionNavigation() {
+    return this.selectionWindow?.navigation;
+  }
+  loadSelectionPage = async (direction: VersionMovement | 'retry') => {
     if (!this.idle() || this.state.kind !== 'active' || this.state.selection?.occurrenceIds.length) return;
-    if (!this.collecting() && !(this.state.phase === 'reviewed' && this.state.gamebook)) return;
-    if (direction === 'next') await this.selectionWindow?.next();
-    else if (direction === 'first') await this.selectionWindow?.first();
-    else await this.selectionWindow?.load();
+    if (!this.collecting() && !(this.state.phase === 'review' && this.state.gamebook)) return;
+    if (
+      direction === 'retry' &&
+      this.collecting() &&
+      this.state.selection?.outline.kind === 'failed' &&
+      this.state.selection.outline.error.kind === 'stale'
+    ) {
+      this.closeSelection();
+      await this.readProgress();
+    } else if (direction === 'retry') await this.selectionWindow?.load();
+    else await this.selectionWindow?.move(direction);
   };
-  appendSelection = async () => {
+  appendSelection = async (then: 'prepare' | 'next' | null = null) => {
     if (
       this.collecting() &&
       this.state.kind === 'active' &&
       this.state.selection?.outline.kind === 'ready' &&
       this.state.selection.occurrenceIds.length
-    )
+    ) {
+      if (then === 'prepare' && this.state.selection.missingParent) return;
+      this.afterBatch = then;
       await this.perform('append');
+    }
   };
   freezeSelection = async () => {
     if (
@@ -245,7 +277,7 @@ export class HostedReleasePreparationVisit {
       this.state.progress!.stage.inputCount !== '0' &&
       !this.state.selection?.occurrenceIds.length
     )
-      await this.perform('freeze');
+      await this.build('freeze');
   };
   seal = async () => {
     if (this.state.kind === 'active' && this.state.phase === 'ready' && !this.advanceRun) await this.perform('seal');
@@ -263,6 +295,7 @@ export class HostedReleasePreparationVisit {
     await this.perform('cancel');
   };
   pause = () => {
+    this.advanceRun?.abort();
     this.advanceRun = null;
     if (this.state.kind === 'active') this.update({ ...this.state, running: false });
   };
@@ -275,27 +308,40 @@ export class HostedReleasePreparationVisit {
       !this.state.progress
     )
       return;
-    const run = Symbol();
+    await this.build();
+  };
+
+  /** A locator read never starts work. Only a chosen scope, freeze, resume or same-command retry does. */
+  private async build(first?: 'start' | 'freeze' | 'retry') {
+    if (!this.idle() || this.advanceRun || this.state.kind !== 'active') return;
+    const run = new AbortController();
     this.advanceRun = run;
     this.update({ ...this.state, running: true });
+    let hiddenSteps = 0;
+    let step: 'start' | 'freeze' | 'retry' | 'advance' = first ?? 'advance';
     try {
-      while (
-        this.advanceRun === run &&
-        this.current() &&
-        this.state.kind === 'active' &&
-        this.state.phase === 'paused'
-      ) {
-        await this.perform('advance');
-        // Yield between bounded native requests so pause, navigation and session changes can interrupt the loop.
-        if (this.advanceRun === run) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      while (this.advanceRun === run && this.idle() && this.state.kind === 'active') {
+        const before = this.state.progress;
+        await this.perform(step);
+        if (this.advanceRun !== run || !this.current() || this.state.kind !== 'active' || this.state.phase !== 'paused')
+          break;
+        const after = this.state.progress;
+        if (!after) break;
+        if (before && !advanced(before, after)) {
+          // Gamebook and language pages advance server-only cursors while the source stays ready.
+          if (before.stage.state !== 'ready' || after.stage.state !== 'ready' || ++hiddenSteps >= 64) break;
+        } else hiddenSteps = 0;
+        step = 'advance';
+        await nextVisibleRead(run.signal);
+      }
+    } catch (error) {
+      if (!run.signal.aborted) {
+        throw error;
       }
     } finally {
-      if (this.advanceRun === run) {
-        this.advanceRun = null;
-        if (this.state.kind === 'active') this.update({ ...this.state, running: false });
-      }
+      if (this.advanceRun === run) this.pause();
     }
-  };
+  }
 
   private async openSelection() {
     if (!this.collecting() || this.state.kind !== 'active' || this.selectionWindow || !this.options.selectionNative)
@@ -361,6 +407,58 @@ export class HostedReleasePreparationVisit {
     }
   }
 
+  private async savedChoices(
+    ids: string[],
+    known: ReadonlySet<string>,
+    signal: AbortSignal,
+  ): Promise<StudioResult<string[]>> {
+    const state = this.state;
+    if (state.kind !== 'active' || !this.current())
+      return { ok: false, error: { kind: 'denied', message: 'The visit ended.' } };
+    const current = state.progress;
+    if (!current || !ids.length || current.stage.inputCount === String(known.size))
+      return { ok: true, value: ids.filter((id) => known.has(id)) };
+    const read = await this.options.native.command(
+      {
+        kind: 'progress',
+        stageId: current.stageId,
+        catalogueId: current.catalogueId,
+        expectedMode: 'selection',
+        expectedViewer: state.owner.viewer,
+        idempotencyKey: crypto.randomUUID(),
+        body: { checkOccurrenceIds: ids },
+      },
+      signal,
+      this.options.csrfToken,
+    );
+    if (!read.ok) {
+      if (!signal.aborted && read.error.kind === 'denied') this.retire('denied');
+      return read;
+    }
+    const { stage, savedOccurrenceIds } = read.value;
+    if (
+      read.value.stageId !== current.stageId ||
+      read.value.catalogueId !== current.catalogueId ||
+      stage.state !== 'collecting' ||
+      stage.mode !== 'selection' ||
+      stage.inputVersion !== current.stage.inputVersion ||
+      stage.inputCount !== current.stage.inputCount ||
+      stage.sourceRevisionId !== current.stage.sourceRevisionId ||
+      stage.expectedHeadRevisionId !== current.stage.expectedHeadRevisionId ||
+      stage.expectedPublicationId !== current.stage.expectedPublicationId ||
+      stage.gamebookEntryId !== current.stage.gamebookEntryId
+    )
+      return { ok: false, error: { kind: 'stale', message: 'The saved selection changed.' } };
+    if (
+      !savedOccurrenceIds ||
+      new Set(savedOccurrenceIds).size !== savedOccurrenceIds.length ||
+      savedOccurrenceIds.some((id) => !ids.includes(id)) ||
+      BigInt(savedOccurrenceIds.length) > BigInt(stage.inputCount)
+    )
+      return { ok: false, error: { kind: 'unavailable', message: 'Saved choices could not be confirmed.' } };
+    return { ok: true, value: savedOccurrenceIds };
+  }
+
   private openWindow(native: HostedOutlineWindowNative, owner: HostedOwnedBook, revisionId: string) {
     const window: HostedReleaseSelectionWindow = new HostedReleaseSelectionWindow(
       native,
@@ -373,6 +471,7 @@ export class HostedReleasePreparationVisit {
         sourceRevisionId: null,
       },
       () => this.isCurrent() && this.selectionWindow === window,
+      (ids, known, signal) => this.savedChoices(ids, known, signal),
       (selection) => {
         if (this.state.kind === 'active' && this.selectionWindow === window) this.update({ ...this.state, selection });
       },
@@ -381,9 +480,10 @@ export class HostedReleasePreparationVisit {
     return window;
   }
 
-  private async perform(kind: ReleaseRequest['kind'] | 'retry') {
+  private async perform(kind: ReleaseRequest['kind'] | 'retry'): Promise<void> {
     if (!this.idle() || this.state.kind !== 'active') return;
     const state = this.state;
+    let follow: 'prepare' | 'next' | null = null;
     const request = new AbortController();
     this.request = request;
     this.update({ ...state, busy: true, error: null });
@@ -420,9 +520,13 @@ export class HostedReleasePreparationVisit {
               kind,
               body: {
                 batchId: await hostedOccurrenceId(catalogueId, key),
+                expectedInputCount: state.progress!.stage.inputCount,
                 occurrenceIds: [...state.selection!.occurrenceIds],
               },
             };
+            break;
+          case 'freeze':
+            command = { ...envelope, kind, body: { expectedInputCount: state.progress!.stage.inputCount } };
             break;
           case 'advance':
             command = { ...envelope, kind, body: { stepId: await hostedOccurrenceId(catalogueId, key) } };
@@ -472,6 +576,22 @@ export class HostedReleasePreparationVisit {
                 ? 'invalid'
                 : 'unavailable';
         if (phase !== 'unknown') this.closeSelection();
+        // A rejected batch or freeze did not change input. Read the same stage once,
+        // but never reuse the earlier instruction to finish it.
+        if (phase === 'stale' && active.progress && (frozen.kind === 'append' || frozen.kind === 'freeze')) {
+          this.request = null;
+          this.update({
+            ...active,
+            running: false,
+            busy: false,
+            phase: 'selecting',
+            selection: null,
+            pending: null,
+            changedSelection: true,
+          });
+          await this.perform('progress');
+          return;
+        }
         this.update({
           ...active,
           busy: false,
@@ -493,6 +613,23 @@ export class HostedReleasePreparationVisit {
           : readiness === 'advance'
             ? 'paused'
             : readiness;
+      if (phase === 'selecting' && frozen.kind === 'append' && this.afterBatch) {
+        const { batch, stage } = progress;
+        const before = state.progress?.stage;
+        // Never advance or close input on top of an intervening batch from another visit.
+        if (
+          before &&
+          batch &&
+          progress.stageId === state.stageId &&
+          batch.firstInputPosition === before.inputCount &&
+          batch.itemCount === frozen.body.occurrenceIds.length &&
+          batch.inputVersion === stage.inputVersion &&
+          BigInt(stage.inputVersion) === BigInt(before.inputVersion) + 1n &&
+          BigInt(stage.inputCount) === BigInt(before.inputCount) + BigInt(batch.itemCount)
+        )
+          follow = this.afterBatch;
+        this.afterBatch = null;
+      }
       if (phase !== 'paused') this.advanceRun = null;
       if (phase !== 'selecting') this.closeSelection();
       this.update({
@@ -502,7 +639,8 @@ export class HostedReleasePreparationVisit {
         pending: null,
         selection: phase === 'selecting' ? active.selection : null,
         busy: false,
-        running: this.advanceRun !== null,
+        running: this.advanceRun !== null || follow === 'prepare',
+        changedSelection: !!active.changedSelection && frozen.kind === 'progress' && phase === 'selecting',
         phase,
         error: null,
       });
@@ -510,7 +648,9 @@ export class HostedReleasePreparationVisit {
     } finally {
       if (this.request === request) this.request = null;
     }
-    await this.openSelection();
+    if (follow === 'prepare') await this.freezeSelection();
+    else if (follow === 'next') await this.loadSelectionPage('next');
+    else await this.openSelection();
   }
 
   /** Restart obtains fresh owner admission first; an unresolved command must be replayed before discarding it. */
@@ -546,6 +686,7 @@ export class HostedReleasePreparationVisit {
         ...state,
         owner: result.value,
         phase: 'review',
+        changedSelection: false,
         gamebook: null,
         stageId: null,
         mode: null,

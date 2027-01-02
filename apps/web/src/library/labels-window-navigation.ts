@@ -1,3 +1,4 @@
+import { acceptPath, retainedTrail } from './retained-path';
 import type { LibraryLabel } from './labels-read';
 import type { QueryClient } from '@tanstack/react-query';
 import { sessionQueryKey } from '../session/browser-state';
@@ -5,7 +6,6 @@ import { LABELS_CURSOR_MAX_LENGTH } from './labels-address';
 
 export const LABELS_WINDOW_QUERY_KEY = ['library-labels-window-navigation'] as const;
 export const LABELS_WINDOW_MAX_PREDECESSORS = 8;
-const MAX_PATH_LENGTH = LABELS_WINDOW_MAX_PREDECESSORS + 1;
 
 export type LabelsCursor = string | null;
 export type LabelsWindowDirection = 'next' | 'previous' | 'first';
@@ -35,6 +35,7 @@ export type LabelsWindowVisit = {
   owner: LabelsWindowOwner;
   /** Accepted coordinates in native order, with the current coordinate last. */
   path: LabelsCursor[];
+  firstRank?: number | null;
   staged: LabelsWindowStage | null;
 };
 
@@ -85,17 +86,6 @@ export function labelsWindowVisit(
   return visit?.visitId === visitId && sameLabelsWindowOwner(visit.owner, owner) ? visit : undefined;
 }
 
-export function labelsWindowHasPrevious(visit: LabelsWindowVisit | undefined, current: LabelsCursor): boolean {
-  if (!visit) return false;
-  return visit.path.lastIndexOf(current) > 0;
-}
-
-export function labelsWindowPrevious(visit: LabelsWindowVisit | undefined, current: LabelsCursor) {
-  if (!visit) return undefined;
-  const index = visit.path.lastIndexOf(current);
-  return index > 0 ? visit.path[index - 1] : undefined;
-}
-
 /** Stage only the one target. Accepted history changes only after its exact current read succeeds. */
 export function stageLabelsWindow(
   client: QueryClient,
@@ -120,7 +110,8 @@ export function stageLabelsWindow(
       ? saved
       : { visitId: input.visitId, owner: input.owner, path: [input.current], staged: null };
   if (input.direction === 'first' && input.target !== null) return false;
-  if (input.direction === 'previous' && labelsWindowPrevious(visit, input.current) !== input.target) return false;
+  if (input.direction === 'previous' && !retainedTrail(visit, input.current).prior.includes(input.target ?? undefined))
+    return false;
   client.setQueryData<LabelsWindowVisit>(LABELS_WINDOW_QUERY_KEY, {
     ...visit,
     receipt: input.receipt,
@@ -149,21 +140,11 @@ export function acceptLabelsWindow(
   if (!visit || !stage || !input.loaded || stage.target !== input.current)
     return { committed: false, restoreHeadingFocus: false };
 
-  let path: LabelsCursor[];
-  if (stage.direction === 'first') {
-    path = [null];
-  } else if (stage.direction === 'previous') {
-    const targetIndex = visit.path.lastIndexOf(stage.target);
-    if (targetIndex < 0) throw new Error('Staged Labels predecessor is not in accepted history');
-    path = visit.path.slice(0, targetIndex + 1);
-  } else {
-    const fromIndex = visit.path.lastIndexOf(stage.from);
-    const prefix = fromIndex < 0 ? [stage.from] : visit.path.slice(0, fromIndex + 1);
-    const targetIndex = prefix.lastIndexOf(stage.target);
-    path = targetIndex < 0 ? [...prefix, stage.target] : prefix.slice(0, targetIndex + 1);
-  }
-  if (path.length > MAX_PATH_LENGTH) path = path.slice(path.length - MAX_PATH_LENGTH);
-  client.setQueryData<LabelsWindowVisit>(LABELS_WINDOW_QUERY_KEY, { ...visit, path, staged: null });
+  client.setQueryData<LabelsWindowVisit>(LABELS_WINDOW_QUERY_KEY, {
+    ...visit,
+    ...acceptPath(visit, stage, LABELS_WINDOW_MAX_PREDECESSORS),
+    staged: null,
+  });
   return { committed: true, restoreHeadingFocus: stage.restoreHeadingFocus };
 }
 

@@ -21,7 +21,7 @@ long summary, image selection, inspection and focus return. Release History open
 the application. Extended History puts a newer preview and a same-name current release on the second
 page. Release File Return and Withdrawn History Row cover keyboard return through a file and a changed
 list. See [software releases](../software-releases/README.md) for the selection and return rules.
-[Details and return](https://storybook.rezics.com/?path=/story/pages-catalogue-software--canonical-details-tab)
+[Details and return](https://storybook.rezics.dev/?path=/story/pages-catalogue-software--canonical-details-tab)
 opens Details by keyboard and follows the title back. Sparse opens Paper Clock without a website or credits.
 Empty gallery and return follows the gallery link from the same page and comes back via its title.
 Signed Out Short Description, Artwork Retry, Release history with a withheld release and the Overview Video and Gallery Video Selection stories
@@ -33,10 +33,10 @@ an inert text descriptor served by Storybook.
 
 ## Story artwork
 
-Built-in ImageGen produced the [app icon](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000010/webp-320),
-[notebook screenshot](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000011/webp-960),
-[map screenshot](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000012/webp-960), and
-[archive screenshot](https://storybook-media.rezics.com/media/0193e100-0000-7000-8000-000000000013/webp-960).
+Built-in ImageGen produced the [app icon](https://storybook-media.rezics.dev/media/0193e100-0000-7000-8000-000000000010/webp-320),
+[notebook screenshot](https://storybook-media.rezics.dev/media/0193e100-0000-7000-8000-000000000011/webp-960),
+[map screenshot](https://storybook-media.rezics.dev/media/0193e100-0000-7000-8000-000000000012/webp-960), and
+[archive screenshot](https://storybook-media.rezics.dev/media/0193e100-0000-7000-8000-000000000013/webp-960).
 The prompts request an original fictional Fieldnotes app with a deep-teal notebook sidebar and ivory editorial
 canvas. The icon uses a cream botanical sprig. The screenshots show Weekend field log, Observation map and
 Notebook archive. The images contain original notebook text and scenery.

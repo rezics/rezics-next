@@ -6955,6 +6955,13 @@ CREATE INDEX auth_installation_sessions ON public.auth_installation_session USIN
 
 
 --
+-- Name: auth_kind_consent_active_sequence; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_kind_consent_active_sequence ON public.auth_kind_consent_dependency USING btree (enrollment_seq) WHERE active;
+
+
+--
 -- Name: auth_kind_consent_by_account_client; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6966,6 +6973,13 @@ CREATE INDEX auth_kind_consent_by_account_client ON public.auth_kind_consent_dep
 --
 
 CREATE INDEX auth_kind_consent_by_client ON public.auth_kind_consent_dependency USING btree (client_id, enrollment_seq) WHERE active;
+
+
+--
+-- Name: auth_kind_consent_pending_turn; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_kind_consent_pending_turn ON public.auth_kind_consent_transition USING btree (updated_at, transition_id) WHERE (state = 'pending'::text);
 
 
 --

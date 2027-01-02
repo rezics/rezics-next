@@ -332,7 +332,7 @@ export function CalendarDayField({
               id={id}
               variant="outline"
               className="ui-control w-full min-w-0 justify-start font-normal"
-              aria-label={label}
+              aria-label={value ? `${label} ${displayDay(value, locale)}` : label}
               aria-describedby={describedBy}
               aria-expanded={isOpen}
               aria-haspopup="dialog"

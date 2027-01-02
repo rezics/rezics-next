@@ -22,6 +22,7 @@ const notCrawledRoutes = [
   '/orders',
   '/entitlements',
   '/creator',
+  '/my/pages',
   '/my/zones',
   '/inbox',
   '/moderation',

@@ -494,3 +494,119 @@ test('a manuscript translation belongs to one Book and only a release changes it
   expect((await read(exact)).status).toBe(404);
   expect((await read(`/languages?${historical}`)).status).toBe(404);
 });
+
+test('restoring a removed occurrence starts fresh translations and retains the earlier release', async () => {
+  const book = await f.native.thread('published');
+  const catalogueId = book.firstPost.id;
+  const occurrenceId = f.newOccurrenceIdFor(catalogueId);
+  const path = `/v1/hostedCatalogues/${catalogueId}`;
+  const chapter = `${path}/occurrences/${occurrenceId}`;
+  const target = f.target(await f.native.thread('published'));
+  const french = f.target(await f.native.thread('published', fromPlainText('Bonjour')));
+  const german = f.target(await f.native.thread('published', fromPlainText('Guten Tag')));
+  const placements = [{ occurrenceId, parentId: null, position: 0, title: 'Opening', kind: 'chapter', target }];
+  const created = await f.native.command('/v1/hostedCatalogues', {
+    postId: catalogueId,
+    threadId: book.id,
+    placements,
+  });
+  const bind = (expectedRevisionId: string, language: string, body: typeof target) =>
+    f.native.command(`${chapter}:bindLanguage`, { expectedRevisionId, language, title: language, target: body }, 200);
+  const publish = (expectedRevisionId: string, expectedPublicationId: string | null) =>
+    f.native.command(
+      `${path}:publish`,
+      { expectedRevisionId, expectedPublicationId, occurrenceIds: [occurrenceId] },
+      200,
+    );
+  const old = await bind(created.revisionId, 'fr', french);
+  const release = await publish(old.revisionId, null);
+  const removed = await f.native.command(
+    `${path}:removeDraftPoint`,
+    { expectedRevisionId: old.revisionId, occurrenceId },
+    200,
+  );
+  const restored = await f.native.command(
+    `${path}:revise`,
+    { expectedRevisionId: removed.revisionId, placements },
+    200,
+  );
+  const draft = await bind(restored.revisionId, 'de', german);
+  const languages = async (kind: 'structure' | 'publication', revisionId: string) => {
+    const result = await f.native.call('GET', `${chapter}/languages?kind=${kind}&revisionId=${revisionId}`, undefined, {
+      anonymous: kind === 'publication',
+    });
+    expect(result.status).toBe(200);
+    return result.value.items.map((item: { language: string }) => item.language);
+  };
+  expect(await languages('structure', draft.revisionId)).toEqual(['de']);
+  expect(
+    (await f.native.call('GET', `${chapter}/metadata?kind=structure&language=fr`)).value.occurrence.target,
+  ).toEqual(target);
+  const current = await publish(draft.revisionId, release.revisionId);
+  expect(await languages('publication', current.revisionId)).toEqual(['de']);
+  expect(await languages('publication', release.revisionId)).toEqual(['fr']);
+  expect(await languages('structure', old.revisionId)).toEqual(['fr']);
+  const rebound = await bind(draft.revisionId, 'fr', french);
+  expect(await languages('structure', rebound.revisionId)).toEqual(['de', 'fr']);
+  const named = await f.native.command(
+    `${chapter}:bindLanguage`,
+    { expectedRevisionId: rebound.revisionId, language: 'en', title: 'English', target, makeDefault: true },
+    200,
+  );
+  const cleared = await f.native.command(
+    `${chapter}:bindLanguage`,
+    { expectedRevisionId: named.revisionId, language: 'fr', title: 'French', target: null },
+    200,
+  );
+  expect(await languages('structure', cleared.revisionId)).toEqual(['de', 'en']);
+  expect(await languages('publication', release.revisionId)).toEqual(['fr']);
+});
+
+test('a second-page chapter can be reacquired after the viewer or language changes', async () => {
+  const book = await f.native.thread('published');
+  const catalogueId = book.firstPost.id;
+  const target = f.target(await f.native.thread('published'));
+  const placements = Array.from({ length: 21 }, (_, position) => ({
+    occurrenceId: f.newOccurrenceIdFor(catalogueId),
+    parentId: null,
+    position,
+    kind: 'chapter',
+    title: `Chapter ${position + 1}`,
+    target,
+  }));
+  const draft = await f.native.command('/v1/hostedCatalogues', { postId: catalogueId, threadId: book.id, placements });
+  const path = `/v1/hostedCatalogues/${catalogueId}`;
+  const publication = await f.native.command(
+    `${path}:publish`,
+    {
+      expectedRevisionId: draft.revisionId,
+      expectedPublicationId: null,
+      occurrenceIds: placements.map(({ occurrenceId }) => occurrenceId),
+    },
+    200,
+  );
+  const children = (language: string, anonymous: boolean, operands: Record<string, string> = {}) => {
+    const query = new URLSearchParams({
+      kind: 'publication',
+      revisionId: publication.revisionId,
+      language,
+      limit: '20',
+      ...operands,
+    });
+    return f.native.call('GET', `${path}/children?${query}`, undefined, { anonymous });
+  };
+  const cursor = (await children('en', true)).value.nextCursor;
+  const around = placements.at(-1)!.occurrenceId;
+  expect((await children('en', true, { cursor })).value.items[0].occurrenceId).toBe(around);
+  for (const [language, anonymous] of [
+    ['fr', true],
+    ['en', false],
+  ] as const) {
+    expect((await children(language, anonymous, { cursor })).status).toBe(400);
+    const centered = await children(language, anonymous, { around, outlineWindow: '1' });
+    expect(centered.value.previousCursor).toBeNull();
+    const fresh = (await children(language, anonymous)).value.nextCursor;
+    const returned = await children(language, anonymous, { cursor: fresh });
+    expect(returned.value.items[0]).toMatchObject({ occurrenceId: around, target });
+  }
+});

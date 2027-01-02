@@ -311,6 +311,34 @@ test('captured removal retains independent facts, native deletion event and orig
   await f.setLibraryOpen(true);
 }, 120000);
 
+test('a shelf preview refuses a replacement created after selection, even at the same revision', async () => {
+  const original = await put();
+  const stable = await put();
+  const preview = (entry: typeof original) =>
+    f.send('owner', 'POST', '/v1/libraryOperations', {
+      action: 'remove_from_library',
+      selection: {
+        kind: 'explicit',
+        targets: [entry, stable].map(({ subjectId }) => ({ subjectId })),
+        expectedEntriesDigest: hash(
+          [entry, stable].map(({ subjectId, revision, incarnationId }) => [subjectId, revision, incarnationId]),
+        ),
+      },
+    });
+  await f.commands.deleteEntry(
+    f.owner.actor,
+    original.subjectId,
+    original.revision,
+    entryKey(),
+    original.incarnationId!,
+  );
+  const replacement = (await f.commands.putEntry(f.owner.actor, original.subjectId, { state: 'playing' }, entryKey()))
+    .value.entry;
+  expect((await preview(original)).status).toBe(409);
+  expect((await preview(replacement)).status).toBe(201);
+  expect(await f.commands.readEntry(f.owner.actor, original.subjectId)).toEqual(replacement);
+});
+
 test('edited, recreated and absent ABA slots conflict individually while another captured entry completes', async () => {
   const edited = await put(),
     recreated = await put(),

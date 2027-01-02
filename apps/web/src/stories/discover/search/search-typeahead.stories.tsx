@@ -104,7 +104,7 @@ const meta = {
   title: 'Discover/Search/Search Typeahead',
   id: 'pages-discovery-search-typeahead',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed Out" path="/search" />,
+  render: () => <PageStory path="/search" />,
   beforeEach: ({ parameters }) => {
     const original = globalThis.fetch;
     releaseLate = undefined;
@@ -146,6 +146,8 @@ const meta = {
           );
         return Response.json(scopedPage, { headers: { 'cache-control': 'private, no-store' } });
       }
+      if (parameters.warming && settledReads++ === 0)
+        return Response.json({ code: 'index_not_ready' }, { status: 503, headers: { 'retry-after': '1' } });
       if (parameters.suggestionFailure)
         return suggestionResponse(request, {}, async () => {
           throw problem(503, 'dependency_unavailable', 'Unavailable');
@@ -349,6 +351,16 @@ export const ConstructedScopedCollection: Story = {
   play: constructedScopedReadyPlay,
 };
 
+export const PreparingThenReady: Story = {
+  parameters: { warming: true },
+  play: async (context) => {
+    const { canvas, input } = await open(context);
+    await userEvent.type(input, 'Prince');
+    await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    await expect(await canvas.findByRole('option', {}, { timeout: 5000 })).toBeVisible();
+    await expect(input).toHaveFocus();
+  },
+};
 export const ConstructedScopedPreparingManualRetry: Story = {
   name: 'Constructed native preparing state with deliberate retry',
   parameters: { scopedOutcome: 'preparing' },

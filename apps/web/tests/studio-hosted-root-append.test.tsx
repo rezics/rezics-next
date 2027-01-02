@@ -286,7 +286,7 @@ test('append review freezes exact replay; failed readback never resubmits and ne
   }
 });
 
-test('native stale head keeps choice and title, requires explicit refresh and new reviewed intent', async () => {
+test('native stale head keeps choice and title, reads once and requires new reviewed intent', async () => {
   const f = await fixture(),
     ui = await mount(f);
   f.native.appendRootChapter.mockImplementationOnce(async () => hostedFailure('stale', 'Head changed'));
@@ -296,9 +296,9 @@ test('native stale head keeps choice and title, requires explicit refresh and ne
     await ui.click('Review append');
     await ui.click('Append this saved chapter');
     const old = f.native.appendRootChapter.mock.calls[0]![0];
-    expect(f.native.readOwn).not.toHaveBeenCalled();
+    expect(f.native.readOwn).toHaveBeenCalledTimes(1);
     expect(queryByRole(ui.host, 'button', { name: 'Append this saved chapter' })).toBeNull();
-    await ui.click('Refresh current Book head');
+    expect(queryByRole(ui.host, 'button', { name: 'Refresh current Book head' })).toBeNull();
     expect(f.native.appendRootChapter).toHaveBeenCalledTimes(1);
     expect((getByRole(ui.host, 'textbox', { name: 'Chapter title' }) as HTMLInputElement).value).toBe(
       'Keep this chapter title',
@@ -321,13 +321,14 @@ test('sparse pages require explicit next, replace rows, and retry the exact fail
   try {
     expect(f.native.readOutlineWindow).toHaveBeenCalledTimes(1);
     f.native.readOutlineWindow.mockImplementationOnce(async () => hostedFailure('unavailable', 'Failed next page'));
-    await ui.click('Next outline page');
+    await ui.click('Next · Page 2 · Current outline page');
     expect(f.native.readOutlineWindow.mock.calls[1]![0].cursor).toBe('opaque+/= next');
     await ui.click('Retry this outline page');
     expect(f.native.readOutlineWindow.mock.calls[2]![0]).toEqual(f.native.readOutlineWindow.mock.calls[1]![0]);
     expect(ui.host.textContent).toContain(String(Number.MAX_SAFE_INTEGER));
     expect(ui.host.textContent).toContain('Unavailable placement');
-    expect(queryByRole(ui.host, 'button', { name: 'Next outline page' })).toBeNull();
+    expect(queryByRole(ui.host, 'button', { name: /Next · Page/ })).toBeNull();
+    expect(getByRole(ui.host, 'button', { name: 'Previous · Page 1 · Current outline page' })).toBeDefined();
     expect(f.reader.list).not.toHaveBeenCalled();
   } finally {
     await ui.close();

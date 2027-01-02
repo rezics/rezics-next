@@ -1,16 +1,17 @@
 # Progress history windows
 
-Decision: deliberate same-session Changes and Completed units navigation uses the existing mounted private detail
+Deliberate same-session Changes, Completed units and Published logs navigation uses the existing mounted private detail
 reader and independent coordinate-only paths. The route loader prepares fresh visits; it does not duplicate cursor
 movement reads. History navigation preserves the existing private Progress Work return intent and the single
 editor/publication Stay/Leave decision. A history read never resolves an uncertain command.
 
 Each section retains eight admitted predecessors, its current opaque cursor and one staged target. Cursors retain
-the native 4096-character boundary. Previous rereads the exact admitted predecessor; First omits only that section's
-cursor; More uses only its native next and drops any forward branch. Empty successes commit, including terminal
-pages with backward controls. Failed reads keep the exact target for deliberate Retry without changing accepted
-coordinates. Current refresh uses actual admitted cursors. A producer-stale cursor adds its existing cursorless
-retry and restarts only that section, with a localized recovery notice. Direct later-cursor visits invent no Previous.
+the native 4096-character boundary. [Numbered pages](../../../../../../docs/design/lists.md) address retained
+positions and the one native continuation. Page one omits only that section's cursor. Direct later-cursor visits
+offer a reset and native directions until the reader knows the page number. Successful reads, including empty
+pages, commit movement and drop the former forward branch. Failed reads keep the exact target for deliberate
+Retry without changing accepted coordinates. Current refresh uses actual admitted cursors. A producer-stale cursor
+adds its existing cursorless retry and restarts only that section, with a localized recovery notice.
 
 Only deliberate eligible cursor movements carry paths. Viewer, credentials/CSRF observation, exposure/admission,
 locale, session or unrelated route replacement (including equal replacement and A/B/A) retires them. Full departure
@@ -22,10 +23,9 @@ After ordinary preparation, one detail read composes four native requests: one s
 page, one at-most-100-row completed-units page and one at-most-100-row published-log page. Labels arrive embedded
 in these native responses. One existing `nameSubjectTypes` batch names the session Subject, optional version Subject
 and the log page Subjects (at most 102 inputs, with type descriptor deduplication/cache owned by that reader).
-A stale changes/units cursor adds exactly its existing one cursorless native page
-retry; both stale sections add two. Each section replaces its one page; nothing prefetches, refills, scans totals,
-requests per row or reads automatically. Log pagination and its existing stale-cursor retry remain separate and
-preserve its exact address.
+Each stale cursor adds one cursorless native retry for that section. A restarted log page reports its newest
+entries. Sibling links carry only the admitted positions. Each section replaces its one page. Readers avoid
+prefetch, refill, total scans and per-row requests.
 
 Historical facts preserve raw text, unknown measures, native ordering and duplicate unit occurrences. Disclosure
 identity is scoped to native page replacement. These pages imply neither totals nor terminal state nor canonical

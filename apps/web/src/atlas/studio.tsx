@@ -28,6 +28,7 @@ import { useAtlasSession } from './reader-session';
 import { currentAtlasSession } from './session-snapshot';
 import { useAtlasCommand, useAtlasDetail, useAtlasList } from './api';
 import { AtlasFailure, AtlasPending, usePageWindow } from './gallery-parts';
+import { CurrentComparison } from './publication';
 import { SubjectChronology } from './studio-timeline';
 import type { AtlasRecheck } from './studio-compare-model';
 import { StudioPreview } from './studio-preview';
@@ -110,7 +111,7 @@ export function StudioEditor({
   const repair = useRef<StudioSelection | undefined>(undefined);
   const editingPeer = useRef(false);
   const fields = useRef<HTMLFieldSetElement>(null);
-  const failure = useRef<HTMLDivElement>(null);
+  const failure = useRef<HTMLParagraphElement>(null);
   // The new sheet's fields only exist after the preview and selection commit together.
   useEffect(() => {
     if (preview || !returning.current) return;
@@ -328,8 +329,11 @@ export function StudioEditor({
                 <p className="font-medium">
                   {previous.change.key ? m.atlas_change_replaced() : m.atlas_change_removed()} ·{' '}
                   <bdi>
-                    {sheetOptions(previous.change.before.sheets).find((item) => item.value === previous.change.sheet.key)
-                      ?.label}
+                    {
+                      sheetOptions(previous.change.before.sheets).find(
+                        (item) => item.value === previous.change.sheet.key,
+                      )?.label
+                    }
                   </bdi>
                 </p>
                 <p className="text-muted-foreground">{recovered ? m.atlas_change_undo() : m.atlas_change_blocked()}</p>
@@ -433,8 +437,13 @@ export function StudioEditor({
         {realmId ? m.atlas_studio_realm_draft() : m.atlas_studio_personal_draft()}
       </p>
       {write.error ? (
-        <div ref={failure} tabIndex={-1} role="alert" className="grid min-w-0 scroll-mb-28 gap-2 text-sm">
-          <p className="text-destructive">{write.error}</p>
+        <div className="grid min-w-0 gap-2 text-sm">
+          <p ref={failure} tabIndex={-1} role="alert" className="scroll-mt-20 scroll-mb-28 text-destructive">
+            {write.error}
+          </p>
+          {atlas && !copy && write.compare?.action === 'edit' && write.compare.id === atlas.id ? (
+            <CurrentComparison notice={failure} origin={atlas} draft={write.compare.draft} />
+          ) : null}
           {atlas ? (
             <div className="flex flex-wrap items-center gap-3">
               <a className="underline" target="_blank" rel="noopener" href={atlasHref({ id: atlas.id })}>

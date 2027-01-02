@@ -1,3 +1,4 @@
+import { insightReadKey } from '../reader-visit';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -15,9 +16,9 @@ export const loadParticipation = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<ParticipationRead> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    await prepareSession(request, env as Partial<SessionEnv>);
+    await prepareSession(request, env as Partial<SessionEnv>, { refresh: !request.headers.has('X-Moderation-Visit') });
     const credential = viewerCredential(request);
-    const readerOrigin = await preparedPrivateReaderOrigin(request, credential);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, credential, insightReadKey(data));
     if (!credential || !readerOrigin) return { readerOrigin: null, result: { kind: 'denied' } };
     if (!hasKernelOrigin()) return { readerOrigin, result: { kind: 'unavailable' } };
     const client = kernelClient(data.locale, credential);

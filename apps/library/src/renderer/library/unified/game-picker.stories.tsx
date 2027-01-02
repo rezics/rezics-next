@@ -155,12 +155,13 @@ export const SeventhCopy: Story = {
   play: async ({ canvas, userEvent, canvasElement }) => {
     const picker = within(canvasElement.ownerDocument.body);
     const steam = { name: 'Open Harbor Pilot · Steam' };
-    await userEvent.click(await picker.findByRole('button', { name: 'Next copies' }));
+    const copies = async () => within(await picker.findByRole('navigation', { name: /^Copies of |^Game copies$/ }));
+    await userEvent.click((await copies()).getByRole('button', { name: 'Page 2' }));
     await userEvent.click(await picker.findByRole('button', steam));
     await expect(await canvas.findByText('pilot-steam')).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: 'Back to results' }));
     await waitFor(() => expect(picker.getByRole('button', steam)).toHaveFocus());
-    await expect(picker.getByRole('button', { name: 'First copies' })).toBeVisible();
+    await expect((await copies()).getByRole('button', { name: 'Page 1' })).toBeVisible();
   },
 };
 
@@ -172,8 +173,8 @@ export const ChooseCollection: Story = {
     await userEvent.click(await picker.findByRole('button', { name: 'Collections' }));
     await userEvent.click(await picker.findByRole('button', { name: 'Next Collections page' }));
     await userEvent.click(await picker.findByRole('button', { name: 'View Weekend with friends' }));
-    await expect(await picker.findByText(/2 entries/)).toBeVisible();
-    await expect(picker.getAllByRole('button', { name: /Open Harbor Pilot/ })).toHaveLength(2);
+    await expect(await picker.findByText(/Entry 2 on this page/)).toBeVisible();
+    await expect(picker.getAllByRole('button', { name: /Open Harbor Pilot/ })).toHaveLength(4);
     await userEvent.click(picker.getByRole('button', { name: 'Save as game · Borrowed Satellites' }));
     await expect(await picker.findByText(id(2))).toBeVisible();
     const save = picker.getByRole('button', { name: 'Save to my account' });

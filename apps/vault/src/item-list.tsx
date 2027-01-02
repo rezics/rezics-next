@@ -3,7 +3,7 @@ import { Search } from 'lucide-react';
 import type { Entry } from '@rezics/vault';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { Input } from '@rezics/ui/shadcn/input';
-import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
 import { folderPath, itemFolder, type OrganizationView } from '@rezics/vault/view';
 import { references, type Groups } from './model';
 import { items, kinds } from './messages';
@@ -118,15 +118,13 @@ export function useItemList(size: number) {
       showPage(next);
     }
     return (
-      <PageNavigation aria-label={items.results} className="py-4">
-        <PageButton direction="previous" disabled={!index} onClick={() => go(index - 1)}>
-          {items.previous}
-        </PageButton>
-        <PagePosition role="status">{items.page(index + 1, pages)}</PagePosition>
-        <PageButton direction="next" disabled={index === pages - 1} onClick={() => go(index + 1)}>
-          {items.next}
-        </PageButton>
-      </PageNavigation>
+      <IndexedPageNavigation
+        page={index + 1}
+        pages={pages}
+        labels={{ navigation: items.results, previous: items.previous, next: items.next }}
+        onPageChange={(target) => go(target - 1)}
+        className="py-4"
+      />
     );
   }
   function input(label: string, hint: string, onSearch?: () => void) {

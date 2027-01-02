@@ -269,7 +269,10 @@ test('a deletion after review invalidates a pending pull, and disabling sync pre
   const leave = store.connect(cloud.api);
   const review = (await store.review())!;
   await cloud.api.write(review.version, null);
-  await store.apply(review, review.exploration, true);
+  const changed = await store.apply(review, review.exploration, true);
+  if (!changed || !changed.current) throw new Error('The open review lost its fresh copy');
+  expect(changed.current.book).toBe(store.snapshot().book);
+  expect(changed.current.version).not.toBe(review.version);
   expect(store.snapshot()).toMatchObject({ phase: 'conflict', book: { auto: false, local: { runs: [] } } });
   await enable(store);
   store.pause();

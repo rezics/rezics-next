@@ -61,7 +61,7 @@ export function createDiscussionNoticeEffect(pool: Pool, access: Access, routeKe
             decisionId: null,
             reportId: null,
             sourceId,
-            createdAt: publishedAt,
+            createdAt: event.time,
           },
           readable,
           deadline,

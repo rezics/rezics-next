@@ -1,3 +1,5 @@
+import { openResourceDetails } from '../../../support/resource-details';
+import { visitedPageName } from '../../../support/visited-page-name';
 import {
   progressInterfaceSubjectId,
   progressInterfaceCursor,
@@ -13,7 +15,6 @@ import { getLocale } from '../../../../paraglide/runtime.js';
 import { m } from '../../../../paraglide/messages.js';
 import {
   libraryProgressStoryLongSubjectLabel,
-  libraryProgressStoryNextCursor,
   libraryProgressStoryRequestCursor,
   originalHistorySessionId,
   setLibraryProgressStoryMode,
@@ -98,7 +99,7 @@ export const OwnerDiscovery: Story = {
     apply.focus();
     await userEvent.keyboard('{Enter}');
 
-    const more = () => view.getByRole('button', { name: m.library_progress_more() });
+    const more = () => view.getByRole('button', { name: visitedPageName(2) });
     await waitFor(() => expect(more()).toBeEnabled());
     await expect(kokoro()).not.toBeInTheDocument();
     const button = more();
@@ -109,7 +110,12 @@ export const OwnerDiscovery: Story = {
     await waitFor(() =>
       expect(view.getByRole('heading', { name: m.library_progress_index_list_heading() })).toHaveFocus(),
     );
-    await expect(view.getByRole('button', { name: m.library_progress_index_previous() })).toBeEnabled();
+    await expect(view.getByRole('button', { name: visitedPageName(1) })).toBeEnabled();
+    await expect(
+      context.canvasElement.querySelector(
+        '[aria-labelledby="progress-index-sessions-heading"] nav [aria-current="page"]',
+      ),
+    ).toHaveTextContent('2');
 
     await expect(link).toHaveAttribute('href', `/${getLocale()}/library/progress/${originalHistorySessionId}`);
     link.focus();
@@ -121,7 +127,12 @@ export const OwnerDiscovery: Story = {
       const row = context.canvasElement.querySelector(`[data-progress-session-id="${originalHistorySessionId}"]`);
       expect(row).toHaveFocus();
     });
-    await expect(view.getByRole('button', { name: m.library_progress_index_previous() })).toBeEnabled();
+    await expect(view.getByRole('button', { name: visitedPageName(1) })).toBeEnabled();
+    await expect(
+      context.canvasElement.querySelector(
+        '[aria-labelledby="progress-index-sessions-heading"] nav [aria-current="page"]',
+      ),
+    ).toHaveTextContent('2');
   },
 };
 
@@ -178,8 +189,9 @@ export const FilteredLaterPageEmpty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.library_progress_page_empty());
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_collections_first_page() }));
-    await canvas.findByText(m.library_progress_discovery_empty_filtered());
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('first') }));
+    await canvas.findByText(m.library_progress_measure_work_empty());
+    await expect(canvas.queryByRole('navigation', { name: m.library_progress_index_reader_pagination() })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_progress_discovery_reset() })).toBeVisible();
   },
 };
@@ -278,31 +290,26 @@ export const UnknownUnitConstructedIdentityIndex: Story = {
     ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('main');
-    const rows = canvasElement.querySelectorAll('ol > li');
-    expect(rows.length).toBeGreaterThan(0);
-    const first = rows[0]!;
-    if (libraryProgressStoryLongSubjectLabel) await canvas.findByText(libraryProgressStoryLongSubjectLabel);
-    const warning = await canvas.findByText(m.library_progress_index_reader_history_unavailable());
-    expect(warning).toBeVisible();
-    const details = first.querySelector('details')!;
-    expect(details).not.toHaveAttribute('open');
-    expect(details.querySelector('code')).not.toBeVisible();
-    expect(details.querySelector('dt')?.textContent).toBe(
-      `${m.library_progress_mode()} / ${m.library_progress_unit()}`,
-    );
+    const nav = await canvas.findByRole('navigation', { name: m.library_progress_index_reader_pagination() });
+    const first = canvasElement.querySelector<HTMLElement>('[data-progress-session-id]')!;
+    if (libraryProgressStoryLongSubjectLabel)
+      await expect(first).toHaveTextContent(libraryProgressStoryLongSubjectLabel);
+    await expect(first).toHaveTextContent(m.library_progress_index_reader_history_unavailable());
+    await expect(first.querySelector('code')).toBeNull();
 
-    const next = await canvas.findByRole('link', { name: m.library_progress_more() });
-    const target = new URL(next.getAttribute('href')!, window.location.origin);
-    const original = new URL(pagePaths['library-progress'], window.location.origin);
-    expect(target.pathname).toBe(`/${getLocale()}/library/progress`);
-    expect(target.searchParams.get('subjectId')).toBe(original.searchParams.get('subjectId'));
-    expect(target.searchParams.get('cursor')).toBe(libraryProgressStoryNextCursor);
-
-    details.querySelector('summary')!.focus();
+    // Direct cursor entry supplies no absolute position. The fixture repeats its token on the next read.
+    await expect(nav.querySelector('[aria-current]')).toBeNull();
+    const next = await within(nav).findByRole('button', { name: visitedPageName('next') });
+    next.focus();
     await userEvent.keyboard('{Enter}');
-    expect(details).toHaveAttribute('open');
-    expect(details.querySelector('code')?.textContent).toBe('cursor_position / chapter');
+    await canvas.findByRole('button', { name: visitedPageName('previous') });
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
+    await expect(
+      canvasElement.querySelector('[aria-labelledby="progress-index-sessions-heading"] nav [aria-current="page"]'),
+    ).toBeNull();
+    const details = await openResourceDetails(canvasElement, m.library_progress_details());
+    await expect(details.getByText('cursor_position / chapter')).toBeVisible();
+    await expect(details.getByText(`${m.library_progress_mode()} / ${m.library_progress_unit()}`)).toBeVisible();
   },
 };
 
@@ -366,7 +373,7 @@ export const NativeSessionList: Story = {
     docs: {
       description: {
         story:
-          'Constructed native responses on the actual Progress route. Open the session to inspect chapters and volumes, then return to the same visit. More shows an earlier completed session of the same work with its own start time. The exact Subject remains selected on return.',
+          'Constructed native responses on the actual Progress route. Open the session to inspect chapters and volumes, then return to the same visit. Page 2 shows an earlier completed session of the same work with its own start time. The exact Subject remains selected on return.',
       },
     },
   },
@@ -439,7 +446,7 @@ export const ActiveAccessLost: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const session = await view.findByRole('link', { name: 'The Tale of Genji' });
-    const more = await view.findByRole('button', { name: m.library_progress_more() });
+    const more = await view.findByRole('button', { name: visitedPageName(2) });
     const refresh = await view.findByRole('button', { name: m.library_progress_index_refresh() });
 
     setLibraryProgressStoryMode('owner-discovery-refused');
@@ -448,7 +455,9 @@ export const ActiveAccessLost: Story = {
     await expect(session).not.toBeInTheDocument();
     await expect(more).not.toBeInTheDocument();
     await expect(view.queryByText('The Tale of Genji')).not.toBeInTheDocument();
-    await expect(view.getByRole('link', { name: m.library_export_return_library() })).toHaveAttribute(
+    await expect(view.queryByRole('navigation', { name: m.library_progress_index_reader_pagination() })).toBeNull();
+    const library = within(view.getByRole('navigation', { name: m.library_workspace_sections() }));
+    await expect(library.getByRole('link', { name: m.library_workspace_shelf() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library`,
     );

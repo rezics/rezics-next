@@ -41,6 +41,22 @@ a subject of independent interest, a contributor can describe it with evidence u
 catalogue type. Keep the exact source revision and attribution. Publication alone cannot turn every
 run, message or private record into a public Subject.
 
+## Spaces
+
+A **Space** is a product family. Each member has its own identity, audience and management rules.
+Choose the product by what people return to do.
+
+| People return to… | Create | Who can act |
+| --- | --- | --- |
+| Participate in a community | [Realm](community/realms.md) | Members and visitors participate under the Realm’s rules. Its managers govern membership and moderation. |
+| Explore a curated site | [Zone](knowledge/zones.md) | Curators compose navigation and pages from admitted sources. Source owners control what visitors can read. |
+| Hear from a person or team | [Page](community/pages.md) | A publisher appoints contributors and selects releases. Readers follow the Page and can join discussions on individual articles. |
+
+Create the concrete product directly. There is no separate Space to provision, join, own, follow or delete.
+A [profile](platform/profiles.md) identifies an account. A Page gives one of its projects a distinct public
+identity. A [Blog](creation/blog.md) gives the Page a reading site, themes, author tools and portable output.
+One Page can run a Blog without also operating a Realm or Zone.
+
 ## A book from three directions
 
 [Discovery](../capabilities/catalogue/book-discovery.md) is a themed [Zone](../capabilities/zones/README.md). It can bring a visitor to a Work,

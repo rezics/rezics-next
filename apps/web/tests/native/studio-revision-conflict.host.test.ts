@@ -165,8 +165,11 @@ nativeTest(
 
       step = 'compare and undo';
       const reviewStarted = performance.now();
-      await visitA.getByRole('button', { name: 'Review revision conflict', exact: true }).click();
+      await visitA.bringToFront();
       const review = visitA.getByRole('region', { name: 'Review revision conflict', exact: true });
+      const copyWriting = review.getByText('Copy my writing', { exact: true });
+      await copyWriting.waitFor({ state: 'visible' });
+      if (!(await copyWriting.evaluate((node) => node.closest('details')?.open))) await copyWriting.click();
       const savedParagraph = review
         .getByRole('region', { name: 'Current saved draft', exact: true })
         .locator('p[data-block-id]');
@@ -182,7 +185,6 @@ nativeTest(
       await signedIn.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
         origin: new URL(stack.web).origin,
       });
-      await visitA.bringToFront();
       await review.getByRole('button', { name: 'Copy unsaved text', exact: true }).click();
       await review.getByText('Text copied.', { exact: true }).waitFor({ state: 'visible' });
       expect(await visitA.evaluate(() => navigator.clipboard.readText())).toBe(originalText + workingSuffix);

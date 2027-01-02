@@ -11,6 +11,7 @@ CROSS JOIN LATERAL (
   FROM access.account
   WHERE route = wanted.route AND account_id = wanted.id AND kind = 'actor'
     AND state = 'active' AND NOT authn_fenced
+    AND (NOT agent_verified OR (NOT main_automated AND (main_source_position IS NOT NULL OR operator_account_id IS NULL)))
   LIMIT 1
 ) a
 LEFT JOIN LATERAL (

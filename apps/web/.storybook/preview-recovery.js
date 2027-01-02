@@ -5,6 +5,8 @@
   const directory = new URL('./assets/', entry).href;
   const key = 'rezics-storybook-preview-reload';
   const failed = new Set();
+  const pending = new Map();
+  let selectedAt = 0;
   const previewAsset = (url) => url?.startsWith(directory) && /\.(js|css)$/.test(url);
   const bootstrap = /^iframe-[\w-]+\.js$/;
 
@@ -12,6 +14,7 @@
   if (typeof PerformanceObserver === 'function') {
     new PerformanceObserver((entries) => {
       for (const asset of entries.getEntries()) {
+        if (asset.startTime < selectedAt) continue;
         if (asset.initiatorType === 'script' && asset.responseStatus >= 400 && previewAsset(asset.name)) {
           failed.add(asset.name);
         }
@@ -53,7 +56,7 @@
   }
 
   async function readyModule(address, current) {
-    const options = { cache: 'no-store', signal: AbortSignal.timeout(5000) };
+    const options = { cache: 'no-store', signal: AbortSignal.any([visit.signal, AbortSignal.timeout(5000)]) };
     const response = await fetch(address, options);
     if (!response.ok) return false;
     const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
@@ -156,10 +159,27 @@
     return url.href;
   }
 
-  // A reused preview frame can change stories without a new document.
+  // Storybook reuses the frame and calls replaceState, which does not fire popstate.
+  let storyId = entry.searchParams.get('id');
+  let viewMode = entry.searchParams.get('viewMode') || 'story';
+  let visit = new AbortController();
+  let checking = false;
+  let interactions = 0;
+  document.currentScript.addEventListener('rezics:story-selected', ({ detail }) => {
+    if (storyId === detail.storyId && viewMode === detail.viewMode) return;
+    storyId = detail.storyId;
+    viewMode = detail.viewMode;
+    selectedAt = performance.now();
+    visit.abort();
+    visit = new AbortController();
+    checking = false;
+    interactions = 0;
+    pending.clear();
+    failed.clear();
+    clear();
+  });
   addEventListener('popstate', clear);
   addEventListener('hashchange', clear);
-  let interactions = 0;
   for (const event of ['pointerdown', 'keydown', 'input']) {
     addEventListener(
       event,
@@ -170,17 +190,19 @@
     );
   }
 
-  let checking = false;
-  async function recover(missing) {
+  async function recover(missing, wasVisible = false) {
     if (missing) failed.add(missing);
     const address = addressOfPreview();
     const current = previewModule(document);
     if (checking || !current) return;
     checking = true;
+    const { signal } = visit;
+    const changed = () => signal.aborted || addressOfPreview() !== address;
     let navigating = false;
-    const active = () => interactions > 0 || document.body?.classList.contains('sb-show-main');
+    const active = () => wasVisible || interactions > 0 || document.body?.classList.contains('sb-show-main');
     try {
       if (!document.body) await new Promise((resolve) => addEventListener('DOMContentLoaded', resolve, { once: true }));
+      if (changed()) return;
       const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null');
       if (active() || (previous?.entry === address && Date.now() - previous.at < 60000)) return;
       showStatus(true, false);
@@ -193,10 +215,11 @@
         const last = attempt === 10 || performance.now() >= deadline;
         if (last && !confirming) break;
         const delay = confirming ? 1500 : Math.min(500 + attempt * 1000, 4000);
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        if (addressOfPreview() !== address || active()) return;
+        const wait = AbortSignal.any([signal, AbortSignal.timeout(delay)]);
+        await new Promise((resolve) => wait.addEventListener('abort', resolve, { once: true }));
+        if (changed() || active()) return;
         const available = await readyModule(address, current).catch(() => false);
-        if (addressOfPreview() !== address || active()) return;
+        if (changed() || active()) return;
         // A failed check breaks the streak even if the next response matches the original HTML.
         if (!available || available !== candidate) {
           if (last) break;
@@ -211,25 +234,50 @@
     } catch {
       // No automatic navigation without a working loop guard.
     } finally {
-      checking = false;
-      if (addressOfPreview() !== address) clear();
-      else if (!navigating) showStatus(false, active());
+      if (!signal.aborted) {
+        checking = false;
+        if (addressOfPreview() !== address) clear();
+        else if (!navigating) showStatus(false, active());
+      }
     }
   }
 
-  addEventListener('vite:preloadError', ({ payload }) => {
+  function failedImport(error) {
     // Vite also reports exceptions thrown by successfully downloaded modules. Leave those to Storybook.
-    const url = payload?.message?.match(
+    return error?.message?.match(
       /(?:Failed to fetch dynamically imported module: |error loading dynamically imported module: |Unable to preload CSS for )(\S+)$/i,
     )?.[1];
-    if (previewAsset(url)) void recover(url);
+  }
+
+  // Vite reports an import before Storybook can discard its superseded render. Give the
+  // rejection one turn to propagate. A stylesheet can also report a link error first.
+  function queueRecovery(url, cause) {
+    const visible = document.body?.classList.contains('sb-show-main');
+    pending.set(url, cause);
+    setTimeout(() => {
+      if (pending.get(url) !== cause) return;
+      pending.delete(url);
+      void recover(url, visible);
+    }, 0);
+  }
+
+  document.currentScript.addEventListener('rezics:story-discarded', ({ detail }) => {
+    const url = failedImport(detail);
+    if (url && pending.get(url) === detail) {
+      pending.delete(url);
+      failed.delete(url);
+    }
+  });
+  addEventListener('vite:preloadError', ({ payload }) => {
+    const url = failedImport(payload);
+    if (previewAsset(url)) queueRecovery(url, payload);
   });
   addEventListener(
     'error',
     ({ target }) => {
       if (target instanceof HTMLLinkElement && previewAsset(target.href)) {
         if (target.rel === 'modulepreload') failed.add(target.href);
-        if (target.rel === 'stylesheet' && target.href.endsWith('.css')) void recover(target.href);
+        if (target.rel === 'stylesheet' && target.href.endsWith('.css')) queueRecovery(target.href, target);
       }
       if (target instanceof HTMLScriptElement && target.src === previewModule(document)) void recover(target.src);
     },

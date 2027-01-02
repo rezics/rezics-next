@@ -33,9 +33,13 @@ an obsolete accepted response cannot start a refresh cycle, and an obsolete fail
 success. Retirement cannot establish whether the remote command was applied.
 
 An accepted leave may use the current member/participation reader to display the latest standing while it remains
-pending; no workflow-status endpoint is available or used. A later standing of `none` does not prove that an uncertain
+pending; no workflow-status endpoint is available or used. A lost leave response checks standing once. A later standing of `none` does not prove that an uncertain
 original write succeeded and does not release its key. Only an accepted command followed by the existing current
 standing settlement can complete the accepted UI; uncertain retry reuses the same command, key and credential.
+
+A lost Join response checks personal standing before offering an exact retry or discard to a remaining
+nonmember. A definite refusal that requires ownership transfer, or a closed admission policy, leaves a
+deliberate check for after those circumstances change.
 
 The standalone personal membership reader checks an accepted command at delays 0, 500, 1500 and 3000 ms. An
 authority transition retires that cycle without restarting it. A fresh standing read is required before current
@@ -44,13 +48,16 @@ controls or Board admission are exposed again. None of these reads changes Realm
 Native Home commands store acknowledgement on the original attempt together with the visit's source identity. A
 same-source admitted refresh may complete once when that membership result follows the acknowledgement; a first paint
 before the replacement lifetime connects, or a same-identity Home that has not yet admitted the result, waits instead
-of retiring. The original host invalidates My Realms once and refreshes the current Home once through the same
-session query or route loader that supplies the page. This applies on About and other views of that Home too.
+of retiring. The original host invalidates My Realms once. Home uses the same session query or route loader
+that supplies the page. This applies on About and other views of that Home too.
 
-After an accepted Join, keep **Check membership** available until the same source confirms membership.
-Checking only reads Home. A failed check keeps the acknowledgement and allows another check. Do not retry
-the write, renew advice, open Getting started or infer a follow while waiting. A missing acknowledgement,
-a changed Home source or a session change keeps the original Join for exact retry or discard. Other query
+An accepted Join or Leave checks Home immediately, then after 500, 1500 and 3000 ms if still pending.
+The command owns this budget across same-source refreshes. Checks pause when hidden or offline.
+A failed check or the end of this sequence keeps the acknowledgement and offers **Check membership**.
+No read retries the write, renews advice, opens Getting started or infers a follow while waiting.
+A missing acknowledgement checks standing once. That observation cannot confirm the command.
+A changed Home source or a session change stops automatic checks. Keep the original Join for exact retry
+or discard in these cases. Other query
 notifications only release settled reads. The [Join stories](../stories/realms/membership/realm-join.stories.tsx)
 contrast delayed publication with a lost acknowledgement. The native visit also checks the original discussion
 and return using an independent reader.
@@ -84,5 +91,5 @@ A current leave response with an explicit `not_applied` effect releases the save
 the current caller and Home observation. Only the exact last-owner problem establishes that another eligible owner
 is required. Review access still checks its own permission. A membership check refreshes Home without sending leave.
 
-An unknown effect retains the exact retry. After acknowledgement, offer only a standing check while awaiting an
+An unknown effect retains the exact retry. After acknowledgement, check standing while awaiting an
 admitted result from the same source. The original source replacement and session retirement rules still apply.

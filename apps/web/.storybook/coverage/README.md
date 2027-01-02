@@ -37,8 +37,8 @@ The Storybook toolbar and scripted language changes leave the site's language co
 
 ## Start with a decision
 
-Use [Journeys](https://storybook.rezics.com/?path=/docs/journeys--docs) to follow a task across pages,
-or [Overview](https://storybook.rezics.com/?path=/docs/overview--docs) for the starting views. The table
+Use [Reader journeys](../../../../docs/journeys/README.md) to follow a task across pages,
+or [Overview](https://storybook.rezics.dev/?path=/docs/overview--docs) for the starting views. The table
 pairs each visit with an observable result. Hidden interaction stories exercise a transition from that
 starting point. The source links identify what to review. They carry no claim of browser or native acceptance.
 
@@ -49,6 +49,8 @@ starting point. The source links identify what to review. They carry no claim of
 | Write a chapter | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Overview | Open The Last Ferry. Use apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#PlacedChapter to continue from its outline. |
 | Pick a screening | apps/web/src/stories/zones/discovery/anime.stories.tsx#WeeklyBroadcasts | Follow a broadcast to airing works and back in apps/web/src/stories/zones/discovery/anime.stories.tsx#AiringReturn. Compare the runtime filter in apps/web/src/stories/zones/discovery/anime.stories.tsx#FilmReturn. |
 | Read about a series | apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Series | Find a director and open the selected synopsis from Sources in apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#SeriesInteractions. Inspect a specific episode at apps/web/src/stories/subjects/screen-works/anime-showcase.stories.tsx#Episode. |
+| Browse history | apps/web/src/stories/zones/discovery/mathematics.stories.tsx#Home | Include an approximate BCE date and compare the curated proof history in apps/web/src/stories/zones/discovery/mathematics.stories.tsx#Fermat. |
+| Limit story spoilers | apps/web/src/stories/zones/encyclopedia/a-certain-magical-index.stories.tsx#EpisodeNineteen | Change the order, move back one episode and compare the publication dates in apps/web/src/stories/zones/encyclopedia/a-certain-magical-index.stories.tsx#Publication. |
 | Trace a fictional event | apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#Timeline | Follow the hearing to its cited chapter and return in apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#TraceSource. Compare the separate reading sequence in apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx#FollowReadingOrder. |
 | Browse a genre | apps/web/src/stories/zones/discovery/manga.stories.tsx#Catalogue | Follow Fantasy through a work and return to that genre in apps/web/src/stories/zones/discovery/manga.stories.tsx#NavigationInteraction. |
 | Compare compatible choices | apps/web/src/stories/zones/discovery/game.stories.tsx#LocalCoOpOnSwitch | Compare play mode and platform with the task and platform intersection in apps/web/src/stories/zones/discovery/software.stories.tsx#AudioEditingOnLinux. |

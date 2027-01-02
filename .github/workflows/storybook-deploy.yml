@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: storybook
-      url: https://storybook.rezics.com
+      url: https://storybook.rezics.dev
       deployment: ${{ inputs.dry_run != true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +36,8 @@ jobs:
           node-version: '26.15.1'
           package-manager-cache: false
       - uses: ./.github/actions/setup-rezics-bun
+      - name: Keep public development links canonical
+        run: bun scripts/check-development-sites.ts
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
       # Keep the pinned CLI between pushes. Build the actual Vault worker from each checkout.
@@ -80,11 +82,13 @@ jobs:
             exit 1
           fi
           bun run --cwd apps/web storybook:deploy --local
+          curl --fail --silent --show-error --max-time 30 https://storybook.rezics.dev/developer-index.json |
+            jq --exit-status 'length > 0 and all(.[]; .title and .section and .path)' > /dev/null
           for index in index.json ui/index.json library/index.json vault/index.json account/index.json browser/index.json; do
-            curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.com/$index" |
+            curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.dev/$index" |
               jq --exit-status '.entries | type == "object" and length > 0' > /dev/null
             manifest="${index%index.json}manifests/components.json"
-            curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.com/$manifest" |
+            curl --fail --silent --show-error --max-time 30 "https://storybook.rezics.dev/$manifest" |
               jq --exit-status '.v == 1 and (.components | type == "object" and length > 0)' > /dev/null
             echo "Verified $index and $manifest"
           done

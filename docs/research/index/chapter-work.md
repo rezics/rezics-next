@@ -81,8 +81,8 @@ survived? Repeat and choose **Save draft** to keep the scene.
 
 ## Review a newer save
 
-Edit one crossing on a phone and the other on a laptop. When the saves conflict, choose
-**Compare with latest draft**. [Compare the two bell paragraphs](../product-visits/chapteredits.md).
+Edit one crossing on a phone and the other on a laptop. When the saves conflict, Studio
+[compares the two bell paragraphs](../product-visits/chapteredits.md).
 Paragraphs 2 and 9 both say “The bell rang twice.” The phone adds a link and
 changes the first count. The laptop edits the title and adds bold wording at
 the second crossing. Check both readings against the starting version.

@@ -1,12 +1,14 @@
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
+import { AccountListProgress, AccountListWait, useListCheck, type ProfileCheck } from './account-list-progress';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { viewIsPublic, accountPublicationSource } from './account-profile-reading';
 export { accountCollectionWindowReading } from './account-profile-reading';
 import type { OverviewValue } from './overview-context';
 import { Failed, Preview, sectionClass, useOverview, viewHref } from './overview-section';
-import { isRecord, linkClass, linkColor } from './shared';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { isRecord, linkClass } from './shared';
 import {
   contributionCoordinateIsBounded,
   unavailableContributionActions,
@@ -34,8 +36,20 @@ export function useContributionIdentity() {
   return useContext(AccountProfileContext).useContributionRoute();
 }
 
-export function AccountPageApplication({ profile, children }: { profile: AccountProfilePort; children: ReactNode }) {
-  return <AccountProfileContext.Provider value={profile}>{children}</AccountProfileContext.Provider>;
+export function AccountPageApplication({
+  profile,
+  children,
+  check,
+}: {
+  profile: AccountProfilePort;
+  children: ReactNode;
+  check?: ProfileCheck | undefined;
+}) {
+  return (
+    <AccountProfileContext.Provider value={profile}>
+      {check ? <AccountListProgress check={check}>{children}</AccountListProgress> : children}
+    </AccountProfileContext.Provider>
+  );
 }
 
 export function accountListFailure(status: number): AccountListFailure {
@@ -59,7 +73,7 @@ export type AccountListSpec = {
   row: (item: Record<string, unknown>, value: OverviewValue, index: number) => ReactNode;
 };
 
-/** The first page of one of the account's lists. A preview links to the view; a view links to the next page. */
+/** A preview links to the view. Only an installed route knows the current page address. */
 export function AccountList({ props, spec }: { props: Record<string, unknown>; spec: AccountListSpec }) {
   const state = useOverview(props.id);
   const profilePort = useContext(AccountProfileContext);
@@ -109,6 +123,7 @@ function AccountListContent({
   const collectionWindows = profilePort.useCollectionWindow();
   const { CollectionControls, ContributionControls, ContributionList } = profilePort;
   const windowed = spec.kind === 'accountCollections' && props.paged === true && collectionWindows;
+  const listCheck = useListCheck();
   const sectionRef = useRef<HTMLElement | null>(null);
   if (!state) return null;
   const { value, section } = state;
@@ -137,6 +152,7 @@ function AccountListContent({
     outcome: ContributionWindowOutcome,
     next: string | null,
     failure?: 'denied' | 'preparing' | 'unavailable' | 'invalid-cursor',
+    empty = false,
   ) =>
     windowRoute && windowOwner && actionView ? (
       <ContributionControls
@@ -144,6 +160,7 @@ function AccountListContent({
         cursor={windowCursor}
         next={next}
         outcome={outcome}
+        empty={empty}
         {...(failure ? { failure } : {})}
         title={title}
         region={sectionRef}
@@ -185,7 +202,9 @@ function AccountListContent({
         </h2>
         {failure !== 'denied' && order}
         {spec.failure(failure)}
-        {windowRoute && actionView ? (
+        {failure === 'preparing' && listCheck && canOpenView ? (
+          <AccountListWait check={listCheck} retryAt={section.retryAt} retryAfter={section.retryAfter} />
+        ) : windowRoute && actionView ? (
           windowControls('failed', null, failure)
         ) : windowed && failure !== 'denied' ? (
           <CollectionControls locale={value.locale} failed invalid={failure === 'invalid-cursor'} />
@@ -257,6 +276,30 @@ function AccountListContent({
       list
     );
   if (paged) {
+    // A bare composition may contain a continued read without carrying its current address.
+    const coordinate =
+      actionPage?.view === spec.view && actionPage.page.account?.id === value.account.id
+        ? actionPage.cursor
+        : undefined;
+    const navigation =
+      windowRoute && actionView && windowOwner ? (
+        windowControls('admitted', next, undefined, listed.length === 0)
+      ) : windowed ? (
+        <CollectionControls
+          {...(items.length || next ? { next } : {})}
+          empty={listed.length === 0}
+          locale={value.locale}
+        />
+      ) : (!windowRoute || !actionView) && canOpenView ? (
+        <VisitedPageNavigation
+          current={coordinate ?? undefined}
+          trail={coordinate === undefined ? { page: null, prior: [] } : undefined}
+          offered={next}
+          locale={value.locale}
+          section={title}
+          href={(target) => (target === undefined ? (view ?? '?') : `?cursor=${encodeURIComponent(target)}`)}
+        />
+      ) : null;
     if (items.length === 0 && !next)
       return (
         <section
@@ -277,8 +320,7 @@ function AccountListContent({
               <EmptyDescription>{m.agent_empty({}, { locale: value.locale as never })}</EmptyDescription>
             </EmptyHeader>
           </Empty>
-          {windowRoute && actionView && windowOwner ? windowControls('admitted', next) : null}
-          {windowed && <CollectionControls locale={value.locale} />}
+          {navigation}
         </section>
       );
     return (
@@ -294,25 +336,8 @@ function AccountListContent({
         </h2>
         {order}
         {actionView ? spec.recovery?.(items, value.locale) : null}
-        {actionList}
-        {windowRoute && actionView && windowOwner ? (
-          windowControls('admitted', next)
-        ) : windowed ? (
-          <CollectionControls next={next} locale={value.locale} />
-        ) : (
-          (!windowRoute || !actionView) &&
-          next &&
-          (spec.kind !== 'accountCollections' || collectionPagesAdmitted) && (
-            <a
-              data-slot="continuation"
-              rel="next"
-              href={`?cursor=${encodeURIComponent(next)}`}
-              className={`${linkClass} ${linkColor} inline-flex items-center text-sm font-medium hover:underline`}
-            >
-              {m.threads_next_page({}, { locale: value.locale as never })}
-            </a>
-          )
-        )}
+        {windowRoute && windowOwner && !listed.length ? null : actionList}
+        {navigation}
       </section>
     );
   }

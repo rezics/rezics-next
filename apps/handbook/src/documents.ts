@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { handbookRoute } from '../../../scripts/handbook';
+import { handbookRoute, trackedHandbookSources } from '../../../scripts/handbook';
 import { researchContract } from '../../../scripts/docs-research';
 
 // Astro loads this module from both its source and a generated server chunk.
@@ -9,20 +9,8 @@ const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: '
 export const repository = pathToFileURL(root + '/');
 export const upstream = 'https://github.com/rezics/rezics-next';
 export const directory = '../../';
-const git = (...args: string[]) =>
-  execFileSync('git', args, {
-    cwd: root,
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-  });
-export const revision = git('rev-parse', 'HEAD').trim();
-// Only indexed regular files are publishable. Never follow a symlink out of the checkout.
-const files = new Set(
-  git('ls-files', '--stage', '-z')
-    .split('\0')
-    .filter((entry) => entry.startsWith('100'))
-    .map((entry) => entry.slice(entry.indexOf('\t') + 1)),
-);
+export const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+const files = trackedHandbookSources(root);
 const folders = new Set<string>();
 for (const file of files) {
   for (let index = file.indexOf('/'); index >= 0; index = file.indexOf('/', index + 1)) {

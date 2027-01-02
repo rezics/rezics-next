@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -64,7 +65,7 @@ export const UnavailableContinuation: Story = {
   args: { scenario: 'continuation-unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const next = await canvas.findByRole('button', { name: m.work_parts_more() });
+    const next = await canvas.findByRole('button', { name: visitedPageName('next') });
     await userEvent.click(next);
     await canvas.findByText(m.music_release_window_unavailable());
     await expect(canvas.getAllByRole('button', { name: new RegExp(m.music_release_inspect()) }).length).toBe(2);

@@ -253,7 +253,7 @@ const meta = {
   component: PublicationExample,
   args: { scenario: 'Review' },
   argTypes: { scenario: { control: false } },
-  globals: { visitor: 'Signed In' },
+  globals: { visitor: 'member' },
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },
@@ -302,10 +302,10 @@ function FloodReading({ corrected }: { corrected: boolean }) {
 }
 
 export const GuestOriginal: Story = {
-  globals: { visitor: 'Signed Out' },
+  globals: { visitor: 'guest' },
   render: () => <FloodReading corrected={false} />,
 };
-export const GuestCorrection: Story = { globals: { visitor: 'Signed Out' }, render: () => <FloodReading corrected /> };
+export const GuestCorrection: Story = { globals: { visitor: 'guest' }, render: () => <FloodReading corrected /> };
 
 export const CompareCorrection: Story = { args: { scenario: 'CompareCorrection' } };
 export const CompareMetadata: Story = { args: { scenario: 'CompareMetadata' } };
@@ -361,8 +361,8 @@ export const Conflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await review(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_confirm() }));
-    await expect(await canvas.findByText(m.knowledge_publication_conflict())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.knowledge_publication_reread() })).toBeEnabled();
+    await expect(await canvas.findByText(m.knowledge_publication_unchanged())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.knowledge_publication_review() })).toBeEnabled();
   },
 };
 export const Uncertain: Story = {
@@ -371,6 +371,7 @@ export const Uncertain: Story = {
     const canvas = await review(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_confirm() }));
     await expect(await canvas.findByText(m.knowledge_publication_uncertain())).toBeVisible();
+    await expect(await canvas.findByText(m.knowledge_publication_no_selection())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.knowledge_publication_replay() })).toBeEnabled();
   },
 };
@@ -386,6 +387,7 @@ export const Withdrawn: Story = {
   },
 };
 
+export const LostWithdrawalResponse: Story = { args: { scenario: 'InterruptedWithdrawal' } };
 export const InterruptedWithdrawal: Story = {
   args: { scenario: 'InterruptedWithdrawal' },
   play: async ({ canvas }) => {
@@ -393,7 +395,7 @@ export const InterruptedWithdrawal: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_publication_withdraw_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_confirm_withdraw() }));
     await expect(await canvas.findByText(m.knowledge_publication_withdraw_uncertain())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_reread() }));
+    await expect(await canvas.findByText(m.knowledge_publication_no_selection())).toBeVisible();
     await expect(canvas.queryByText(m.knowledge_publication_withdrawn())).toBeNull();
     canvas.getByRole('button', { name: m.knowledge_publication_withdraw_replay() }).focus();
     await userEvent.keyboard('{Enter}');

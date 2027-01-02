@@ -1,5 +1,7 @@
 import { useDeliveryWake } from '../presence';
-import { useQuery } from '@tanstack/react-query';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useInboxAmbient } from './adapters/ambient-view.tsx';
 import { unreadCountFetchBlocked, unreadCountQueryFor, unreadCountRetryAt } from './inbox-query';
@@ -91,10 +93,12 @@ function unreadSummaryCopy(
 }
 
 export function InboxUnreadSummary({
+  receipt,
   loadedUnread,
   refreshOnReturn,
   showPageStatus,
 }: {
+  receipt: object | null;
   loadedUnread: number;
   refreshOnReturn?: boolean;
   showPageStatus?: boolean;
@@ -103,6 +107,27 @@ export function InboxUnreadSummary({
   const { viewer, data, isPending, isError, isFetching, refetch } = useInboxUnreadCount(refreshOnReturn);
   const failure = data?.signedIn && data.state === 'unavailable' ? data.failure : undefined;
   usePreferenceRetry(failure, viewer ? unreadCountRetryAt(viewer) : 0);
+  const client = useQueryClient();
+  const checked = useRef<object | null>(null);
+  const mismatch =
+    viewer &&
+    receipt &&
+    !isError &&
+    !isFetching &&
+    data?.signedIn &&
+    data.state === 'ready' &&
+    !data.capped &&
+    data.basis === 'current-visible-unread' &&
+    data.count < loadedUnread;
+  // An admitted page can contradict a cached total. Only the count endpoint can replace it.
+  useVisibleRead(receipt, mismatch ? 0 : null, () => {
+    if (!receipt || checked.current === receipt || !viewer?.isCurrent() || unreadCountFetchBlocked(viewer, now()))
+      return;
+    const current = client.getQueryState(unreadCountQueryFor(viewer, now).queryKey);
+    if (current?.data !== data || current?.fetchStatus !== 'idle' || current.status !== 'success') return;
+    checked.current = receipt;
+    void refetch({ cancelRefetch: false });
+  });
   if (!viewer) return null;
   const blocked = unreadCountFetchBlocked(viewer, now());
   const copy = unreadSummaryCopy(data, loadedUnread, isPending, isError);

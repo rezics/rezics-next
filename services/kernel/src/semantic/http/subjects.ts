@@ -20,7 +20,7 @@ import {
   validReviewedPersonExpectation,
   isReviewedPersonSource,
 } from '../reviewed-person-identity.ts';
-import { correctTerms, termRevision, StaleTermsRevisionError } from '../terms.ts';
+import { correctTerms, termRevision, StaleTermsRevisionError, TermChangeLimitError } from '../terms.ts';
 import { claimPublicInverseSet, closePublicInverseVisit } from '../public-inverse.ts';
 import {
   changeStatementDisclosure,
@@ -1175,6 +1175,8 @@ function subjectRoutes(
           return { subject: result.subject, revision: result.revision };
         } catch (error) {
           if (error instanceof StaleTermsRevisionError) throw new ProblemError('precondition_failed');
+          if (error instanceof TermChangeLimitError)
+            throw new ProblemError('invalid_request', { errors: error.violations, detail: error.message });
           return candidateError(error);
         }
       },
@@ -3533,6 +3535,8 @@ function subjectRoutes(
           direction: t.Optional(t.Literal('before')),
           limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1, default: 25 })),
           property: t.String({ minLength: 1 }),
+          target: t.Optional(t.String({ format: 'uuid' })),
+          key: t.Optional(t.String({ format: 'uuid' })),
           filter: t.Optional(t.String({ format: 'uuid' })),
           type: t.Optional(t.String({ minLength: 1 })),
           context: t.Optional(EditorialBodyContext),
@@ -3599,6 +3603,24 @@ function subjectRoutes(
           throw new ProblemError('invalid_request');
         if (query.context !== undefined && routeOf(query.context) === null) throw new ProblemError('invalid_request');
         const start = relationStart(query, active.release.properties[query.property]?.relation?.order === 'position');
+        let creditSlot: string | undefined;
+        if (query.target !== undefined || query.key !== undefined) {
+          if (
+            !query.target ||
+            active.release.properties[query.property]?.relation?.group !== 'credit' ||
+            query.type !== undefined ||
+            query.filter !== undefined ||
+            query.position !== undefined ||
+            query.cursor !== undefined ||
+            (query.limit ?? 25) < MAX_SLOT_SELECTION
+          )
+            throw new ProblemError('invalid_request');
+          try {
+            creditSlot = relationSlotAddress(params.id, query.property, active.release, query);
+          } catch (error) {
+            return candidateError(error);
+          }
+        }
         const resource = { route, id: params.id };
         const seen = [...session.components];
         const caughtUp = await admission.run('normal', job, () =>
@@ -3610,6 +3632,7 @@ function subjectRoutes(
             readStatementAs(pool, access(), actor, job.deadline, () =>
               listSubjectRelations(pool, tokens, {
                 ...start,
+                ...(creditSlot ? { creditSlot } : {}),
                 descending: query.direction === 'before',
                 routeKey,
                 subject: params.id,

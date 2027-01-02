@@ -166,7 +166,9 @@ test('an observed matching handle keeps uncertain execution locked until native 
     kind: 'valid',
     value: { operationKey: selected.operationKey },
   });
-  await send(ui.host);
+  expect(reads).toBe(3);
+  expect(ui.host.textContent).toContain(m.auth_rename_current({ handle: '@after' }));
+  await submit(ui.host);
   expect(ui.host.textContent).toContain(m.auth_rename_unknown());
   expect(ui.host.textContent).not.toContain(m.auth_rename_success({ handle: 'after' }));
   expect(bodies).toHaveLength(3);

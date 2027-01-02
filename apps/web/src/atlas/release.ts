@@ -7,6 +7,15 @@ import { matchesRelease, releaseQuery } from './embed-model';
 const Releases = createContext<readonly AtlasDetail[] | null>(null);
 export const AtlasReleasePreview = Releases.Provider;
 
+/** A studio preview must never substitute a published copy for the working version. */
+export function useAtlasHead(id: string | null): Remote<AtlasDetail> {
+  const prepared = useContext(Releases);
+  const remote = useAtlasDetail(prepared || !id ? null : { id });
+  if (!prepared || !id) return remote;
+  const data = prepared.find((item) => item.id === id && item.editable && item.revision === item.latest) ?? null;
+  return { ...remote, data, status: data ? 'ready' : 'unavailable' };
+}
+
 export function useAtlasRelease(selection: AtlasSelection | null): Remote<AtlasDetail> & { prepared?: true } {
   const prepared = useContext(Releases);
   const remote = useAtlasDetail(prepared || !selection ? null : releaseQuery(selection));

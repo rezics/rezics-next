@@ -37,12 +37,13 @@ type ReviewType =
   | 'schema:BookSeries'
   | 'bf:Instance';
 type Facts = NonNullable<CollectionMember['facts']>;
-type Reference = { id: string; label: string };
+type Reference = { id: string; label: string; labels?: Record<string, string> };
 export type ReviewItem = {
   id: string;
   type: ReviewType;
   labels: Record<string, string>;
   description: string;
+  descriptions?: Record<string, string>;
   creator?: Reference;
   translator?: Reference;
   publisher?: Reference;
@@ -330,10 +331,15 @@ export function reviewFacts(entry: ReviewItem): Facts {
   if (entry.language) facts['schema:inLanguage'] = [{ kind: 'code', value: entry.language }];
   for (const property of ['translator', 'publisher'] as const) {
     const party = entry[property];
-    if (party) facts['schema:' + property] = [{ kind: 'item', id: party.id, labels: { en: party.label } }];
+    if (party)
+      facts['schema:' + property] = [{ kind: 'item', id: party.id, labels: { en: party.label, ...party.labels } }];
   }
   if (entry.keywords)
-    facts['schema:keywords'] = entry.keywords.map(({ id, label }) => ({ kind: 'item', id, labels: { en: label } }));
+    facts['schema:keywords'] = entry.keywords.map(({ id, label, labels }) => ({
+      kind: 'item',
+      id,
+      labels: { en: label, ...labels },
+    }));
   if (entry.genre)
     facts['schema:genre'] = [
       { kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label, ...entry.genre.labels } },
@@ -344,11 +350,13 @@ export function reviewFacts(entry: ReviewItem): Facts {
 export function reviewSummary(entry: ReviewItem, locale = 'en') {
   if (isClassicBookSubject(entry.id)) return classicSummary(entry.id, locale);
   const language = entry.labels[locale] ? locale : 'en';
+  const description = entry.descriptions?.[locale];
   return {
     id: entry.id,
     type: entry.type,
     types: [entry.type, ...definitions.release.types[entry.type].bases],
     label: { value: entry.labels[language]!, language },
+    ...(description && { description: { value: description, language: locale } }),
     creativeWork: true,
     cover: reviewCover(entry),
   };
@@ -499,6 +507,9 @@ export function reviewSubjectRead(
   const references = [
     ...creators.map((row) => ({ ...row, type: 'schema:Person' })),
     ...catalogue.flatMap((item) => (item.publisher ? [{ ...item.publisher, type: 'schema:Organization' }] : [])),
+    ...catalogue.flatMap(({ format }) =>
+      format ? [{ ...format, label: format.labels.en ?? '', type: 'skos:Concept' }] : [],
+    ),
     ...[...reviewGenres, ...tags].map((row) => ({ ...row, type: 'skos:Concept' })),
     ...tags.map(({ scheme }) => ({ ...scheme, type: 'skos:ConceptScheme' })),
   ];
@@ -531,20 +542,26 @@ export function reviewSubjectRead(
   if (entry?.language) rows.push(statement('schema:inLanguage', entry.language, rows.length));
   if (entry?.translator) rows.push(statement('schema:translator', entry.translator.id, rows.length));
   if (entry?.publisher) rows.push(statement('schema:publisher', entry.publisher.id, rows.length));
+  if (entry?.format) rows.push(statement('wdt:P437', entry.format.id, rows.length));
   if (entry?.genre) rows.push(statement('schema:genre', entry.genre.id, rows.length));
   const credit = reviewItems.find((item) => item.creator?.id === id);
   const description =
     entry?.description ??
     (credit && `${credit.creatorProperty === 'schema:director' ? 'Director' : 'Author'} of ${credit.labels.en}`);
   const genre = reviewGenres.find((item) => item.id === id);
-  const labels: Record<string, string> = entry?.labels ?? { en: reference!.label, ...genre?.labels };
+  const labels: Record<string, string> = entry?.labels ?? {
+    en: reference!.label,
+    ...('labels' in reference! && reference.labels),
+    ...genre?.labels,
+    ...tag?.labels,
+  };
   const language = labels[locale] ? locale : 'en';
   return {
     subject: {
       id,
       type,
       labels,
-      descriptions: description ? { en: description } : {},
+      descriptions: { ...(description && { en: description }), ...entry?.descriptions },
       aliases: {},
       revision: 1,
       release: definitions.digest,
@@ -566,7 +583,10 @@ export function reviewSubjectRead(
         },
     account: null,
     related: Object.fromEntries([
-      ...references.map((row) => [row.id, { labels: { en: row.label }, type: row.type }]),
+      ...references.map((row) => [
+        row.id,
+        { labels: { en: row.label, ...('labels' in row && row.labels) }, type: row.type },
+      ]),
       ...(entry?.exampleOfWork
         ? [[entry.exampleOfWork.id, { labels: entry.exampleOfWork.labels, type: 'schema:Book' }]]
         : []),

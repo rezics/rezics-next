@@ -25,7 +25,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One private form freezes its statement, outcome and command UUID before sending. A lost response shows the original choice and statement. Only that request can be retried. In Review, enter a statement and choose either outcome to simulate a lost response. Inspect Unconfirmed Reversal with a long reference at 375px and Unconfirmed Uphold in Traditional Chinese at 320px. Viewer/session, appeal or admission loss retires the view and fences late results. Confirmed outcomes survive unrelated refresh failures. Refusals and conflicts require a fresh authorized page read. Review these same states using phone390/desktop1280, locale and theme globals.',
+          'One private form freezes its statement, outcome and command UUID before sending. A lost response shows the original choice and statement. Only that request can be retried. In Review, enter a statement and choose either outcome to simulate a lost response. Inspect Unconfirmed Reversal with a long reference at 375px and Unconfirmed Uphold in Traditional Chinese at 320px. Viewer/session, appeal or admission loss retires the view and fences late results. Confirmed outcomes survive unrelated refresh failures. An exact review checks a conflict once and shows the independent outcome in Workbench / Independently Resolved Appeal. This standalone form has no parent reader. Review these same states using phone390/desktop1280, locale and theme globals.',
       },
     },
   },

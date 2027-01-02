@@ -71,3 +71,24 @@ publishing and privacy saves available during Redis loss.
 [Disclosure scenario](../../test/presence/authority.test.ts) ·
 [Subscription limits and revocation](../../test/presence/service.test.ts) ·
 [Cross-listener storage](../../test/presence/redis-stack.ts)
+
+## Private play invitations
+
+`POST /v1/presence/invitation` uses the [typed invitation contract](../../../../packages/operations/src/presence.ts).
+It requires the Messaging grant, self account update authority and an accepted direct conversation.
+Include `conversationId` and the caller's current `membershipId` in every request. Both accounts must be
+active, admitted to Messaging and visible to one another. The mutual setting requires current reciprocal
+follows and access to Following. Invisible status, either hidden list or either privacy revision changing
+invalidates the original invitation. The panel gives no reason identifying a particular peer's settings.
+
+- `inspect` shows the current offer, never its server. `offer` takes a game, build, mod list, positive seat
+  count and a host with optional port or room code. These are player statements. There is one offer per
+  conversation, even when the host reports more seats. The host can mark it `full`.
+- Either side can `close` by invitation ID. Only the guest can `join`, with the exact ID, build and mod set.
+  A mismatch leaves the offer open. A successful consume checks the pair again before disclosing the
+  destination once. An uncertain join needs a fresh invitation. The game controls actual admission.
+- One [Redis key](redis.md) per conversation expires after five minutes. Inspection reads one key. A
+  mutation adds one compare and set. Cancellation, decline, acceptance and full status replace the private
+  record with a short status for the remaining lifetime. A delayed action cannot consume a replacement.
+  There is no server address in chat history, presence scopes, subscriptions or reconnects. Loss of Redis
+  ends invitations. Losing permission prevents future disclosures. A copied address cannot be recalled.

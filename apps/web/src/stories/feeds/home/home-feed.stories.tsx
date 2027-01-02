@@ -13,7 +13,8 @@ import { book, bookAuthor, bookCoauthor, bookLong, bookSummary } from '../../../
 import accounts from '../../../kernel/recorded/accounts.json';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import type { RoutePageData } from '../../../features/pages/route';
-import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
+import { recordedBookState } from '../../../kernel/fake/library-entry-states';
+import { readerStateText } from '../../../shell/reader-facts';
 import { PageStory, type PageStoryContext, pagePaths, pageReady } from '../../page';
 import {
   holdHomeFeedRequest,
@@ -24,6 +25,8 @@ import {
 import { conversationLong } from '../../../kernel/fake/board-conversation';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { chooseSelectOptionByName } from '../../support/select-option';
+
+const readingStatus = () => readerStateText('schema:Book', recordedBookState('active')!, getLocale())!;
 
 const meta = {
   title: 'Feeds/Home/Home Feed',
@@ -54,7 +57,7 @@ async function advanceHome(canvasElement: HTMLElement) {
     await expect(next).toHaveTextContent(m.home_feed_loading());
     if (previous.length) {
       const library = canvasElement.querySelector('[data-slot="feed-library-action"]');
-      await expect(library).toHaveTextContent(m.feed_action_in_library());
+      await expect(library).toHaveTextContent(readingStatus());
       await expect(library!.closest('[inert]')).toBeNull();
     }
     await expect(
@@ -83,12 +86,12 @@ function memberHome() {
 
 export const Continuous: Story = {
   name: 'Read beyond the first recommendations and resume after an interruption',
-  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="continuous" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="continuous" />,
 };
 
 export const NewItems: Story = {
   name: 'New items while reading · check after one minute and return to the same place',
-  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="arrivals" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="arrivals" />,
 };
 
 export const ContinuousInteraction: Story = {
@@ -101,6 +104,7 @@ export const ContinuousInteraction: Story = {
   ],
   tags: ['!dev', 'interaction'],
   name: 'Interaction · retry an interruption and keep reading as earlier items roll off',
+  globals: { visitor: 'member' },
   render: Continuous.render!,
   play: async (context) => {
     await pageReady(context);
@@ -157,6 +161,7 @@ export const PaginatedInteraction: Story = {
       </FeedBrowsingMode>
     ),
   ],
+  globals: { visitor: 'member' },
   render: Continuous.render!,
   play: async (context) => {
     await pageReady(context);
@@ -188,8 +193,8 @@ export const PaginatedInteraction: Story = {
 };
 
 export const SignedIn: Story = {
-  name: 'Member reading and recommendations',
-  render: memberHome,
+  name: 'Reading and recommendations',
+  render: () => <ReadingHome path={pagePaths.home} />,
 };
 
 export const SavedBook: Story = {
@@ -307,7 +312,7 @@ export const MemberStreamReturn: Story = {
         if (stream === 'following') {
           await expect(canvas.getByText(personalRating)).toBeVisible();
           await expect(canvasElement.querySelector('[data-slot="feed-library-action"]')).toHaveTextContent(
-            m.feed_action_in_library(),
+            readingStatus(),
           );
         }
         await expect(control).toBeVisible();
@@ -394,7 +399,8 @@ export const ContinuationInteraction: Story = {
 };
 export const SignedOut: Story = {
   name: 'Signed out',
-  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
+  globals: { visitor: 'guest' },
+  render: () => <ReadingHome path={pagePaths.home} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -405,24 +411,26 @@ export const SignedOut: Story = {
     if (!credit?.via) throw new Error('Expected a credited cover in the shared book fixture');
     await expect(row).not.toHaveTextContent(credit.rightsHolder);
     await expect(within(row).queryByRole('link', { name: credit.via.name })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: new RegExp(m.feed_action_in_library()) })).toBeNull();
+    await expect(
+      context.canvasElement.querySelector('[data-slot="feed-library-action"], a[href*="slot=collections"]'),
+    ).toBeNull();
     await expect(within(context.canvasElement).queryByRole('button', { name: m.home_feed_following() })).toBeNull();
   },
 };
 
 export const PortraitRecommendation: Story = {
   name: 'Subject introduction with a portrait cover',
-  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="portrait-reading" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="portrait-reading" />,
 };
 
 export const IllustratedRecommendation: Story = {
   name: 'Subject introduction with one photo',
-  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="illustrated-reading" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="illustrated-reading" />,
 };
 
 export const Postcards: Story = {
   name: 'Introductions, an illustrated post and an unnamed publisher',
-  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="postcards" />,
+  render: () => <ReadingHome path={pagePaths.home} homeFeedFixture="postcards" />,
 };
 
 export const ReadRecommendation: Story = {
@@ -482,39 +490,6 @@ export const LongTitle: Story = {
   },
 };
 
-export const GuestLibrary: Story = {
-  name: 'Sign in to save a work or return to Home',
-  tags: ['interaction'],
-  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
-  play: async (context) => {
-    await pageReady(context);
-    const title = bookSummary(book.id, getLocale()).label.value;
-    const row = (await within(context.canvasElement).findByRole('heading', { name: title })).closest('li')!;
-    const button = within(row).getByRole('button', { name: `${m.feed_action_library()}: ${title}` });
-    const destination = row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href');
-    if (!destination) throw new Error('A guest Library action requires the work destination');
-    const before = window.location.href;
-    button.focus();
-    await userEvent.keyboard('{Enter}');
-    const account = await within(row.ownerDocument.body).findByRole('dialog', {
-      name: m.library_subject_sign_in(),
-    });
-    await expect(account).toHaveTextContent(title);
-    await expect(within(account).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
-      'href',
-      websiteSignInHref(`${destination}?slot=collections`),
-    );
-    await expect(within(account).getByRole('link', { name: m.account_action_create_account() })).toHaveAttribute(
-      'href',
-      websiteSignUpHref(`${destination}?slot=collections`),
-    );
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(button).toHaveFocus());
-    await expect(window.location.href).toBe(before);
-    await expect(row.querySelector('[data-slot="list-row-link"]')).toHaveAttribute('href', destination);
-  },
-};
-
 const followingIssue = () => m.home_feed_source_unavailable({ source: m.home_feed_following() });
 
 async function partialSourceActions(canvasElement: HTMLElement) {
@@ -555,8 +530,21 @@ export const Preparing: Story = {
   play: pageReady,
 };
 
+export const PreparingToReady: Story = {
+  tags: ['!dev', 'interaction'],
+  render: Preparing.render!,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    selectHomeFeedStory('mixed');
+    await expect(await canvas.findByRole('link', { name: 'Letters from B-612' }, { timeout: 4500 })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.search_collection_check_stop() })).toBeNull();
+  },
+};
+
 // Interrupt the guest catalogue once. Opening a named retry still reads its own normal list.
-function waitingCatalogue(keepBooks: boolean) {
+function waitingCatalogue(keepBooks: boolean, preparing = false) {
   const requests = prepareStoryServerRequests();
   const previous = globalThis.fetch;
   let first = true;
@@ -568,7 +556,9 @@ function waitingCatalogue(keepBooks: boolean) {
     const page = (await response.clone().json()) as RoutePageData;
     if (page.template?.key !== '/') return response;
     first = false;
-    const failure = { status: 503, body: { code: 'dependency_unavailable' } };
+    const failure = preparing
+      ? { status: 202, body: { code: 'presentation_not_ready' } }
+      : { status: 503, body: { code: 'dependency_unavailable' } };
     for (const key of Object.keys(page.reads)) {
       if (key === 'r0' && keepBooks) continue;
       page.reads[key] = key === 'r0' ? { ...failure, headers: { 'retry-after': '7' } } : failure;
@@ -593,6 +583,31 @@ export const WaitingCatalogue: Story = {
     />
   ),
   play: pageReady,
+};
+
+export const CataloguePreparation: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="unavailable"
+      prepareFixture={() => waitingCatalogue(true, true)}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const region = await context.canvas.findByRole('region', { name: m.home_catalogue() });
+    const catalogue = within(region);
+    await expect(await catalogue.findByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    const books = region.querySelector('[data-slot="type-list"]');
+    await expect(books).toBeVisible();
+    await waitFor(() => expect(region.querySelectorAll('[data-slot="type-list"]').length).toBeGreaterThan(1), {
+      timeout: 5000,
+    });
+    await expect(region.querySelector('[data-slot="type-list"]')).toBe(books);
+    await expect(catalogue.queryByRole('button', { name: m.search_collection_check_stop() })).toBeNull();
+  },
 };
 
 export const MixedCatalogue: Story = {
@@ -828,14 +843,15 @@ const firstQuestionPage = homeQuestionStoryPage();
 const firstQuestion = firstQuestionPage.ratingQuestions[0]!;
 const secondQuestion = homeQuestionStoryPage(firstQuestionPage.next!).ratingQuestions[0]!;
 
-async function loadQuestionFilters(canvas: ReturnType<typeof within>) {
+async function loadQuestionFilters(canvas: ReturnType<typeof within>, withNext = true) {
   await userEvent.click(await canvas.findByRole('button', { name: feedOptions }));
   const dialog = within(
     await canvas.findByRole('dialog', { name: (name) => name === m.home_filter_title() || name === m.feeds_options() }),
   );
   await userEvent.click(dialog.getByRole('combobox', { name: m.home_question_label() }));
   await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
+  if (withNext)
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
   return dialog;
 }
 
@@ -953,8 +969,7 @@ export const QuestionChoicesSparseContinuation: Story = {
   parameters: {
     docs: {
       description: {
-        story:
-          'A valid empty directory page keeps its native continuation. Continue deliberately to replace it with the next bounded page; the empty copy is page-local.',
+        story: 'Opening Rating question follows the empty directory page to its next available choices.',
       },
     },
   },
@@ -962,12 +977,9 @@ export const QuestionChoicesSparseContinuation: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    const dialog = await loadQuestionFilters(canvas);
-    await expect(await dialog.findByText(m.home_questions_empty())).toBeVisible();
-    const next = dialog.getByRole('button', { name: m.home_questions_next() });
-    await expect(next).toBeEnabled();
-    await userEvent.click(next);
+    const dialog = await loadQuestionFilters(canvas, false);
     await waitForLastQuestionPage(dialog);
+    await expect(dialog.queryByText(m.home_questions_empty())).toBeNull();
     await userEvent.click(dialog.getByRole('combobox', { name: m.home_question_label() }));
     await expect(await dialog.findByRole('option', { name: secondQuestion.label })).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -1119,9 +1131,12 @@ export const SparseContinuation: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(m.home_feed_sparse())).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.home_feed_restart() })).toBeNull();
+    await expect(canvas.queryByText(m.home_feed_sparse())).toBeNull();
     await expect(canvas.queryByText(m.home_feed_empty())).toBeNull();
-    await advanceHome(context.canvasElement);
+    await expect(context.canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(1);
+    await expect(context.canvasElement.querySelector('[data-feed-id]')).not.toHaveFocus();
   },
 };
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { readerSessionSource, sessionStateSnapshot, type ReaderSessionSource } from '../../reader/lifetime';
@@ -97,5 +98,15 @@ function BoundErasure({
     };
   }, [source, reader, lifetime]);
   const page = useSyncExternalStore(reader.subscribe, reader.snapshot, reader.snapshot);
-  return <ErasureProgressView page={page} returnTo={returnTo} reload={() => void reader.reload()} />;
+  const delay = reader.followDelay();
+  useVisibleRead(page, delay, () => void reader.follow(page));
+  const complete = page.status === 'ready' && page.value.state === 'complete';
+  return (
+    <ErasureProgressView
+      page={page}
+      returnTo={returnTo}
+      following={delay !== null}
+      reload={delay === null && !complete ? () => void reader.reload() : undefined}
+    />
+  );
 }

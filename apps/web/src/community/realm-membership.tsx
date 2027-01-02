@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { browserAdmissions } from './admissions/source';
 import { MyAdmissionPanel } from './admissions/personal';
 import type { JoinPolicy } from './realm-policy';
@@ -18,6 +19,7 @@ import {
 } from './realm-participation';
 import { changeRealmMembership } from './realm-actions';
 import { readRealmJoinAdvice } from './realm-membership-actions';
+import { membershipDelays } from './membership-progress';
 import {
   realmMembershipQuery,
   refreshJoinedRealmFollow,
@@ -201,6 +203,22 @@ export function RealmMembership({
   );
 }
 
+// Keep the same bounded read budget through a Home refresh or same-source remount.
+// This is keyed by the retained command, never by the shared Realm or Account.
+type HomeCheck = { revision: number; accepted: boolean; count: number };
+const homeChecks = new WeakMap<RealmMembershipCommandAttempt, HomeCheck>();
+
+function useJoinedFollow(caller: RealmMembershipCaller) {
+  const task = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => task.current?.abort(), [caller]);
+  return (current: () => boolean) => {
+    task.current?.abort();
+    const controller = new AbortController();
+    task.current = controller;
+    void refreshJoinedRealmFollow(caller.client, caller.subject, caller.realmId, current, controller.signal);
+  };
+}
+
 function NativeMembership({
   realmId,
   joinPolicy,
@@ -236,6 +254,7 @@ function NativeMembership({
   const client = useQueryClient();
   const lifetime = useRealmPageLifetime();
   const caller = useRealmMembershipCaller(client, realmId, subject ?? '', csrfToken);
+  const refreshFollow = useJoinedFollow(caller);
   const currentObservation = useRef(observation);
   currentObservation.current = observation;
   const captureFocus = useRealmCompletionFocus();
@@ -395,7 +414,7 @@ function NativeMembership({
     setCompleted(null);
     const eligible = completed.receipt.focusEligible();
     if (subject && completed.receipt.action === 'join' && completed.receipt.membership === 'member')
-      void refreshJoinedRealmFollow(client, subject, realmId, completed.receipt.current);
+      refreshFollow(completed.receipt.current);
     const handedOff = onCompleted?.(completed.receipt) === true;
     if (eligible && !handedOff && completed.receipt.current()) completed.focus.restore(summary.current);
     else completed.focus.cancel();
@@ -447,10 +466,41 @@ function NativeMembership({
     refusal?.owner === caller && refusal.observation === source && caller.isCurrent() && current()
       ? refusal.recovery
       : null;
+  const progress = attempt && homeChecks.get(attempt);
+  const delay =
+    attempt &&
+    progress &&
+    progress.revision === caller.revision &&
+    progress.accepted === pending &&
+    !busyNow &&
+    !check &&
+    subject === attempt.actor &&
+    current() &&
+    caller.isCurrent() &&
+    source.viewer.state === 'member' &&
+    (attempt.observation === observationVersion || (attempt.source && attempt.source === sourceIdentity)) &&
+    (pending || progress.count === 0)
+      ? (membershipDelays[progress.count] ?? null)
+      : null;
+  useVisibleRead(progress, delay, () => {
+    if (
+      !attempt ||
+      !progress ||
+      homeChecks.get(attempt) !== progress ||
+      caller.store.nativeCommand(realmId, attempt.actor) !== attempt ||
+      caller.store.nativeCommandAcknowledged(attempt) !== progress.accepted ||
+      !current() ||
+      !caller.isCurrent()
+    )
+      return;
+    homeChecks.set(attempt, { ...progress, count: progress.count + 1 });
+    void checkStanding();
+  });
+  const checking = delay !== null || check === 'checking';
   const operationMessage = (() => {
     if (!attempt) return null;
     if (busyNow) return m.realm_state_pending();
-    if (!pending) return m.realm_membership_command_uncertain();
+    if (!pending) return checking ? m.realm_membership_loading() : m.realm_membership_command_uncertain();
     if (check === 'checking') return m.realm_membership_checking();
     if (check === 'unavailable') return m.realm_membership_pending_unavailable();
     return attempt.body.action === 'join' ? m.realm_membership_join_accepted() : m.realm_membership_still_pending();
@@ -470,7 +520,10 @@ function NativeMembership({
       setRefusal(null);
       setStandingRead(null);
     } catch {
-      if (current() && caller.isCurrent()) setStandingRead({ caller, source, state: 'unavailable' });
+      if (current() && caller.isCurrent()) {
+        if (attempt) homeChecks.delete(attempt);
+        setStandingRead({ caller, source, state: 'unavailable' });
+      }
     }
   }
 
@@ -508,7 +561,6 @@ function NativeMembership({
         caller.store.acknowledgeNativeCommand(command, result.workflowId);
         acknowledged.current = { command, caller, focus };
         void client.invalidateQueries({ queryKey: ['my-realms'] });
-        void checkStanding();
       } else if (command.body.action === 'leave' && result.effect === 'not-applied') {
         caller.store.discardNativeCommand(realmId, subject, command);
         setAttemptRevision((revision) => revision + 1);
@@ -519,7 +571,16 @@ function NativeMembership({
     } catch {
       // Keep the exact attempt available for a deliberate same-key retry or discard.
     } finally {
-      if (stillCurrent()) setBusy(null);
+      if (stillCurrent()) {
+        homeChecks.set(command, {
+          revision: caller.revision,
+          accepted: caller.store.nativeCommandAcknowledged(command),
+          count: 0,
+        });
+        setStandingRead(null);
+        setBusy(null);
+        setAttemptRevision((revision) => revision + 1);
+      }
     }
   }
 
@@ -581,7 +642,7 @@ function NativeMembership({
       ref={summary}
       tabIndex={-1}
       aria-label={m.realm_membership_label()}
-      aria-busy={busyNow || joinAdvice.isFetching || check === 'checking'}
+      aria-busy={busyNow || joinAdvice.isFetching || checking}
       className={
         joined && !attempt && !refused && source.actions.participate === 'admitted'
           ? 'flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 [overflow-wrap:anywhere]'
@@ -652,11 +713,11 @@ function NativeMembership({
             ready={false}
             onCheck={() => void checkStanding()}
           />
-        ) : pending ? (
+        ) : checking ? null : pending ? (
           <Button
             className="ui-control"
             variant="outline"
-            disabled={check === 'checking' || !caller.isCurrent() || !current()}
+            disabled={!caller.isCurrent() || !current()}
             onClick={(event) => void checkStanding(event)}
           >
             {m.realm_membership_retry()}
@@ -751,6 +812,7 @@ function PersonalMembership({
   const client = useQueryClient();
   const router = useRouter();
   const caller = useRealmMembershipCaller(client, realm.id, subject, csrfToken);
+  const refreshFollow = useJoinedFollow(caller);
   const lifetime = useRealmPageLifetime();
   const query = useQuery(realmMembershipQuery(realm.id, subject, caller));
   const [pending, setPending] = useState<{
@@ -765,6 +827,7 @@ function PersonalMembership({
     value: MembershipRefreshState;
     caller: RealmMembershipCaller;
   } | null>(null);
+  const [verifyLeave, setVerifyLeave] = useState<MembershipOperation>();
   const [leaveRecovery, setLeaveRecovery] = useState<RealmLeaveRecoveryState | null>(null);
   const [leaveCheck, setLeaveCheck] = useState<{
     value: RealmLeaveCheck;
@@ -879,7 +942,7 @@ function PersonalMembership({
       viewer.state === 'pending'
     )
       return;
-    if ((currentRecovery || currentProblem) && !handoff.control.isConnected) return;
+    if (currentProblem?.outcome === 'closed' && !handoff.control.isConnected) return;
     handoff.cancel();
     const document = handoff.control.ownerDocument;
     if (document.activeElement && document.activeElement !== document.body) return;
@@ -935,7 +998,7 @@ function PersonalMembership({
         await client.invalidateQueries({ queryKey: ['my-realms'] });
         if (!current()) return;
         if (result.kind === 'settled' && cycle.target === 'member' && result.viewer?.state === 'member') {
-          void refreshJoinedRealmFollow(client, subject, realm.id, () => cycle.caller.isCurrent());
+          refreshFollow(() => cycle.caller.isCurrent());
         } else await client.invalidateQueries({ queryKey: ['follow-state', subject, realm.id] });
         if (!current()) return;
         await router.invalidate();
@@ -966,8 +1029,16 @@ function PersonalMembership({
         setSettledFocus(cycle.focus ?? null);
         setPending(null);
         setRefresh(null);
-        setProblem((previous) => (previous?.outcome === 'closed' ? previous : null));
-        attempt.current = null;
+        // No standing read can confirm an interrupted command. Keep its key while an
+        // unchanged nonmember still needs to decide whether to retry the same Join.
+        if (!(
+          currentProblem?.outcome === 'refused' &&
+          result.viewer?.state === 'none' &&
+          attempt.current?.action === 'join'
+        )) {
+          setProblem((previous) => (previous?.outcome === 'closed' ? previous : null));
+          attempt.current = null;
+        }
       } else setRefresh({ value: result.kind, caller: cycle.caller });
     });
     return () => controller.abort();
@@ -977,8 +1048,13 @@ function PersonalMembership({
     return !!inFlight.current?.caller.isCurrent();
   }
 
-  function startOperation(owner: RealmMembershipCaller, kind: MembershipOperation['kind'], action?: 'join' | 'leave') {
-    const focus = startResultFocus(owner);
+  function startOperation(
+    owner: RealmMembershipCaller,
+    kind: MembershipOperation['kind'],
+    action?: 'join' | 'leave',
+    original?: MembershipOperation,
+  ) {
+    const focus = original ? original.focus : startResultFocus(owner);
     const operation: MembershipOperation = { caller: owner, kind, focus, ...(action ? { action } : {}) };
     inFlight.current = operation;
     setBusy({ value: true, caller: owner });
@@ -1032,9 +1108,15 @@ function PersonalMembership({
     }
   }
 
-  async function checkLeave() {
+  const verifying = verifyLeave?.caller === caller && currentRecovery?.kind === 'uncertain' && !currentLeaveCheck;
+  useVisibleRead(verifyLeave, verifying ? 0 : null, () => {
+    if (verifying) void checkLeave(verifyLeave);
+  });
+
+  async function checkLeave(original?: MembershipOperation) {
     if (!caller.isCurrent() || !currentRecovery || isLocked() || currentPending) return;
-    const operation = startOperation(caller, 'check');
+    setVerifyLeave(undefined);
+    const operation = startOperation(caller, 'check', undefined, original);
     const isCurrent = () => operation.caller.isCurrent() && inFlight.current === operation;
     setLeaveCheck({ value: 'checking', caller });
     try {
@@ -1090,6 +1172,19 @@ function PersonalMembership({
         ? attempt.current
         : { action, idempotencyKey: viewer.idempotencyKey, csrfToken };
     attempt.current = input;
+    const recover = (result: NonNullable<MembershipProblem>) => {
+      if (action === 'leave') {
+        const recovery = classifyRealmLeaveFailure(result);
+        setLeaveRecovery(recovery);
+        if (recovery.kind === 'uncertain') setVerifyLeave(operation);
+      } else {
+        setProblem(result);
+        if (result.outcome === 'refused') {
+          setRefresh({ value: 'checking', caller });
+          setPending({ cycle: 0, caller, focus: operation.focus });
+        }
+      }
+    };
     try {
       if (!current()) return;
       const result = await changeRealmMembership({
@@ -1101,12 +1196,9 @@ function PersonalMembership({
         setLeaveRecovery(null);
         setRefresh({ value: 'checking', caller });
         setPending({ target: action === 'join' ? 'member' : 'none', cycle: 0, caller, focus: operation.focus });
-      } else if (action === 'leave') setLeaveRecovery(classifyRealmLeaveFailure(result));
-      else setProblem(result);
+      } else recover(result);
     } catch {
-      if (!current()) return;
-      if (action === 'leave') setLeaveRecovery(classifyRealmLeaveFailure({ outcome: 'refused' }));
-      else setProblem({ outcome: 'refused' });
+      if (current()) recover({ outcome: 'refused' });
     } finally {
       finishOperation(operation);
     }
@@ -1158,6 +1250,23 @@ function PersonalMembership({
         ready={!!csrfToken && caller.isCurrent()}
         refresh={currentRefresh}
         problem={currentProblem}
+        retryJoin={
+          currentProblem?.outcome === 'refused' &&
+          !currentPending &&
+          viewer?.state === 'none' &&
+          !query.isFetching &&
+          !query.isError &&
+          currentRefresh === null &&
+          attempt.current?.action === 'join'
+            ? {
+                retry: () => void change('join'),
+                discard: () => {
+                  attempt.current = null;
+                  setProblem(null);
+                },
+              }
+            : undefined
+        }
         onChange={(action) => void change(action)}
         onRetry={() => {
           if (currentRecovery) void checkLeave();
@@ -1178,8 +1287,8 @@ function PersonalMembership({
           key={currentRecovery.kind}
           realmId={realm.id}
           recovery={currentRecovery}
-          check={currentLeaveCheck}
-          busy={currentBusy}
+          check={verifying ? 'checking' : currentLeaveCheck}
+          busy={currentBusy || !!verifying}
           ready={!!csrfToken && caller.isCurrent() && !query.isError && !query.isFetching}
           onCheck={() => void checkLeave()}
           onRetry={() => void change('leave', true)}

@@ -33,15 +33,20 @@ remain the places to rediscover the appeal.
 
 Web confirms submission from the native creation receipt with an appeal ID and session header. When
 readback includes an appeal, its ID must match the receipt. An exact appeal check can update the outcome
-of a Thread, Post or manuscript appeal. The review text and current target require a fresh decision read.
+of a Thread, Post or manuscript appeal. When that check first observes a resolution, Web reads the same
+decision once for the review text and current target. An ambiguous submission also reads the decision once.
+Neither read acknowledges a command. A definitive conflict uses its existing decision readback before
+offering a correction. Keep the draft and require a separate submission.
 An explicit access refusal or reader replacement retires the private view. Temporary failures leave an
 unconfirmed command available for exact retry. A delayed response cannot write into a different visit.
 
 ### Cost
 
 - Touches: one selected composed decision read plus existing session preparation; one explicit appeal command and
-  one selected current decision readback after an acknowledgement or conflict.
-- Bound: one decision ID and one visit. There is no target hydration, queue scan, polling, persistent draft, or
+  one selected current decision readback after submission. Only a confirmed appeal ID still missing from a
+  successful read can trigger up to three visible follow-ups. Stop at its first appearance. Checking an existing
+  appeal is explicit and can require one composed read for newly completed review details.
+- Bound: one decision ID and one visit. There is no target hydration, queue scan, polling of human review, persistent draft, or
   accumulated receipt history. Statement, optional context, advice, draft, original intent and readback live only for
   that admitted visit.
 - Growth: Content's current schema declares no `maxLength` or byte cap for retained decision statements, appeal
@@ -95,6 +100,18 @@ return control focuses that row. Selecting the same row again only returns focus
 It preserves the draft and leaves any target reread to explicit recovery. Following the distinction between reports and removals in Reddit Mod Insights,
 present the recorded outcome separately from the current subject and the visibility command receipt.
 
+Catalogue lists and publication signals keep separate page positions for the same browser session, locale and
+queue filters. Each can revisit up to eight earlier cursor addresses, the first page and the offered continuation.
+A direct cursor has no page number until the reader restarts. Each destination requires a fresh private read.
+No report, evidence or signal body is retained by the page controls.
+
+Request the selected catalogue kind explicitly, including Subject. A list can pass up to three empty native
+windows under the original authorization, kind, anchor and ten-second deadline. Stop on any native rows,
+a missing continuation, cycle, refusal, expiry or failure. Offer the final continuation when the cap is reached.
+Only the displayed window selects a first report for inspection. Previous rereads the earlier displayed anchor.
+Switching kinds starts at the beginning of the new queue, cancels the old visit and clears the prior selection.
+Exact receipt and current Subject reads never follow list continuations.
+
 An exact Catalogue visit reads one report and omits the list and filters. A same-locale visit from the local
 Catalogue workbench reconstructs the queue link from validated queue, order and cursor values. Direct entry
 links to the local Catalogue queue. No return URL is accepted from search and no queue coordinates reach the
@@ -116,8 +133,9 @@ and the existing action receipt remains bound to the original command.
 
 The Catalogue review page can refresh a ready queue, including a sparse or empty page, or its
 exact report. Keep the current address and clear evidence while the fresh read is pending. An
-edited reason, an unresolved action or an open appeal detail prevents a general refresh. A
-confirmed or failed action uses the control on its own receipt. Recovery never resends a write.
+edited reason, an unresolved action or an open appeal detail prevents a general refresh. Keep
+recovery on the affected receipt while an outcome is unavailable. A confirmed command leaves
+independent cases ready for a new decision with a blank reason. Recovery never resends a write.
 
 ## Workbench queue and scope
 
@@ -178,12 +196,14 @@ owns account, credential/session, locale and route retirement and async generati
 ### Cost: workbench queue and scope
 
 - Touches: unselected discovery reads one native page and up to three more for an empty page with continuation.
-  Each explicit continuation reads up to three pages. A directly selected board queue or catalogue reports
-  queue makes one exact native page read without directory, Realm membership or Realm board-list reads.
+  Each explicit directory continuation reads up to three pages. A selected Workbench queue reads its requested
+  page and follows at most three [empty windows](workbench-queue/README.md) without directory, Realm membership
+  or Realm board-list reads. A selected appeal keeps one exact captured page.
 - Bound: the mounted directory keeps up to five contributing pages of twenty records alongside the loader page.
   Each record has up to three queue choices, 128-character identifiers and two 1024-character labels. Each page has
   a 256-character source observation and 4096-character opaque cursors. The last twenty cursor addresses
-  guard against cycles. Queue reads retain one native page and cursor, without target or reported-revision hydration or a page accumulator. These
+  guard against cycles. Queue reads retain one native page, up to eight earlier cursor addresses and the
+  offered continuation. No target or reported-revision hydration or queue rows from prior pages are needed. These
   browser bounds do not establish native materialization or work bounds.
 - Growth check: `tests/moderation-directory-consumer.test.tsx` covers consumer admission and retained limits. Native
   candidate, grant, membership and repair populations, final disclosure observations and actual worker operations
@@ -327,15 +347,22 @@ While the current exact report is pending, its status page offers a confirmed wi
 the reason, submission time and a short excerpt when evidence exists. Focus starts on Keep report and dismissal
 returns to the trigger without sending a command. On confirmation Web sends the one
 report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key
-for retry within the visit. A command receipt or refusal triggers a fresh exact report read under the original
-browser and reader binding. Only a matching withdrawal receipt confirms the command. If the exact status
-still reads pending or cannot be read, retain that confirmation in the same admitted visit, hide old evidence
-and offer a read-only refresh. The first current terminal read can admit the new native position even after
+for retry within the visit. A dispatched command triggers one fresh exact report read under the original
+browser and reader binding, even if the response was lost. Only a matching withdrawal receipt confirms the
+command. If the report is still pending after confirmation, retain the receipt and hide old evidence. Check
+the report up to three more times while visible and online, without reading a rule for a lagging pending report.
+An unavailable read or a remaining delay after the last check offers read-only recovery. A refusal and
+an uncertain delivery never start a series. The first current terminal read can admit the new native position even after
 an intermediate pending response. A refusal alone never confirms withdrawal. The status and history show
 the withdrawn outcome and keep the original submission available.
 
-Loading drops private rows and controls. Preparation, unavailable selection, sparse continuation, failed same-cursor
-retry and expiry keep their distinct notices and explicit recovery. Exact status loading, failure, closed platform
+Loading drops private rows and controls. While visible and online, an admitted empty preparation retries
+the same address. A ready, empty window can follow a fresh native cursor immediately unless an exact selected
+report or a status return must stay at this address. Share a budget of three follow-up reads across both cases,
+waiting 1.5, 3 or 6 seconds when preparing. Each follow-up needs the same browser visit and a server check of
+the original reader against the exact requested operands before the native read. Stop on a repeated cursor,
+expiry, failure, changed source or reader, meaningful rows, or a terminal empty window. A remaining delay or
+sparse continuation offers explicit recovery. A source or reader mismatch requires fresh history admission. Exact status loading, failure, closed platform
 and concealed report retain the history return without old submission fields. Journey, coordinates, private-reader,
 clipboard and cancellable keyboard-focus owners are unchanged: keyboard status entry or return orients only the
 current reader; pointer use and later focus movement do not request orientation. Source, account or locale replacement
@@ -355,12 +382,14 @@ starts its own first window. Only an admitted ready private page commits staged 
 Retry target. Forward movement after Previous abandons the old branch. The loader remains the sole served publisher.
 The fixed exact status return preserves coordinates, never the old reader. Browser incarnation, locale, source or
 independent navigation replacement clears them. Existing localized Previous and First page vocabulary is reused.
-Cost remains one replacing page (twenty ordinary rows plus one selected row), no page cache, replay or extra read;
-coordinate retention adds at most ten operand records, whose native opaque cursors have no declared byte bound.
+Keep one replacing page (twenty ordinary rows plus one selected row) without caching private rows. An automatic
+forward step replaces the blank address and keeps its displayed page number and predecessor. In addition to the
+ten navigation operands, track at most three visited cursor values during this handoff. None has a declared byte bound.
 
 ### Cost: own-history consumer read
 
-- Touches: one session preparation and one mounted own-history GET; one response validation and source hash.
+- Each attempt prepares a session, requests one mounted own-history GET and validates the response and source.
+  A user navigation can trigger at most four attempts, each with a ten-second browser read deadline.
 - Bound: one page with at most twenty ordinary rows and one exact selected row; no target or identity hydration,
   page search, total calculation or row accumulation. The wire validator does not establish a native materialization
   or serialization byte bound.
@@ -399,8 +428,11 @@ The review destination at `/moderation/publication-signals/{placeId}` is reachab
 `GET /v1/publication-places/{placeId}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
 10-item page. The normal entry opens Pending. Reviewed opens the same place's retained reviewed signals. Changing
 the queue starts at its first page, and pagination retains the current queue and opaque cursor. The route owns the
-signed-in visit, place, queue, cursor, locale and session replacement. Sparse continuation, denial, expiry,
-unavailability and completed emptiness have different presentations.
+signed-in visit, place, queue, cursor, locale and session replacement. The requested cursor anchors the displayed
+page. Only an empty native window with a new signed continuation allows another read. Follow up to three under
+the same authorization, place, publication kind, queue and ten-second deadline. Keep at most four visited
+cursors and one ten-signal window. Stop on any rows, terminal emptiness, a cycle, expiry, cancellation,
+denial or failure. A longer run of suppressed windows retains the explicit continuation at the last cursor.
 
 A rapid-posting signal shows its detection time and rule threshold with an exact Post and revision reference.
 The inspection link opens the ordinary current Post reader with the native Thread and Post IDs. Open the recorded
@@ -411,4 +443,5 @@ Only the native mark-reviewed advice and a current private command owner present
 the exact publication place and signal IDs, the same-session CSRF token and one idempotency key. A lost response retains the
 original operands and sender for an explicit retry. A later refusal leaves the pending acknowledgement unresolved.
 The exact native confirmation replaces the button on that row, and keyboard activation hands focus to the receipt
-within the same visit. Refreshing Pending or navigating to Reviewed loads the current native disposition.
+within the same visit. A queue read cannot confirm an individual command. Never refresh away the current
+receipt or an unresolved retry. Opening Reviewed or refreshing Pending explicitly loads the chosen queue.

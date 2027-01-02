@@ -11,7 +11,7 @@ types:
   schema:AdministrativeArea: '행정 구역'
   schema:City: '도시'
   schema:Country: '국가'
-  schema:Event: '행사'
+  schema:Event: '사건'
 properties:
   rezics:spinOffOf: '스핀오프 원작'
   wdt:P361: 다음의 일부
@@ -21,7 +21,7 @@ properties:
   rezics:culturalImpact: '문화적 영향'
   wdt:P840: '작품의 배경 장소'
   wdt:P166: '수상 내역'
-  wdt:P585: '수상일'
+  wdt:P585: "발생 시점"
   rezics:editorialNote: '편집자 주'
   schema:citation: '인용 작품'
   schema:pagination: '인용 쪽수'
@@ -94,7 +94,7 @@ properties:
   wdt:P725: '담당 성우'
   schema:contributor: '공저자'
   wdt:P1932: '원문 표기'
-  wdt:P3831: '서술의 대상의 역할'
+  wdt:P3831: "역할"
   wdt:P453: '맡은 배역'
   schema:character: '등장하는 캐릭터'
   wdt:P179: '시리즈'
@@ -173,7 +173,7 @@ propertyDescriptions:
   rezics:culturalImpact: '어떤 반응과 영향을 이끌어 냈는지 출처와 함께 설명합니다.'
   wdt:P840: '이야기의 배경이 되는 실제 또는 가상의 장소입니다.'
   wdt:P166: '이 항목의 대상이 받은 상입니다. 수상일을 알면 함께 기재합니다.'
-  wdt:P585: '출처에서 확인할 수 있는 범위까지 기록한 수상 날짜입니다.'
+  wdt:P585: "출처에서 확인할 수 있는 범위까지 사건 발생 시점을 기록합니다."
   rezics:editorialNote: '이 항목의 세부 사항을 한 언어로 설명하고 출처를 첨부합니다.'
   schema:citation: '인용한 작품이나 판본입니다. 개별 사실의 근거는 해당 사실의 출처에 추가합니다.'
   schema:pagination: '인용한 판본의 쪽수 또는 범위입니다. 예시 38–39.'
@@ -242,7 +242,7 @@ propertyDescriptions:
   wdt:P725: '크레딧에 기재된 성우입니다. 연기한 캐릭터는 캐릭터 역할 한정자로 나타냅니다.'
   schema:contributor: '다른 직무로 기재된 사람이나 조직입니다. 구체적인 직무는 상세 역할 개념으로 지정합니다.'
   wdt:P1932: '출처에서 진술 대상을 부른 정확한 표기입니다. 예를 들어 크레딧에 나온 이름을 기록합니다.'
-  wdt:P3831: '구체적인 제작진 직무나 등장 역할을 나타내는 개념입니다. 자유롭게 적은 크레딧 이름과는 다릅니다.'
+  wdt:P3831: "제작진의 직무, 등장 배역 또는 사건 참여자의 역할을 나타내는 개념입니다."
   wdt:P453: '이 출연 또는 더빙에서 연기한 캐릭터입니다.'
   schema:character: '이 작품에 등장하는 캐릭터입니다. 역할, 크레디트 이름, 스포일러, 구간, 나이, 전거를 한정할 수 있습니다.'
   wdt:P3629: '이 등장에만 해당하는 나이를 0 이상 연수(wd:Q577)로 적습니다. 출처 전체의 나이는 이 한정자가 아닙니다.'

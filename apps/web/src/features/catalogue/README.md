@@ -3,6 +3,30 @@
 [Choose a catalogue change](../../../../../docs/capabilities/catalogue/catalogue-editing.md) and check the
 [acceptance cases](../../../../../docs/areas/semantic.capabilities.md) for the same Subject and Context.
 
+## Create and correct an Event
+
+Under **Create subject**, choose Event (`schema:Event`) and check for an existing identity.
+Use Music Event for performances needing the music editor. Both appear in Event discovery.
+
+- For history, cite a point or a start with an optional end. Match the source’s year, month
+  or day precision. Enter `-300` for 300 BCE. Mark “around” as approximate. Add numerical
+  margins in the selected unit only when known. Leave an unknown date empty.
+- For fiction, cite the Story work and first completed episode, chapter or part disclosing the
+  event. Record story order separately from disclosure order. You can add a month and day
+  without a year. Time of day requires a day. Keep these qualifiers on the same statement.
+- Choose a released kind, topic, location, work, parent, predecessor or effect. Qualify each
+  participation with its role. A second role needs a separate selection.
+
+Review the draft before creation. Correct dates on the statement. For chronology, edit the
+existing Story work relation to retain its qualifiers and citations. Competing works share one
+review and selection head. Acceptance alone leaves the public selection unchanged.
+
+The [relation picker](relation-editor-search.ts) declares target types. The
+[suggestion adapter](../../search/suggestion-query.ts) expands bases before prefix, pasted and
+paged requests. It returns matched bases even without a cover summary. Unknown or overly broad
+targets stop the search. Writes recheck types and targets. [Agent creation](../../../public/agents/skills/rezics-subjects/SKILL.md)
+uses the same released facts.
+
 ## Returning to a recovered proposal
 
 [My withdrawn proposals](../../routes/my/withdrawn-proposals.tsx) opens from Encyclopedia, the withdrawal
@@ -360,6 +384,8 @@ that explicitly has no value.
 For character classifications, show the names beside numbered choices when available. A proposal for
 another target in a separately keyed relationship keeps the original selection. Compare with the
 chosen starting evidence before submission. Keep the current selection available inside the editor.
+After a fresh public read, recheck the exact page of an edited source if the summary omits it.
+A confirmed public selection refreshes the field results. A proposal alone leaves the selection unchanged.
 An empty target needs a choice before submission. A changed field can open the shared review directly
 beside the discard action. In the result, show the submitted value beside the current source if
 their targets differ. The resulting proposal compares only its own target and role.
@@ -480,8 +506,9 @@ Open subject link. Retrying that read never sends another creation.
 ### Album editions
 
 Keep album facts independent of [edition checks](../../../../../docs/capabilities/catalogue/music.md#imported-albums-and-their-editions).
-Next and Previous retain one admitted page, one pending request and eight prior addresses with opaque tokens.
-Previous rereads its address. On continuation failure mark the retained page and retry only that address.
+Keep one admitted page, one pending request and eight prior addresses with opaque tokens.
+[Page numbers](../../../../../docs/design/lists.md#moving-through-a-list) reopen a retained address
+or request the offered continuation. On continuation failure mark the retained page and retry only that address.
 Clear withheld or invalid results without retry. Preserve native order, continuation and freshness on sparse
 pages without refill or target hydration. Source, session, locale, catalogue or Context replacement clears
 history and blocks late responses and focus changes. Mounted cases cover these transitions. Phone and desktop

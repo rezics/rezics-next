@@ -143,7 +143,7 @@ test('each fact field keeps its page and filter when another field opens or clos
     await page.draw();
     const occupation = host.querySelector('[id="profile-fact-wdt%3AP106"]')!.parentElement!;
     await click(button(m.people_facts_browse(), occupation));
-    await click(button(m.people_facts_next(), occupation));
+    await click(button('2', occupation));
     expect(window.document.activeElement).toBe(occupation.querySelector('h4'));
     const input = occupation.querySelector('input')!;
     await act(async () => {
@@ -153,7 +153,7 @@ test('each fact field keeps its page and filter when another field opens or clos
     expect(occupation.textContent).toContain(m.people_facts_empty());
     await click(button(m.people_facts_browse(), language()));
     expect(language().querySelector('input')).not.toBeNull();
-    expect(button(m.people_facts_next(), language())).toBeUndefined();
+    expect(button('2', language())).toBeUndefined();
     expect(occupation.querySelector('input')?.value).toBe('nothing here');
     expect(occupation.textContent).toContain(m.people_facts_empty());
     await click(button(m.people_facts_reset(), occupation));
@@ -162,7 +162,7 @@ test('each fact field keeps its page and filter when another field opens or clos
     expect(button(m.people_facts_collapse(), language()).getAttribute('aria-expanded')).toBe('true');
     expect(occupation.querySelector('li[hidden]')).toBeNull();
     expect(occupation.textContent).toContain('最初 العربية');
-    expect(button(m.people_facts_next(), occupation)).toBeUndefined();
+    expect(button('2', occupation)).toBeUndefined();
     expect(occupation.querySelector('input')).toBeNull();
   } finally {
     await page.close();
@@ -193,7 +193,7 @@ test('Person and Character overviews retain facts, selection and evidence throug
       expect(field.textContent).toContain('最初 العربية');
       expect(field.textContent).toContain('https://example.org/biography');
       await click(button(m.people_facts_browse(), field));
-      await click(button(m.people_facts_next(), field));
+      await click(button('2', field));
       expect(field.textContent).toContain('Condition 21');
       expect(field.textContent).not.toContain('Condition 22');
       expect(field.textContent).not.toContain('Condition 43');
@@ -432,8 +432,8 @@ test('whole admission and native-compatible composition charge actual calls and 
         `[id="profile-fact-${encodeURIComponent(fixture.property)}"]`,
       )!.parentElement!;
       await page.click(page.button(m.people_facts_browse(), field));
-      await page.click(page.button(m.people_facts_next(), field));
-      await page.click(page.button(m.people_facts_previous(), field));
+      await page.click(page.button('2', field));
+      await page.click(page.button('1', field));
       expect(calls).toHaveLength(0);
       const origin = field.querySelector('a[href*="/value?"]') as HTMLAnchorElement;
       origin.focus();

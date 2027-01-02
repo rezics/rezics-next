@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { ResourceIdentifier } from '../resource-identifier';
 import { verifiedShopFile } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -18,7 +20,15 @@ import {
 import { assetAmount } from './amount';
 import type { ShopCreatorPicker } from './asset-shop-fields';
 import { ShopOffers } from './asset-shop-offers';
-import { MatchingOrders, matchingPurchases, PurchaseFilter, ShopReceipt } from './asset-shop-orders';
+import {
+  DeliverySource,
+  MatchingOrders,
+  matchingPurchases,
+  PurchaseFilter,
+  ShopReceipt,
+  SellerReport,
+  supportFacts,
+} from './asset-shop-orders';
 import { ShopSubmissions } from './asset-shop-submissions';
 import { ShopSubscriptions } from './asset-shop-subscriptions';
 import { EconomyLink, EconomyNotice, EconomySection } from './frame';
@@ -99,6 +109,12 @@ function commandSummary(command: ShopAttempt, locale: string) {
         ...total,
         ...(command.code ? [command.code] : []),
       ];
+    case 'support':
+      return [
+        m.economy_shop_help(),
+        title ?? reference(command.orderId),
+        ...supportFacts(command.issue, command.diagnostic),
+      ];
     case 'refund':
       return [m.economy_shop_review_refund(), title ?? reference(command.orderId)];
     case 'settle':
@@ -127,6 +143,7 @@ function canRetry(admission: ShopAdmission, command: ShopCommand) {
       return admission.subscriptions && admission.subscribe;
     case 'checkout':
       return admission.browse && admission.buy;
+    case 'support':
     case 'refund':
     case 'settle':
       return admission.browse && admission.decide;
@@ -141,6 +158,9 @@ export function AssetShop({
   AccountPicker,
   admission,
   shopSubject,
+  shopOffer,
+  shopStamp,
+  shopOrder,
   subject,
   locale,
   request,
@@ -149,6 +169,9 @@ export function AssetShop({
 }: ShopCreatorPicker & {
   admission: ShopAdmission;
   shopSubject: string | undefined;
+  shopOffer?: string | undefined;
+  shopStamp?: string | undefined;
+  shopOrder?: string | undefined;
   subject: string;
   locale: string;
   request: (request: ShopRequest, signal: AbortSignal) => Promise<ShopResult>;
@@ -158,8 +181,12 @@ export function AssetShop({
   const visit = useId();
   const storage = pendingShopCommand(subject);
   const [retained, setRetained] = useState(() => storage.read());
-  const [view, setView] = useState<View | null>(shopSubject && admission.browse ? 'browse' : null);
-  const [before, setBefore] = useState<string | null>(null);
+  const [orderId, setOrderId] = useState(admission.browse ? shopOrder : undefined);
+  const [view, setView] = useState<View | null>(
+    orderId ? 'purchases' : shopSubject && admission.browse ? 'browse' : null,
+  );
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const before = pages.at(-1)?.cursor ?? null;
   const [revision, setRevision] = useState(0);
   const [quote, setQuote] = useState<ShopQuote | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -174,12 +201,12 @@ export function AssetShop({
   useLayoutEffect(() => () => active.current?.abort(), []);
   const selling = view !== null && seller(view);
   const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['economy-asset-shop', visit, subject, selling, view === 'subscriptions', before, revision],
+    queryKey: ['economy-asset-shop', visit, subject, selling, view === 'subscriptions', before, orderId, revision],
     queryFn: ({ signal }) =>
       request(
         view === 'subscriptions'
           ? { kind: 'subscriptions', ...(before ? { before } : {}) }
-          : { kind: 'page', seller: selling, ...(before ? { before } : {}) },
+          : { kind: 'page', seller: selling, ...(before ? { before } : {}), ...(orderId ? { orderId } : {}) },
         signal,
       ),
     enabled: view !== null && view !== 'submissions',
@@ -200,12 +227,14 @@ export function AssetShop({
     window.addEventListener('pageshow', restored);
     return () => window.removeEventListener('pageshow', restored);
   }, [view, refetch]);
-  function navigate(next: View, cursor: string | null = null) {
+  function navigate(next: View, destinations = firstCursorPage()) {
+    if (!stillOwns()) return;
     setOpening(undefined);
     if (next === 'purchases' && view === 'purchases') purchasesTab.current?.focus();
     else setPurchaseQuery('');
+    setOrderId(undefined);
     setView(next);
-    setBefore(cursor);
+    setPages(destinations);
     setQuote(null);
     setNotice(null);
     setOrders([]);
@@ -275,10 +304,14 @@ export function AssetShop({
           command.kind === 'cancel' ||
           command.kind === 'claim'
         )
-          navigate('subscriptions', command.kind === 'subscribe' ? null : before);
+          navigate('subscriptions', command.kind === 'subscribe' ? firstCursorPage() : pages);
         if (command.kind === 'listing') navigate('listings');
         if (command.kind === 'credit' && view !== 'sales') navigate('sales');
-        if ((command.kind === 'settle' || command.kind === 'refund') && view !== 'purchases') navigate('purchases');
+        if (
+          (command.kind === 'support' || command.kind === 'settle' || command.kind === 'refund') &&
+          view !== 'purchases'
+        )
+          navigate('purchases');
         setOrders(result.orders);
         setNotice(m.economy_command_accepted());
         refreshWallet();
@@ -418,8 +451,13 @@ export function AssetShop({
               delivery={admission.benefit}
               first={before === null}
               submit={submit}
-              navigate={(cursor) => navigate('subscriptions', cursor)}
               download={(subscriptionId, offerId, file) => download(subscriptionId, file, undefined, offerId)}
+            />
+            <VisitedPageNavigation
+              {...cursorPageNavigation(pages, data.page.next, (target) => navigate('subscriptions', target))}
+              locale={locale}
+              section={m.economy_membership_title()}
+              busy={busy}
             />
           </div>
         ) : page ? (
@@ -428,8 +466,14 @@ export function AssetShop({
             <div inert={busy} className="space-y-3">
               {history ? (
                 <>
+                  {orderId && (
+                    <Button className="ui-control-sm" variant="outline" size="sm" onClick={() => navigate('purchases')}>
+                      {m.economy_back()} · {m.economy_shop_purchases()}
+                    </Button>
+                  )}
+                  {selling && page.orders.length > 0 && <SellerReport page={page} locale={locale} />}
                   {!selling && (page.orders.length > 1 || purchaseQuery || before || page.next) && (
-                    <PurchaseFilter value={purchaseQuery} change={setPurchaseQuery} />
+                    <PurchaseFilter locale={locale} value={purchaseQuery} change={setPurchaseQuery} />
                   )}
                   {visibleOrders.length ? (
                     <ul className="divide-y">
@@ -437,6 +481,7 @@ export function AssetShop({
                         <ShopReceipt
                           key={order.orderId + ':' + order.revision + ':' + order.downloadable}
                           order={order}
+                          offers={page.offers}
                           peers={receiptIds}
                           locale={locale}
                           asset={page.assetId}
@@ -454,32 +499,32 @@ export function AssetShop({
                       {!selling && purchaseQuery.trim() ? m.economy_shop_no_match() : m.economy_no_orders()}
                     </p>
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    {before && (
-                      <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(view)}>
-                        {m.economy_first_page()}
-                      </Button>
-                    )}
-                    {page.next && (
-                      <Button
-                        className="ui-control-sm"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(view, page.next)}
-                      >
-                        {m.economy_next_page()}
-                      </Button>
-                    )}
-                  </div>
+                  <VisitedPageNavigation
+                    {...cursorPageNavigation(pages, page.next, (target) => navigate(view, target))}
+                    locale={locale}
+                    section={views[view]()}
+                    busy={busy}
+                  />
                 </>
               ) : (
                 <ShopOffers
                   key={view + ':' + page.offers.map((offer) => offer.stamp + offer.owned).join(',')}
                   page={page}
                   orderHistory={(offer) => (
-                    <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
+                    <>
+                      <DeliverySource
+                        page={page}
+                        offer={offer}
+                        locale={locale}
+                        admission={admission}
+                        download={download}
+                      />
+                      <MatchingOrders page={page} offer={offer} peers={receiptIds} locale={locale} />
+                    </>
                   )}
                   shopSubject={selling ? undefined : shopSubject}
+                  shopOffer={selling ? undefined : shopOffer}
+                  shopStamp={selling ? undefined : shopStamp}
                   locale={locale}
                   seller={selling}
                   canEdit={!retained && (selling ? admission.listing : admission.buy)}

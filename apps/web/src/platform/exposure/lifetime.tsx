@@ -1,5 +1,7 @@
+import { firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { readWithin } from '../../kernel/read-deadline';
 import { sessionQuery } from '../../session/query';
 import {
   canChangeExposure,
@@ -14,6 +16,12 @@ import { ExposureOperation } from './operation';
 
 export type ExposureBoundIO = {
   read(query?: ExposureQuery): Promise<ExposureReaderEnvelope>;
+  observe?(
+    query: ExposureQuery,
+    subject: string,
+    csrfToken: string,
+    signal: AbortSignal,
+  ): Promise<ExposureReaderEnvelope>;
   change(intent: Intent, query: ExposureQuery, csrfToken: string): Promise<Outcome>;
 };
 
@@ -32,6 +40,11 @@ type SessionSource = {
   visits: Set<ExposureVisit>;
 };
 type SessionEvent = 'success' | 'error' | 'removed';
+export type ExposurePosition = Readonly<{ query: ExposureQuery; pages: readonly CursorPage[] }>;
+export function initialExposurePosition(): ExposurePosition {
+  return { query: {}, pages: firstCursorPage() };
+}
+
 type ReadTicket = {
   readonly generation: number;
   readonly query: ExposureQuery;
@@ -41,6 +54,7 @@ type ReadTicket = {
 type CommandTicket = {
   readonly generation: number;
   readonly operation: ExposureOperation;
+  readonly observation: AbortController;
 };
 
 const sources = new WeakMap<QueryClient, SessionSource>();
@@ -111,7 +125,7 @@ function sessionSource(client: QueryClient): SessionSource {
 /** One page visit owns its read admission and at most one immutable command continuation. */
 export class ExposureVisit {
   page: Page;
-  selection: ExposureQuery = {};
+  selection = initialExposurePosition();
   reading = false;
   operation = new ExposureOperation();
   readonly source: SessionSource;
@@ -127,7 +141,7 @@ export class ExposureVisit {
   private pendingRead: ReadTicket | null = null;
   private pendingCommand: CommandTicket | null = null;
   private commandIntent: Intent | null = null;
-  private commandQuery: ExposureQuery | null = null;
+  private commandPosition: ExposurePosition | null = null;
   private readGeneration = 0;
   private commandGeneration = 0;
   private mutationRevision: number;
@@ -272,8 +286,10 @@ export class ExposureVisit {
     this.hasPage = false;
     this.readerSubject = null;
     this.page = unavailable;
-    this.selection = {};
+    this.selection = initialExposurePosition();
+    this.commandPosition = null;
     this.cancelPendingRead();
+    this.pendingCommand?.observation.abort();
     this.pendingCommand = null;
     this.commandGeneration++;
     this.retainCurrentOperation();
@@ -299,6 +315,7 @@ export class ExposureVisit {
 
     // A committed successful replacement invalidates delayed reads and the original CSRF continuation.
     this.cancelPendingRead();
+    this.pendingCommand?.observation.abort();
     this.pendingCommand = null;
     this.commandGeneration++;
     this.retainCurrentOperation();
@@ -312,7 +329,7 @@ export class ExposureVisit {
     const reviewed = this.operation.review({ group, action, key: crypto.randomUUID(), body: {} });
     if (reviewed) {
       this.commandIntent = null;
-      this.commandQuery = null;
+      this.commandPosition = null;
       this.changed();
     }
     return reviewed;
@@ -324,13 +341,13 @@ export class ExposureVisit {
     return true;
   }
 
-  async read(query: ExposureQuery = this.selection) {
+  async read(position: ExposurePosition = this.selection) {
     if (!this.active || !this.readCurrent() || this.reading || this.pendingCommand) return;
     const observed = this.source.read();
     if (!signedIn(observed)) return;
     const ticket: ReadTicket = {
       generation: ++this.readGeneration,
-      query: { ...query },
+      query: { ...position.query },
       expectedSubject: observed.subject,
       revision: this.source.revision(),
     };
@@ -361,7 +378,7 @@ export class ExposureVisit {
       this.expectedSubject = result.sessionSubject;
       this.page = result.page;
       this.hasPage = true;
-      this.selection = ticket.query;
+      this.selection = { query: ticket.query, pages: position.pages };
       this.mutationRevision = this.source.revision();
     } else {
       this.readerSubject = null;
@@ -377,22 +394,48 @@ export class ExposureVisit {
     if (!this.canSend || this.busy || !this.operation.intent) return;
     const observed = this.source.read();
     const token = observed.csrfToken;
-    if (!token) return;
+    const subject = observed.subject;
+    const previous = this.currentPage;
+    if (!token || !subject || previous.status !== 'ready') return;
     const operation = this.operation;
     const intent = operation.intent;
-    if (this.commandIntent !== intent || !this.commandQuery) {
+    if (this.commandIntent !== intent || !this.commandPosition) {
       this.commandIntent = intent;
-      this.commandQuery = Object.freeze({ ...this.selection });
+      this.commandPosition = { pages: this.selection.pages, query: Object.freeze({ ...this.selection.query }) };
     }
-    const query = this.commandQuery;
-    const ticket: CommandTicket = { generation: ++this.commandGeneration, operation };
+    const position = this.commandPosition;
+    const ticket: CommandTicket = {
+      generation: ++this.commandGeneration,
+      operation,
+      observation: new AbortController(),
+    };
     this.pendingCommand = ticket;
     this.changed();
 
-    const result = await operation.send(
-      (submitted, csrfToken) => this.io.change(submitted, { ...query }, csrfToken ?? token),
-      token,
-    );
+    const io = this.io;
+    const result = await operation.send(async (submitted, csrfToken) => {
+      const credential = csrfToken ?? token;
+      try {
+        return await io.change(submitted, { ...position.query }, credential);
+      } catch (error) {
+        // The worker already reads back a delivered command. Only a lost browser response needs this extra read.
+        const observe = io.observe;
+        if (!observe || this.pendingCommand !== ticket || !this.mutationCurrent()) throw error;
+        const fresh = await readWithin(
+          (signal) => observe({ ...position.query }, subject, credential, signal),
+          ticket.observation.signal,
+          10_000,
+        );
+        if (
+          fresh.sessionSubject !== subject ||
+          (fresh.page.status === 'ready' &&
+            (fresh.page.current.viewer.accountId !== previous.current.viewer.accountId ||
+              fresh.page.current.viewer.clientId !== previous.current.viewer.clientId))
+        )
+          throw error;
+        return { status: 'uncertain', operation: submitted, current: fresh.page };
+      }
+    }, token);
 
     if (
       this.pendingCommand !== ticket ||
@@ -403,6 +446,7 @@ export class ExposureVisit {
       return;
     if (result) {
       this.page = result.current;
+      this.selection = position;
       this.hasPage = true;
     }
     this.pendingCommand = null;

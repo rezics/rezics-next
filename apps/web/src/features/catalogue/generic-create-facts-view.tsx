@@ -116,29 +116,37 @@ function ItemTargetControl({
   };
   return (
     <div className="min-w-0 space-y-3">
-      <Field className="min-w-0">
-        <FieldLabel>{m.correction_value_state({}, o)}</FieldLabel>
-        <Select
-          value={part.value.type}
-          disabled={disabled}
-          onValueChange={(nextSelectValue) => {
-            const state = nextSelectValue ?? '';
-            if (state === 'somevalue' || state === 'novalue') setValue({ type: state });
-            else setValue({ type: 'value', content: selected?.id ?? '' }, selected);
-          }}
-        >
-          <SelectTrigger aria-label={m.correction_value_state({}, o)}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="value">{m.correction_known({}, o)}</SelectItem>
-              <SelectItem value="somevalue">{m.subject_value_unknown({}, o)}</SelectItem>
-              <SelectItem value="novalue">{m.subject_value_none({}, o)}</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
+      {(part.property.id !== 'rezics:storyWork' || part.value.type !== 'value') && (
+        <Field className="min-w-0">
+          <FieldLabel>{m.correction_value_state({}, o)}</FieldLabel>
+          <Select
+            value={part.value.type}
+            disabled={disabled}
+            onValueChange={(nextSelectValue) => {
+              const state = nextSelectValue ?? '';
+              if (state === 'somevalue' || state === 'novalue') setValue({ type: state });
+              else setValue({ type: 'value', content: selected?.id ?? '' }, selected);
+            }}
+          >
+            <SelectTrigger aria-label={m.correction_value_state({}, o)}>
+              <SelectValue>
+                {part.value.type === 'value'
+                  ? m.correction_known({}, o)
+                  : part.value.type === 'somevalue'
+                    ? m.subject_value_unknown({}, o)
+                    : m.subject_value_none({}, o)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="value">{m.correction_known({}, o)}</SelectItem>
+                <SelectItem value="somevalue">{m.subject_value_unknown({}, o)}</SelectItem>
+                <SelectItem value="novalue">{m.subject_value_none({}, o)}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
       {part.value.type === 'value' && (
         <Field className="min-w-0">
           <FieldLabel>{label}</FieldLabel>
@@ -625,18 +633,20 @@ export function GenericCreateFactsWorkspace({
     onChange((current) => [...current, fact]);
     onInvalidate();
   }
-  const priority = video
+  const event = usable.has('rezics:storyWork');
+  const priority = event
     ? [
-        'schema:author',
-        'schema:director',
-        'schema:productionCompany',
-        'schema:datePublished',
-        'schema:duration',
-        'schema:inLanguage',
-        'rezics:scene',
-        'rezics:usesMusic',
+        'wdt:P585',
+        'schema:startDate',
+        'schema:endDate',
+        'rezics:storyWork',
+        'rezics:eventKind',
+        'wdt:P921',
+        'wdt:P710',
+        'schema:location',
+        'rezics:eventWork',
       ]
-    : assetFields || usable.has('rezics:elementKind')
+    : video
       ? [
           'rezics:assetKind',
           'rezics:packageKind',
@@ -683,7 +693,11 @@ export function GenericCreateFactsWorkspace({
             {m.people_profile_initial({}, options)}
           </ContentItemHeading>
           <p className="text-sm text-muted-foreground">
-            {video ? m.rw_catalogue_video_help({}, options) : m.people_profile_initial_help({}, options)}
+            {event
+              ? m.catalogue_event_create_hint({}, options)
+              : video
+                ? m.rw_catalogue_video_help({}, options)
+                : m.people_profile_initial_help({}, options)}
           </p>
         </div>
       )}

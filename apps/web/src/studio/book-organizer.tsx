@@ -274,7 +274,7 @@ function TocEntry({
   const entry = (
     <>
       <div
-        className="studio-navigation-entry"
+        className="ui-navigation-row studio-navigation-entry"
         data-current={active || undefined}
         style={{ marginInlineStart: `${Math.min(row.depth, 8) * 0.75}rem` }}
       >

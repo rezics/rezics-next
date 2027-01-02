@@ -1,3 +1,5 @@
+import { PageButton, PageNavigation, numberedPageClass } from '@rezics/ui/page-navigation';
+import { RetainedPageNumbers } from '../search/visited-page-navigation';
 import {
   useEffect,
   useId,
@@ -109,7 +111,7 @@ function IdentityRow({
   );
 }
 
-type Activation = (event: MouseEvent<HTMLButtonElement>) => void;
+type Activation = (event: Pick<MouseEvent<HTMLButtonElement>, 'detail' | 'currentTarget'>, page?: number) => void;
 
 function Failure({
   failure,
@@ -219,7 +221,10 @@ function FeedActions({
   headingId,
   waiting,
 }: {
-  feed: Pick<ManagedAccountsSnapshot['responsibilities'], 'next' | 'busy' | 'failure' | 'restartable' | 'previous'>;
+  feed: Pick<
+    ManagedAccountsSnapshot['responsibilities'],
+    'next' | 'busy' | 'failure' | 'restartable' | 'previous' | 'position'
+  >;
   scope: ManagedFeed;
   preparing?: boolean;
   retry: Activation;
@@ -229,6 +234,13 @@ function FeedActions({
   waiting: boolean;
 }) {
   const waitId = `${headingId}-wait`;
+  const { page, from } = feed.position ?? { page: 1, from: 1 };
+  const describedBy = `${headingId}${waiting ? ` ${waitId}` : ''}`;
+  const go = (number: number, event: Parameters<Activation>[0]) => {
+    if (number === 1) firstPage(event);
+    else if (number < page) previous(event, number);
+    else if (number === page + 1) retry(event);
+  };
   return (
     <>
       {feed.failure ? (
@@ -252,39 +264,66 @@ function FeedActions({
                 : m.settings_managed_responsibilities_retry_wait()}
             </p>
           ) : null}
-          <div
-            role={feed.busy && !preparing ? 'status' : undefined}
-            aria-labelledby={feed.busy && !preparing ? headingId : undefined}
-          >
+          {feed.busy && !preparing ? (
+            <p role="status" aria-labelledby={headingId}>
+              {m.settings_managed_loading()}
+            </p>
+          ) : null}
+          {preparing ? (
             <Button
-              type="button"
               variant="outline"
               className={recoveryButtonClassName}
-              aria-describedby={`${headingId}${waiting ? ` ${waitId}` : ''}`}
-              disabled={feed.busy || waiting || (feed.next === null && !preparing)}
+              aria-describedby={describedBy}
+              disabled={feed.busy || waiting}
               onClick={retry}
             >
-              {feed.busy ? m.settings_managed_loading() : preparing ? m.settings_retry() : m.managed_next()}
+              {feed.busy ? m.settings_managed_loading() : m.settings_retry()}
             </Button>
-          </div>
-          {feed.previous ? (
+          ) : (
+            <PageNavigation aria-labelledby={headingId} aria-busy={feed.busy} className="w-auto max-w-full gap-0">
+              {from > 2 && (
+                <PageButton disabled={feed.busy || waiting} aria-describedby={describedBy} onClick={firstPage}>
+                  {m.settings_managed_restart_list()}
+                </PageButton>
+              )}
+              <RetainedPageNumbers
+                page={page}
+                from={from <= 2 ? 1 : from}
+                to={page + Number(feed.next !== null)}
+                position={m.library_window_number({ page })}
+                busy={feed.busy || waiting}
+                onJump={(number, currentTarget) => go(number, { currentTarget, detail: 0 })}
+              >
+                {(number) => (
+                  <PageButton
+                    className={numberedPageClass}
+                    aria-label={m.library_window_number({ page: number })}
+                    aria-describedby={describedBy}
+                    disabled={feed.busy || waiting}
+                    onClick={(event) => go(number, event)}
+                  >
+                    {number}
+                  </PageButton>
+                )}
+              </RetainedPageNumbers>
+            </PageNavigation>
+          )}
+          {preparing && feed.previous ? (
             <Button
-              type="button"
               variant="outline"
               className={recoveryButtonClassName}
-              aria-describedby={`${headingId}${waiting ? ` ${waitId}` : ''}`}
+              aria-describedby={describedBy}
               disabled={feed.busy || waiting}
               onClick={previous}
             >
               {m.prq_previous()}
             </Button>
           ) : null}
-          {feed.restartable ? (
+          {preparing && feed.restartable ? (
             <Button
-              type="button"
               variant="outline"
               className={recoveryButtonClassName}
-              aria-describedby={`${headingId}${waiting ? ` ${waitId}` : ''}`}
+              aria-describedby={describedBy}
               disabled={feed.busy || waiting}
               onClick={firstPage}
             >
@@ -319,7 +358,7 @@ export function ManagedAccountsView({
   snapshot: ManagedAccountsSnapshot;
   settingsHref: string;
   more: (feed: ManagedFeed) => void;
-  previousPage: (feed: ManagedFeed) => void;
+  previousPage: (feed: ManagedFeed, page?: number) => void;
   firstPage: (feed: ManagedFeed) => void;
   retry: () => void;
   initials: (name: string, fallback?: string) => string;
@@ -389,14 +428,15 @@ export function ManagedAccountsView({
   const previous = useRef(snapshot);
   const handoff = useRef<{ feed: ManagedFeed; activator: HTMLButtonElement } | null>(null);
   const activate =
-    (feed: ManagedFeed, action: (feed: ManagedFeed) => void): Activation =>
-    (event) => {
+    (feed: ManagedFeed, action: (feed: ManagedFeed, page?: number) => void): Activation =>
+    (event, page) => {
       if (!current() || snapshot.loading || snapshot[feed].busy || waiting) return;
+      if (reader && reader.snapshot()[feed] !== snapshot[feed]) return;
       handoff.current =
         event.detail === 0 && document.activeElement === event.currentTarget
           ? { feed, activator: event.currentTarget }
           : null;
-      action(feed);
+      action(feed, page);
     };
   useLayoutEffect(() => {
     const before = previous.current;
@@ -688,7 +728,7 @@ function ViewerInventory({
       settingsHref={settingsHref}
       initials={initials}
       more={(feed) => void inventory.more(feed)}
-      previousPage={(feed) => void inventory.previous(feed)}
+      previousPage={(feed, page) => void inventory.previous(feed, page)}
       firstPage={(feed) => void inventory.firstPage(feed)}
       retry={() => void inventory.load()}
     />

@@ -69,7 +69,7 @@ import {
 
 type SavedReading = { address: BookChapterAddress; title: string } | 'withheld';
 type CheckpointState = 'none' | 'saved' | 'withheld' | 'unavailable';
-type ChapterTools = 'complete' | 'recover' | 'interrupted';
+type ChapterTools = Parameters<typeof translatedChapterSource>[1];
 type JourneyProps = {
   state?: IllustrativeBookState;
   chapter?: boolean;
@@ -246,7 +246,7 @@ function BookJourney({
           }
         : { state: 'signed-out', subject: null, csrfToken: null },
     );
-    const served = chapterTools ? translatedChapterSource(book, chapterTools === 'recover') : book.source;
+    const served = chapterTools ? translatedChapterSource(book, chapterTools) : book.source;
     let interrupted = false;
     const source: typeof served = boundary
       ? {
@@ -539,7 +539,6 @@ async function failedPage({
 }) {
   if (!parameters.readerJourney) return;
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_more() }));
   await canvas.findByText(m.book_reader_unavailable());
   await userEvent.click(canvas.getByRole('button', { name: m.book_reader_retry() }));
   await canvas.findByText('Dawn, an echo / 再読');
@@ -818,6 +817,25 @@ export const ChapterReadingTools: Story = {
   },
 };
 
+export const ChapterLanguagePages: Story = {
+  args: { chapter: true, chapterTools: 'paged', shortChapter: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const article = await canvas.findByRole('article');
+    await openReaderPanel(canvasElement, 'chapter-tools');
+    const heading = m.book_reader_language_heading();
+    const language = await summaryFor(canvasElement, heading);
+    await userEvent.click(language);
+    const panel = within(language.parentElement!);
+    const retry = await panel.findByRole('button', { name: m.book_reader_language_retry() });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    const french = await panel.findByText('Les volets de l’observatoire');
+    await waitFor(() => expect(french.closest('button')).toHaveFocus());
+    await expect(canvas.getByRole('article')).toBe(article);
+  },
+};
+
 export const IndependentToolRecovery: Story = {
   args: { chapter: true, chapterTools: 'recover', checkpoint: 'withheld', shortChapter: true },
   play: async ({ canvasElement }) => {
@@ -1055,6 +1073,14 @@ type CatalogueState = 'multiple' | 'sparse' | 'direct' | 'failed' | 'selected';
 
 /** Actual route composition and native response decoder, with only illustrative HTTP/Router seams. */
 function CatalogueJourney({ state }: { state: CatalogueState }) {
+  return (
+    <PatternStory visitor="Signed Out" path={`/books/${illustrativeBookIds.subject}/read`}>
+      <CatalogueVisit state={state} />
+    </PatternStory>
+  );
+}
+
+function CatalogueVisit({ state }: { state: CatalogueState }) {
   const [runtime] = useState(() => {
     const book = createIllustrativeHostedBook();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -1179,18 +1205,24 @@ function CatalogueJourney({ state }: { state: CatalogueState }) {
   );
 }
 
+function publicationPageLabel(page: number, direction: 'previous' | 'next') {
+  return [
+    direction === 'next' ? m.search_window_next() : m.search_window_previous(),
+    m.library_window_number({ page }),
+    m.book_reader_catalogues_heading(),
+  ].join(' · ');
+}
+
 export const MultipleCataloguePages: Story = {
   render: () => <CatalogueJourney state="multiple" />,
   play: async ({ canvasElement, parameters }) => {
     if (!parameters.readerJourney) return;
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_catalogues_more() }));
-    await canvas.findByText(m.book_reader_catalogues_empty());
-    await userEvent.click(canvas.getByRole('link', { name: m.book_reader_catalogues_more() }));
-    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_catalogues_previous() }));
-    await canvas.findByText(m.book_reader_catalogues_empty());
-    await userEvent.click(canvas.getByRole('link', { name: m.book_reader_catalogues_first() }));
-    await expect(canvas.queryByRole('link', { name: m.book_reader_catalogues_previous() })).toBeNull();
+    await userEvent.click(await canvas.findByRole('link', { name: publicationPageLabel(2, 'next') }));
+    await canvas.findByRole('link', { name: /The observatory/ });
+    await userEvent.click(await canvas.findByRole('link', { name: publicationPageLabel(1, 'previous') }));
+    await canvas.findByRole('link', { name: publicationPageLabel(2, 'next') });
+    await expect(canvasElement.querySelector('a[rel="prev"]')).toBeNull();
   },
 };
 export const SparseCatalogueContinuation: Story = { render: () => <CatalogueJourney state="sparse" /> };
@@ -1199,9 +1231,10 @@ export const DirectCatalogueEntry: Story = {
   play: async ({ canvasElement, parameters }) => {
     if (!parameters.readerJourney) return;
     const canvas = within(canvasElement);
-    await canvas.findByText(m.book_reader_catalogues_empty());
-    await expect(canvas.queryByRole('link', { name: m.book_reader_catalogues_previous() })).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.book_reader_catalogues_first() })).toBeVisible();
+    await canvas.findByRole('link', { name: /The observatory/ });
+    await expect(canvasElement.querySelector('a[rel="prev"], [aria-current="page"]')).toBeNull();
+    const first = [m.library_collections_first_page(), m.book_reader_catalogues_heading()].join(' · ');
+    await expect(canvas.getByRole('link', { name: first })).toBeVisible();
   },
 };
 export const FailedCatalogueRetry: Story = {
@@ -1210,7 +1243,7 @@ export const FailedCatalogueRetry: Story = {
     if (!parameters.readerJourney) return;
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.book_reader_retry() }));
-    await canvas.findByText(m.book_reader_catalogues_empty());
+    await canvas.findByRole('link', { name: /The observatory/ });
   },
 };
 export const SelectedCatalogueReturn: Story = {
@@ -1218,8 +1251,7 @@ export const SelectedCatalogueReturn: Story = {
   play: async ({ canvasElement, parameters }) => {
     if (!parameters.readerJourney) return;
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_catalogues_more() }));
-    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_catalogues_more() }));
+    await userEvent.click(await canvas.findByRole('link', { name: publicationPageLabel(2, 'next') }));
     await userEvent.click(await canvas.findByRole('link', { name: /The observatory/ }));
     const back = await canvas.findByRole('link', { name: m.book_reader_catalogues_return() });
     await expect(new URL(back.getAttribute('href')!, window.location.origin).searchParams.get('cursor')).toBe(
@@ -1227,6 +1259,6 @@ export const SelectedCatalogueReturn: Story = {
     );
     await userEvent.click(back);
     await canvas.findByRole('link', { name: /The observatory/ });
-    await expect(canvas.getByRole('link', { name: m.book_reader_catalogues_previous() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: publicationPageLabel(1, 'previous') })).toBeVisible();
   },
 };

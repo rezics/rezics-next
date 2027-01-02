@@ -3,6 +3,9 @@ import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts
 import { GLOBAL_CONTEXT } from '../access/gates/catalogue.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { AssetSaleLedgerError, type AssetSaleLedger, type AssetSaleOrder } from '../economy/asset-sale-contract.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import orderHelp from './asset-order-help.sql';
+import orderReceipt from './asset-order-receipt.sql';
 import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type {
@@ -10,6 +13,7 @@ import type {
   AssetLicenseReader,
   AssetShopPort,
   ShopPage,
+  DeliverySource,
   ShopReceipt,
   ShopRequest,
   ShopCommand,
@@ -54,6 +58,7 @@ type Order = {
   refunded: string;
   revision: number;
   capture: Capture;
+  support: ShopPage['orders'][number]['support'] | null;
   created_at: Date;
   charge_tx: string;
   adjustments: { units: string; transactionId: string }[];
@@ -175,20 +180,30 @@ export function createAssetShopApplication(
     }
   }
 
-  async function items(tx: PoolClient, buyer?: string) {
+  async function items(tx: PoolClient, buyer?: string, sources?: Map<string, DeliverySource>) {
     const rows = await tx.query<Listing>(
       'SELECT offer_id,definition,revision,active,price::text,sale FROM commerce.test_asset_listing WHERE book_id=$1 AND offer_id=ANY($2::text[])',
       [bookId, [...approved.keys()]],
     );
     const owned = new Map<string, string>();
     if (buyer) {
-      const orders = await tx.query<{ offer_id: string; key: string; binding: string }>(
-        `SELECT offer_id,capture->>'key' AS key,capture->>'binding' AS binding FROM commerce.test_asset_order
+      const orders = await tx.query<Order>(
+        `SELECT * FROM commerce.test_asset_order
         WHERE book_id=$1 AND buyer_id=$2 AND offer_id=ANY($3::text[]) AND refunded<gross`,
         [bookId, buyer, [...approved.keys()]],
       );
-      for (const row of orders.rows) owned.set(row.offer_id, row.binding === binding ? row.key : '');
-      await subscriptions.holdings(tx, buyer, owned);
+      for (const row of orders.rows) {
+        const valid = mayDownload(row);
+        owned.set(row.offer_id, valid ? row.capture.key : 'unavailable');
+        if (valid)
+          sources?.set(row.offer_id, {
+            kind: 'order',
+            orderId: row.order_id,
+            status: row.settlement ? 'settled' : 'held',
+            transactionId: row.charge_tx,
+          });
+      }
+      await subscriptions.holdings(tx, buyer, owned, sources);
     }
     return listedItems(inventory, rows.rows, owned);
   }
@@ -237,6 +252,7 @@ export function createAssetShopApplication(
           : []
         : [row.charge_tx, ...row.adjustments.map((a) => a.transactionId)],
       downloadable: !seller && mayDownload(row),
+      ...(!seller && row.support ? { support: row.support } : {}),
     };
   }
 
@@ -329,13 +345,25 @@ export function createAssetShopApplication(
       )
     ).rows[0];
     if (!row) return absent();
-    if (
-      row.capture.binding !== binding ||
-      row.revision !== input.revision ||
-      row.settlement ||
-      row.refunded === row.gross
-    )
-      return conflict('The order changed or is already closed.');
+    if (row.capture.binding !== binding || row.revision !== input.revision)
+      return conflict('Review the current order.');
+    if (input.kind === 'support') {
+      const result = await tx.query(
+        orderHelp.sql,
+        nativeQueryValues(orderHelp, {
+          book: bookId,
+          buyer: account,
+          order_id: row.order_id,
+          revision: row.revision,
+          issue: input.issue,
+          diagnostic: input.diagnostic,
+          deliverable: mayDownload(row),
+        }),
+      );
+      if (!result.rowCount) return conflict('This order is already awaiting review.');
+      return { operation: 'support', orders: [row.order_id] };
+    }
+    if (row.settlement || row.refunded === row.gross) return conflict('The order changed or is already closed.');
     const order = economicOrder(row);
     if (input.kind === 'settle') {
       if (!mayDownload(row)) return conflict('Delivery unavailable.');
@@ -413,13 +441,29 @@ export function createAssetShopApplication(
       const row = await settledOrder(tx, buyerId, orderId);
       return row && mayDownload(row) ? row.capture.offer : null;
     },
-    page(request, seller, before) {
+    page(request, seller, before, orderId) {
       const account = request.accountId;
       return transact(request, seller, false, async (tx) => {
-        const rows = await orderWindow(tx, account, seller, before);
-        const offers = [...(await items(tx, seller ? undefined : account)).values()].flatMap(({ offer, creators }) =>
-          (seller ? creators[0]!.accountId === account : offer.active || offer.owned) ? [offer] : [],
-        );
+        if (orderId && (seller || before)) throw new ProblemError('invalid_request');
+        const rows = orderId
+          ? await tx.query<Order>(
+              orderReceipt.sql,
+              nativeQueryValues(orderReceipt, { book: bookId, buyer: account, order_id: orderId }),
+            )
+          : await orderWindow(tx, account, seller, before);
+        // Receipt pagination never determines which exact rights can still deliver a file.
+        const sources = new Map<string, DeliverySource>();
+        const catalogue = await items(tx, seller ? undefined : account, seller ? undefined : sources);
+        const offers: ShopPage['offers'] = [];
+        for (const { offer, creators } of catalogue.values()) {
+          if (seller) {
+            if (creators[0]!.accountId === account) offers.push(offer);
+            continue;
+          }
+          const delivery = sources.get(offer.id);
+          if (delivery) offers.push({ ...offer, delivery });
+          else if (offer.active || offer.owned) offers.push(offer);
+        }
         if (rows.rows.some((row) => row.capture.assetId !== assetId)) throw new ProblemError('dependency_unavailable');
         return {
           offers,

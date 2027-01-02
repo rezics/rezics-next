@@ -4,7 +4,8 @@ import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { hashArtifactFile } from './artifact.ts';
 import { filenameKey, identityOf, importInfo, maxMods } from './extensions/mod-files.ts';
 import { readBounded, revisionOf } from './extensions/registry.ts';
-import { gamePackFolders, inspectGamePack, packFilename, packLimit, type PackGame } from './game-pack-formats.ts';
+import { GAME_PACK_FILE_LIMIT, gamePackFolders, type PackGame } from '@rezics/launcher-contract';
+import { inspectGamePack, packFilename } from './game-pack-formats.ts';
 import { fileInfo } from './storage.ts';
 
 export type GamePackTarget = { root: string; game: PackGame };
@@ -78,7 +79,7 @@ async function verify(folder: Location, record: Receipt, installed: boolean) {
   if (
     !info ||
     info.links !== (installed ? 2 : 1) ||
-    info.bytes > packLimit ||
+    info.bytes > GAME_PACK_FILE_LIMIT ||
     (await hashArtifactFile(path, info.bytes, 'sha256')) !== record.sha256
   )
     throw new Error(stale);
@@ -152,7 +153,7 @@ async function plan(input: GamePackRequest) {
     typeof input.gameVersion !== 'string' ||
     !Number.isSafeInteger(input.size) ||
     input.size <= 0 ||
-    input.size > packLimit ||
+    input.size > GAME_PACK_FILE_LIMIT ||
     !/^[a-f0-9]{64}$/u.test(input.sha256)
   )
     throw new Error('Choose a pinned game pack up to 128 MiB.');
@@ -193,13 +194,14 @@ export async function reviewGamePack(input: GamePackRequest) {
   return (await plan(input)).review;
 }
 
-export async function applyGamePack(input: GamePackRequest, revision: string) {
+export async function applyGamePack(input: GamePackRequest, revision: string, signal?: AbortSignal) {
   const change = await plan(input);
   const { review, folder, record } = change;
   const checkFolder = async () => {
     if (revision !== review.revision || (await location(input)).identity !== folder.identity) throw new Error(stale);
   };
   await checkFolder();
+  signal?.throwIfAborted();
   const marker = join(folder.directory, record.marker);
   const file = join(folder.directory, record.name);
   if (change.action === 'install') {
@@ -210,6 +212,7 @@ export async function applyGamePack(input: GamePackRequest, revision: string) {
       const staged = await verify(folder, record, false);
       if (staged.identity !== identityOf(await stage.stat({ bigint: true }))) throw new Error(stale);
       await checkFolder();
+      signal?.throwIfAborted();
       await link(marker, file);
     } catch (error) {
       // Only discard our own unlinked stage. Preserve changed or ambiguous records for inspection.

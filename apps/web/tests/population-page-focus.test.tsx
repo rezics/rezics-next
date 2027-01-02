@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -65,8 +66,10 @@ async function paint() {
 const boxes = () => [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
 const button = (text: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === text)!;
-const next = () => button(m.rating_population_next());
-const restart = () => button(m.rating_population_restart());
+const next = () => pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')!;
+const restart = () =>
+  button(m.rating_population_restart()) ??
+  pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'first')!;
 const retryDirectory = () => host.querySelector<HTMLButtonElement>('[data-source="directory"] button')!;
 async function activate(node: HTMLElement) {
   node.focus();

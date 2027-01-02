@@ -168,7 +168,7 @@ test('Empty later pages, including sparse continuations, assert only page-local 
           noGlobalEmpty(h.host);
           expect(h.host.textContent).toContain(m.library_dynamic_page_reader_empty());
           const nav = memberNavigation(h.host)!;
-          expect(link(nav, m.library_dynamic_page_reader_first_page())).toBeDefined();
+          expect(link(nav, m.library_collections_first_page())).toBeDefined();
           expect(nav.querySelectorAll('a')).toHaveLength(continuation ? 2 : 1);
           expect(h.host.textContent).not.toContain(m.collection_filter_clear());
         }
@@ -178,7 +178,7 @@ test('Empty later pages, including sparse continuations, assert only page-local 
     noGlobalEmpty(h.host);
     expect(h.host.textContent).toContain(m.library_dynamic_page_reader_empty());
     expect(memberNavigation(h.host)!.querySelectorAll('a')).toHaveLength(1);
-    expect(link(memberNavigation(h.host)!, m.library_collection_more())).toBeDefined();
+    expect(memberNavigation(h.host)!.querySelector('a[rel="next"]')?.textContent).toBe('2');
     expect(h.read).not.toHaveBeenCalled();
   } finally {
     await h.close();
@@ -214,8 +214,8 @@ test('First members page removes only cursor from the admitted protocol; Next ca
     const data = page({ cursor, next, filter });
     await h.render(data, search);
     const nav = memberNavigation(h.host)!;
-    const first = link(nav, m.library_dynamic_page_reader_first_page());
-    const more = link(nav, m.library_collection_more());
+    const first = link(nav, m.library_collections_first_page());
+    const more = link(nav, m.prq_next());
     for (const anchor of [first, more]) {
       const url = new URL(anchor.href);
       expect(url.pathname).toBe(`/fr/collections/${encodeURIComponent(data.id)}`);
@@ -227,7 +227,7 @@ test('First members page removes only cursor from the admitted protocol; Next ca
     }
     expect(search).toEqual(original);
     await h.render(page({ cursor }));
-    expect(link(memberNavigation(h.host)!, m.library_dynamic_page_reader_first_page()).getAttribute('href')).toBe(
+    expect(link(memberNavigation(h.host)!, m.library_collections_first_page()).getAttribute('href')).toBe(
       `/fr/collections/${encodeURIComponent(data.id)}`,
     );
     expect(h.read).not.toHaveBeenCalled();
@@ -243,8 +243,7 @@ test('Saved-query windows expose exact Previous, First and Continue addresses an
     view: (current) => ({
       current: current.cursor,
       isCurrent: true,
-      previous: 'previous/+==',
-      hasPrevious: true,
+      trail: { page: null, prior: ['previous/+=='] },
       pendingTarget: false,
       failedTarget: false,
     }),
@@ -267,9 +266,9 @@ test('Saved-query windows expose exact Previous, First and Continue addresses an
   try {
     await h.render(saved, search, undefined, { windowNavigation, layout: 'grid', returnTo });
     const nav = memberNavigation(h.host)!;
-    const previous = link(nav, m.library_dynamic_page_reader_previous());
-    const first = link(nav, m.library_dynamic_page_reader_first_page());
-    const more = link(nav, m.library_dynamic_page_reader_continue());
+    const previous = link(nav, m.prq_previous());
+    const first = link(nav, m.library_collections_first_page());
+    const more = link(nav, m.prq_next());
     expect(previous.getAttribute('href')).toBe(
       savedQueryResultsAddress('fr', saved.id, 'previous/+==', search, { layout: 'grid', returnTo }),
     );
@@ -283,7 +282,7 @@ test('Saved-query windows expose exact Previous, First and Continue addresses an
     expect(navigations).toEqual([
       { from: cursor, target: 'previous/+==', movement: 'previous' },
       { from: cursor, target: undefined, movement: 'first' },
-      { from: cursor, target: next, movement: 'continue' },
+      { from: cursor, target: next, movement: 'next' },
     ]);
     expect(h.host.querySelector('[data-collection-members] a')?.getAttribute('href')).toBe(
       '/fr/subjects/book%2F%E4%BA%8C/livre',
@@ -297,9 +296,9 @@ test('Saved-query windows expose exact Previous, First and Continue addresses an
     });
     const terminal = memberNavigation(h.host)!;
     expect(h.host.textContent).toContain(m.library_dynamic_page_reader_empty());
-    expect(link(terminal, m.library_dynamic_page_reader_previous())).toBeDefined();
-    expect(link(terminal, m.library_dynamic_page_reader_first_page())).toBeDefined();
-    expect(terminal.textContent).not.toContain(m.library_dynamic_page_reader_continue());
+    expect(link(terminal, m.prq_previous())).toBeDefined();
+    expect(link(terminal, m.library_collections_first_page())).toBeDefined();
+    expect(terminal.textContent).not.toContain(m.prq_next());
   } finally {
     await h.close();
   }
@@ -382,7 +381,7 @@ test('Empty windows offer a localized route back to the first page in every loca
       await h.render(page({ cursor, next }));
       expect(h.host.textContent).toContain(m.library_dynamic_page_reader_empty({}, { locale }));
       expect(
-        link(memberNavigation(h.host)!, m.library_dynamic_page_reader_first_page({}, { locale })).getAttribute('href'),
+        link(memberNavigation(h.host)!, m.library_collections_first_page({}, { locale })).getAttribute('href'),
       ).toStartWith(`/${locale}/collections/`);
     }
   } finally {

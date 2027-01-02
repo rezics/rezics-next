@@ -36,7 +36,13 @@ The Realm link keeps the admitted list selection. Follow a Post's own revision h
 for an exact citation. A relation never rewrites a citation to the other Thread.
 
 [Managers](thread-link-editor.tsx) can remove a link from either discussion.
-Retry an uncertain save with the same reviewed change. If a refresh replaces the
+The open list and the manager's search read through up to three empty continuations,
+including a page containing only this discussion. Back returns to a page with results.
+A conflict reads the current links once. Show an existing link directly or return to
+the admitted comparison for a new decision. The read never creates or removes a link.
+An uncertain addition checks for the exact relation and current opening pair once.
+Seeing the link confirms its presence only. Absence on a page cannot prove removal.
+Retry an unresolved change with the same reviewed command. If a refresh replaces the
 link or changes the linked opening, the removal dialog closes. Check the updated list
 and open a new review. A change to this discussion's opening also resets the controls.
 The [native contract](../../../../services/kernel/src/content/discussion-links.md)
@@ -118,12 +124,12 @@ Keep the portrait, name and visible handle together in one profile link when a v
 Let long names wrap. Show the handle when it is the only label or distinguishes namesakes.
 Keep delegated authorship and a compact elapsed age with every post, including nested replies on the same day.
 A reader arriving midway can inspect the age for its precise UTC timestamp. Keep historical revision and
-moderation dates in their original context. Compare the [long name](https://storybook.rezics.com/?path=/story/patterns-community-byline-interface--long-name)
+moderation dates in their original context. Compare the [long name](https://storybook.rezics.dev/?path=/story/patterns-community-byline-interface--long-name)
 with the byline in a nested phone reply. Use
 `AccountAvatar` with the same admitted ID and label as other account surfaces. Missing and deleted authors
 keep the appropriate owner label and a neutral icon. A suppressed author has no portrait or profile link.
 
-The [profile card](https://storybook.rezics.com/?path=/story/community-profiles-profile-card--complete)
+The [profile card](https://storybook.rezics.dev/?path=/story/community-profiles-profile-card--complete)
 opens on deliberate hover or keyboard focus. In a conversation the first tap on a name with a
 Follow action opens the card. Its name and a second tap on the byline both go to the profile.
 Other profile links open directly.

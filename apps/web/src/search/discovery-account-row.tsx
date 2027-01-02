@@ -78,7 +78,7 @@ export function AccountResultRow({
       }}
       preview={
         description ? (
-          <p className="line-clamp-3 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{description}</p>
+          <p className="line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted-foreground">{description}</p>
         ) : undefined
       }
       metadata={

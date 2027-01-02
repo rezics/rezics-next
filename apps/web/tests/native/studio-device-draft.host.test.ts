@@ -135,6 +135,7 @@ async function openStudio(context: BrowserContext, href: string) {
 }
 
 async function unlockStudio(page: Page) {
+  await page.getByRole('button', { name: 'Draft actions', exact: true }).click();
   const panel = devicePanel(page);
   await panel.getByRole('button', { name: unlock, exact: true }).click();
   await panel.getByLabel('Recovery passphrase', { exact: true }).fill(passphrase);

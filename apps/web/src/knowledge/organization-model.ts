@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { placementLabels } from './placement-labels';
 import type { KnowledgeBreadcrumb, KnowledgeNavigationFrontier } from './navigation-model';
 import type { KnowledgePlacementRow } from './navigation-read';
@@ -66,6 +67,10 @@ export class KnowledgeOrganizationReading {
   private snapshot: OrganizationSnapshot;
   private listeners = new Set<() => void>();
   private sequence = 0;
+  private pageAddresses: CursorPage[];
+  get positions(): readonly CursorPage[] {
+    return this.pageAddresses;
+  }
   private retired = false;
   private currentFrontier: OrganizationFrontier;
   constructor(
@@ -77,6 +82,7 @@ export class KnowledgeOrganizationReading {
     const request = frontier.request;
     if (request.kind !== 'outline') throw new Error('Organization requires an outline');
     this.currentFrontier = { ...frontier, request };
+    this.pageAddresses = firstCursorPage(frontier.request.cursor);
     this.snapshot = { state: expired ? 'changed' : 'preparing', frontier: this.currentFrontier, command: 'idle' };
   }
   getSnapshot = () => this.snapshot;
@@ -94,6 +100,7 @@ export class KnowledgeOrganizationReading {
     return !this.retired && this.current() && snapshot === this.snapshot;
   }
   private close(state: 'denied' | 'signed-out' | 'retired') {
+    this.pageAddresses = firstCursorPage();
     const frontier = { request: this.snapshot.frontier.request, breadcrumbs: [] };
     this.currentFrontier = {
       request: { kind: 'outline', notebookId: frontier.request.notebookId, parentPlacementId: null },
@@ -104,10 +111,12 @@ export class KnowledgeOrganizationReading {
   private locked() {
     return this.snapshot.command !== 'idle' && this.snapshot.command !== 'acknowledged';
   }
-  async open(frontier = this.snapshot.frontier) {
+  async open(frontier = this.snapshot.frontier, pages?: CursorPage[]) {
     if (!this.active()) return;
     const sequence = ++this.sequence;
     const previous = this.snapshot;
+    this.pageAddresses =
+      pages ?? (frontier === previous.frontier ? this.pageAddresses : firstCursorPage(frontier.request.cursor));
     this.publish({ ...previous, state: 'preparing', page: undefined, frontier });
     let result: Awaited<ReturnType<OrganizationOperations['read']>>;
     try {
@@ -234,12 +243,17 @@ export class KnowledgeOrganizationReading {
       return { request, breadcrumbs: frontier.breadcrumbs };
     };
     return {
-      more: () => {
-        if (browse() && snapshot.state === 'ready' && snapshot.page?.next)
-          void this.open({
+      turnPage: (pages: CursorPage[]) => {
+        if (!browse() || snapshot.state !== 'ready') return;
+        const { cursor: _, ...request } = snapshot.frontier.request;
+        const cursor = pages.at(-1)?.cursor;
+        void this.open(
+          {
             ...snapshot.frontier,
-            request: { ...snapshot.frontier.request, cursor: snapshot.page.next },
-          });
+            request: { ...request, ...(cursor ? { cursor } : {}) },
+          },
+          pages,
+        );
       },
       retry: () => {
         if (browse() && snapshot.state === 'unavailable') void this.open(snapshot.frontier);

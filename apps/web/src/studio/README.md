@@ -70,13 +70,17 @@ a withdrawal. Publication history at `/studio?section=history` opens the [exact 
 a selected inventory row on demand. Closing it or changing pages retires its read. Insights opens
 `/insights/studio`, optionally with the selected catalogue ID. The destination rechecks access.
 
+**Game sandbox** at `/studio?section=game` opens the [local game SDK and playable example](../../../../docs/capabilities/launcher/game-sandbox.md).
+Its test scores stay with the signed-in account on this device. It uses no publisher credentials or production game data.
+
 The Drafts section at `/studio?section=drafts` groups eligible account openings and explains device-only recovery separately.
 Choose by title and destination. Select a save age for the exact time. When two choices look alike,
 compare their save times to the second. A short Post reference distinguishes exact ties. The [discussion
 drafts example](../stories/content/studio/studio-entry.stories.tsx) has both cases. Browser Back returns to the
 matching opener after the list has been admitted again.
-`/drafts` owns the full list, including replies and older pages. A resume link carries the Post ID to the
-existing exact reader. **New discussion draft** at `/studio?section=create` opens the discussion composer after admission.
+`/drafts` owns the full list, including replies and older pages. The [account reader](../threads/own-drafts/README.md)
+follows pending indexing and gaps in the list of editable discussion openings. A resume link carries
+the Post ID and admitted page cursor to the existing exact reader. **New discussion draft** at `/studio?section=create` opens the discussion composer after admission.
 The writing workspace replaces the overview and supplies its own outline in the same Shell host. Its route
 links to Overview, Works and Drafts use the authoring departure guard, including during unresolved operations.
 

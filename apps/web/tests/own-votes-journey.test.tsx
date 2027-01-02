@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { subjectSummary } from './factories/subjects';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -49,6 +50,7 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet,
   await import('@tanstack/react-router');
 const { OwnVotesReturnProvider, useOwnVotesReturn, useOwnVotesReturnReceipt } =
   await import('../src/ratings/own-votes/return');
+const { controlledReadTimers } = await import('./support/controlled-read-timers');
 const { OwnVotesWorkspace } = await import('../src/ratings/own-votes/page');
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -585,6 +587,34 @@ test('retired journey confirms Clear, treats readback 404 as cleared and preserv
   }
 });
 
+test('a conflicting edit retains the draft when its original answer disappeared', async () => {
+  const view = await setup(pageOf(row()), async () => ({ kind: 'conflict' }), {
+    review: async () => ({ kind: 'missing' }),
+  });
+  try {
+    await click(view, button(view, m.library_my_ratings_inspect()));
+    await click(view, button(view, m.library_my_ratings_edit()));
+    await changeDraft(view, view.host.querySelector('input')!, '2');
+    const clock = controlledReadTimers(75);
+    try {
+      await click(view, button(view, m.library_my_ratings_save()));
+      await clock.fireNext();
+    } finally {
+      clock.restore();
+    }
+    expect(view.reviewCalls).toEqual([view.calls[0]!]);
+    expect(view.host.textContent).toContain(m.library_my_ratings_review_missing());
+    expect(view.host.textContent).toContain(m.library_my_ratings_unsaved() + ' · 2');
+    expect(button(view, m.library_my_ratings_save())).toBeUndefined();
+    await click(view, button(view, m.library_my_ratings_cancel()));
+    expect(view.host.querySelector('[data-own-vote-target]')).toBeNull();
+    expect(view.calls).toHaveLength(1);
+    expect(view.host.textContent).not.toContain(m.library_my_ratings_cleared());
+  } finally {
+    await view.close();
+  }
+});
+
 test('a stale clear reloads only the selected vote and needs fresh confirmation before removal', async () => {
   const newer = { ...row().own, revision: 8, audience: 'public' as const };
   const view = await setup(
@@ -604,11 +634,17 @@ test('a stale clear reloads only the selected vote and needs fresh confirmation 
   };
   try {
     await click(view, button(view, m.library_my_ratings_view()));
-    await confirm();
+    const clock = controlledReadTimers(75);
+    try {
+      await confirm();
+      expect(view.host.textContent).toContain(m.rating_conflict_notice());
+      expect(view.host.textContent).not.toContain(m.subject_rating_control_retry_clear());
+      expect(view.reviewCalls).toHaveLength(0);
+      await clock.fireNext();
+    } finally {
+      clock.restore();
+    }
     expect(view.host.textContent).toContain(m.rating_conflict_notice());
-    expect(view.host.textContent).not.toContain(m.subject_rating_control_retry_clear());
-    expect(view.reviewCalls).toHaveLength(0);
-    await click(view, button(view, m.library_my_ratings_review_original()));
     expect(view.reviewCalls).toEqual([view.calls[0]!]);
     expect(view.calls).toHaveLength(1);
     expect(view.host.textContent).toContain(m.library_visibility_public());
@@ -714,7 +750,7 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
       await click(view, button(view, m.library_my_ratings_edit()));
       await changeDraft(view, view.host.querySelector('input')!, '8');
       if (delayed !== 'draft') await click(view, button(view, m.library_my_ratings_save()));
-      if (delayed === 'review') await click(view, button(view, m.subject_rating_control_read_current()));
+      if (delayed === 'review') await awaitVisibleRead(() => view.reviewCalls.length === 1);
       await view.replace(pageOf(readOnly()));
       expect(view.host.querySelector('input')).toBeNull();
       await click(view, button(view, m.library_my_ratings_view()));
@@ -743,7 +779,8 @@ test('a matching newer exact read leaves an uncertain original intent available 
     await click(view, button(view, m.library_my_ratings_edit()));
     await changeDraft(view, view.host.querySelector('input')!, '2');
     await click(view, button(view, m.library_my_ratings_save()));
-    await click(view, button(view, m.subject_rating_control_read_current()));
+    await awaitVisibleRead(() => view.host.textContent?.includes(m.subject_rating_control_read_separate()) === true);
+    expect(view.reviewCalls).toHaveLength(1);
     expect(inspectAt(view, 1).disabled).toBe(true);
     await click(view, inspectAt(view, 1));
     expect(view.host.querySelector('[data-selected]')?.getAttribute('data-own-vote-target')).toBe(target);

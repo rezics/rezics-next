@@ -69,7 +69,7 @@ separately. Recheck the list after changing the draft.
 
 ## When another writer saves first
 
-If **Save revision** reports that the saved version changed, use **Read current version again**.
+If **Save revision** finds a newer version, the editor loads it once. Use **Read current version again** if that read fails.
 Read the current note beside your retained draft. **Keep editing my draft** keeps every word of
 your draft, including old text you never touched. Saving it can undo another writer’s changes.
 
@@ -155,14 +155,17 @@ requested yet. A denied history operation stays out of the workspace.
 Choose revisions by title and saved time. When both match, the choices include a distinct short code.
 Keep the selected labels and exact left and right revision IDs across page changes. One replacing metadata
 page and a bounded set of successful request coordinates share twenty opaque cursor slots across previous
-requests, the current request and native continuation. At the retained edge, Previous stops and the writer can
-go to the first history page. The parent editor retains the draft and uncertain save intent throughout
-history actions.
+requests, the current request and native continuation. A writer can return to the first history page or any retained
+position. The pager omits intervening positions once their addresses expire. The parent editor retains the draft and
+uncertain save intent throughout history actions.
 
-Each explicit traversal or Retry performs one read through `history.ts`. Previous rereads the last retained request
-cursor. More uses the admitted native continuation, including on sparse pages. Only a successful read commits its
-coordinates. Failure conceals the former page. A temporary failure offers the same request again. On a later
-page the writer can also go to the first history page. A stale request allows only the first page.
+A request for history, backlinks or the source notebook can follow empty positions through
+[one group of four serial reads](history-turn.ts). Only a successful result enters the page trail.
+Skip an empty forward page without adding a number. A previous position must not bounce forward.
+Failure conceals the former page. Retry uses the failing address, even after an empty page.
+A stale continuation can restart once in the same group under the same account, scope and target.
+A second rejection, a rejected first page or an exhausted allowance leaves recovery with the reader.
+A first-page action remains available after a failed later read.
 Oldest previous coordinates are dropped to keep at most twenty prior entries and twenty
 opaque cursors in total, each with the existing 4096-character admission cap. No previous page bodies are cached.
 
@@ -219,8 +222,9 @@ choosing the newest revision would answer a different question.
 
 A saved history row lets the owner find current saved documents that cite or copy that exact revision. Start with
 the current notebook or explicitly select one from the existing owned notebook inventory. The saved row supplies the
-revision ID and immutable digest. One explicit action reads at most twenty matches from the native operation. A sparse
-page keeps More, a failed read can retry the same cursor, and stale pagination restarts with the same target and notebook.
+revision ID and immutable digest. A group stops at the first page containing matches, at most twenty.
+Only an unfinished empty group or another page after visible matches needs a further traversal.
+Changing notebooks remains a separate decision.
 
 Several saved rows can stay open together. Expanding a row reads nothing. **Find backlinks** starts a search for that
 row alone. Each row keeps its own source notebook, filters, results, request and cursor. Closing one discards its
@@ -228,7 +232,7 @@ search and ignores late results without moving focus out of another row. Replaci
 closing history or changing owner, access, document or locale clears all these searches. The draft stays in the editor.
 
 In [IndependentBacklinks](../stories/content/knowledge/knowledge-history.stories.tsx#IndependentBacklinks), filter the
-earlier revision by source title. Continue past an empty source page on the newer revision. Check that the title
+earlier revision by source title. Find the newer revision's source beyond its empty first page without any extra action. Check that the title
 filter survives and that closing the earlier search leaves the newer result in place.
 
 Each result shows the reference role or copy provenance and identifies the matched saved source revision in its details.
@@ -337,14 +341,15 @@ reopen editing. A former unresolved command remains unknown for its original doc
 the replacement; exact retries are retained only within the same live visit. Focused controller fixtures cover late
 completion, replacement reads, current refresh and review/credential retirement; existing acceptance stays intact.
 
-Reload reads the same owner metadata and recovers progress without submitting a command. The progress panel has an
-explicit refresh control; neither it nor the controller starts polling, performs background writes, traverses a
-subtree or starts another restore while progress exists. Acknowledged commands reread lifecycle once through the
-existing flow. Receipts never optimistically open the editor; failed refreshes keep it closed. The route does not
-provide a trash inventory.
+After an acknowledgement or reload, read the owner metadata at the same address. While it reports restoration,
+keep the latest counts visible and follow that read serially for up to 24 checks. Wait one second after the
+first observation and double each delay up to 15 seconds. Count only visible online time. Stop on a settled
+state, failed read, retired visit or exhausted budget. Offer a fresh check after exhaustion and a retry on
+read failure. Never replay a write or walk the subtree from the browser. A receipt alone cannot reopen the editor.
 
-Trashed and restoring documents render metadata and their native restore deadline at the same private URL, without
-the title, body, history, transfer or publication controls. Expired windows disable new restore reviews; a late
+Trashed and restoring documents omit the title, body, history, transfer and publication controls. Before
+restoration show the native deadline. During restoration show the work remaining without the former trash
+instructions or a second acknowledgement. Expired windows disable new restore reviews; a late
 request can still receive the native not-found response. Exact retries remain possible after local expiry because
 only native authorization and retention determine whether an earlier receipt can be recovered. Restore never
 implies a publication selection. After a fresh active lifecycle read, the existing editor reads the private head
@@ -353,8 +358,7 @@ reads the new private head. Returning to the notebook rereads its outline with t
 
 Unsaved edits and other pending authoring operations prevent lifecycle review. Confirmation locks editing and
 other mutations. Document actions stay open through confirmation and unresolved commands so the writer can
-cancel a review or retry the exact request. During subtree recovery the restore receipt can still name the action,
-but only refresh is available. Pending or uncertain lifecycle commands join the existing departure protection.
+cancel a review or retry the exact request. Pending or uncertain lifecycle commands join the existing departure protection.
 Cancelling an unsubmitted review keeps the draft. Refresh cannot interrupt a reviewed or unresolved command.
 
 ## Check recovery

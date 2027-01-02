@@ -3,7 +3,7 @@ import { readPublicDiscussionLabels } from '../community/realm-community/public-
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { ListTree } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   classificationLabels,
   fullLabel,
@@ -48,6 +48,20 @@ export function ThreadClassification({ realmId, publicRealm, threadId, openingRe
   });
   const { enabled, viewer, session, loaded, result } = visit;
   const action = useOperationAdmission('realm.discussion_classifications_set', undefined, true);
+  // A failed comparison can unmount the editor. Carry only the proposed
+  // choice IDs across recovery for this opening, grant and visit.
+  const recovery = useMemo<{ proposal?: Edit }>(
+    () => ({}),
+    [
+      visit.owner,
+      visit.state.__TSR_key,
+      openingRevisionId,
+      enabled,
+      result?.kind === 'denied',
+      session.state === 'signed-in' ? session.csrfToken : null,
+      action,
+    ],
+  );
   if (!enabled) return null;
   if (loaded.isError || result?.kind === 'unavailable')
     return (
@@ -98,6 +112,21 @@ export function ThreadClassification({ realmId, publicRealm, threadId, openingRe
       subject={viewer.subject}
       csrfToken={allowed ? session.csrfToken : null}
       active={!loaded.isFetching && visit.resultCurrent()}
+      recovery={recovery}
+      observe={async (command) => {
+        const fresh = await visit.observePrivate();
+        if (fresh?.kind !== 'ready' || fresh.page.coverage !== 'current') return false;
+        const current = fresh.page.thread;
+        return (
+          !!current &&
+          current.id === command.threadId &&
+          current.openingRevisionId === command.openingRevisionId &&
+          current.filingAs === command.filingAs &&
+          current.revision > command.revision &&
+          current.choices.length === command.choices.length &&
+          command.choices.every((id) => current.choices.includes(id))
+        );
+      }}
       readVersion={visit.readVersion}
       current={visit.resultCurrent}
       sameReader={visit.current}
@@ -142,11 +171,12 @@ function ClassificationLink({
   );
 }
 
-type Status = 'saving' | 'saved' | 'denied' | 'conflict' | 'invalid' | 'unknown' | 'authority';
+type Status = 'review' | 'matched' | 'saving' | 'saved' | 'denied' | 'conflict' | 'invalid' | 'unknown' | 'authority';
 type Edit = {
   policy: number;
   revision: number;
   filingAs: DiscussionDecision['filingAs'];
+  original: string[];
   choices: string[];
 };
 
@@ -157,6 +187,8 @@ function ClassificationEditor({
   csrfToken,
   active,
   readVersion,
+  observe,
+  recovery,
   current,
   sameReader,
   reload,
@@ -167,6 +199,8 @@ function ClassificationEditor({
   csrfToken: string | null;
   active: boolean;
   readVersion: () => number;
+  observe: (command: DiscussionDecision) => Promise<boolean>;
+  recovery: { proposal?: Edit };
   current: () => boolean;
   sameReader: () => boolean;
   reload: () => void;
@@ -174,8 +208,8 @@ function ClassificationEditor({
   const { realmId, policyRevision, thread } = page;
   const labels = classificationLabels(page);
   const heading = useId();
-  const [edit, change] = useState<Edit>();
-  const [status, report] = useState<Status>();
+  const [edit, change] = useState<Edit | undefined>(recovery.proposal);
+  const [status, report] = useState<Status | undefined>(recovery.proposal ? 'conflict' : undefined);
   const [accepted, accept] = useState<number>();
   const [refusedAt, refuse] = useState<number>();
   const opener = useRef<HTMLButtonElement>(null);
@@ -206,14 +240,42 @@ function ClassificationEditor({
       mounted.current = false;
     };
   }, []);
-  // A later grant cannot revive an old draft or retry it under another capacity.
+  // A conflict only authorizes a read. Preserve an admissible proposal as
+  // a draft against the new baseline and require a new Save to submit it.
   useLayoutEffect(() => {
-    if (!active || !edit || status === 'saving' || edit.filingAs === thread.filingAs) return;
-    pending.current = null;
-    change(undefined);
-    report('authority');
-    focus.current = 'notice';
-  }, [active, edit, status, thread.filingAs]);
+    if (!active || !edit || status === 'saving' || !current()) return;
+    if (edit.filingAs !== thread.filingAs) {
+      delete recovery.proposal;
+      pending.current = null;
+      change(undefined);
+      report('authority');
+      focus.current = 'notice';
+      return;
+    }
+    if (!conflict || !canEdit || status === 'unknown') return;
+    delete recovery.proposal;
+    // Only replay local additions and removals into the *proposal*. Copying
+    // the whole old selection would silently undo a change in another field.
+    const proposed = thread.choices.filter((id) => !edit.original.includes(id) || edit.choices.includes(id));
+    for (const id of edit.choices) {
+      if (!edit.original.includes(id) && !proposed.includes(id)) proposed.push(id);
+    }
+    const blocked = discussionChoices(page).blocked(proposed, thread.choices);
+    if (!blocked && proposed.length === thread.choices.length && proposed.every((id) => thread.choices.includes(id))) {
+      change(undefined);
+      report('matched');
+    } else {
+      change({
+        ...edit,
+        policy: policyRevision,
+        revision: thread.revision,
+        original: thread.choices,
+        choices: blocked ? thread.choices : proposed,
+      });
+      report(blocked ? 'invalid' : 'review');
+    }
+    if (status === 'conflict') focus.current = 'notice';
+  }, [active, edit, status, canEdit, conflict, page, thread, policyRevision, recovery, current]);
   useLayoutEffect(() => {
     if (!active || !focus.current || !current()) return;
     const destination =
@@ -225,6 +287,7 @@ function ClassificationEditor({
   });
 
   function close() {
+    delete recovery.proposal;
     pending.current = null;
     change(undefined);
     report(undefined);
@@ -281,10 +344,22 @@ function ClassificationEditor({
     const outcome = await setDiscussionClassification({ data: command, headers: { 'X-CSRF-Token': csrfToken } }).catch(
       () => ({ kind: 'unknown' as const }),
     );
+    const matched = outcome.kind === 'unknown' && mounted.current && sameReader() && (await observe(command));
     running.current = false;
     if (!mounted.current || !sameReader()) return;
+    if (matched) {
+      pending.current = null;
+      change(undefined);
+      report('matched');
+      focus.current = 'notice';
+      return;
+    }
     if (outcome.kind !== 'unknown') pending.current = null;
-    if (outcome.kind === 'saved' || outcome.kind === 'denied') {
+    if (outcome.kind === 'conflict') {
+      recovery.proposal = edit;
+      refuse(readVersion());
+      reload();
+    } else if (outcome.kind === 'saved' || outcome.kind === 'denied') {
       change(undefined);
       if (outcome.kind === 'saved') accept(outcome.revision);
       else refuse(readVersion());
@@ -302,15 +377,17 @@ function ClassificationEditor({
           ? m.rcm_change_denied()
           : status === 'saving'
             ? m.realm_shelf_loading()
-            : conflict
-              ? m.rcm_changed()
-              : stale
-                ? m.realm_shelf_unavailable()
-                : status === 'saved'
-                  ? m.rcm_saved()
-                  : status === 'invalid'
-                    ? m.rfm_invalid()
-                    : null;
+            : status === 'matched'
+              ? m.rcm_already_current()
+              : conflict || status === 'review'
+                ? m.rcm_changed()
+                : stale
+                  ? m.realm_shelf_unavailable()
+                  : status === 'saved'
+                    ? m.rcm_saved()
+                    : status === 'invalid'
+                      ? m.rfm_invalid()
+                      : null;
   if (!active) return null;
   const rules = discussionChoices(page);
   const canOpen =
@@ -365,6 +442,7 @@ function ClassificationEditor({
                   policy: policyRevision,
                   revision: thread.revision,
                   filingAs: thread.filingAs,
+                  original: thread.choices,
                   choices: thread.choices,
                 });
                 report(undefined);
@@ -409,27 +487,14 @@ function ClassificationEditor({
             />
           ) : null}
           <div className="flex flex-wrap gap-3">
-            {conflict && status !== 'unknown' ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  close();
-                  reload();
-                }}
-              >
-                {m.rfm_reload()}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                className="ui-control"
-                disabled={status === 'saving' || (status !== 'unknown' && (!dirty || !valid))}
-                onClick={() => void save()}
-              >
-                {status === 'unknown' ? m.realm_shelf_retry() : m.rcm_save()}
-              </Button>
-            )}
+            <Button
+              type="button"
+              className="ui-control"
+              disabled={status === 'saving' || (status !== 'unknown' && (!!conflict || !dirty || !valid))}
+              onClick={() => void save()}
+            >
+              {status === 'unknown' ? m.realm_shelf_retry() : m.rcm_save()}
+            </Button>
             <Button variant="ghost" type="button" disabled={status === 'saving'} onClick={cancel}>
               {m.action_cancel()}
             </Button>

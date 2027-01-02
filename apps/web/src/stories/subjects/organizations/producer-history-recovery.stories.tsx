@@ -1,11 +1,9 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { ProducerHistoryPage } from '../../../features/pages/producer-history';
-import {
-  producerRecoveryExample,
-  type RecoveryExample,
-} from '../../../kernel/fake/producer-history-recovery';
+import { producerRecoveryExample, type RecoveryExample } from '../../../kernel/fake/producer-history-recovery';
 import { ProducerHistoryEntry } from '../../../features/catalogue/producer-history/entry';
 import { ProducerHistoryOriginChoice } from '../../../features/catalogue/producer-history/session';
 import { organizationHistoryVisitReturnFragment } from '../../../features/pages/subject-visit-navigation';
@@ -16,10 +14,11 @@ import { PatternStory } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 
-function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample }) {
+function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample | 'sparse' }) {
   const locale = getLocale();
   const example = useMemo(() => {
-    const value = producerRecoveryExample(scenario, locale);
+    const value = producerRecoveryExample(scenario === 'sparse' ? 'later' : scenario, locale);
+    if (scenario === 'sparse') value.first.rows = [];
     const row = value.first.rows[0];
     if (row?.summary?.label)
       row.summary.label.value +=
@@ -128,7 +127,7 @@ async function historyReader(canvasElement: HTMLElement) {
 
 type Reader = Awaited<ReturnType<typeof historyReader>>;
 
-async function turnPage(reader: Reader, name: string, key = '{Enter}') {
+async function turnPage(reader: Reader, name: ReturnType<typeof visitedPageName>, key = '{Enter}') {
   const navigation = await reader.findByRole('navigation', { name: m.producer_history_title() });
   const button = within(navigation).getByRole('button', { name });
   await expect(button).toBeEnabled();
@@ -147,24 +146,35 @@ async function currentContinuation(reader: Reader) {
   await expect(organization.pathname).toContain('/subjects/' + producerSimilarId + '/');
   await expect(organization.pathname).toMatch(/\/producer$/);
   const navigation = within(page.getByRole('navigation', { name: m.producer_history_title() }));
-  await expect(navigation.getByRole('button', { name: m.producer_history_previous() })).toBeEnabled();
-  await expect(navigation.queryByRole('button', { name: m.producer_history_more() })).toBeNull();
+  await expect(navigation.getByRole('button', { name: visitedPageName('previous') })).toBeEnabled();
+  await expect(navigation.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   await expect(page.queryByText(m.producer_history_incomplete())).toBeNull();
   const back = reader.getByRole('link', { name: m.producer_history_back() }) as HTMLAnchorElement;
   await expect(back).toBeVisible();
   await expect(back.pathname).toContain('/subjects/' + producerStudioId + '/');
 }
 
+export const FirstReadableHistory: Story = {
+  args: { scenario: 'sparse' },
+  play: async ({ canvasElement }) => {
+    const reader = await historyReader(canvasElement);
+    await expect(
+      await reader.findByRole('link', { name: /^(Lantern Studio Inc|灯籠スタジオ株式会社)$/ }),
+    ).toBeVisible();
+    await expect(reader.queryByText(m.producer_history_empty())).toBeNull();
+    await expect(reader.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+  },
+};
 export const CurrentLaterPage: Story = {
   play: async ({ canvasElement }) => {
     const reader = await historyReader(canvasElement);
     await reader.findByText(m.producer_history_first_page());
-    await turnPage(reader, m.producer_history_more());
+    await turnPage(reader, visitedPageName('next'));
     await currentContinuation(reader);
-    await turnPage(reader, m.producer_history_previous(), ' ');
+    await turnPage(reader, visitedPageName('previous'), ' ');
     await reader.findByText(m.producer_history_first_page());
     await expect(reader.getByRole('heading', { level: 2, name: m.producer_history_parent() })).toHaveFocus();
-    await turnPage(reader, m.producer_history_more());
+    await turnPage(reader, visitedPageName('next'));
     await currentContinuation(reader);
   },
 };
@@ -172,7 +182,7 @@ export const FailedReadWithRecovery: Story = {
   args: { scenario: 'failed' },
   play: async ({ canvasElement }) => {
     const reader = await historyReader(canvasElement);
-    await turnPage(reader, m.producer_history_more());
+    await turnPage(reader, visitedPageName('next'));
     await expect(await reader.findByRole('alert')).toHaveTextContent(m.producer_history_unavailable());
     await expect(reader.queryByRole('navigation', { name: m.producer_history_title() })).toBeNull();
     await expect(reader.queryByRole('list')).toBeNull();
@@ -194,7 +204,7 @@ export const CorrectionReaderRetired: Story = {
     await userEvent.click(row.getByRole('button', { name: m.producer_history_correct() }));
     const correction = within(await reader.findByRole('region', { name: m.producer_history_correction_context() }));
     await userEvent.click(await correction.findByRole('button', { name: m.relation_open() }));
-    await turnPage(reader, m.producer_history_more());
+    await turnPage(reader, visitedPageName('next'));
     await correction.findByRole('heading', { name: m.producer_history_correction_retired() });
     await expect(reader.queryByRole('region', { name: m.relation_title() })).toBeNull();
     const dismiss = correction.getByRole('button', { name: m.producer_history_retired_close() });

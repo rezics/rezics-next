@@ -1347,7 +1347,7 @@ async function publishShowcasePhases(
   const validationGroups = new Map<string, { selected: Set<string>; completeRows?: Map<string, CandidateRead> }>();
   for (const { record, assertion } of assertions) {
     if (!record.subjectId) continue;
-    const key = groupKey(record.subjectId, assertion.property, relationSlot(assertion.statement));
+    const key = groupKey(record.subjectId, assertion.property, relationSlot(assertion.statement, record.nativeType));
     let group = validationGroups.get(key);
     if (!group) {
       group = { selected: new Set() };
@@ -1703,7 +1703,7 @@ async function publishShowcasePhases(
     }
     let candidate: CandidateRead | undefined;
     try {
-      const slot = relationSlot(assertion.statement);
+      const slot = relationSlot(assertion.statement, record.nativeType);
       const group = validationGroups.get(groupKey(id, assertion.property, slot))!;
       candidate = group.completeRows?.get(assertion.candidateId);
       if (!candidate) {
@@ -1864,7 +1864,7 @@ async function publishShowcasePhases(
     refreshDependencies?: () => Promise<string | null>,
   ): Promise<string | null> => {
     const id = record.subjectId!;
-    const slot = relationSlot(assertion.statement);
+    const slot = relationSlot(assertion.statement, record.nativeType);
     const listingKey = groupKey(id, assertion.property, slot);
     const key = actionKey('accept', assertion.candidateId, assertion.candidateDigest);
     let candidate = validated.get(assertion.candidateId)!;
@@ -1989,7 +1989,7 @@ async function publishShowcasePhases(
       blockedCoverCandidates.has(assertion.candidateId)
     )
       continue;
-    const slot = relationSlot(assertion.statement);
+    const slot = relationSlot(assertion.statement, record.nativeType);
     const key = groupKey(id, assertion.property, slot);
     const group = grouped.get(key) ?? {
       record,
@@ -2634,7 +2634,7 @@ async function publishShowcasePhases(
   const assertionsByGroup = new Map<string, typeof assertions>();
   for (const entry of assertions) {
     if (!entry.record.subjectId) continue;
-    const key = groupKey(entry.record.subjectId, entry.assertion.property, relationSlot(entry.assertion.statement));
+    const key = groupKey(entry.record.subjectId, entry.assertion.property, relationSlot(entry.assertion.statement, entry.record.nativeType));
     const entries = assertionsByGroup.get(key) ?? [];
     entries.push(entry);
     assertionsByGroup.set(key, entries);
@@ -3176,7 +3176,7 @@ async function publishShowcasePhases(
         blockedMembershipCandidateIds.has(assertion.candidateId)
       )
         continue;
-      const slot = relationSlot(assertion.statement);
+      const slot = relationSlot(assertion.statement, record.nativeType);
       const adoption = adoptionSnapshots.get(groupKey(record.subjectId, assertion.property, slot));
       // A stopped or unread slot has no selection evidence, even if its statement is visible.
       if (adoption === undefined) {

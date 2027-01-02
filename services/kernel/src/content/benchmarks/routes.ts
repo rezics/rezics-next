@@ -47,7 +47,7 @@ export function benchmarkRoutes(app: ReturnType<typeof createApp>, deps: Knowled
               const page = await readBenchmarkReports(deps, actor, filter, job.deadline);
               return { ...page, items: [], providers: [] };
             }
-            if (filter.against) invalid();
+            if (filter.against || filter.mine) invalid();
             return readBenchmarkTasks(deps, actor, filter, job.deadline);
           }),
         );

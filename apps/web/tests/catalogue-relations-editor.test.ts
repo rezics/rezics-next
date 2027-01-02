@@ -25,6 +25,67 @@ const confirmation = (
   rank: 'preferred',
 });
 
+test('an edition correction keeps the proposed target on the statement and uses the shared parent head', async () => {
+  const fixture = relationFixture('translators');
+  const property = 'schema:exampleOfWork';
+  const slot = { property, target: relationActor };
+  const statement = {
+    property: { id: property, data_type: 'wikibase-item' as const },
+    value: { type: 'value' as const, content: relationActor },
+    qualifiers: [],
+    references: fixture.draft.references,
+  };
+  fixture.publicRead.subject.statements[property] = [
+    { ...fixture.original, ...statement, value: { type: 'value', content: relationRole } },
+  ];
+  const submitted = await fixture.transport.propose({ id: fixture.id, slot, statement, key: crypto.randomUUID() });
+  if (!submitted.ok) throw new Error('Expected an edition parent proposal');
+  const read = await fixture.transport.read(slot);
+  if (!read.ok || !read.page?.adoption) throw new Error('Missing the shared edition head');
+  expect(read.fields.find((field) => field.id === property)?.singleParent).toBe(true);
+  expect(read.page.candidates.map((candidate) => candidate.id)).toContain(submitted.candidate);
+  for (const call of fixture.calls.filter((call) => call.path.endsWith('/candidates') && call.method === 'GET'))
+    expect(call.query).not.toHaveProperty('target');
+  const accepted = await fixture.transport.confirm({
+    ...confirmation(fixture, submitted.candidate, 'accept', null), slot,
+  });
+  expect(accepted.ok).toBe(true);
+  const adopted = await fixture.transport.confirm({
+    ...confirmation(fixture, submitted.candidate, 'adopt', read.page.adoption.head), slot,
+  });
+  expect(adopted.ok).toBe(true);
+  expect(fixture.calls.find((call) => call.path.endsWith(':adopt'))?.body).not.toHaveProperty('target');
+  expect(fixture.publicRead.subject.statements[property]?.map((item) => item.id)).toEqual([submitted.candidate]);
+});
+
+test('one Story work head reviews a complete cited assertion and rejects a missing disclosure point', async () => {
+  const fixture = relationFixture('story-event');
+  const { id, slot, draft, transport } = fixture;
+  const submit = () => transport.propose({ id, slot, statement: draft, key: crypto.randomUUID() });
+  draft.qualifiers = draft.qualifiers.filter(({ property }) => property.id !== 'rezics:revealAt');
+  expect((await submit()).ok).toBe(false);
+  expect(fixture.calls.some((call) => call.method === 'POST' && call.path.endsWith('/candidates'))).toBe(false);
+  draft.qualifiers.push({
+    property: { id: 'rezics:revealAt', data_type: 'quantity' },
+    value: { type: 'value', content: { amount: '+20', unit: '1' } },
+  });
+  const submitted = await submit();
+  if (!submitted.ok) throw new Error('Missing story work proposal');
+  const read = await transport.read(slot);
+  if (!read.ok || !read.page?.adoption) throw new Error('Missing the Story work head');
+  expect(read.fields.find((field) => field.id === slot.property)?.singleParent).toBe(true);
+  for (const call of fixture.calls.filter((call) => call.path.endsWith('/candidates') && call.method === 'GET'))
+    expect(call.query).not.toHaveProperty('target');
+  expect((await transport.confirm(confirmation(fixture, submitted.candidate, 'accept', null))).ok).toBe(true);
+  const adopted = await transport.confirm(confirmation(fixture, submitted.candidate, 'adopt', read.page.adoption.head));
+  expect(adopted.ok).toBe(true);
+  expect(fixture.calls.find((call) => call.path.endsWith(':adopt'))?.body).not.toHaveProperty('target');
+  const selected = fixture.publicRead.subject.statements[slot.property]!;
+  expect(selected).toHaveLength(1);
+  expect(selected[0]?.qualifiers).toEqual(draft.qualifiers);
+  expect(selected[0]?.references[0]?.parts).toEqual(draft.references[0]?.parts);
+});
+
 test('classification contribution and review use the released Concept target slot', () => {
   const fixture = relationFixture();
   const target = {
@@ -42,6 +103,33 @@ test('classification contribution and review use the released Concept target slo
   expect(
     candidateSlotForStatement({ ...target, property: { id: 'schema:gamePlatform' } }, fixture.release),
   ).toBeUndefined();
+});
+
+test('Public credit readback follows the exact role past twelve preview rows with no private credentials', async () => {
+  const fixture = relationFixture();
+  const { id, slot, transport } = fixture;
+  fixture.publicRead.subject.statements[relationProperty] = [
+    fixture.sibling,
+    ...Array.from({ length: 11 }, () => ({
+      ...fixture.neighbor,
+      id: crypto.randomUUID(),
+      value: { type: 'value' as const, content: crypto.randomUUID() },
+    })),
+    fixture.original,
+  ];
+  const read = await transport.read(slot);
+  if (!read.ok) throw new Error('Missing late public credit');
+  expect(read.public.subject.statements[relationProperty]?.[0]?.id).toBe(fixture.original.id);
+  const proposed = await transport.propose({ id, slot, statement: fixture.draft, key: crypto.randomUUID() });
+  if (!proposed.ok) throw new Error('Missing credit proposal');
+  await transport.confirm({ ...confirmation(fixture, proposed.candidate, 'accept', null), credit: true });
+  const adopted = await transport.confirm({ ...confirmation(fixture, proposed.candidate, 'adopt', 7), credit: true });
+  expect(adopted).toMatchObject({ ok: true, kind: 'selected' });
+  if (!adopted.ok || !adopted.public) throw new Error('Missing public readback');
+  expect(adopted.public.subject.statements[relationProperty]?.[0]?.id).toBe(proposed.candidate);
+  expect(fixture.calls.filter((call) => call.path.endsWith('/relations')).at(-1)).toMatchObject({
+    query: { ...slot, limit: '32' }, authorization: null, session: 'relation-session',
+  });
 });
 
 test('Contribute and review a relation or qualified credit in its exact slot through the existing API and reader with honest failure states', async () => {

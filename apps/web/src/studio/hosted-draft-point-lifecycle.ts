@@ -1,3 +1,4 @@
+import { readWithin } from '../kernel/read-deadline';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { Locale } from '../paraglide/runtime.js';
 import type { StudioFailure, StudioSelection, StudioResult } from './contract';
@@ -244,9 +245,13 @@ export class HostedDraftCommandVisit<Request, Choice> {
       const result = await this.reviewedSend!(intent.request, request.signal, intent.csrfToken);
       if (!this.current(request)) return;
       if (!result.ok) {
+        if (result.error.kind === 'stale') {
+          await this.readHead({ ...state, phase: 'stale', intent: null });
+          return;
+        }
         this.update({
           ...state,
-          phase: result.error.kind === 'uncertain' ? 'uncertain' : result.error.kind === 'stale' ? 'stale' : 'rejected',
+          phase: result.error.kind === 'uncertain' ? 'uncertain' : 'rejected',
           error: result.error,
         });
         return;
@@ -305,36 +310,49 @@ export class HostedDraftCommandVisit<Request, Choice> {
     });
   }
 
+  /** Only journeys with a separately selected exact version need to observe it again. */
+  protected resumeSelection(): Promise<void> | void {}
+
   private async readHead(state: Extract<HostedDraftCommandState<Request, Choice>, { kind: 'active' }>) {
     const request = new AbortController();
     this.request = request;
     this.update({ ...state, refreshing: true, error: null });
     try {
-      const owner = await this.options.native.readOwn(
-        this.options.owner.viewer.accountId,
-        this.options.owner.item.catalogueId,
+      const owner = await readWithin(
+        (signal) =>
+          this.options.native.readOwn(
+            this.options.owner.viewer.accountId,
+            this.options.owner.item.catalogueId,
+            signal,
+            this.options.owner.viewer,
+          ),
         request.signal,
-        this.options.owner.viewer,
-      );
+        20_000,
+      ).catch(() => null);
       if (!this.current(request)) return;
-      if (!owner.ok) {
-        this.update({ ...state, refreshing: false, error: owner.error });
+      if (!owner?.ok) {
+        this.update({ ...state, refreshing: false, error: owner?.error ?? { kind: 'unavailable', message: '' } });
         return;
       }
       state.outline.dispose();
       const head = owner.value.item.headRevisionId;
       const outline = this.window(head);
-      this.update({
+      const next = {
         ...state,
         head,
         outline,
         choice: state.phase === 'stale' ? (this.options.refreshed?.(state.choice) ?? state.choice) : state.choice,
-        phase: 'idle',
+        phase: 'idle' as const,
         refreshing: false,
         intent: null,
         error: null,
-      });
-      await outline.load();
+      };
+      this.update(next);
+      const opening = outline.load();
+      if (state.phase === 'stale' && this.state === next && this.current(request)) {
+        await this.resumeSelection();
+      }
+      await opening;
     } finally {
       if (this.request === request) this.request = null;
     }

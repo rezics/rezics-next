@@ -4,7 +4,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { AppealDate, AppealEvidence } from '../appeal-evidence';
-import { AppealResolution } from '../appeal-resolution';
+import { AppealResolution, type AppealConflictProps } from '../appeal-resolution';
 import { appealTarget, type Appeal, type AppealAppellantIdentity, type AppealTargetContext } from '../appeals-read';
 import { workbenchAppealFromPage } from './read-model';
 import {
@@ -25,6 +25,7 @@ export function WorkbenchAppeal({
   onRestart,
   onUnresolvedChange,
   nativeSession,
+  conflict,
   onReturn,
 }: {
   appealId: string;
@@ -35,6 +36,7 @@ export function WorkbenchAppeal({
   onRestart?: () => void;
   onUnresolvedChange?: (unresolved: boolean) => void;
   nativeSession?: string;
+  conflict?: AppealConflictProps;
   onReturn?: (appealId: string, source: HTMLAnchorElement, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const result = workbenchAppealFromPage(page, appealId);
@@ -54,6 +56,7 @@ export function WorkbenchAppeal({
       {...(nativeSession ? { nativeSession } : {})}
       queueHref={queueHref}
       {...(isCurrent ? { isCurrent } : {})}
+      {...(conflict ? { conflict } : {})}
       {...(onUnresolvedChange ? { onUnresolvedChange } : {})}
       {...(onReturn ? { onReturn } : {})}
     />
@@ -66,6 +69,7 @@ export function WorkbenchAppealDetail({
   isCurrent,
   onUnresolvedChange,
   nativeSession,
+  conflict,
   onReturn,
 }: {
   appeal: Appeal;
@@ -73,6 +77,7 @@ export function WorkbenchAppealDetail({
   isCurrent?: () => boolean;
   onUnresolvedChange?: (unresolved: boolean) => void;
   nativeSession?: string;
+  conflict?: AppealConflictProps;
   onReturn?: (appealId: string, source: HTMLAnchorElement, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
@@ -80,6 +85,7 @@ export function WorkbenchAppealDetail({
       appeal={appeal}
       originalTarget={appealTarget(appeal)}
       {...(isCurrent ? { isCurrent } : {})}
+      {...(conflict ? { conflict } : {})}
       {...(onUnresolvedChange ? { onUnresolvedChange } : {})}
       {...(nativeSession ? { nativeSession } : {})}
       returnControl={
@@ -109,6 +115,7 @@ export function AppealReviewDetail({
   isCurrent,
   onUnresolvedChange,
   onDraftChange,
+  conflict,
   nativeSession,
 }: {
   appeal: AppealReview;
@@ -117,12 +124,15 @@ export function AppealReviewDetail({
   isCurrent?: () => boolean;
   onUnresolvedChange?: (unresolved: boolean) => void;
   onDraftChange?: (dirty: boolean) => void;
+  conflict?: AppealConflictProps;
   nativeSession?: string;
 }) {
   const [confirmed, setConfirmed] = useState(false);
   const resolution = appeal.resolution !== undefined ? appeal.resolution : (appeal.decision.appeal ?? null);
   const resolved = confirmed || Boolean(resolution);
   const manuscript = originalTarget?.kind === 'manuscript';
+  const mayResolve = appeal.canResolve === true && (!manuscript || (!!nativeSession && appeal.resolution === null));
+  const attempt = conflict?.previousAttempt;
   return (
     <article className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
       {returnControl}
@@ -156,11 +166,28 @@ export function AppealReviewDetail({
         {manuscript && !resolved && appeal.canResolve ? (
           <p className="text-sm text-muted-foreground">{m.moderation_manuscript_appeal_erasure()}</p>
         ) : null}
+        {attempt && !confirmed ? (
+          <div className="space-y-1 border-s-2 ps-3 text-sm">
+            <p role="status" data-appeal-change tabIndex={-1} className="scroll-mt-24 font-medium">
+              {m.moderation_appeal_intent_conflict_recovery()}
+            </p>
+            <p>
+              {m.moderation_appeal_intent_choice({
+                action:
+                  attempt.outcome === 'uphold'
+                    ? m.moderation_appeal_uphold_action()
+                    : m.moderation_appeal_reverse_action(),
+              })}
+            </p>
+            {resolved || !mayResolve ? <p className="whitespace-pre-wrap wrap-anywhere">{attempt.statement}</p> : null}
+          </div>
+        ) : null}
         <AppealResolution
+          {...conflict}
           appealId={appeal.id}
           {...(onDraftChange ? { onDraftChange } : {})}
           {...(nativeSession ? { nativeSession } : {})}
-          mayResolve={appeal.canResolve === true && (!manuscript || (!!nativeSession && appeal.resolution === null))}
+          mayResolve={mayResolve}
           resolution={resolution}
           onReceiptChange={setConfirmed}
           {...(isCurrent ? { isCurrent } : {})}

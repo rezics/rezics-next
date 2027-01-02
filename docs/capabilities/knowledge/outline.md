@@ -228,14 +228,16 @@ Content owns native mutation/history costs; consumer bounds do not claim native 
 A readable Subject overview mounts one named Knowledge contribution region with first-public grants. A named
 view keeps it in the Subject tools. Listing contributions for the chosen Subject works independently of general
 Search. Finding another Subject by text still needs ordinary Search admission. The first page loads on mount.
-Each later More, preparation Continue, Retry or Restart is explicit. One generated
-`subjects({id}).knowledgeDocuments.get` call carries `limit=20` and the attempted opaque cursor, replacing one
-retained page. Ready-empty, sparse ready continuation, preparing-202 with its native frontier, denial, unavailable
-and restart-required 409 stay distinct. Preparation continuation is a deliberate Continue, never polling or refill.
-Operational retry repeats the failed cursor. Readers can restart from any ready page or a failed continuation
-to fetch the first page without a cursor. An empty continuation at the end of a reading does not imply an empty
-Subject. Entering the browser's back-forward cache clears results and invalidates pending reads. Returning
-requires an explicit restart. Rows keep native order, titles and exact publication destinations, with no per-row
+After a reader chooses a page, follow admitted sparse pages and preparation frontiers at that same
+page number. The generated `subjects({id}).knowledgeDocuments.get` call carries `limit=20` and the
+attempted opaque cursor. Yield between reads, honor Retry-After and pause when hidden or offline.
+**Stop checking** retains this selection. Offer **Resume checking** after a stop or 32 further reads.
+A repeated address stops the walk. Keep denied, unavailable, empty and restart-required outcomes distinct.
+An operational retry repeats the failed cursor. For a 409 on the first logical page try one fresh
+first-page read. Restarting from a deeper page stays explicit. An empty continuation at the end of
+a reading does not imply an empty Subject. On entering the browser's back-forward cache, retire rows
+and pending reads. A settled first page can reload when the same binding is current again. Otherwise
+offer a restart. Rows keep native order, titles and exact publication destinations, with no per-row
 body, author, permission or Subject hydration. Missing author identity is not invented.
 Public destinations reauthorize at the installed live/exact reader and never receive a private ancestor
 path from this list. Return carries only a bounded same-origin Subject visit path including the locale. Remounting
@@ -243,12 +245,12 @@ the Subject checks admission again. Subject, viewer/session/CSRF, locale, source
 work. Missing discovery stays in this region and does not break the rest of the Subject. Personal notebooks keep
 their independent entry.
 
-Consumer cost: **Touches** one generated public page per default mount, More, Continue, Retry or Restart, through
-the existing Web transport. **Bound** one twenty-row page, one opaque cursor and one bounded same-origin return
-path; no bodies, totals or private notebook paths. **Growth** O(page) retained public rows, no prefetch, refill,
-per-row hydration or private inventory. Search owns native physical proof; these bounds do not claim it.
+Each mount, page choice, Retry or Restart begins with one public page request through the Web transport.
+Keep a single twenty-row page, up to nine visited page addresses, a bounded cursor history for cycle
+detection and a bounded same-origin return path. Never prefetch other pages or hydrate rows individually.
+Search owns native physical proof.
 
-Discovery wire and mounted acceptance cover native order, exact links and return, one request per action,
-preparation, retry, restart and late replies. The [Subject overview story](../../../apps/web/src/stories/subjects/subject-page/subject-view-frame.stories.tsx)
+Discovery cases cover order, exact links and return, preparation within the chosen page, retry,
+restart and late replies. The [Subject overview story](../../../apps/web/src/stories/subjects/subject-page/subject-view-frame.stories.tsx)
 shows the signed-out entry. [W38](../../../apps/web/tests/native/knowledge-journey.host.test.ts) exercises the
 same entry with the native stack, sign-in and copy.

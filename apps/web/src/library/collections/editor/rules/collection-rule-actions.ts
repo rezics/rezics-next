@@ -18,6 +18,7 @@ import { loadCollectionRule, loadCollectionRuleChoices } from './collection-rule
 import { validateRuleLabelPage } from './collection-rule-label-input';
 import type { SavedQuerySource } from './saved-query-editor/selection';
 
+export type RuleWriteResult = CollectionWriteResult & { deferRead?: true };
 export type RuleWrite = {
   id?: string;
   revision?: number;
@@ -112,7 +113,7 @@ export async function submitCollectionRule(
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   value: RuleWrite,
-): Promise<CollectionWriteResult> {
+): Promise<RuleWriteResult> {
   try {
     const input = validateRuleWrite(value);
     const session = await writeSession(request, sessionEnv);
@@ -143,7 +144,19 @@ export async function submitCollectionRule(
           { headers },
         );
     const id = result.data?.collection.id ?? input.id ?? '';
-    return fromKernel(result, id);
+    const reply = fromKernel(result, id);
+    if (input.id && !reply.ok) {
+      const problem: unknown = result.error?.value;
+      const code = problem && typeof problem === 'object' && 'code' in problem ? problem.code : undefined;
+      if (
+        [425, 429].includes(Number(result.status)) ||
+        new Headers(result.headers).has('retry-after') ||
+        code === 'semantic_not_ready' ||
+        code === 'index_not_ready'
+      )
+        return { ...reply, deferRead: true };
+    }
+    return reply;
   } catch (error) {
     return refused(error);
   }

@@ -1,7 +1,13 @@
+import { GameSessionSearch, GameSessionCheck } from '../game-session-search';
+import { readGamePlan } from '../game-session';
+import { useAssetInspection } from '../asset-result';
 import { hasPublicationRange } from '../release-search-date';
 import { removeSearchResourceScope } from '../advanced-scope';
 import { appliedFilterExpression } from '../search-context/predicate';
-import type { ReactNode, MouseEventHandler } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type MouseEventHandler } from 'react';
+import { directBookTagIds } from '@rezics/filter';
+import { requestLanguages } from '../../kernel/languages';
+import { discoveryRequest } from '../search-request';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import type { Labels } from '../../subject/public-labels';
@@ -14,9 +20,10 @@ import { localizedLabel, ResultList } from '../results.tsx';
 import { ResultEmptyState } from '../result-empty-state';
 import { RatingReadinessMessage } from '../rating-population-control';
 import { SearchSort, searchSortLabel } from '../sort.tsx';
-import { type CatalogueSearchPage } from '../discovery';
+import { discoveryKey, type CatalogueSearchPage } from '../discovery';
+import { searchPreparing } from '../search-recovery';
 import { SearchRecovery, searchRecoveryRestarts } from '../search-recovery-view';
-import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
+import { EmptySearchRecovery, missingSpellingProvider, SearchSpellingAlternatives } from '../empty-recovery';
 import { OriginalOpeningDialog } from '../original-opening-dialog';
 import {
   BookRecoveryAction,
@@ -31,14 +38,16 @@ import { ResultKindNavigation } from '../result-kind-navigation';
 import { DiscoveryResults, discoverySubjects } from '../discovery-results';
 import { ResultAnalysis } from '../result-analysis';
 import { realmCatalogueSubjectHref } from '../realm-catalogue-handoff';
-import { SearchWindowControls } from '../search-window';
+import { useContinuousSearch, type WindowReport, type SearchBatch } from '../search-window/continuous';
+import { SearchReadingEdge } from '../search-window/navigation';
 import type { SearchWindowNavigation } from '../search-window';
 
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
-import type { useDiscoveryPersonalResults } from '../discovery-personal-host';
+import { useDiscoveryPersonalResults } from '../discovery-personal-host';
 type ResultData = Pick<
   SearchPageData,
+  | 'result'
   | 'queryState'
   | 'sort'
   | 'ratingPopulations'
@@ -69,7 +78,7 @@ export type SearchResultsRegionProps = {
   continuationAllowed?: boolean;
   invalid?: boolean;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
-  onCheckSpelling?: (() => void) | undefined;
+  optionProgress?: ReactNode;
   retryState?: SearchLoaderDeps | undefined;
   recoveryOwnerKey?: string | undefined;
   onNavigate?: ((href: string) => void) | undefined;
@@ -95,7 +104,12 @@ export type SearchResultsRegionProps = {
     | undefined;
   share?: ReactNode;
   save?: ReactNode;
-  fixedSearch?: { href: string; restart(): void; toolbar(coverage: ReactNode, sort: string): ReactNode };
+  fixedSearch?: {
+    href: string;
+    progress?: ReactNode;
+    restart(): void;
+    toolbar(coverage: ReactNode, sort: string): ReactNode;
+  };
   saveAccess?: 'pending' | 'signed-out' | 'host';
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
@@ -114,6 +128,55 @@ function comparesPublication(state: SearchLoaderDeps | undefined) {
   return !!filter && hasPublicationRange(appliedFilterExpression(filter));
 }
 
+function resultWindow(page: ResultData): WindowReport {
+  const status = page.recovery?.status;
+  if (page.recovery?.status === 'sparse' || page.recovery?.status === 'exhausted')
+    return { kind: 'ready', ids: [], next: page.recovery.next ?? null };
+  if (status && status !== 'ready')
+    return {
+      kind: ['index-not-ready', 'source-not-ready', 'unavailable', 'collection-preparing'].includes(status)
+        ? 'retry'
+        : 'blocked',
+      ids: [],
+    };
+  if (page.discovery?.status === 'ready')
+    return { kind: 'ready', ids: page.discovery.page.hits.map(discoveryKey), next: page.discovery.page.next };
+  return { kind: 'ready', ids: page.result?.subjects.map((hit) => hit.id) ?? [], next: page.result?.next };
+}
+
+/** Each retained batch keeps its original authorized personal read and command receipts. */
+function DiscoveryBatch({
+  state,
+  locale,
+  request,
+  href,
+  pending,
+  ...props
+}: ComponentProps<typeof DiscoveryResults> & { request: SearchLoaderDeps; href: string; pending: boolean }) {
+  const personal = useDiscoveryPersonalResults({
+    source: state,
+    request: discoveryRequest(request, requestLanguages(locale)),
+    locale,
+    returnTo: href,
+    enabled: !pending && !request.geo && !(state.status === 'restart' && searchRequiresCurrentReader(request)),
+  });
+  return (
+    <div
+      ref={(element) => {
+        personal.regionRef.current = element;
+      }}
+    >
+      {!pending && personal.recoveryView}
+      <DiscoveryResults
+        {...props}
+        locale={locale}
+        state={personal.state ?? state}
+        renderPersonal={pending ? undefined : personal.renderPersonal}
+      />
+    </div>
+  );
+}
+
 /** Presentation consumes the host's executed page and retired reader-owned actions. */
 export function SearchResultsRegion({
   query,
@@ -126,7 +189,7 @@ export function SearchResultsRegion({
   continuationAllowed = true,
   invalid = false,
   onRetry,
-  onCheckSpelling,
+  optionProgress,
   retryState = data?.queryState,
   recoveryOwnerKey,
   onNavigate,
@@ -147,18 +210,45 @@ export function SearchResultsRegion({
   fixedSearch,
   onEditQuery,
 }: SearchResultsRegionProps) {
+  const ready = !data?.recovery || data.recovery.status === 'ready' || data.recovery.status === 'sparse';
+  const allowed = continuationAllowed && !invalid && ready && !pendingWindow && !!data?.queryState;
+  const reading = useContinuousSearch<ResultData>({
+    visit: windowNavigation,
+    source: data && result && data.result !== result ? { ...data, result } : data,
+    enabled: allowed,
+    describe: resultWindow,
+    fill: !!data?.queryState && !searchRequiresCurrentReader(data.queryState),
+  });
+  const inspection = useAssetInspection(
+    standalone && !fixedSearch && data?.queryState && !searchRequiresCurrentReader(data.queryState)
+      ? data.conditionMetadata?.digest
+      : undefined,
+    windowNavigation?.request ?? currentSearchHref,
+    data?.queryState?.cursor,
+    locale,
+    data?.queryState?.ranges?.['rezics:triangleCount'],
+  );
+  const [hiddenFor, hidePlayed] = useState<string>();
+  const previousPages = useRef<SearchBatch<ResultData>[]>([]);
+  useLayoutEffect(() => {
+    if (!pendingWindow) previousPages.current = ready ? reading.pages : [];
+  }, [pendingWindow, ready, reading.pages]);
   if (!result && !data?.discovery && !data?.recovery) return null;
   const options = messageOptions(locale);
   const hrefFor = (state: SearchLoaderDeps) => hrefForState?.(state) ?? discoverySearchHref(locale, state);
   const executedState = retryState ?? data?.queryState;
   const discoveryPage = data?.discovery?.status === 'ready' ? data.discovery.page : undefined;
   const observation = discoveryPage ?? result;
+  const visible = pendingWindow ?? data;
+  const visibleState = pendingWindow?.queryState ?? executedState;
+  const visibleType = pendingWindow?.type ?? type;
   let scopeType: string | undefined;
-  if (standalone && !invalid && executedState && data) {
-    const selected = executedState.facets.type;
+  if (standalone && !invalid && visibleState && visible) {
+    const selected = visibleState.facets.type;
     const single = selected?.length === 1 ? selected[0] : undefined;
-    if (type && type === executedState.type && localizedLabel(data.typeLabels ?? {}, locale).text) scopeType = type;
-    else if (single && data.selectedFacetLabels.type?.[single]?.text) scopeType = single;
+    if (visibleType && visibleType === visibleState.type && localizedLabel(visible.typeLabels ?? {}, locale).text)
+      scopeType = visibleType;
+    else if (single && visible.selectedFacetLabels.type?.[single]?.text) scopeType = single;
   }
   const coverage =
     data?.queryState && observation && (!data.recovery || data.recovery.status === 'ready')
@@ -202,7 +292,9 @@ export function SearchResultsRegion({
       : standalone && !subjectRestricted && !invalid && executedState && data?.recovery?.status === 'closed'
         ? bookClosedSearchHref(executedState, hrefFor)
         : undefined;
-  const nearby = observation?.emptyRecovery;
+  const nearby = missingSpellingProvider(executedState, observation?.emptyRecovery)
+    ? undefined
+    : observation?.emptyRecovery;
   const bookRecoveryAction =
     isbnAction ??
     (bookRecoveryHref ? (
@@ -226,11 +318,6 @@ export function SearchResultsRegion({
           </p>
         )}
         <div className="flex flex-wrap justify-center gap-2">
-          {missed && !nearby && onCheckSpelling && (
-            <Button type="button" variant="outline" className="ui-control" onClick={onCheckSpelling}>
-              {m.search_recover_spelling({}, options)}
-            </Button>
-          )}
           <BookRecoveryAction
             href={bookRecoveryHref}
             locale={locale}
@@ -249,13 +336,12 @@ export function SearchResultsRegion({
   const subjectHrefFor = currentSearchHref
     ? (subject: { id: string; label: string }) => realmCatalogueSubjectHref(subject, locale, currentSearchHref)
     : undefined;
-  const next =
-    continuationAllowed && (!data?.recovery || data.recovery.status === 'ready')
-      ? data?.discovery?.status === 'ready'
-        ? data.discovery.page.next
-        : result?.next
+  const recovery =
+    data?.recovery &&
+    data.recovery.status !== 'ready' &&
+    !(data.recovery.status === 'sparse' && allowed && windowNavigation?.readWindow)
+      ? data.recovery
       : undefined;
-  const recovery = data?.recovery && data.recovery.status !== 'ready' ? data.recovery : undefined;
   const unavailableOrder =
     recovery?.status === 'unavailable' &&
     recovery.retryAt === undefined &&
@@ -270,6 +356,29 @@ export function SearchResultsRegion({
       recovery.status,
     ) &&
     (discoveryPage ? discoveryPage.hits.length > 0 : !!result?.subjects.length);
+  const pages = pendingWindow
+    ? previousPages.current.length
+      ? previousPages.current
+      : [{ page: pendingWindow, cursor: pendingWindow.queryState?.cursor }]
+    : retainedRows && data
+      ? [{ page: { ...data, ...(result && { result }) }, cursor: data.queryState?.cursor }]
+      : reading.pages;
+  const rows = pages.filter(({ page }) =>
+    page.discovery?.status === 'ready' ? page.discovery.page.hits.length : page.result?.subjects.length,
+  );
+  const batches = rows.map(({ page, cursor }) => ({
+    cursor,
+    ...(page.discovery?.status === 'ready'
+      ? discoverySubjects(page.discovery.page)
+      : { hits: page.result?.subjects ?? [], hitTypes: page.hitTypes }),
+  }));
+  const hits = batches.flatMap(({ hits }) => hits);
+  const peerHits = batches.length > 1 ? hits : undefined;
+  const matchedBookTagIds = [
+    ...directBookTagIds(visibleState?.condition),
+    ...directBookTagIds(visibleState?.filter ? appliedFilterExpression(visibleState.filter) : undefined),
+    ...(visibleState?.facets['schema:keywords'] ?? []),
+  ];
   const emptyRecovery =
     !bookRecoveryAction &&
     terminalMiss &&
@@ -281,6 +390,28 @@ export function SearchResultsRegion({
   const publicationRange = comparesPublication((pendingWindow ?? data)?.queryState);
   const analysis = standalone && !invalid && !recovery && !unavailableOrder && !pendingWindow;
   const analyzeInOptions = Boolean(criteriaToolbar && coverage);
+  const summary = analysis && hits.length > 0 && (
+    <ResultAnalysis
+      hits={hits}
+      hitTypes={Object.fromEntries(batches.flatMap(({ hitTypes }) => Object.entries(hitTypes)))}
+      locale={locale}
+      yearProperties={data?.yearProperties ?? []}
+      factDefinitions={data?.conditionMetadata?.properties}
+      subjectHrefFor={
+        windowNavigation
+          ? (subject) => {
+              const batch = batches.find(({ hits }) => hits.some(({ id }) => id === subject.id));
+              return realmCatalogueSubjectHref(subject, locale, windowNavigation.href(batch?.cursor));
+            }
+          : subjectHrefFor
+      }
+    />
+  );
+  const plan = standalone && !fixedSearch && !invalid && visibleState ? readGamePlan(visibleState) : undefined;
+  const gameOwner = windowNavigation?.request ?? currentSearchHref ?? '';
+  const hide = Boolean(plan && librarySignedIn && hiddenFor === gameOwner);
+  // Played results can leave a page with no visible rows, even when the native batch is full.
+  const navigationReading = hide ? { ...reading, reveal: true } : reading;
   const sortLabel = searchSortLabel(sort, options, retryState);
   return (
     <>
@@ -295,7 +426,7 @@ export function SearchResultsRegion({
               {criteriaToolbar?.scope}
               {!criteriaToolbar && openings}
               {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
-              {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
+              {!pendingWindow && data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
                 <ResultKindNavigation
                   kinds={discoveryPage?.kinds}
                   state={data.queryState}
@@ -309,7 +440,7 @@ export function SearchResultsRegion({
           filters={criteriaToolbar?.filters}
           sort={
             <SearchSort
-              key={JSON.stringify([ratingViewer, data?.recovery?.status])}
+              key={ratingViewer}
               sort={sort}
               locale={locale}
               query={query}
@@ -347,15 +478,7 @@ export function SearchResultsRegion({
                     analysis &&
                     analyzeInOptions && (
                       <div onClick={onResultLink} className="empty:hidden">
-                        <ResultAnalysis
-                          {...(discoveryPage
-                            ? discoverySubjects(discoveryPage)
-                            : { hits: result?.subjects ?? [], hitTypes: data?.hitTypes ?? {} })}
-                          locale={locale}
-                          yearProperties={data?.yearProperties ?? []}
-                          factDefinitions={data?.conditionMetadata?.properties}
-                          subjectHrefFor={subjectHrefFor}
-                        />
+                        {summary}
                       </div>
                     )
                   }
@@ -377,6 +500,18 @@ export function SearchResultsRegion({
           }
         />
       )}
+      {plan && visibleState && (
+        <GameSessionSearch
+          key={gameOwner}
+          state={visibleState}
+          plan={plan}
+          locale={locale}
+          hrefFor={hrefFor}
+          groups={visible?.groups ?? []}
+          hide={hide}
+          onHide={librarySignedIn ? (value) => hidePlayed(value ? gameOwner : undefined) : undefined}
+        />
+      )}
       {criteriaToolbar?.refinements}
       {!fixedSearch && !unavailableOrder && retryState?.ratingPopulation && data?.ratingReadiness && (
         <RatingReadinessMessage
@@ -390,6 +525,7 @@ export function SearchResultsRegion({
           {m.search_stale_cursor_restarted({}, options)}
         </p>
       )}
+      {optionProgress}
       {data?.facetRetry && (
         <p role="status" className="text-sm text-muted-foreground">
           {data.facetIndexNotReady
@@ -419,7 +555,7 @@ export function SearchResultsRegion({
         }}
         tabIndex={-1}
         aria-label={m.search_results({}, options)}
-        aria-busy={data?.recovery?.status === 'loading' || undefined}
+        aria-busy={data?.recovery?.status === 'loading' || reading.busy || undefined}
         data-search-results
         className={
           standalone
@@ -431,136 +567,174 @@ export function SearchResultsRegion({
         }
         onClick={onResultLink}
       >
-        {personal?.recoveryView}
-        {pendingWindow ? (
-          <div inert>
-            {pendingWindow.discovery ? (
-              <DiscoveryResults
-                headingLevel={standalone ? 2 : 3}
-                state={pendingWindow.discovery}
-                locale={locale}
-                publicationRange={publicationRange}
-                yearProperties={pendingWindow.yearProperties}
-                factDefinitions={pendingWindow.conditionMetadata?.properties}
-              />
-            ) : (
-              <ResultList
-                hits={pendingWindow.result?.subjects ?? []}
-                locale={locale}
-                publicationRange={publicationRange}
-                hitTypes={pendingWindow.hitTypes}
-                yearProperties={pendingWindow.yearProperties}
-                factDefinitions={pendingWindow.conditionMetadata?.properties}
-              />
-            )}
-          </div>
+        {!pendingWindow && personal?.recoveryView}
+        {pendingWindow && (
+          <p role="status" className="sr-only">
+            {m.discovery_loading({}, options)}
+          </p>
+        )}
+        {!pendingWindow && unavailableOrder && retryState ? (
+          <RatingReadinessMessage
+            readiness={unavailableOrder}
+            restartHref={hrefFor({ ...retryState, cursor: undefined })}
+            locale={locale}
+          />
         ) : (
-          <>
-            {unavailableOrder && retryState ? (
-              <RatingReadinessMessage
-                readiness={unavailableOrder}
-                restartHref={hrefFor({ ...retryState, cursor: undefined })}
-                locale={locale}
-              />
-            ) : (
-              recovery &&
-              data?.queryState && (
-                <SearchRecovery
-                  key={recovery.status === 'collection-preparing' ? recoveryOwnerKey : undefined}
-                  headingLevel={standalone ? 2 : 3}
-                  state={recovery}
-                  windowNavigation={windowNavigation}
-                  closedAction={bookRecoveryAction}
-                  retryHref={fixedSearch?.href ?? hrefFor(retryState ?? data.queryState)}
-                  {...(fixedSearch && { onRestart: fixedSearch.restart })}
-                  restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
-                  onRetry={retryWithoutWaiting}
-                  locale={locale}
-                  {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
-                />
-              )
-            )}
-            {(!recovery || retainedRows) &&
-              (data?.discovery ? (
-                <DiscoveryResults
-                  headingLevel={standalone ? 2 : 3}
-                  analysis={analysis && !analyzeInOptions}
-                  state={data.discovery}
-                  triangleRange={data.queryState?.ranges?.['rezics:triangleCount']}
-                  assetRelease={
-                    analysis &&
-                    !fixedSearch &&
-                    data.recovery?.status === 'ready' &&
-                    data.queryState &&
-                    !searchRequiresCurrentReader(data.queryState)
-                      ? data.conditionMetadata?.digest
-                      : undefined
-                  }
-                  renderPersonal={personal?.renderPersonal}
-                  locale={locale}
-                  yearProperties={data.yearProperties}
-                  factDefinitions={data.conditionMetadata?.properties}
-                  librarySignedIn={librarySignedIn}
-                  publicationRange={publicationRange}
-                  scopeType={scopeType}
-                  subjectHrefFor={subjectHrefFor}
-                  restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
-                  emptyAction={bookRecoveryAction}
-                />
-              ) : result?.subjects.length === 0 && next ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {m.search_recovery_sparse({}, options)}
-                </p>
-              ) : result?.subjects.length === 0 ? (
-                <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
-              ) : (
-                <ResultList
-                  analysis={analysis && !analyzeInOptions}
-                  hits={result?.subjects ?? []}
-                  locale={locale}
-                  hitTypes={data?.hitTypes ?? {}}
-                  yearProperties={data?.yearProperties ?? []}
-                  factDefinitions={data?.conditionMetadata?.properties}
-                  librarySignedIn={librarySignedIn}
-                  publicationRange={publicationRange}
-                  scopeType={scopeType}
-                  subjectHrefFor={subjectHrefFor}
-                />
-              ))}
-            {emptyRecovery && data && executedState && (
-              <EmptySearchRecovery
-                recovery={emptyRecovery}
-                state={executedState}
-                locale={locale}
-                ownerKey={recoveryOwnerKey}
-                observation={emptyRecovery}
-                labels={{
-                  typeLabels: data.typeLabels ?? {},
-                  typeChoices: data.typeChoices,
-                  selectedFacetLabels: data.selectedFacetLabels,
-                  groups: data.groups,
-                }}
-                onNavigate={onNavigate}
-                {...(standalone ? { hrefForState: hrefFor, onEditQuery } : {})}
-                onRetry={onRetry}
-                {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
-              />
-            )}
-          </>
+          (fixedSearch?.progress ??
+          (!pendingWindow && recovery && data?.queryState && (
+            <SearchRecovery
+              key={searchPreparing(recovery) ? recoveryOwnerKey : undefined}
+              headingLevel={standalone ? 2 : 3}
+              state={recovery}
+              windowNavigation={windowNavigation}
+              closedAction={bookRecoveryAction}
+              retryHref={fixedSearch?.href ?? hrefFor(retryState ?? data.queryState)}
+              {...(fixedSearch && { onRestart: fixedSearch.restart })}
+              restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
+              onRetry={retryWithoutWaiting}
+              locale={locale}
+              {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
+            />
+          )))
+        )}
+        {allowed && windowNavigation && (
+          <SearchReadingEdge
+            visit={windowNavigation}
+            reading={navigationReading}
+            locale={locale}
+            before
+            restartInResults={searchRecoveryRestarts(recovery)}
+          />
+        )}
+        {!analyzeInOptions && summary}
+        <div inert={pendingWindow ? true : undefined} data-shelf-pending={saveAccess === 'pending' ? true : undefined}>
+          {analysis && inspection?.notice}
+          {rows.map(({ page, cursor }) => {
+            const state = page.queryState;
+            const key = cursor ?? '';
+            const href = state && windowNavigation ? windowNavigation.href(cursor) : currentSearchHref;
+            const presentation = {
+              locale,
+              publicationRange,
+              ratingOrder: page.sort === 'rating',
+              scopeType,
+              matchedBookTagIds,
+              peerHits,
+              yearProperties: page.yearProperties,
+              factDefinitions: page.conditionMetadata?.properties,
+              librarySignedIn,
+              subjectHrefFor: href
+                ? (subject: { id: string; label: string }) => realmCatalogueSubjectHref(subject, locale, href)
+                : undefined,
+            };
+            const discovery = {
+              ...presentation,
+              hidePlayed: hide,
+              playCheck:
+                plan && visibleState?.condition && !pendingWindow
+                  ? (id: string) => (
+                      <GameSessionCheck
+                        key={JSON.stringify([gameOwner, plan.platform, id])}
+                        id={id}
+                        plan={plan}
+                        locale={locale}
+                        signedIn={!!librarySignedIn}
+                      />
+                    )
+                  : undefined,
+              headingLevel: standalone ? (2 as const) : (3 as const),
+              inspect:
+                analysis &&
+                page.recovery?.status === 'ready' &&
+                page.conditionMetadata?.digest === data?.conditionMetadata?.digest
+                  ? inspection?.inspect
+                  : undefined,
+              restartHref: state ? hrefFor({ ...state, cursor: undefined }) : undefined,
+              emptyAction: bookRecoveryAction,
+            };
+            return (
+              <div key={key} data-search-batch={key} className="min-w-0 [&+[data-search-batch]]:border-t">
+                {page.discovery ? (
+                  windowNavigation?.readWindow && state && href ? (
+                    <DiscoveryBatch
+                      {...discovery}
+                      state={page.discovery}
+                      request={state}
+                      href={href}
+                      pending={!!pendingWindow}
+                    />
+                  ) : (
+                    <DiscoveryResults
+                      {...discovery}
+                      state={page.discovery}
+                      renderPersonal={pendingWindow ? undefined : personal?.renderPersonal}
+                    />
+                  )
+                ) : (
+                  <ResultList {...presentation} hits={page.result?.subjects ?? []} hitTypes={page.hitTypes} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {!pendingWindow &&
+          !recovery &&
+          !rows.length &&
+          !reading.sparse &&
+          (data?.discovery ? (
+            <DiscoveryResults
+              state={data.discovery}
+              headingLevel={standalone ? 2 : 3}
+              locale={locale}
+              emptyAction={bookRecoveryAction}
+            />
+          ) : (
+            <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
+          ))}
+        {!pendingWindow && reading.sparse && !reading.scan && !reading.failure && !recovery && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.search_recovery_sparse({}, options)}
+          </p>
+        )}
+        {allowed && windowNavigation && reading.failure && !reading.repeated && !reading.failure.blocked && (
+          <SearchRecovery
+            headingLevel={standalone ? 2 : 3}
+            key={JSON.stringify([recoveryOwnerKey, reading.failure.target, reading.failure.direction])}
+            state={reading.failure.page?.recovery ?? { status: 'unavailable' }}
+            retryHref={windowNavigation.href(reading.failure.target)}
+            restartHref={windowNavigation.firstHref}
+            onRetry={reading.retry}
+            locale={locale}
+          />
+        )}
+        {allowed && windowNavigation && (
+          <SearchReadingEdge
+            visit={windowNavigation}
+            reading={navigationReading}
+            locale={locale}
+            restartInResults={searchRecoveryRestarts(recovery)}
+          />
+        )}
+        {emptyRecovery && data && executedState && (
+          <EmptySearchRecovery
+            recovery={emptyRecovery}
+            state={executedState}
+            locale={locale}
+            ownerKey={recoveryOwnerKey}
+            observation={emptyRecovery}
+            labels={{
+              typeLabels: data.typeLabels ?? {},
+              typeChoices: data.typeChoices,
+              selectedFacetLabels: data.selectedFacetLabels,
+              groups: data.groups,
+            }}
+            onNavigate={onNavigate}
+            {...(standalone ? { hrefForState: hrefFor, onEditQuery } : {})}
+            onRetry={onRetry}
+            {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
+          />
         )}
       </section>
-      {data?.queryState && windowNavigation && recovery?.status !== 'collection-order-unsupported' && (
-        <SearchWindowControls
-          window={windowNavigation}
-          restartInResults={searchRecoveryRestarts(recovery)}
-          compact={standalone}
-          cursor={data.queryState.cursor}
-          query={data.queryState.query}
-          locale={locale}
-          next={next}
-          enabled={continuationAllowed && !invalid && data.recovery?.status !== 'loading'}
-        />
-      )}
     </>
   );
 }

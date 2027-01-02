@@ -6,7 +6,7 @@ return. Video playback requires a deliberate choice. The desktop navigation keep
 or collapsed state. Size the columns from the available page width after navigation.
 Keep the optional one-sentence Summary with the title. With a gallery, group the cover, studio,
 public score, Description, tags, form, platforms and first release date in the narrow column.
-Keep the gallery and current player counts together in the wider column. On narrow screens this media
+Keep the gallery and public Library status counts together in the wider column. On narrow screens this media
 group follows the title and Summary.
 Without a gallery, place the Description beside the cover and its actions where space permits. Let
 it use the full width when there is no cover. Link the Details heading to the complete facts.
@@ -26,7 +26,7 @@ references and accepting digest. Explicit unknown, no-value, TBA and partial dat
 date is named absent. Missing platform, engine, language or status configuration is unsupported, with existing Details
 and Edit facts links; a source code never supplies a new concept or an inferred status.
 
-A game release is a separate Subject reached only through a disclosed inverse `schema:exampleOfWork`
+The Releases directory reaches each game release through a disclosed inverse `schema:exampleOfWork`
 assertion whose holder, statement, target and summary identities agree. Only the released Game Release type and its subtypes get
 release navigation. Add-ons remain separate; platform/language combinations create no release, version or copy.
 The explicit inverse `schema:exampleOfWork` window includes the current disclosed assertion even when it has no
@@ -53,7 +53,9 @@ reveal consent and focus intent. The same retired source cannot revive after an 
 source establishes a new observation. Refresh removes the prior reading; continuation removes its release window
 before fetching but retains work facts on transport failure. Withheld readings remove both sections. Failed reads
 retry their exact address and traversal intent. Native cursor refusal or a forward cycle offers an explicit
-first-window restart. Previous rereads a successful address and restores its cycle checkpoint. More can then
+first-window restart. Opening Releases, Contents, package requirements or a selected comparison follows
+up to three empty continuations under the same admission. Preserve explicit return addresses, the page
+number and the previous useful address. Each read waits while hidden or offline. Previous rereads a successful address and restores its cycle checkpoint. More can then
 revisit that page's successor. An absent next token never supplies a catalogue total. No edit, candidate selection, provider
 login or private Library action occurs.
 
@@ -81,7 +83,7 @@ An exact release keeps its own version and download choices together. Correction
 release companion and its curated installation review. Each release reads only its own statements.
 Show the destination host and any distinct HTTPS source hosts in the chooser. When an action has multiple choices on one host,
 show their paths. Number identical paths in reading order, keeping queries and fragments out of the label.
-No edition hydration, network probe, in-page execution, account grant or copy change occurs.
+Reading a public URL does not hydrate another edition, probe a network destination, execute software or change access.
 
 Select the preferred rank before checking eligibility. Only unspoiled concrete statements accepted under
 the holder’s own definition release can supply these actions. Independently require the reading’s catalogue
@@ -198,7 +200,9 @@ text. The title field also has its own clear action.
 
 The finder applies the same criteria to each deliberate page turn, Previous and a retry in the same
 reading. Its count covers the current page. A zero match and an empty page both keep their supplied
-continuation. Neither triggers a scan of later windows or a retry for comparison data. A hidden membership
+continuation. A deliberate **Filters** visit in the full directory also reads up to four later windows
+in sequence. **Check more releases** continues by cursor. Only a compact block of choices survives.
+A jump to a match must read that page again. Keep the page count, scope and incomplete evidence visible. A hidden membership
 contributes no filter values. An absent related target keeps its selected ID with a page-local absence
 message until a new card supplies its label. Changing the committed criteria or replacing the page closes
 inspection and comparison.
@@ -226,21 +230,20 @@ open when the inspection closes. Keep comparison independent.
 Expanding or inspecting adds no native reads. Browser review uses Enter and Space on the native summaries.
 Storybook checks tab order and native click activation because synthetic key events omit that browser action.
 
-**Previous page** and **Next page** operate around the current position. A direct cursor or
-a path whose first address has expired can show **Current page** without an ordinal. The full list
-keeps the relation stream's sixteen most recent addresses, including the current one. Previous
-reopens a known address through the Subject route. This also covers the first page, which has no
-continuation token. **Start again** remains available at the oldest retained cursor. In the embedded
-disclosure, keyboard page turns return focus to its summary unless the reader has moved on.
+[Page numbers](../../../../../../docs/design/lists.md#moving-through-a-list) reopen retained addresses
+or follow the supplied continuation. Keep a copied cursor unnumbered when its rank is unknown.
+The full list keeps the relation stream's sixteen most recent addresses, including the current one.
+Choosing an earlier number reopens that address through the Subject route. Page one needs no token.
+In the embedded disclosure, keyboard turns return focus to its summary unless the reader has moved on.
 
-The embedded reader keeps at most eight accepted prior addresses, evicting the oldest first. Only successful next
-navigation pushes an address; successful Previous pops it. Pending and failed navigation do neither. Start requests
+The embedded reader keeps at most eight accepted prior addresses, evicting the oldest first. A successful forward
+read pushes an address. A successful earlier read trims the trail to that position. Pending and failed navigation do neither. Start requests
 the first window and clears traversal metadata only after accepted success. Pending and failed addresses are named
 separately from an accepted window. Retained work facts during continuation failure remain evidence of the live work
 admission, not proof that the requested edition window succeeded. No former release row remains navigable.
 
-Decision: Previous uses a bounded backward stack with no Forward command; after retirement, recovery reruns the
-installed current-Subject route loader without restoring transient edition selection or reveal consent.
+After retirement, recovery reruns the installed current-Subject route loader without restoring transient
+edition selection or reveal consent.
 
 Decision: Game edition and evidence values render through the catalogue-owned `WorkReadingPort`. Page composition (`work-reading-binding.tsx`) binds the live `CandidateValue` adapter; the detail page does not import `pages/data`. Edition inspection, comparison and recovery are module-local render adapters over the existing window application.
 
@@ -290,8 +293,12 @@ discard retired rows. There is one accepted native edition page and one in-fligh
 An empty native page with a following token still offers **Next page**. Its count covers only that page. The server response is private/no-store.
 
 The finder reads five fields per admitted row, sorts their distinct choices and uses the current
-namesake group to shorten ambiguous IDs. Work is bounded by the current page and the field limits above.
-A title has at most 256 input characters. The router can hold one same-document return with its history
+namesake group to shorten ambiguous IDs. One facet request retains up to four extra pages of scalar descriptors. Native page and field
+limits apply separately to each read. The call stops on a cycle, loss of authorization or a failed page.
+A title has at most 256 input characters. The return URL identifies the exact release and membership on the original cursor. A copied
+return reopens that public window. If the release disappears, offer the list again and focus the
+notice. A cached list can remount when the current projection arrives. Keep the handoff through that
+refresh until another input or navigation. The router can hold one same-document return with its history
 keys, scalar scope, membership IDs, the reader's bounded cursor history and chosen criteria.
 A full-list Previous uses the same slot for its single route replacement. The new route must settle
 under the original reader before it can apply those criteria. It retains no former labels, rows,
@@ -308,9 +315,9 @@ routes. `pages-library-games--series` opens the three linked works on the North 
 `pages-library-games--game-release` opens an exact release with download destinations. The separate
 `pages-catalogue-game-facts--work-facts` and adjacent examples isolate typed detail states.
 `pages-library-visual-novel-detail--main` mounts the ordinary game route for The Ferryman’s Letters.
-Its genre tags show Visual novel and Narrative adventure. When the work has a Characters destination,
-show the work type and the available Characters and Releases links under the title. Otherwise show the
-type with publication facts and keep any Releases link in Details.
+Its genre tags show Visual novel and Narrative adventure. Place **Choose a release** with Characters under the title when the work has a usable
+release or an unresolved window. Hide a known empty release list. On Global entries, offer a package
+lookup and a local Library chooser. Only Library knows which exact copies are present.
 Browser Back restores the corresponding link unless the reader has moved on. The work shares the North Quay
 setting, has an author and download, and makes no claim about a work platform. Contents retains admitted
 downloads even without any authored parts. Omit the empty first stream when it is complete and the work
@@ -321,8 +328,7 @@ date in each row, including its accessible link name. Format, year and publisher
 when they distinguish rows. In a paged visit, a choice available on only one page can still help find a
 release elsewhere. In `pages-library-games--release-pages`, choose Windows and Traditional Chinese and
 type “reissue”. Move from zero matches to the reissue, inspect it and return. Continue through the sparse
-page to reach the final two releases. Use **Previous page** twice to return to the reissue with
-the same criteria. Only admitted fields on each page determine the count.
+page to reach the final two releases. Select page two to skip directly back to the reissue with the same criteria. Only admitted fields on each page determine the count.
 A missing language does not inherit the work's languages. The two Windows releases of
 The Ferryman’s Letters have the same title in the same year. Only the August release lists Traditional Chinese.
 The Linux release leaves language unspecified. Keep platforms and languages together, visually separate
@@ -351,15 +357,29 @@ Game identities and media use a UUID namespace distinct from the other routed fi
 The [Storybook image table](../../../../.storybook/images.ts) identifies the original CC0 cover variants on R2.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
+## Release decisions
+
+Use the [comparison and access contracts](../../../../../../docs/capabilities/catalogue/game-releases.md#compare-editions-and-add-ons).
+The directory filters keep a block of up to four more native windows, projected to compact facets
+after a deliberate action. A further block replaces the previous one. Opening a match restores
+the native cursor and rereads the current row before navigation. Check compatible languages on
+one platform statement, preserving the distinction between interface, audio and subtitles.
+
+In Contents, the comparison keeps at most four selected addresses. For each selected product
+read its disclosed membership page, the active definition pointer and Release, one distribution
+page and, where applicable, one included-work page and one selected distribution Subject. Use
+the existing bounded page and Subject readers. A private Wallet disclosure has its own current
+viewer and admission. Results and selections expire with the enclosing Contents reading.
+
 ## Browse and contribute game contents
 
-Start with ordered `rezics:gamePart` Subjects. A route, ending, level, quest or chapter can be read,
+Keep ordered `rezics:gamePart` Subjects independently readable. A route, ending, level, quest or chapter can be read,
 discussed and linked before there is playable material. Apply spoiler preferences to each relationship.
 The overview previews three rows from each available list. Open Contents to read the individual pages,
 including add-ons after the first twenty. Show the page size alongside the total only when the native
 response is caught up and the count is exact.
 
-On Contents, keep the ordinary Subject lists between game parts and editions. Name quests and levels
+On Contents, present editions, bundles and add-ons under the product comparison, then game parts and other Subject lists. Name quests and levels
 from disclosed part types. Use **Story arcs** only for an inverse `wdt:P361` page of disclosed
 `wd:Q2620972` items. Keep the relation heading for mixed or gated lists. An arc visit keeps its stream
 address and identifies the exact holder and statement on return, with the independent add-on cursor.

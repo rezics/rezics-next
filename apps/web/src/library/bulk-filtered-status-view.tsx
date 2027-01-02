@@ -1,3 +1,6 @@
+import { BulkPreviewUpdates, BulkResultUpdates } from './bulk-updates';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { ResourceIdentifier } from '../resource-identifier';
 import { OperationItem } from './bulk-operation-item';
 import { OperationDetailsLink, OperationTime } from './bulk-operation-presentation';
@@ -202,7 +205,11 @@ function FilteredStatusForm({
     current() &&
     owner.operationCurrent('library_operation.get') &&
     owner.operationCurrent('library_operation.outcomes');
-  const result = state?.read;
+  const result = canRead ? state?.read : undefined;
+  const observing =
+    (state?.phase === 'previewed' && !result) ||
+    state?.phase === 'confirmed' ||
+    state?.phase === 'confirmation_uncertain';
   const choices = page.statusChoices ?? [];
   const selected = choices.find(({ id }) => id === requestedState);
   const canPrepare = write('preview') && choices.length > 0;
@@ -301,7 +308,7 @@ function FilteredStatusForm({
                       ? m.library_filtered_status_preview_uncertain()
                       : m.library_filtered_status_unavailable()}
           </p>
-          {['preparing', 'unavailable', 'preview_uncertain'].includes(state.phase) ? (
+          {['unavailable', 'preview_uncertain'].includes(state.phase) ? (
             <Button
               className="ui-control-sm"
               type="button"
@@ -318,6 +325,14 @@ function FilteredStatusForm({
           ) : null}
         </div>
       ) : null}
+      {state && canPrepare ? (
+        <BulkPreviewUpdates
+          retryAfterMs={state.retryAfterMs}
+          phase={state.phase}
+          busy={!!busy}
+          update={() => void journey?.preview()}
+        />
+      ) : null}
       {result && result.state !== 'ready' ? (
         <p role="status">
           {result.state === 'expired' ? m.library_filtered_status_expired() : m.library_filtered_status_unavailable()}
@@ -332,7 +347,7 @@ function FilteredStatusForm({
           disabled={!canRead || busy}
           onClick={(event) => {
             captureFocusIntent('read', event.currentTarget);
-            void journey?.read();
+            void journey?.read(state?.request?.cursor);
           }}
         >
           {m.library_filtered_status_read()}
@@ -377,7 +392,7 @@ function FilteredStatusForm({
               disabled={!write('confirm') || !journey?.canConfirm || busy}
               onClick={(event) => {
                 captureFocusIntent('confirm', event.currentTarget);
-                void journey?.confirm().then(() => journey.read());
+                void journey?.confirm();
               }}
             >
               {m.library_filtered_status_confirm()}
@@ -394,7 +409,7 @@ function FilteredStatusForm({
                 disabled={!write('confirm') || busy}
                 onClick={(event) => {
                   captureFocusIntent('confirm', event.currentTarget);
-                  void journey?.confirm().then(() => journey.read());
+                  void journey?.confirm();
                 }}
               >
                 {m.library_filtered_status_retry_confirm()}
@@ -418,19 +433,28 @@ function FilteredStatusForm({
             </ul>
           ) : null}
           {state?.phase === 'confirmed' && canRead ? <OperationDetailsLink id={operation.id} /> : null}
-          <Button
-            className="ui-control-sm"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!canRead || busy}
-            onClick={(event) => {
-              captureFocusIntent('read', event.currentTarget);
-              void journey?.read();
-            }}
-          >
-            {m.library_filtered_status_read()}
-          </Button>
+          {observing && canRead && (!result || result.state === 'ready') ? (
+            <BulkResultUpdates
+              operation={operation}
+              observed={!!result}
+              busy={!!busy}
+              update={() => void journey?.read(state?.request?.cursor)}
+            />
+          ) : !result || result.state !== 'ready' ? (
+            <Button
+              className="ui-control-sm"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canRead || busy}
+              onClick={(event) => {
+                captureFocusIntent('read', event.currentTarget);
+                void journey?.read(state?.request?.cursor);
+              }}
+            >
+              {m.library_filtered_status_read()}
+            </Button>
+          ) : null}
           {result?.state === 'ready' ? (
             <>
               <ol className="divide-y border-y">
@@ -448,21 +472,14 @@ function FilteredStatusForm({
                   );
                 })}
               </ol>
-              {result.page.next ? (
-                <Button
-                  className="ui-control-sm"
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!canRead || busy}
-                  onClick={(event) => {
-                    captureFocusIntent('read', event.currentTarget);
-                    void journey?.read(result.page.next!);
-                  }}
-                >
-                  {m.library_filtered_status_more()}
-                </Button>
-              ) : null}
+              <VisitedPageNavigation
+                section={m.library_filtered_status_heading()}
+                busy={!canRead || !!busy}
+                {...cursorPageNavigation(state?.pages ?? firstCursorPage(), result.page.next, (pages, trigger) => {
+                  captureFocusIntent('read', trigger);
+                  void journey?.read(pages.at(-1)?.cursor);
+                })}
+              />
             </>
           ) : null}
         </div>

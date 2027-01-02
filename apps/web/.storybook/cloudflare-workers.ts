@@ -3,7 +3,9 @@ import {
   runStorySessionReadFixture,
   storyAccountId,
   storyServerOrigin,
+  storySession,
   storySessionCsrfToken,
+  storyViewerId,
 } from './react-start';
 import { storyKernelOrigin as kernelOrigin } from './kernel-origin';
 import type { VideoRequest } from '@rezics/definitions/video';
@@ -108,24 +110,25 @@ if (typeof window !== 'undefined' && !runtime.__rezicsStoryFetchInstalled) {
   runtime.__rezicsStoryFetchInstalled = true;
 }
 
-const session = {
-  signedIn: async () => {
-    runStorySessionReadFixture();
-    return { signedIn: true, subject: storyAccountId(), csrfToken: storySessionCsrfToken() };
-  },
-  credentialIfFresh: async () => ({
+function sessionForStory(name: string) {
+  const session = storySession(name);
+  const subject = session?.accountId ?? storyViewerId;
+  const csrfToken = session?.csrfToken ?? storySessionCsrfToken();
+  const credential = async () => ({
     status: 'active' as const,
     accessToken: 'recorded-story-token',
-    subject: storyAccountId(),
-    csrfToken: storySessionCsrfToken(),
-  }),
-  credential: async () => ({
-    status: 'active' as const,
-    accessToken: 'recorded-story-token',
-    subject: storyAccountId(),
-    csrfToken: storySessionCsrfToken(),
-  }),
-};
+    subject,
+    csrfToken,
+  });
+  return {
+    signedIn: async () => {
+      runStorySessionReadFixture();
+      return { signedIn: true, subject, csrfToken };
+    },
+    credentialIfFresh: credential,
+    credential,
+  };
+}
 
 export const env = {
   KERNEL_ORIGIN: kernelOrigin,
@@ -145,6 +148,6 @@ export const env = {
   },
   SESSIONS: {
     idFromName: (name: string) => name,
-    get: () => session,
+    get: sessionForStory,
   },
 } as unknown as Record<string, never>;

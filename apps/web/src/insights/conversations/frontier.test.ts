@@ -55,6 +55,7 @@ test('only the exact entry, coordinate and reader scope can reuse a prior page',
   view.next(third);
   expect(view.page().previous).toBe(second);
   expect(visit(third).page().previous).toBeUndefined();
+  expect(view.page().trail.page).toBeNull();
   expect(conversationFrontier(view.history, scope, second, null).previous).toBeUndefined();
   for (const replacement of ['reader-2', 'epoch-3', 'revision-4', 'de', 'discussion']) {
     expect(conversationFrontier(view.history, replacement, third, null).previous).toBeUndefined();
@@ -87,7 +88,12 @@ test('a cancelled, redirected or replaced move cannot seed a later direct entry'
 test('even a long run of sparse windows retains at most eight prior coordinates', () => {
   const view = visit();
   for (let n = 1; n <= 12; n++) view.next('opaque-' + n);
-  for (let n = 11; n >= 4; n--) {
+  expect(view.page().trail.page).toBe(13);
+  const jump = href('opaque-7');
+  view.page().track('previous', jump, undefined, undefined, 'opaque-7');
+  view.history.push(jump);
+  expect(view.page().trail.page).toBe(8);
+  for (let n = 6; n >= 4; n--) {
     expect(view.page().previous).toBe('opaque-' + n);
     view.previous();
   }

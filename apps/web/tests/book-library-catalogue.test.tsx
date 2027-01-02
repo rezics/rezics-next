@@ -743,9 +743,9 @@ test('ordinary Editions page turns keep the picked printing in this router only'
   });
   expect(selected()).toBe(true);
 
-  const turn = async (label?: string, ctrlKey = false) => {
+  const turn = async (previous = false, ctrlKey = false) => {
     const link = [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="literary-window"] nav a')].find((a) =>
-      label ? a.textContent === label : new URL(a.href).searchParams.get('cursor') === next,
+      previous ? a.rel === 'prev' : new URL(a.href).searchParams.get('cursor') === next,
     )!;
     const href = link.getAttribute('href')!;
     expect(href).not.toContain(original.subject);
@@ -768,16 +768,16 @@ test('ordinary Editions page turns keep the picked printing in this router only'
     expect(handled).toBe(!ctrlKey);
     if (!ctrlKey) expect(visit.state.location.publicHref).toBe(href);
   };
-  await turn(undefined, true);
+  await turn(false, true);
   expect(reads).toEqual([null]);
   await turn();
   const count = m.literary_edition_selection({ count: 1, maximum: 3 }, en);
   expect(host.querySelector(`[data-slot="selection-bar"] button[aria-label="${count}"]`)).not.toBeNull();
   expect(selected()).toBe(false);
-  await turn(m.search_window_previous({}, en));
+  await turn(true);
   expect(selected()).toBe(true);
   await turn();
-  await turn(m.search_window_previous({}, en));
+  await turn(true);
   expect(selected()).toBe(true);
   expect(reads).toEqual([null, next, null, next, null]);
 });

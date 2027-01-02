@@ -23,6 +23,7 @@ import { managedQuery } from '../community/realm-community/managed-address';
 import { readManagedClassifications, setDiscussionLink } from '../community/realm-community/managed-transport';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
+import { readSparseWindows } from '../search/read-sparse-windows';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, startTrail } from '../search/visited-pages';
 import { useAuthoringDeparture } from './authoring-departure';
@@ -46,11 +47,13 @@ type Props = {
   sameReader(): boolean;
   remove?: Link;
   onReview(open: boolean, link?: Link): void;
-  onFinish(outcome: 'added' | 'removed' | 'reload'): void;
+  observe(target: string, revision: string, relation: Link['relation']): Promise<boolean>;
+  compare(target: string, remove?: Link): Promise<boolean>;
+  onFinish(outcome: 'added' | 'removed' | 'reload' | 'denied'): void;
 };
 type Choice = { id: string; title: string | null; peers?: readonly string[] | undefined };
 type Selection = { choice: Choice; openingRevisionId: string };
-type Outcome = 'saving' | 'denied' | 'conflict' | 'unknown';
+type Outcome = 'saving' | 'unknown';
 
 function reference(input: string) {
   if (isSubjectId(input)) return input;
@@ -69,6 +72,7 @@ export function ThreadLinkEditor(props: Props) {
   const { remove, current, onFinish } = props;
   const [open, setOpen] = useState(false);
   const [status, report] = useState<Outcome>();
+  const [review, reviewAgain] = useState<string>();
   const pending = useRef<LinkChange | null>(null);
   const running = useRef(false);
   const mounted = useRef(false);
@@ -84,6 +88,7 @@ export function ThreadLinkEditor(props: Props) {
     pending.current = null;
     props.onReview(false);
     setOpen(false);
+    reviewAgain(undefined);
     report(undefined);
     if (status) onFinish('reload');
   }
@@ -127,15 +132,26 @@ export function ThreadLinkEditor(props: Props) {
     const outcome = await setDiscussionLink({ data: command, headers: { 'X-CSRF-Token': props.csrfToken } }).catch(
       () => 'unknown' as const,
     );
+    if (!mounted.current || !props.sameReader()) {
+      running.current = false;
+      return;
+    }
+    // A missing link on this page cannot prove a removal.
+    const observed =
+      outcome === 'unknown' &&
+      !remove &&
+      (await props.observe(command.targetId, command.targetOpeningRevisionId, command.relation));
+    if (observed || outcome !== 'unknown') pending.current = null;
+    const retryable = outcome === 'conflict' && (await props.compare(target.choice.id, remove));
     running.current = false;
     if (!mounted.current || !props.sameReader()) return;
-    if (outcome !== 'unknown') pending.current = null;
-    if (outcome === 'saved') {
-      props.onReview(false);
-      setOpen(false);
-      report(undefined);
-      onFinish(remove ? 'removed' : 'added');
-    } else report(outcome);
+    if (outcome === 'unknown' && !observed) return report('unknown');
+    report(undefined);
+    reviewAgain(retryable ? target.choice.id : undefined);
+    if (retryable) return;
+    props.onReview(false);
+    setOpen(false);
+    if (outcome !== 'conflict' && !observed) onFinish(outcome === 'denied' ? 'denied' : remove ? 'removed' : 'added');
   }
   return (
     <Dialog
@@ -171,7 +187,7 @@ export function ThreadLinkEditor(props: Props) {
             <DialogTitle>{remove ? m.tlink_remove() : m.tlink_add()}</DialogTitle>
             <DialogDescription>{m.tlink_help()}</DialogDescription>
           </DialogHeader>
-          <LinkForm {...props} status={status} cancel={cancel} save={save} />
+          <LinkForm {...props} reviewAgain={review} status={status} cancel={cancel} save={save} />
         </DialogContent>
       )}
     </Dialog>
@@ -194,7 +210,9 @@ function LinkForm({
   cancel,
   save,
   status,
+  reviewAgain,
 }: Props & {
+  reviewAgain: string | undefined;
   status: Outcome | undefined;
   cancel(): void;
   save(target: Selection, relation: DiscussionLinkInput['relation']): Promise<void>;
@@ -224,22 +242,44 @@ function LinkForm({
     gcTime: 0,
     staleTime: 0,
     queryFn: async ({ signal }) => {
-      const result = await readManagedClassifications({
-        data: {
-          subject,
-          realmId,
-          locale,
-          ...(selected ? { threadId: selected } : { ...(query ? { query } : {}), ...(cursor ? { cursor } : {}) }),
-        },
+      const {
+        value: result,
+        reason,
+        cursor: address,
+      } = await readSparseWindows({
+        cursor: selected ? null : (cursor ?? null),
         signal,
+        current,
+        prior: trail.prior,
+        read: (address, signal) =>
+          readManagedClassifications({
+            data: {
+              subject,
+              realmId,
+              locale,
+              ...(selected
+                ? { threadId: selected }
+                : { ...(query ? { query } : {}), ...(address ? { cursor: address } : {}) }),
+            },
+            signal,
+          }),
+        next: (value) =>
+          !selected &&
+          value.kind === 'ready' &&
+          value.page.canManage &&
+          value.page.coverage === 'current' &&
+          value.page.discussions.every((row) => row.id === threadId)
+            ? value.page.nextCursor
+            : null,
       });
       signal.throwIfAborted();
       const candidate = selected && result.kind === 'ready' && result.page.canManage && result.page.thread;
       const preview = candidate && current() ? await readLinkOpening(candidate, realmId, subject, signal) : null;
-      return { result, preview };
+      return { result, preview, cycle: reason === 'cycle', address: address ?? undefined };
     },
   });
   const result = lookup.data?.result;
+  const visibleCursor = lookup.data?.address ?? cursor;
   const preview = lookup.data?.preview;
   const page =
     result?.kind === 'ready' && result.page.canManage && lookup.fetchStatus === 'idle' && !lookup.isError
@@ -330,16 +370,11 @@ function LinkForm({
 
   const busy = status === 'saving' || status === 'unknown';
   const warning =
-    status === 'conflict'
-      ? m.tlink_failed()
-      : status === 'denied'
-        ? m.tlink_denied()
-        : status === 'unknown'
-          ? m.rfm_unknown()
-          : status === 'saving'
-            ? m.realm_shelf_loading()
-            : invalid;
-  const failed = status === 'conflict' || status === 'denied';
+    status === 'unknown'
+      ? m.rfm_unknown()
+      : status === 'saving'
+        ? m.realm_shelf_loading()
+        : (invalid ?? (selection && reviewAgain === selection.choice.id ? m.tlink_failed() : undefined));
   const source = { id: threadId, title };
   const pair =
     target &&
@@ -500,7 +535,7 @@ function LinkForm({
                 type="button"
                 variant="link"
                 onClick={() => {
-                  if (!selected && cursor) move(first);
+                  if (!selected && visibleCursor && result?.kind === 'stale') move(first);
                   else void lookup.refetch();
                 }}
               >
@@ -551,11 +586,11 @@ function LinkForm({
             )}
             <VisitedPageNavigation
               section={m.search_results()}
-              current={cursor}
+              current={visibleCursor}
               trail={trail}
-              offered={page.nextCursor}
+              offered={lookup.data?.cycle ? null : page.nextCursor}
               onSelect={(next, direction) => {
-                if (current()) move({ cursor: next, trail: advanceTrail(trail, cursor, next, direction) });
+                if (current()) move({ cursor: next, trail: advanceTrail(trail, visibleCursor, next, direction) });
                 searchInput.current?.focus();
               }}
             />
@@ -566,8 +601,8 @@ function LinkForm({
           {warning}
         </p>
       )}
-      <DialogFooter className={selected && !busy && !failed ? 'flex-wrap max-sm:grid max-sm:grid-cols-2' : 'flex-wrap'}>
-        {selected && !busy && !failed && (
+      <DialogFooter className={selected && !busy ? 'flex-wrap max-sm:grid max-sm:grid-cols-2' : 'flex-wrap'}>
+        {selected && !busy && (
           <Button
             type="button"
             className="ui-control"
@@ -583,9 +618,9 @@ function LinkForm({
           </Button>
         )}
         <Button type="button" className="ui-control" variant="outline" disabled={status === 'saving'} onClick={cancel}>
-          {failed ? m.tlink_retry() : m.action_cancel()}
+          {m.action_cancel()}
         </Button>
-        {selection && !failed && (
+        {selection && (
           <Button
             type="button"
             className="ui-control col-span-full"

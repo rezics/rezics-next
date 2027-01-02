@@ -72,8 +72,8 @@ exact custody/native consumption under those same locks. Pending control and
 obligation INSERT guards also validate the live original Source and exact
 account/barrier/floor under native locks, including ON CONFLICT attempts; a
 registration cannot permanently pin a caller-selected Source or barrier. A held tombstone cannot be
-retired on early transfer or historical custody. Other native consumers retain
-their original release requirements.
+retired on early transfer or historical custody. [Historical fences](cleanup-contract.md#confirm-the-access-participant)
+require their own original release and consumer evidence under this same current custody.
 
 Operational restore follows [Deletion](../../../../docs/capabilities/accounts/deletion.md#access-and-auth-participants)
 and the [isolated operator guide](../../../../docs/operations/database-restore.md).
@@ -110,8 +110,13 @@ selects one exact account and one home; none expands into an owner inventory.
 | Closure INSERT guard | 8 | within INSERT | Four inner table statements: Source/home 2, control 1, root/floor 3, custody/native consumption 2; no Auth I/O or writes |
 | Shared-history verify Auth addition | 9 | 1 | Same-home locator, four inner statements; a different job home refuses before the call; original History work is unchanged |
 | Shared-history ACK Auth gate | 11 | 2 | Exact job/registry 2 then current locator 9/four inner statements; removes the historical Auth-proof join; caller retains transaction/final ACK costs |
-| Fence consumer current check | 10 | 1 | Exact barrier 1 plus native locator 9/four inner statements, independently repeated per actual selected witness |
-| Fence DELETE guard | 11 | caller's DELETE | Selected old row 1, barrier 1, native locator 9; five inner table statements. Every deletion repeats the guard; earlier readiness cannot fund it |
+| Fence consumer current check | 12 | 1 | Exact barrier, obligation and selected receipt 3 plus native locator 9/four inner statements. Add the historical release probes below for a prior fence. |
+| Fence DELETE guard | 13 | caller's DELETE | Selected old row 1 plus the same 12 current-custody keys. Repeat the historical release probes for a prior fence. |
+
+A historical check adds one release pair, fence and obligation, then two original receipt,
+event and effects-checkpoint lookups, one open-consumer prefix per event and up to three
+terminal effect keys. Final release rechecks the pair and both root keys. The pair cascades
+only on that original receipt's deletion.
 
 Read/registration/invalidation/preparation/publication share the caller's absolute
 deadline, SQL statement/lock timeouts and bounded pool wait. Publication releases

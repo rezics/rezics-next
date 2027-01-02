@@ -1,6 +1,8 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
+import { sellerSummary } from '@rezics/client';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -8,6 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { previewTool } from '../features/asset-tools/catalogue';
 import { FilePreview } from '../features/asset-tools/workspace';
 import { m } from '../paraglide/messages.js';
+import { economyHref, isShopSubject } from './address';
 import { WalletReceiptLink } from './wallet-receipt-link';
 import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from './amount';
 import { shopWebFileLimit, type ShopAdmission, type ShopFile, type ShopOrder, type ShopPage } from './asset-shop';
@@ -36,7 +39,15 @@ export function matchingPurchases(orders: ShopOrder[], query: string, peers: rea
   );
 }
 
-export function PurchaseFilter({ value, change }: { value: string; change: (text: string) => void }) {
+export function PurchaseFilter({
+  value,
+  change,
+  locale,
+}: {
+  locale: string;
+  value: string;
+  change: (text: string) => void;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -53,6 +64,14 @@ export function PurchaseFilter({ value, change }: { value: string; change: (text
           onChange={(event) => change(event.currentTarget.value)}
         />
       </div>
+      {isShopSubject(value.trim()) && (
+        <a
+          className="ui-touch-target underline underline-offset-4"
+          href={economyHref(locale, { kind: 'wallet', search: { shopOrder: value.trim() } }) + '#wallet-shop'}
+        >
+          {m.economy_shop_order_details()}
+        </a>
+      )}
       {value && (
         <Button
           size="sm"
@@ -105,6 +124,78 @@ function ReceiptLinks({
   );
 }
 
+export function DeliverySource({
+  offer,
+  page,
+  locale,
+  admission,
+  download,
+}: {
+  offer: ShopPage['offers'][number];
+  page: ShopPage;
+  locale: string;
+  admission: ShopAdmission;
+  download: (source: string, file: ShopFile, open?: (file: File) => void, offerId?: string) => void;
+}) {
+  const source = offer.delivery;
+  if (!source) return null;
+  const order = source.kind === 'order';
+  const reference = order ? source.orderId : source.subscriptionId;
+  const admitted = order ? admission.file : admission.benefit;
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span>
+          {order ? (
+            statuses[source.status]()
+          ) : source.kind === 'claim' ? (
+            m.economy_membership_claimed()
+          ) : (
+            <>
+              {m.economy_membership_period_only()} · {m.economy_shop_ends()}{' '}
+              <EconomyTime time={source.endsAt} locale={locale} />
+            </>
+          )}
+        </span>
+        <ResourceIdentifier value={reference} label={offer.title} locale={locale} />
+        {order && (
+          <a
+            className="ui-touch-target underline underline-offset-4"
+            href={economyHref(locale, { kind: 'wallet', search: { shopOrder: source.orderId } }) + '#wallet-shop'}
+          >
+            {m.economy_shop_order_details()}
+          </a>
+        )}
+        <WalletReceiptLink
+          locale={locale}
+          asset={page.assetId}
+          transaction={source.transactionId}
+          label={m.economy_shop_payment_receipt()}
+        />
+      </div>
+      {admitted && (
+        <div className="flex max-w-full flex-wrap gap-2">
+          {offer.files.map((file) =>
+            file.size > shopWebFileLimit ? (
+              <p key={file.sha256}>{m.economy_shop_large_file({ file: file.name })}</p>
+            ) : (
+              <Button
+                key={file.sha256}
+                className="ui-control-sm h-auto max-w-full whitespace-normal"
+                size="sm"
+                variant="outline"
+                onClick={() => download(reference, file, undefined, order ? undefined : offer.id)}
+              >
+                {m.economy_shop_download({ file: file.name })}
+              </Button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MatchingOrders({
   offer,
   page,
@@ -151,8 +242,127 @@ export function MatchingOrders({
   );
 }
 
+/** A returned dependency can also be reached through a shared child or a cycle. */
+export function affectedOffers(offers: ShopPage['offers'], id: string) {
+  const seen = new Set([id]);
+  for (const child of seen) for (const offer of offers) if (offer.requires.includes(child)) seen.add(offer.id);
+  return offers.filter((offer) => offer.id !== id && offer.owned && seen.has(offer.id));
+}
+
+const issues = {
+  file: m.economy_shop_missing_file,
+  launch: m.economy_shop_launch_issue,
+  refund: m.entitlements_refund,
+};
+const diagnostics = { none: m.economy_shop_no_method, web: () => 'Web', cli: () => 'CLI', launcher: () => 'Launcher' };
+export function supportFacts(issue: keyof typeof issues, diagnostic: keyof typeof diagnostics) {
+  return [issues[issue](), diagnostics[diagnostic]()];
+}
+
+function OrderSupport({
+  order,
+  locale,
+  canSend,
+  submit,
+}: {
+  order: ShopOrder;
+  locale: string;
+  canSend: boolean;
+  submit: SubmitShop;
+}) {
+  const { support, orderId, revision } = order;
+  const [issue, setIssue] = useState<keyof typeof issues>(support?.issue ?? 'file');
+  const [diagnostic, setDiagnostic] = useState<keyof typeof diagnostics>('none');
+  const statuses = {
+    pending: m.economy_pending,
+    details: m.economy_shop_more_info,
+    answered: m.board_question_answered,
+  };
+  return (
+    <div className="space-y-2 text-sm">
+      {support && (
+        <div>
+          <p className="font-medium">
+            {m.economy_shop_help()} · {statuses[support.status]()}
+          </p>
+          <p>
+            {supportFacts(support.issue, support.diagnostic).join(' · ')} ·{' '}
+            <EconomyTime locale={locale} time={support.updatedAt} />
+          </p>
+          {support.reply && (
+            <p className="wrap-anywhere">
+              <bdi>{support.reply}</bdi>
+            </p>
+          )}
+        </div>
+      )}
+      {canSend && support?.status !== 'pending' && (
+        <NativeDisclosure label={support ? m.economy_shop_follow_up() : m.economy_shop_help()}>
+          <div className="space-y-3 py-2">
+            <p>{m.economy_shop_help_notice()}</p>
+            <div className="flex flex-wrap gap-3">
+              <ChoiceField
+                label={m.economy_shop_issue_type()}
+                value={issue}
+                onValueChange={setIssue}
+                items={(Object.keys(issues) as (keyof typeof issues)[]).map((value) => ({
+                  value,
+                  label: issues[value](),
+                }))}
+              />
+              <ChoiceField
+                label={m.economy_shop_method()}
+                value={diagnostic}
+                onValueChange={setDiagnostic}
+                items={(Object.keys(diagnostics) as (keyof typeof diagnostics)[]).map((value) => ({
+                  value,
+                  label: diagnostics[value](),
+                }))}
+              />
+            </div>
+            <Button
+              size="sm"
+              className="ui-control-sm"
+              onClick={() =>
+                submit({ kind: 'support', orderId, revision, key: crypto.randomUUID(), issue, diagnostic })
+              }
+            >
+              {m.economy_shop_request_help()}
+            </Button>
+          </div>
+        </NativeDisclosure>
+      )}
+    </div>
+  );
+}
+
+export function SellerReport({ page, locale }: { page: ShopPage; locale: string }) {
+  const summary = sellerSummary(page);
+  const units = (value: string) => formatEconomyAmount(locale, value, page.scale);
+  return (
+    <NativeDisclosure label={m.economy_shop_report() + ' · ' + summary.assetId}>
+      <div className="space-y-2 text-sm">
+        <p>{m.economy_shop_projection()}</p>
+        <EconomyFacts
+          entries={[
+            [m.economy_shop_discount(), units(summary.discount)],
+            [m.economy_shop_paid(), units(summary.paid)],
+            [m.economy_shop_refunded(), units(summary.refunded)],
+            [m.economy_shop_net(), units(summary.net)],
+            [m.economy_market_fee(), units(summary.fee)],
+            [m.economy_auction_seller_proceeds(), units(summary.proceeds)],
+            [m.economy_shop_share() + ' · ' + m.economy_settlement_pending(), units(summary.projectedShare)],
+            [m.economy_shop_share() + ' · ' + m.economy_settled(), units(summary.settledShare)],
+          ]}
+        />
+      </div>
+    </NativeDisclosure>
+  );
+}
+
 export function ShopReceipt({
   order,
+  offers,
   peers,
   locale,
   asset,
@@ -164,6 +374,7 @@ export function ShopReceipt({
   opening,
 }: {
   order: ShopOrder;
+  offers: ShopPage['offers'];
   peers: readonly string[];
   locale: string;
   asset: string;
@@ -189,6 +400,12 @@ export function ShopReceipt({
     if (!opening || !canDownload) setPreview(undefined);
     else if (preview) previewBox.current?.focus();
   }, [opening, canDownload, preview]);
+  const affected =
+    seller ||
+    (decision !== 'refund' && order.status !== 'refunded') ||
+    (order.status === 'refunded' && offers.some((current) => current.id === offer.id && current.owned))
+      ? []
+      : affectedOffers(offers, offer.id);
   const refund = m.economy_shop_refund({ amount: units(String(remaining)) });
   return (
     <li className="space-y-3 py-4">
@@ -218,6 +435,7 @@ export function ShopReceipt({
               : []),
             [m.economy_shop_paid(), units(order.paid)],
             [m.economy_shop_refunded(), units(order.refunded)],
+            [m.economy_shop_net(), units(String(remaining))],
             [m.economy_market_fee(), units(order.fee)],
             [m.economy_auction_seller_proceeds(), units(order.proceeds)],
             ...(order.ownShare === null ? [] : ([[m.economy_shop_share(), units(order.ownShare)]] as const)),
@@ -277,6 +495,31 @@ export function ShopReceipt({
         </div>
       )}
       {!seller && !order.downloadable && order.status !== 'refunded' && <p>{m.economy_shop_unavailable()}</p>}
+      {!seller && (admission.decide || order.support) && (
+        <OrderSupport order={order} locale={locale} canSend={admission.decide} submit={submit} />
+      )}
+      {affected.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <p>{m.economy_shop_affected()}</p>
+          <ul className="list-disc ps-5">
+            {affected.map((item) => (
+              <li key={item.id}>
+                <a
+                  className="ui-touch-target underline underline-offset-4"
+                  href={
+                    economyHref(locale, {
+                      kind: 'wallet',
+                      search: { shopSubject: item.targetId, shopOffer: item.id, shopStamp: item.stamp },
+                    }) + '#wallet-shop'
+                  }
+                >
+                  {item.title} · {item.version} · {item.license.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {order.status === 'held' && !seller && admission.decide && (
         <div className="space-y-2">
           <p className="text-sm">{m.economy_shop_policy()}</p>

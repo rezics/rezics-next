@@ -35,9 +35,9 @@ import { termsLanguageFragment, type FileDescriptionEntry } from './subject-term
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import { languageName } from '../../subject/language';
 import { termsFieldGuidance } from './subject-terms-guidance';
+import { MAX_SUBJECT_SOURCE_UNITS } from '@rezics/definitions/validate';
 import {
   hasTermsPatch,
-  hasEffectiveTermsPatch,
   languageDraft,
   termFields,
   termsPatch,
@@ -525,6 +525,13 @@ function SubjectTermsPageLive({
     };
   }, [resolving, comparison, resolution, choices, replacements]);
   const reviewCurrent = !!resolved && reviewed === resolved.fingerprint && resolved.unresolved.length === 0;
+  const draftReview = useMemo(
+    () => (base && !saved ? termsPatch(base.subject, drafts) : undefined),
+    [base, saved, drafts],
+  );
+  const changeCount = resolved?.changeCount ?? draftReview?.changeCount ?? 0;
+  const tooManyChanges = changeCount > MAX_SUBJECT_SOURCE_UNITS;
+  const changeTotals = { count: String(changeCount), limit: String(MAX_SUBJECT_SOURCE_UNITS) };
 
   function chooseLanguage(next: string) {
     // Retire immediately, including two retained callbacks dispatched before React renders.
@@ -818,8 +825,8 @@ function SubjectTermsPageLive({
   async function submit(event: FormEvent<HTMLFormElement>, confirmed?: TermsSnapshot) {
     if (!lifetime.active()) return;
     event.preventDefault();
-    if (activeDecision) return;
-    if (!base || running.current || saved || session !== 'signed-in' || (stale && !confirmed)) return;
+    if (activeDecision || (tooManyChanges && !pending.current)) return;
+    if (!base || !draftReview || running.current || session !== 'signed-in' || (stale && !confirmed)) return;
     const snapshot = confirmed ?? base;
     if (!termsCorrectionAllowed(authorityFor(snapshot), snapshot)) return;
     running.current = true;
@@ -860,16 +867,15 @@ function SubjectTermsPageLive({
         unknownPendingRef.current = false;
         setUnknownPending(false);
       } else if (!pending.current) {
-        const draft = termsPatch(snapshot.subject, drafts);
-        if (draft.errors.length || !hasTermsPatch(draft.patch)) {
-          setFailure({ ok: false, reason: 'invalid', errors: draft.errors });
+        if (draftReview.errors.length || !hasTermsPatch(draftReview.patch)) {
+          setFailure({ ok: false, reason: 'invalid', errors: draftReview.errors });
           return;
         }
         pending.current = {
           id: snapshot.subject.id,
           etag: snapshot.etag,
           key: crypto.randomUUID(),
-          patch: draft.patch,
+          patch: draftReview.patch,
           ...(snapshot.session ? { session: snapshot.session } : {}),
         };
         unknownPendingRef.current = false;
@@ -1037,7 +1043,7 @@ function SubjectTermsPageLive({
     row &&
     original &&
     termFields.some((field) => row[field].mode !== 'keep' || row[field].value !== original[field].value);
-  const dirty = !!base && !saved && hasEffectiveTermsPatch(base.subject, drafts);
+  const dirty = !!draftReview?.changeCount;
   const storedLanguage = !!base && termFields.some((field) => Object.hasOwn(base.subject[field], language));
   const canRemoveLanguage = !storedLanguage && addedLanguages.includes(language);
   const actions = [
@@ -1698,6 +1704,16 @@ function SubjectTermsPageLive({
                   }}
                 />
               )}
+              {!choosingLanguage &&
+                !guestReturnTo &&
+                changeCount > 0 &&
+                (tooManyChanges ? (
+                  <FieldError>{m.catalogue_terms_validation_changes(changeTotals, options)}</FieldError>
+                ) : (
+                  <p className="text-muted-foreground text-sm" aria-live="polite">
+                    {m.catalogue_terms_change_count(changeTotals, options)}
+                  </p>
+                ))}
               {!choosingLanguage && !guestReturnTo && (
                 <FormActions>
                   <Button
@@ -1706,6 +1722,7 @@ function SubjectTermsPageLive({
                     disabled={
                       busy ||
                       !!activeDecision ||
+                      (tooManyChanges && !uncertain) ||
                       session !== 'signed-in' ||
                       !correctionAllowed ||
                       (stale &&

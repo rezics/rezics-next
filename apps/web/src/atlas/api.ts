@@ -151,7 +151,11 @@ function commandError(status: number) {
 }
 export function useAtlasCommand() {
   const { identity } = useAtlasSession();
-  const [state, set] = useState({ identity, busy: false, error: null as string | null });
+  const [state, set] = useState<{ identity: string; busy: boolean; error: string | null; compare?: AtlasCommand }>({
+    identity,
+    busy: false,
+    error: null,
+  });
   const last = useRef<{ fingerprint: string; key: string } | null>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(
@@ -188,10 +192,16 @@ export function useAtlasCommand() {
           set({ identity, busy: false, error: null });
           return response.data as AtlasResult;
         }
-        set({ identity, busy: false, error: commandError(response.status) });
+        const status = response.status;
+        set({
+          identity,
+          busy: false,
+          error: commandError(status),
+          ...(status === 409 || !status || status === 200 || status >= 500 ? { compare: command } : {}),
+        });
       } catch {
         if (!attempt.signal.aborted && identity === currentAtlasSession().identity)
-          set({ identity, busy: false, error: commandError(503) });
+          set({ identity, busy: false, error: commandError(503), compare: command });
       } finally {
         if (active.current === attempt) active.current = null;
       }
@@ -203,5 +213,6 @@ export function useAtlasCommand() {
     submit,
     busy: state.identity === identity && state.busy,
     error: state.identity === identity ? state.error : null,
+    ...(state.identity === identity && state.compare ? { compare: state.compare } : {}),
   };
 }

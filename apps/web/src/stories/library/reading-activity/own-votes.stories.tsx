@@ -1,5 +1,6 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { copyFixture } from './review-copy';
+import { reviewCopyLabels } from '../../../ratings/own-votes/review-copy-labels';
 import { QUESTION } from '../../../ratings/question-ids';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import {
@@ -42,7 +43,7 @@ type Mode =
   | 'empty'
   | 'sparse'
   | 'retired'
-  | 'stale-clear'
+  | 'stale-answers'
   | 'merged'
   | 'uncertain'
   | 'denied'
@@ -293,7 +294,7 @@ function fixture(mode: Mode, cursor: string | null = null): OwnVotesPage {
     };
   }
   if (mode === 'empty') return { viewer: { accountId: subjectId }, votes: [], next: null };
-  if (mode === 'sparse') return { viewer: { accountId: subjectId }, votes: [], next: 'sealed-continuation' };
+  if (mode === 'sparse' && !cursor) return { viewer: { accountId: subjectId }, votes: [], next: 'sealed-continuation' };
   if (mode === 'retired')
     return {
       viewer: { accountId: subjectId },
@@ -362,11 +363,10 @@ function StoryScreen() {
   const execute = async ({ data }: { data: OwnVoteIntent }) => {
     commandCount.current += 1;
     if (
-      mode === 'stale-clear' &&
-      data.method === 'DELETE' &&
+      mode === 'stale-answers' &&
       data.targetId === targetA &&
       data.questionId === questionA &&
-      data.query.expectedRevision !== 5
+      (data.method === 'DELETE' ? data.query.expectedRevision : data.body.expectedRevision) !== 5
     )
       return { kind: 'conflict' as const };
     if (
@@ -388,7 +388,7 @@ function StoryScreen() {
         };
   };
   const review = async ({ data }: { data: { intent: OwnVoteIntent; after: 'REVIEW' } }): Promise<OwnVoteReadback> =>
-    mode === 'stale-clear'
+    mode === 'stale-answers'
       ? { kind: 'current', ...entry(targetA, questionA).own, audience: 'public', revision: 5 }
       : mode === 'uncertain'
         ? { kind: 'unavailable' }
@@ -426,8 +426,18 @@ function StoryScreen() {
         }
         page={mode === 'denied' || failed || mode === 'return-refreshing' ? null : page}
         cursor={cursor}
-        hasPrevious={cursor !== null}
-        {...((mode === 'separate' || mode === 'copy' || mode === 'copy-changed') && {
+        trail={
+          mode === 'previous'
+            ? { page: null, prior: ['sealed-prior-cursor'] }
+            : cursor === null || mode === 'sparse' || mode === 'dependency'
+              ? { page: 1, prior: [] }
+              : { page: 2, prior: [undefined] }
+        }
+        {...((mode === 'sparse' ||
+          mode === 'dependency' ||
+          mode === 'separate' ||
+          mode === 'copy' ||
+          mode === 'copy-changed') && {
           onNavigate: ({ cursor: next }: { cursor: string | null }) => {
             const response = copyPages?.[next ? 1 : 0] ?? fixture(mode, next);
             // A new admitted observation of the first window after a rename.
@@ -436,7 +446,6 @@ function StoryScreen() {
             setPage(response);
           },
         })}
-        previousCursor={mode === 'previous' ? 'sealed-prior-cursor' : null}
         locale={locale}
         isCurrent={() => true}
         returnPending={mode === 'return-refreshing'}
@@ -469,11 +478,14 @@ function StoryScreen() {
 
 function Story({ mode, locale = getLocale() }: { mode: Mode; locale?: (typeof locales)[number] }) {
   setLocale(locale, { reload: false });
-  const fixtureValue = useMemo(() => ({
-    mode,
-    locale,
-    ...(mode.startsWith('personal') && { personal: privateRatingsFixture(mode === 'personal-uncertain') }),
-  }), [mode, locale]);
+  const fixtureValue = useMemo(
+    () => ({
+      mode,
+      locale,
+      ...(mode.startsWith('personal') && { personal: privateRatingsFixture(mode === 'personal-uncertain') }),
+    }),
+    [mode, locale],
+  );
   const router = useMemo(
     () =>
       createRouter({
@@ -500,6 +512,18 @@ export default meta;
 type StoryType = StoryObj<typeof meta>;
 
 export const MyQuestions: StoryType = { render: () => <Story mode="personal" /> };
+export const SparseAnswers: StoryType = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Story mode="personal" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = m.rating_personal_title() + ' · ' + m.rating_personal_only();
+    await userEvent.click(await canvas.findByRole('link', { name }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Setting.*picture/ }));
+    await expect(await canvas.findByRole('link', { name: 'Snow Country' })).toBeVisible();
+    await expect(canvas.queryByText(m.library_my_ratings_sparse())).toBeNull();
+  },
+};
 export const EmbeddedMyQuestions: StoryType = { render: () => <Story mode="personal-embedded" /> };
 export const RecoverPrivateClear: StoryType = { render: () => <Story mode="personal-uncertain" /> };
 export const RecoverOriginalAfterMerge: StoryType = {
@@ -519,6 +543,9 @@ export const RecoverOriginalAfterMerge: StoryType = {
     await userEvent.click(source.getByRole('button', { name: m.library_my_ratings_clear() }));
     await expect(source.getByText(m.rating_personal_clear_merged())).toBeVisible();
     await userEvent.click(source.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await expect(await source.findByText(m.subject_rating_control_current_clear())).toBeVisible();
+    await expect(source.getByText(m.subject_rating_control_read_separate())).toBeVisible();
+    await expect(original).toBeInTheDocument();
     await userEvent.click(await source.findByRole('button', { name: m.subject_rating_control_retry_clear() }));
     await expect(original).toBeInTheDocument();
     await userEvent.click(await source.findByRole('button', { name: m.library_my_ratings_review_original() }));
@@ -532,6 +559,25 @@ export const RecoverOriginalAfterMerge: StoryType = {
 };
 export const Ready: StoryType = { render: () => <Story mode="ready" /> };
 export const ExportSelected: StoryType = { render: () => <Story mode="copy" /> };
+export const ExportSearch: StoryType = {
+  render: () => <Story mode="copy" />,
+  play: async ({ canvasElement }) => {
+    const labels = reviewCopyLabels(getLocale());
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: labels.start }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const search = dialog.getByRole('searchbox', { name: labels.search });
+    await waitFor(() => expect(search).toBeEnabled());
+    await userEvent.type(search, 'conversations');
+    await expect(await dialog.findByText(/conversations on the pier/)).toBeVisible();
+    await expect(search).toHaveFocus();
+    await userEvent.click(dialog.getByRole('checkbox'));
+    await userEvent.clear(search);
+    await userEvent.type(search, 'letters from');
+    await waitFor(() => expect(dialog.getAllByRole('checkbox')).toHaveLength(2));
+    await expect(dialog.getByRole('button', { name: labels.preview })).toBeEnabled();
+  },
+};
 export const ExportChanged: StoryType = { render: () => <Story mode="copy-changed" /> };
 export const ReconsiderTranslation: StoryType = { render: () => <Story mode="translation" /> };
 export const EditionsAndRealms: StoryType = { render: () => <Story mode="release" /> };
@@ -549,7 +595,9 @@ export const ChooseExactEditionAndRealm: StoryType = {
     await userEvent.clear(score);
     await userEvent.type(score, '3');
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_save() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_my_ratings_use_previous(), description }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: m.library_my_ratings_use_previous(), description }),
+    );
     await expect(canvas.getByRole('spinbutton', { description })).toHaveValue(0);
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_cancel() }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear(), description }));
@@ -582,7 +630,13 @@ export const OneEditionPerPage: StoryType = {
       description: /English Web serial.*Harbour readers/,
     });
     await userEvent.click(first);
-    await userEvent.click(canvas.getByRole('link', { name: m.library_my_ratings_continue() }));
+    await userEvent.click(
+      canvas.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_my_ratings_heading()].join(
+          ' · ',
+        ),
+      }),
+    );
     await expect(
       await canvas.findByRole('button', {
         name: m.library_my_ratings_inspect(),
@@ -591,7 +645,13 @@ export const OneEditionPerPage: StoryType = {
     ).toBeVisible();
     await expect(canvas.queryByText('Harbour readers')).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
-    await userEvent.click(canvas.getByRole('link', { name: m.library_my_ratings_previous() }));
+    await userEvent.click(
+      canvas.getByRole('link', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.library_my_ratings_heading()].join(
+          ' · ',
+        ),
+      }),
+    );
     const renamed = await canvas.findByRole('button', {
       name: m.library_my_ratings_inspect(),
       description: /English Web serial.*Harbour reviewers/,
@@ -782,19 +842,47 @@ export const RetiredQuestion: StoryType = {
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_edit() })).toBeNull();
   },
 };
+export const EditAfterVisibilityChange: StoryType = {
+  render: () => <Story mode="stale-answers" />,
+  play: async ({ canvasElement }) => {
+    const canvas = await inspectFirst(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit() }));
+    await userEvent.clear(canvas.getByRole('spinbutton'));
+    await userEvent.type(canvas.getByRole('spinbutton'), '2');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_save() }));
+    await expect(
+      await canvas.findByText(
+        m.library_my_ratings_review_current({ value: new Intl.NumberFormat(getLocale()).format(0) }),
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByText(m.rating_conflict_notice())).toBeVisible();
+    await expect(canvas.getByRole('spinbutton')).toHaveValue(2);
+    await expect(canvas.getByRole('button', { name: m.library_my_ratings_save() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.subject_rating_control_retry_save() })).toBeNull();
+  },
+};
 export const ClearAfterVisibilityChange: StoryType = {
   name: 'A public zero replaced the private rating before confirmation',
-  render: () => <Story mode="stale-clear" />,
+  render: () => <Story mode="stale-answers" />,
   play: async ({ canvasElement }) => {
     const canvas = await inspectFirst(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_clear() }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
-    await expect(dialog.getByText((text) => text.includes(m.library_visibility_private()))).toBeVisible();
+    await waitFor(() =>
+      expect(dialog.getByText((text) => text.includes(m.library_visibility_private()))).toBeVisible(),
+    );
     await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
-    await expect(await canvas.findByText(m.rating_conflict_notice())).toBeVisible();
-    const check = canvas.getByRole('button', { name: m.library_my_ratings_review_original() });
-    await waitFor(() => expect(check).toHaveFocus());
-    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_clear() })).toBeNull();
+    await expect(
+      await canvas.findByText(
+        m.library_my_ratings_review_current({ value: new Intl.NumberFormat(getLocale()).format(0) }),
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByText(m.rating_conflict_notice())).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: m.library_my_ratings_clear() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.library_my_ratings_review_original() })).toBeNull();
+    await expect(
+      within(canvas.getByText('Kokoro').closest('li')!).getByText(m.library_visibility_public()),
+    ).toBeVisible();
   },
 };
 
@@ -878,8 +966,7 @@ export const DependencyRecovery: StoryType = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.library_my_ratings_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_retry_page() }));
-    await expect(canvas.getByText(m.library_my_ratings_sparse())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.library_my_ratings_continue() })).toBeVisible();
+    await expect(await canvas.findByText('Kokoro')).toBeVisible();
   },
 };
 export const ReturnRefreshing: StoryType = { render: () => <Story mode="return-refreshing" /> };
@@ -913,11 +1000,10 @@ export const UncertainMatchingCurrentRead: StoryType = {
     await userEvent.clear(canvas.getByRole('spinbutton'));
     await userEvent.type(canvas.getByRole('spinbutton'), '2');
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_save() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.subject_rating_control_read_current() }));
+    await expect(await canvas.findByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="rating-current-answer"]')).toHaveTextContent(
       m.subject_rating_control_current_save({ score: '2', max: '20' }),
     );
-    await expect(canvas.getByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(canvas.queryByText(m.library_my_ratings_saved())).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_my_ratings_use_previous() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
@@ -935,7 +1021,7 @@ export const UncertainPublicZero: StoryType = {
       await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.library_visibility_public() }),
     );
     await userEvent.click(canvas.getByRole('button', { name: m.subject_rating_control_save_public() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.subject_rating_control_read_current() }));
+    await expect(await canvas.findByText(m.subject_rating_control_read_separate())).toBeVisible();
     const request = canvasElement.querySelector('[data-slot="rating-original-request"]');
     const current = canvasElement.querySelector('[data-slot="rating-current-answer"]');
     await expect(request).toHaveTextContent(m.subject_rating_control_original_save({ score: '0', max: '20' }));

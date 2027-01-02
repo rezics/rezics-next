@@ -1,15 +1,19 @@
 import { decimalParts, parseDecimalAmount } from '@rezics/money';
-import type { OpeningCommand, OpeningQuery, OpeningPublicActivity } from '@rezics/openings';
+import type { OpeningCommand, OpeningQuery, OpeningPublicActivity, StandingPreferences } from '@rezics/openings';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 
 export type Address = Omit<OpeningQuery, 'cursor'> & { edit?: 'create' | 'revise' | 'request' | 'standing' | 'studio' };
-export type Actions = { send: (command: OpeningCommand, saved?: () => void) => void; locked: boolean };
+export type Actions = {
+  send: (command: OpeningCommand, saved?: () => void, duplicate?: (id: string) => void) => void;
+  locked: boolean;
+};
 export const line = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2';
 export const grid = 'grid min-w-0 gap-4 @xl:grid-cols-2';
 export const section = 'grid min-w-0 content-start gap-3 border-t py-5';
@@ -156,4 +160,26 @@ export function activityLabel(activities: OpeningPublicActivity[], activity: Ope
     (a) => [a.title, a.version, a.room],
   ).get(activity.id);
   return activityName(activity) + (peers ? ' · ' + shortenIdentifier(activity.id, peers) : '');
+}
+
+type RequestTerms = Omit<StandingPreferences, 'experienceVersion' | 'region' | 'subjectId'>;
+export function availability({ from, until, timezone }: RequestTerms) {
+  if (from === undefined && until === undefined) return m.access_no_time_limit();
+  const dates =
+    from === undefined
+      ? m.access_no_start({ end: when(until!, timezone) })
+      : until === undefined
+        ? m.access_no_end({ start: when(from, timezone) })
+        : span({ start: from, end: until }, timezone);
+  return dates + ' · ' + timezone;
+}
+
+export function constraints(p: RequestTerms) {
+  return [
+    m.library_team_seats() + ' · ' + p.seats,
+    m.opening_ceiling() + ' · ' + money(p, p.ceiling) + ' ' + p.currency,
+    ...(p.bid !== undefined ? [m.opening_bid() + ' · ' + money(p, p.bid)] : []),
+    m.opening_notice() + ' · ' + p.noticeHours,
+    availability(p),
+  ];
 }

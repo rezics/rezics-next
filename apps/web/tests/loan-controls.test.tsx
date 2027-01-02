@@ -444,7 +444,7 @@ test('uncertain return survives close and ignores a receipt for another copy on 
     });
     expect(new Headers(calls[1]!.headers).get('x-csrf-token')).toBe('original');
     expect(row.textContent).toContain(m.library_loans_receipt());
-    expect(row.textContent).toContain(m.library_loans_read_distinct());
+    expect(row.textContent).not.toContain(m.library_loans_refresh());
     expect(document.activeElement?.textContent).toBe(m.library_loans_receipt());
     expect((document.activeElement as HTMLElement).closest('[hidden]')).toBeNull();
   } finally {

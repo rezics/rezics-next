@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../../threads/authoring-departure';
@@ -8,6 +9,8 @@ import { readDiscussionFields, writeDiscussionFields } from './actions';
 import { FieldEditor, FieldList, PolicyReview } from './fields';
 import {
   availableSubjects,
+  disclosedFields,
+  matchesCurrentFields,
   fieldIssue,
   newField,
   put,
@@ -39,9 +42,13 @@ function usePolicyRead(
     function finish(result: ReadResult) {
       if (!controller.signal.aborted && isCurrent()) observe(result);
     }
-    void readDiscussionFields({ data: { realmId, subject }, signal: controller.signal }).then(finish, () =>
-      finish({ kind: 'unavailable' }),
-    );
+    const { signal } = controller;
+    void nextVisibleRead(signal)
+      .then(async () => {
+        if (signal.aborted || !isCurrent()) return;
+        finish(await readDiscussionFields({ data: { realmId, subject }, signal }));
+      })
+      .catch(() => finish({ kind: 'unavailable' }));
     return () => controller.abort();
   }, [active, isCurrent, realmId, subject]);
 }
@@ -149,8 +156,10 @@ function Draft({
   const [subjects, setSubjects] = useState(() => availableSubjects(policy));
   const [editing, setEditing] = useState<Editing>();
   const [review, setReview] = useState(false);
-  const [result, setResult] = useState<'saving' | 'unknown' | 'invalid' | 'conflict' | 'recovered'>();
-  const [recovery, setRecovery] = useState<'checking' | 'unavailable' | 'stale' | 'uncertain'>();
+  const [result, setResult] = useState<
+    'saving' | 'unknown' | 'invalid' | 'conflict' | 'recovered' | 'unconfirmed' | 'matched'
+  >();
+  const [recovery, setRecovery] = useState<'checking' | 'unavailable' | 'checked'>();
   const heading = useRef<HTMLHeadingElement>(null);
   const container = useRef<HTMLElement>(null);
   const nextFocus = useRef<string | undefined>(undefined);
@@ -159,7 +168,7 @@ function Draft({
   const mounted = useRef(false);
   const changed = JSON.stringify(fields) !== JSON.stringify(policy.fields);
   const valid = !fields.some((field) => fieldIssue(field, fields));
-  const unresolved = result === 'unknown' || result === 'saving' || recovery === 'uncertain';
+  const unresolved = result === 'unknown' || result === 'saving' || result === 'unconfirmed';
   const dirty = changed || (!!editing && (!!editing.option || editing.field !== editing.original));
 
   useLayoutEffect(() => {
@@ -183,19 +192,38 @@ function Draft({
     nextFocus.current = 'status';
     if (read.kind === 'denied') return observe(read);
     if (read.kind !== 'ready') return setRecovery('unavailable');
+    if (read.policy.policyRevision < policy.policyRevision) return setRecovery('unavailable');
     const repaired = recoverFields(fields, policy.policyRevision, read.policy);
-    if (!repaired) return setRecovery('stale');
-    // Replace the baseline too. Discard and removal review must use the same current disclosure.
+    const matching = matchesCurrentFields(policy.fields, fields, read.policy.fields);
+    // Replace the baseline too. Discard and removal review must use the current disclosure.
     observe(read);
-    setFields(repaired);
     setSubjects(availableSubjects(read.policy));
+    if (matching) {
+      pending.current = null;
+      setFields(read.policy.fields);
+      setReview(false);
+      setResult('matched');
+      setRecovery(undefined);
+      return;
+    }
+    setFields(repaired ?? disclosedFields(fields, read.policy));
+    if (result || !repaired) {
+      // Only a current same-revision request can be explicitly retried.
+      if (result === 'unknown' && (!repaired || repaired.some((field) => fieldIssue(field, repaired))))
+        setResult('unconfirmed');
+      if (!result) setResult('conflict');
+      setRecovery('checked');
+      return;
+    }
     setReview(false);
     setResult('recovered');
     setRecovery(undefined);
   });
 
   function discard() {
-    if (recovery || result === 'conflict') return reload();
+    if (recovery && recovery !== 'checked') return reload();
+    pending.current = null;
+    setRecovery(undefined);
     setSubjects(availableSubjects(policy));
     setFields(policy.fields);
     setReview(false);
@@ -215,7 +243,7 @@ function Draft({
     {
       title: m.rfm_leave(),
       unsaved: m.realm_setup_leave_unsaved(),
-      pending: recovery === 'uncertain' ? m.rfm_unconfirmed() : m.rfm_pending(),
+      pending: result === 'unconfirmed' ? m.rfm_unconfirmed() : m.rfm_pending(),
       discardPending: m.rfm_unconfirmed(),
       discardTitle: m.realm_appearance_discard_title(),
       discardUnsaved: m.realm_setup_leave_unsaved(),
@@ -252,7 +280,7 @@ function Draft({
       !mounted.current ||
       !isCurrent() ||
       writing.current ||
-      recovery ||
+      (recovery && !(recovery === 'checked' && result === 'unknown')) ||
       !review ||
       !changed ||
       !valid ||
@@ -269,6 +297,7 @@ function Draft({
     };
     pending.current = command;
     writing.current = true;
+    setRecovery(undefined);
     setResult('saving');
     let outcome: WriteResult;
     try {
@@ -282,13 +311,13 @@ function Draft({
     if (outcome.kind === 'saved') return reload(outcome.revision);
     if (outcome.kind !== 'unknown') pending.current = null;
     nextFocus.current = 'status';
-    if (outcome.kind === 'concealed') {
-      // A refused replay cannot establish whether the earlier write took effect.
-      setResult(undefined);
-      return setRecovery(retrying ? 'uncertain' : 'checking');
+    if (outcome.kind === 'invalid') {
+      setResult('invalid');
+      return setReview(false);
     }
-    setResult(outcome.kind);
-    if (outcome.kind === 'invalid') setReview(false);
+    // A refused replay cannot establish whether the earlier write took effect.
+    setResult(outcome.kind === 'concealed' ? (retrying ? 'unconfirmed' : undefined) : outcome.kind);
+    setRecovery('checking');
   }
 
   if (recovery) {
@@ -297,15 +326,31 @@ function Draft({
         <p tabIndex={-1} data-field-opener="status" role="status">
           {recovery === 'checking'
             ? m.rw_realm_checking()
-            : recovery === 'stale'
-              ? m.rfm_conflict()
-              : recovery === 'uncertain'
-                ? m.rfm_unconfirmed()
-                : m.rfm_unavailable()}
+            : recovery === 'unavailable'
+              ? m.rfm_unavailable()
+              : result === 'conflict'
+                ? m.rfm_changed()
+                : result === 'unknown'
+                  ? m.rfm_unknown()
+                  : m.rfm_unconfirmed()}
         </p>
+        {recovery === 'checked' && (
+          <>
+            <details>
+              <summary className="ui-touch-target cursor-pointer py-2 font-medium">
+                <h2 className="inline">{m.realm_appearance_draft()}</h2>
+              </summary>
+              {!fields.length && <p>{m.rfm_usage({ fields: 0, options: 0 })}</p>}
+              <PolicyReview before={[]} fields={fields} subjects={subjects} />
+            </details>
+            <h2 className="font-semibold">{m.realm_appearance_current()}</h2>
+            <PolicyReview before={[]} fields={policy.fields} subjects={subjects} />
+            {!policy.fields.length && <p>{m.rfm_usage({ fields: 0, options: 0 })}</p>}
+          </>
+        )}
         {recovery !== 'checking' && (
           <div className="flex flex-wrap gap-2">
-            {recovery === 'unavailable' && (
+            {recovery === 'unavailable' ? (
               <Button
                 type="button"
                 className="ui-control"
@@ -316,9 +361,13 @@ function Draft({
               >
                 {m.status_retry()}
               </Button>
-            )}
+            ) : result === 'unknown' ? (
+              <Button type="button" className="ui-control" onClick={() => void save()}>
+                {m.realm_appearance_retry()}
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" className="ui-control" onClick={() => requestDiscard(discard)}>
-              {m.rfm_reload()}
+              {recovery === 'checked' ? m.realm_appearance_discard() : m.rfm_reload()}
             </Button>
           </div>
         )}
@@ -362,9 +411,9 @@ function Draft({
         />
       ) : (
         <>
-          {result === 'recovered' && (
+          {(result === 'recovered' || result === 'matched') && (
             <p tabIndex={-1} data-field-opener="status" role="status" className="text-sm">
-              {m.rfm_recovered()}
+              {result === 'matched' ? m.realm_appearance_matches() : m.rfm_recovered()}
             </p>
           )}
           {review ? (
@@ -377,32 +426,24 @@ function Draft({
               edit={(field) => edit(field ? { field, original: field } : { field: newField() })}
             />
           )}
-          {result && result !== 'recovered' && (
+          {(result === 'invalid' || result === 'saving') && (
             <p tabIndex={-1} data-field-opener="status" role="status" className="text-sm">
-              {result === 'unknown'
-                ? m.rfm_unknown()
-                : result === 'invalid'
-                  ? m.rfm_invalid()
-                  : result === 'conflict'
-                    ? m.rfm_conflict()
-                    : m.realm_appearance_saving()}
+              {result === 'invalid' ? m.rfm_invalid() : m.realm_appearance_saving()}
             </p>
           )}
           {changed && (
             <div className="flex flex-wrap gap-2">
               {review ? (
                 <>
-                  {result !== 'conflict' && (
-                    <Button
-                      type="button"
-                      disabled={result === 'saving'}
-                      className="ui-control"
-                      onClick={() => void save()}
-                    >
-                      {result === 'unknown' ? m.realm_appearance_retry() : m.rfm_confirm()}
-                    </Button>
-                  )}
-                  {!unresolved && result !== 'conflict' && (
+                  <Button
+                    type="button"
+                    disabled={result === 'saving'}
+                    className="ui-control"
+                    onClick={() => void save()}
+                  >
+                    {m.rfm_confirm()}
+                  </Button>
+                  {!unresolved && (
                     <Button
                       type="button"
                       variant="outline"
@@ -431,9 +472,9 @@ function Draft({
                   {m.rfm_review()}
                 </Button>
               )}
-              {!unresolved && (!review || result === 'conflict') && (
+              {!unresolved && !review && (
                 <Button type="button" variant="outline" className="ui-control" onClick={() => requestDiscard(discard)}>
-                  {result === 'conflict' ? m.rfm_reload() : m.realm_appearance_discard()}
+                  {m.realm_appearance_discard()}
                 </Button>
               )}
             </div>

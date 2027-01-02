@@ -49,12 +49,20 @@ function privateRequest() {
 }
 
 async function currentReader(request: Request, expectedAccount?: string): Promise<Credential | null> {
+  if (expectedAccount !== undefined) {
+    const csrfToken = request.headers.get('x-csrf-token');
+    if (!csrfToken) return null;
+    const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, {
+      expectedReader: expectedAccount,
+      expectedCredential: csrfToken,
+    });
+    return authorization ? { accountId: expectedAccount, csrfToken, authorization } : null;
+  }
   if (await prepareSession(request, env as Partial<SessionEnv>)) return null;
   const authorization = viewerCredential(request);
   const accountId = sessionSubject(request);
   const csrfToken = requestCsrfToken(request);
-  if (!authorization || !accountId || !csrfToken || (expectedAccount !== undefined && expectedAccount !== accountId))
-    return null;
+  if (!authorization || !accountId || !csrfToken) return null;
   return { accountId, csrfToken, authorization };
 }
 

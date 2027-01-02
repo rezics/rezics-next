@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { ExternalLinkIcon, Link2Icon, UploadIcon, Undo2Icon } from 'lucide-react';
@@ -438,7 +439,7 @@ function ConflictReview({
   current: RealmAppearanceSnapshot;
   draft: RealmAppearanceDraft;
   pending: (slot: RealmImageSlot) => string | undefined;
-  onChoose: (resetDraft: boolean, slot: RealmImageSlot | 'rules') => void;
+  onChoose?: ((resetDraft: boolean, slot: RealmImageSlot | 'rules') => void) | undefined;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -536,48 +537,52 @@ function ConflictReview({
           </section>
         );
       })}
-      <div className="flex flex-wrap items-start gap-3 border-t pt-4">
-        <Button type="button" className={appearanceButtonClass} onClick={() => onChoose(false, slots[0] ?? 'avatar')}>
-          {m.realm_appearance_review()}
-        </Button>
-        {slots.length > 0 && (
-          <AlertDialog>
-            <AlertDialogTrigger render={<Button type="button" variant="outline" className={appearanceButtonClass} />}>
-              {m.realm_appearance_use_current()}
-            </AlertDialogTrigger>
-            <AlertDialogContent initialFocus={cancel} className="min-w-0 grid-cols-[minmax(0,1fr)]">
-              <AlertDialogHeader>
-                <AlertDialogTitle>{m.realm_appearance_discard_title()}</AlertDialogTitle>
-                <AlertDialogDescription>{m.realm_appearance_discard_help()}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel ref={cancel} variant="outline" className={appearanceButtonClass}>
-                  {m.editor_cancel()}
-                </AlertDialogCancel>
-                <AlertDialogAction
-                  variant="destructive"
-                  className={appearanceButtonClass}
-                  onClick={() => onChoose(true, slots[0]!)}
-                >
-                  {m.realm_appearance_discard()}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
-      </div>
+      {onChoose && (
+        <div className="flex flex-wrap items-start gap-3 border-t pt-4">
+          <Button type="button" className={appearanceButtonClass} onClick={() => onChoose(false, slots[0] ?? 'avatar')}>
+            {m.realm_appearance_review()}
+          </Button>
+          {slots.length > 0 && (
+            <AlertDialog>
+              <AlertDialogTrigger render={<Button type="button" variant="outline" className={appearanceButtonClass} />}>
+                {m.realm_appearance_use_current()}
+              </AlertDialogTrigger>
+              <AlertDialogContent initialFocus={cancel} className="min-w-0 grid-cols-[minmax(0,1fr)]">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{m.realm_appearance_discard_title()}</AlertDialogTitle>
+                  <AlertDialogDescription>{m.realm_appearance_discard_help()}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel ref={cancel} variant="outline" className={appearanceButtonClass}>
+                    {m.editor_cancel()}
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    className={appearanceButtonClass}
+                    onClick={() => onChoose(true, slots[0]!)}
+                  >
+                    {m.realm_appearance_discard()}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
 /** Reusable settings Pattern. Pages provide only current native data and ordinary command transport. */
 export function RealmAppearanceSettings({
+  active = true,
   realmId,
   initial,
   adapter,
   lifetime,
   renderWorkspaceTitle,
 }: {
+  active?: boolean;
   renderWorkspaceTitle?: ((title: string) => ReactNode) | undefined;
   realmId: string;
   initial: RealmAppearanceRead;
@@ -625,6 +630,10 @@ export function RealmAppearanceSettings({
       read.snapshot.state === 'active' &&
       read.snapshot.canManage,
   );
+  const checking = state.followUp && !state.busy && active && visible && state.read === read;
+  useVisibleRead(state, checking ? 0 : null, () => {
+    if (control.getSnapshot() === state && (!lifetime || lifetime.current())) void control.refresh();
+  });
   const visibleSelection =
     selectionState?.owner === control &&
     selectionState.callerId === callerId &&
@@ -1330,7 +1339,8 @@ export function RealmAppearanceSettings({
   }
   const hasDraftWork = realmAppearanceHasUnsavedChanges(state, departureBaseline);
   const conflict = snapshot.canManage && !rulesAuthoringActive && state.phase === 'conflict';
-  const reviewing = conflict && state.reviewed;
+  const uncertain = snapshot.canManage && !rulesAuthoringActive && state.phase === 'uncertain';
+  const reviewing = (conflict || uncertain) && state.reviewed;
   return withDeparture(
     <section aria-labelledby={ids + '-heading'} className="space-y-6" data-appearance-workspace>
       {heading}
@@ -1345,11 +1355,15 @@ export function RealmAppearanceSettings({
             current={snapshot}
             draft={draft}
             pending={imagePreviewPending}
-            onChoose={(resetDraft, slot) => {
-              if (control.getSnapshot() !== state || read !== state.read || state.busy) return;
-              returnAfterReview.current = slot;
-              control.reviewConflict({ resetDraft });
-            }}
+            onChoose={
+              conflict
+                ? (resetDraft, slot) => {
+                    if (control.getSnapshot() !== state || read !== state.read || state.busy) return;
+                    returnAfterReview.current = slot;
+                    control.reviewConflict({ resetDraft });
+                  }
+                : undefined
+            }
           />
         </>
       ) : (
@@ -1365,17 +1379,21 @@ export function RealmAppearanceSettings({
         </>
       )}
       <div className="min-w-0 space-y-4 empty:hidden" data-appearance-save data-dirty={hasDraftWork}>
-        {snapshot.canManage && state.phase === 'uncertain' ? (
+        {uncertain ? (
           <div role="alert" className="min-w-0 space-y-2">
             <p>{m.realm_appearance_uncertain()}</p>
-            <Button
-              type="button"
-              className={appearanceButtonClass}
-              disabled={state.busy}
-              onClick={() => void control.save()}
-            >
-              {m.realm_appearance_retry()}
-            </Button>
+            {checking || state.busy ? (
+              <p role="status">{m.rw_realm_checking()}</p>
+            ) : (
+              <Button
+                type="button"
+                className={appearanceButtonClass}
+                disabled={state.busy}
+                onClick={() => void control.save()}
+              >
+                {m.realm_appearance_retry()}
+              </Button>
+            )}
           </div>
         ) : null}
         {conflict && !state.reviewed ? (
@@ -1388,15 +1406,19 @@ export function RealmAppearanceSettings({
             <h4 id={ids + '-conflict-heading'} className="font-medium">
               {m.realm_appearance_conflict()}
             </h4>
-            <Button
-              type="button"
-              variant="outline"
-              className={appearanceButtonClass}
-              disabled={state.busy}
-              onClick={() => void control.refresh()}
-            >
-              {m.realm_appearance_refresh()}
-            </Button>
+            {checking || state.busy ? (
+              <p role="status">{m.rw_realm_checking()}</p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className={appearanceButtonClass}
+                disabled={state.busy}
+                onClick={() => void control.refresh()}
+              >
+                {m.realm_appearance_refresh()}
+              </Button>
+            )}
           </section>
         ) : null}
         {state.notice !== 'none' ? <p role="alert">{m.realm_appearance_selection_unavailable()}</p> : null}
@@ -1415,6 +1437,7 @@ export function RealmAppearanceSettings({
       {snapshot.canManage && adapter.prepareRules && (
         <div className="min-w-0" hidden={reviewing} data-rules-authoring-owner>
           <RealmRulesAuthoringPanel
+            active={active}
             selectionChanged={rulesChanged && !compareDraft}
             comparedRules={compareLink ?? compareDraft}
             settingsPending={hasDraftWork || !control.editable() || Boolean(selection || clear)}

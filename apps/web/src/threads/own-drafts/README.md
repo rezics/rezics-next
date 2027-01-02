@@ -2,16 +2,22 @@
 
 This Web slice defines the bounded inventory and private inspection component. Lead each row with its title and group the destination and save time below. When both sources are available
 to edit, name the choice above the two previews. The inventory keeps one native page of
-metadata, indexes that page once, and requests one selected body only after an explicit selection. Refresh, Previous, First and
-Continue each request one fresh page through the captured reader. The visit retains only the current cursor and up to
-eight admitted predecessors; a response changes that coordinate path only after viewer, epoch and page admission.
+metadata, indexes that page once, and requests one selected body only after an explicit selection. The [inventory reader](inventory.ts)
+follows up to three more ready, empty windows per request. Each window admits its own viewer, epoch,
+row index and continuation. Keep the resulting cursor and up to eight visible predecessors. Previous
+and return from Studio read the exact retained coordinate. A first visible page can have a cursor.
 Operational failure keeps the exact staged target for Retry, while a stale cursor requires the existing explicit
 restart policy. Unknown and concealed selections share one message, and an operational body-read failure retains the
 exact selection for retry. Returning from inspection restores focus to the opener on the same admitted page.
-A concealed or changed selection drops its metadata, opener and action advice. The writer can reload the source
-page at its retained cursor or restart from the first page. Neither action opens a replacement draft.
+A concealed or changed selection drops its metadata, opener and action advice. Read the retained
+coordinate again and preserve the query. Show the reason at the inventory heading. Never open a replacement draft.
 
-Decision: Keep only the current coordinate and up to eight accepted predecessors per mounted visit; Previous and First fetch fresh metadata through the original reader, and failed targets remain staged for exact retry.
+While the private index is preparing, keep usable rows and check that coordinate after 2, 5, 12,
+22 and 30 visible online seconds. A new incomplete response authorizes each interval. Stop, opening a
+draft, moving pages or leaving retires the check. Only Resume can renew an exhausted turn in place.
+[Studio](../../studio/README.md) uses the same reader for the creator list and a requested Book
+picker. It skips windows without an eligible opening. Resolution never opens a document or replaces
+the workspace an author is editing.
 
 The typed `OwnDraftReader` binds the installed generated account drafts list and exact selected-read methods
 through the existing authenticated server transport, with abort signals and private/no-store responses.
@@ -30,8 +36,10 @@ timestamp. When a save or publication is uncertain, show the request state besid
 later edits from the submitted version. Retrying sends only the original. Keeping text in the editor does
 not establish a saved browser copy or make it available on another device.
 
-An uncertain save or publication offers **Read current post** beside the recovery guidance. Each explicit read
-shows the current visibility, revision and supplied body under its own reading visit. It cannot acknowledge
+After losing a save or publication response, check the same post once when visible and online.
+Do not start that check after a refusal or while subject to a server wait. Keep **Read current post**
+for an unavailable check or an unresolved publication after a refused retry. Each read shows current
+visibility and revision. Expand **View current text** to inspect the supplied body in its own visit. It cannot acknowledge
 the request, replace either writing source or change the revision used for retry. Retrying the original command
 or leaving the editor retires that reading. A publication refused with HTTP 412 stays refused even when the
 separate request for comparison fails.
@@ -71,18 +79,19 @@ the originating Subject or Realm when it leads there. Preserve the original view
 return goes to a listing, link the Subject separately. Keep a distinct community visible. Each route
 out of the composer respects the same unsaved writing decision. Show available rules beside writing on desktop and in flow
 on a phone. Omit the rules panel when there are no rules. Show a failed community or rules read inline.
-Optional Subjects, polls and review citations follow the body. The preview starts with the same delivery
-action as the form, the destination and the supplied writing. Return restores the editor
+Optional Subjects, polls and review citations follow the body. The preview shows the destination and
+the supplied writing without committing to a delivery choice. Return restores the editor
 selection when the same writing is still current.
 
-An author can save a new discussion or Subject question privately in the account. The opening needs a title
+Choose **Save private draft** beside Publish to save a discussion or Subject question in the account. It needs a title
 and body. This choice and an attached poll are mutually exclusive, including an unfinished poll. A review
 does not offer this choice. Saving binds the draft visibility to the original request and retry. Only an
 acknowledged draft matching the author, place, writing and references leads to the private drafts list.
 Draft titles stay out of thread addresses and the shared slug cache. Publishing requires a separate author
-action. On acknowledgement show the outcome before the submitted revision details. Offer an exact thread
-link only after a separate current read shows the published post. Let the thread reader resolve its title.
-Return to drafts requests the retained page again.
+action. Acknowledgement restores the inventory at its retained position. For the selected save or publication,
+automatically check the same post once. Present this separately from the submitted revision details. Offer an
+exact thread link only when that current read shows a published post. Let the thread reader resolve its title.
+An acknowledged removal links to the private Trash panel. Concealment cannot confirm removal.
 For an eligible Realm opening, [classification](../authoring.md#classify-a-realm-discussion) applies
 only to Publish. Reopen the selected draft to read the current Realm policy. Keep Save changes
 available even when a required field is empty or the form is unavailable. A title edit and a
@@ -96,13 +105,13 @@ Keep the language and licence with the selected draft. Show reference groups onl
 or media. Keep the exact revision available even without attachments. Explain readback limits alongside
 the recovery action when a save or publish outcome is uncertain.
 
-A new discussion, question or review can opt into the existing [browser recovery](../writing-recovery.md#browser-only-writing-recovery).
+New discussions, questions and reviews default to automatic [browser recovery](../writing-recovery.md#browser-only-writing-recovery).
 Its storage key includes the account, explicit place, post kind, required Subject and up to 16 sorted, distinct
 additional Subject IDs. New publications have a separate identity from a selected native draft or reply. The
 existing 16-slot store and byte limits apply. More references leave the editor and export available without
 browser saving. Recovery covers the title and body. Recreate polls, citations and attachments separately.
-A change from another tab retires local recovery. Retry reads the exact current context again and leaves the
-live editor intact. An unfinished poll and a pending or failed snapshot still require the departure decision.
+A competing revision in another tab pauses saving. Retry reads the exact current context and keeps the live
+editor intact. An unfinished poll or a snapshot that cannot be validated still requires the departure decision.
 A pending or unknown submission locks the original options while preserving access to the exact retry. Only
 the native command can publish.
 
@@ -111,18 +120,21 @@ below. The [same comparison](choices.tsx) in Studio distinguishes otherwise iden
 exact save time and a short Post reference for ties. Select an age to inspect the UTC instant.
 Keep the server order of newest creation first, with ties by post ID. Save time can differ from creation
 time. Register the private list search in the header for an admitted inventory with rows or a retained filter.
-Use the local finder when the shell has no mounted list search. Both match words against titles and destination
-names only on the current account page. Neither reads bodies or browser copies. Queries stay out of storage,
-the address and the network. Enter focuses the first inspectable match. Escape restores the committed header
-query or clears the local finder. Inspection retains the query for the return to its opener.
+Use the local finder when the shell has no mounted list search. Match words against titles
+and destinations in this browser. Keep terms out of storage, the address and requests. A miss
+checks up to three more metadata windows after input settles. Stop, typing again, moving or
+leaving cancels pending work. Resume starts another bounded turn. A failed search retries the exact
+coordinate. Never read bodies or browser copies. Keep the current page until a match arrives.
+An edited term can reach earlier titles again from its starting coordinate. Enter focuses the
+first inspectable match only while the author has kept focus. Escape restores the committed
+header query or clears the local finder. Inspection retains the query for return to its opener.
 
-**Refresh this page** requests fresh metadata for the same cursor and keeps the predecessor path. Apply the
-committed filter to the new rows only. Keep it private to this visit through a failed read and its exact retry,
-a reload after a withdrawn selection or a return after acknowledgement. A miss keeps the term available to clear,
-names the fields and reports how many drafts were checked, even if none remain. An empty page with a predecessor
-or continuation says only that this page is empty. Keep page navigation available. Moving to another page clears
-the filter. On later pages the first-page action explicitly names both effects when a search is active. A stale
-cursor, failed viewer or epoch check, denial or retirement drops the query.
+**Refresh this page** requests fresh metadata at the same cursor and keeps the predecessor path.
+Keep the committed filter through an exact retry, a return from inspection and movement to later
+matches. A miss reports the number of drafts checked. An empty page with a predecessor or
+continuation says only that this page is empty. Keep previous and first-page navigation available
+to leave a filtered search. Stale cursors, failed viewer or epoch checks, denial and retirement
+drop the query.
 
 **Open in Studio** is a separate link and gives the current browser session one
 in-memory return to this exact history entry. Back requests fresh metadata for the same bounded
@@ -130,8 +142,8 @@ page and viewer epoch. Restore the committed query only if the same Studio opene
 Restore focus only while the user has not moved it. The handoff keeps the bounded cursor path and
 opener ID without retaining a row, body or command. A session change invalidates it.
 
-When inspection fails, focus moves to the exact retry or page reload with the reason attached. Keyboard reload focuses the
-inventory heading. A replacement reader can restore focus only to that heading, and only if inspection held
+An unavailable inspection focuses its exact retry with the reason attached. When a changed or concealed
+selection returns to the inventory, restore the heading only while inspection still owns focus. A replacement reader can restore focus only to that heading, and only if inspection held
 focus. A late response leaves focus outside inspection alone.
 
 Keep the current page visible during movement, suspend selection until admission and withdraw it immediately on
@@ -158,7 +170,7 @@ The explicit source choice focuses the selected source, Cancel returns to its ch
 the original row. An acknowledgement retires old rows and offers a fresh read without claiming a request failed.
 
 Check the routed **Composition Destination** and **Server-saved Drafts** stories at 390 and 1366 pixels.
-In **Refresh Filtered Page**, inspect a result on a later page and return. Refresh keeps the search and Previous
+In **Refresh Filtered Page**, search across an empty page, inspect the match and return. Refresh keeps the search and Previous
 available without opening a body. Follow the Studio link by keyboard, check the selected title and body, then
 return to the metadata-only list.
 Start a thread from the Realm, choose Stay on its named return link, then use it again and leave.
@@ -258,12 +270,10 @@ Execution, rich-document keyboard interaction and visual review belong to the se
   `own-drafts-commands.test.tsx` pins exact account/resource/revision action advice, including malformed and absolute
   paths. Native 256/1024/4096 history and partition growth remain Content acceptance.
 
-Decision: a concealed or changed selected head discards the retained inventory metadata and action advice; retrying
-or restarting the inventory is explicit.
-
 Decision: Retain one unresolved erase episode under the active private reader, independently of inventory and
 inspection; show its original title/revision and exact retry on either surface, block replacement writes until it
-settles, and retain erase acknowledgement for deliberate readback across navigation. Review alone remains cancellable.
+settles, and retain its receipt across navigation. If another draft is already open, keep it open and
+place the receipt below that inspection. Refresh affected metadata on return. Review alone remains cancellable.
 
 Decision: Bind `/drafts` reads to the shared browser observation and one irreversible address lease; each command
 intent keeps its first owned CSRF credential, while retired leases suppress later dispatch and late effects.

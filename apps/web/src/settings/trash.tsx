@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -18,12 +20,45 @@ type Request = TrashRequest extends infer U
     : never
   : never;
 
-export function TrashPanel({ owner, retainedFor }: { owner: SettingsSessionOwner; retainedFor?: string }) {
+export function TrashPanel({
+  owner,
+  retainedFor,
+  requested = 0,
+}: {
+  owner: SettingsSessionOwner;
+  retainedFor?: string;
+  requested?: number;
+}) {
   const [open, setOpen] = useState(false);
   const staff = retainedFor !== undefined;
+  const panel = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!requested || staff || !element || !owner.isCurrent()) return;
+    // Let the native toggle mount the same list as an explicit opening of the summary.
+    element.open = true;
+    const frame = requestAnimationFrame(() => {
+      if (!element.isConnected || !element.open || !owner.isCurrent() || element.closest('[hidden], [inert]')) return;
+      const summary = element.querySelector('summary');
+      const focus = element.ownerDocument.activeElement;
+      if (
+        focus &&
+        focus !== element.ownerDocument.body &&
+        focus !== summary &&
+        focus.id !== 'main-content' &&
+        !focus.matches('a[href$="#trash"]')
+      )
+        return;
+      summary?.focus({ preventScroll: true });
+      element.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [requested, staff, owner]);
   if (!owner.subject || !owner.isCurrent()) return null;
   return (
     <NativeDisclosure
+      id={staff ? undefined : 'trash'}
+      ref={panel}
       label={
         <>
           {staff ? (
@@ -35,7 +70,7 @@ export function TrashPanel({ owner, retainedFor }: { owner: SettingsSessionOwner
           <ChevronDown aria-hidden className="ms-auto size-4 shrink-0 group-open/disclosure:rotate-180" />
         </>
       }
-      className="border-t pt-2 [&>summary]:flex [&>summary]:min-h-11 [&>summary]:items-center [&>summary]:gap-2"
+      className="scroll-mt-20 border-t pt-2 [&>summary]:flex [&>summary]:min-h-11 [&>summary]:items-center [&>summary]:gap-2"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       {open && (
@@ -45,6 +80,20 @@ export function TrashPanel({ owner, retainedFor }: { owner: SettingsSessionOwner
           viewer={owner.subject}
           accountId={retainedFor ?? owner.subject}
           staff={staff}
+          requested={requested}
+          onInitialRead={() => {
+            const element = panel.current;
+            if (!requested || staff || !element || !element.open || !owner.isCurrent()) return;
+            const summary = element.querySelector('summary');
+            const bounds = element.getBoundingClientRect();
+            if (
+              summary === element.ownerDocument.activeElement &&
+              bounds.top > 0 &&
+              bounds.top < window.innerHeight &&
+              bounds.bottom > window.innerHeight
+            )
+              element.scrollIntoView({ block: 'start' });
+          }}
         />
       )}
     </NativeDisclosure>
@@ -56,16 +105,21 @@ function Contents({
   viewer,
   accountId,
   staff,
+  requested,
+  onInitialRead,
 }: {
   owner: SettingsSessionOwner;
   viewer: string;
   accountId: string;
   staff: boolean;
+  requested: number;
+  onInitialRead: () => void;
 }) {
   const current = useSettingsLiveness(owner.isCurrent);
   const [ambient] = useState(() => createBrowserSettingsAmbient());
   const [page, setPage] = useState<TrashPage>();
-  const [first, setFirst] = useState(true);
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const first = pages.at(-1)?.cursor === undefined;
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview & { ticket: string }>();
   const [confirm, setConfirm] = useState<Selection>();
@@ -74,11 +128,18 @@ function Contents({
   const [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const positioned = useRef(false);
+  const visit = useRef(requested);
+  useLayoutEffect(() => {
+    if (positioned.current || busy || (!page && !message)) return;
+    positioned.current = true;
+    onInitialRead();
+  }, [busy, page, message, onInitialRead]);
   const date = (value: string) =>
     new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
   const pageRequest = (cursor: string | null): Request => ({ verb: staff ? 'retained' : 'list', cursor });
 
-  async function run(action: Request | Selection) {
+  async function run(action: Request | Selection, destinations?: CursorPage[]) {
     if (!current() || request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -145,7 +206,7 @@ function Contents({
       if (!alive()) return;
       if (result.state !== 'page') throw new Error('Unavailable');
       setPage(result);
-      setFirst(!cursor);
+      setPages(destinations ?? firstCursorPage(cursor ?? undefined));
       setSelected([]);
       setMessage(
         changed ? m.trash_partial({ count: completed }) : completed ? m.trash_count({ count: completed }) : '',
@@ -174,6 +235,12 @@ function Contents({
       request.current = null;
     };
   }, []);
+  useLayoutEffect(() => {
+    if (visit.current === requested) return;
+    visit.current = requested;
+    // A receipt can point to a list already open on the page. Preserve any review the reader started there.
+    if (requested && !staff && !busy && !preview && !confirm && !selected.length) void run(pageRequest(null));
+  }, [requested]);
   useLayoutEffect(() => {
     if (confirm) dialog.current?.focus();
   }, [confirm]);
@@ -233,9 +300,17 @@ function Contents({
     <div className="grid min-w-0 gap-3 pb-3 text-sm" aria-busy={busy}>
       <p className="text-muted-foreground">{staff ? m.trash_staff_help() : m.trash_help()}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => void run(pageRequest(null))}>
-          {first ? m.trash_refresh() : m.trash_first()}
-        </Button>
+        {(first || !page) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => void run(pageRequest(null))}
+          >
+            {first ? m.trash_refresh() : m.trash_first()}
+          </Button>
+        )}
         {!staff && page?.items.length !== 0 && first && page && choose('empty', page.items)}
         {!staff && picked.length > 0 && (
           <>
@@ -353,10 +428,16 @@ function Contents({
           </li>
         ))}
       </ul>
-      {page?.cursor && (
-        <Button type="button" variant="outline" disabled={disabled} onClick={() => void run(pageRequest(page.cursor))}>
-          {m.trash_next()}
-        </Button>
+      {page && (
+        <VisitedPageNavigation
+          {...cursorPageNavigation(
+            pages,
+            page.cursor,
+            (target) => void run(pageRequest(target.at(-1)?.cursor ?? null), target),
+          )}
+          section={staff ? m.trash_retained() : m.trash_title()}
+          busy={disabled}
+        />
       )}
     </div>
   );

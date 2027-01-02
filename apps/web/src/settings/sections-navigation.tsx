@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { useId, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { ListRow } from '@rezics/ui/list-row';
-import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import { settingsSectionForHash } from '../session/return-target';
 import type { SettingsOperationAdmission } from './ports/shell';
@@ -50,16 +49,10 @@ export type SettingsSection = {
 
 export function settingsSections({
   notifications,
-  collections,
-  recordDefaults,
-  presence,
   verification,
   readingState,
 }: {
   notifications: boolean;
-  collections: boolean;
-  recordDefaults?: boolean;
-  presence?: boolean;
   verification: boolean;
   readingState?: 'closed' | 'preparing' | 'unavailable' | undefined;
 }): SettingsSection[] {
@@ -81,9 +74,8 @@ export function settingsSections({
     { id: 'watches', label: m.settings_watches_heading() },
     { id: 'profile', label: m.settings_profile_heading() },
     { id: 'public-activity', label: m.settings_public_activity_heading() },
-    ...(collections || recordDefaults || presence
-      ? [{ id: 'privacy' as const, label: m.settings_privacy_heading() }]
-      : []),
+    // Local drafts are available even when account preferences cannot be read.
+    { id: 'privacy', label: m.settings_privacy_heading() },
     { id: 'account', label: m.settings_account_heading() },
     { id: 'publishing', label: m.publishing_heading() },
     ...(verification ? [{ id: 'verification' as const, label: m.settings_verification_heading() }] : []),
@@ -227,10 +219,7 @@ export function SectionsNavigation({
                         onSelect?.(id, event);
                         if (event.defaultPrevented) dismissMenuForNavigation(event.currentTarget);
                       }}
-                      className={cn(
-                        'ui-touch-target flex min-h-10 min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
-                        'aria-[current=location]:bg-primary/10 aria-[current=location]:font-semibold aria-[current=location]:text-primary',
-                      )}
+                      className="ui-navigation-row ui-touch-target flex min-h-10 min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0">

@@ -2,16 +2,22 @@ import type { Pool } from 'pg';
 import { memoizedValue } from '../memoized.ts';
 import { readAccount, accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
-import { withConnection } from '../database/pool.ts';
-import { nativeQueryValues } from '../database/native-source-query.ts';
+import { IdempotencyConflictError } from '../command/command.ts';
+import { encodeReceiptKey, receiptKeyCandidates, receiptKeysFor } from '../command/receipt-key.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { pg } from '../database/pg-fragment.ts';
 import lockAcknowledgement from './lock-notice-acknowledgement.sql';
 import recordAcknowledgement from './acknowledge-notice.sql';
-import { routeOf } from '../route/route.ts';
+import boundWaits from './bound-notice-seen-waits.sql';
+import lockFrontier from './lock-notice-frontier.sql';
+import advanceFrontier from './advance-notice-frontier.sql';
+import readSeenCommand from './read-notice-seen-command.sql';
+import recordSeenCommand from './record-notice-seen-command.sql';
+import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { withNoticeInboxReadConnection } from './notice-inbox-read-connection.ts';
-import type { GeoNoticeDisclosure } from './notices.ts';
+import { lockNoticeRecipient, withWritableNoticeRoute, type GeoNoticeDisclosure } from './notices.ts';
 import {
   discloseNoticeCandidates,
   type NoticeActor,
@@ -427,67 +433,71 @@ export async function countUnreadNotices(
   };
 }
 
-export async function markNoticesSeen(pool: Pool, accountId: string, noticeId: string, at = new Date()): Promise<void> {
-  const accountRoute = route(accountId);
-  if (routeOf(noticeId) !== accountRoute) throw new RangeError('Unknown notice');
-  await withConnection(pool, async (client) => {
-    await client.query('BEGIN');
-    try {
-      const target = await client.query(
-        `SELECT notice_id FROM content.notice
-         WHERE route=$1 AND recipient_id=$2 AND notice_id=$3
-         FOR SHARE`,
-        [accountRoute, accountId, noticeId],
-      );
-      if (target.rowCount !== 1) throw new RangeError('Unknown notice');
-      await client.query(
-        `INSERT INTO content.notice_seen AS frontier
-           (route,account_id,seen_notice_id,seen_created_at,seen_at)
-         SELECT route,recipient_id,notice_id,created_at,$4
-         FROM content.notice WHERE route=$1 AND recipient_id=$2 AND notice_id=$3
-         ON CONFLICT (route,account_id) DO UPDATE
-         SET seen_notice_id=EXCLUDED.seen_notice_id,
-             seen_created_at=EXCLUDED.seen_created_at,
-             seen_at=EXCLUDED.seen_at
-         WHERE (frontier.seen_created_at,frontier.seen_notice_id)
-             < (EXCLUDED.seen_created_at,EXCLUDED.seen_notice_id)`,
-        [accountRoute, accountId, noticeId, at],
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
-  });
+type SeenCommand = Readonly<{ idempotencyKey: string; deadline: number; at: Date }>;
+
+export function markNoticesSeen(pool: Pool, accountId: string, noticeId: string, command: SeenCommand) {
+  return recordSeen(pool, accountId, noticeId, 'notifications.mark_seen', command);
 }
 
 /** Exact one-item acknowledgement, independent from the monotonic bulk frontier. */
-export async function acknowledgeNotice(
+export function acknowledgeNotice(pool: Pool, accountId: string, noticeId: string, command: SeenCommand) {
+  return recordSeen(pool, accountId, noticeId, 'notifications.mark_one_seen', command);
+}
+
+async function recordSeen(
   pool: Pool,
   accountId: string,
   noticeId: string,
-  at = new Date(),
+  operation: 'notifications.mark_seen' | 'notifications.mark_one_seen',
+  command: SeenCommand,
 ): Promise<void> {
   const accountRoute = route(accountId);
   if (routeOf(noticeId) !== accountRoute) throw new RangeError('Unknown notice');
-  await withConnection(pool, async (client) => {
-    await client.query('BEGIN');
-    try {
+  const single = operation === 'notifications.mark_one_seen';
+  const principal = { kind: 'account' as const, id: accountId };
+  const keys = receiptKeysFor(pool);
+  const receipt = encodeReceiptKey(keys, operation, principal, command.idempotencyKey);
+  // This owner stores only keyed tokens, including on the first deployment.
+  const candidates = receiptKeyCandidates(keys, operation, principal, command.idempotencyKey).filter(
+    (key) => key !== command.idempotencyKey,
+  );
+  await withWritableNoticeRoute(
+    pool,
+    accountRoute,
+    async (client) => {
+      await nativeSourceQuery(client, boundWaits, {
+        timeout_ms: Math.max(1, Math.min(2_147_483_647, Math.ceil(command.deadline - Date.now()))),
+      });
+      await lockNoticeRecipient(client, accountId);
       const key = { route: accountRoute, recipient_id: accountId, notice_id: noticeId };
-      // Acquire the writer lock first so two replays cannot deadlock upgrading a shared lock.
-      const target = await lockAcknowledgement.run(client, key);
+      // Verify ownership and retention on every attempt, including exact retries.
+      const target = await nativeSourceQuery(client, single ? lockAcknowledgement : lockFrontier, key);
       if (!target) throw new RangeError('Unknown notice');
-      if (target.pending) {
+      const owner = { route: accountRoute, account_id: accountId, operation };
+      const prior = await nativeSourceQuery(client, readSeenCommand, { ...owner, receipt_keys: candidates });
+      if (prior) {
+        if (prior.notice_id !== target.notice_id) throw new IdempotencyConflictError(partitionOf(accountRoute));
+        return;
+      }
+
+      // Bind even a new key for an already acknowledged item or an older frontier.
+      const position = { notice_id: target.notice_id, created_at: target.created_at! };
+      await nativeSourceQuery(client, recordSeenCommand, { ...owner, ...position, receipt_key: receipt });
+      if (!single) {
+        await nativeSourceQuery(client, advanceFrontier, {
+          route: accountRoute,
+          account_id: accountId,
+          ...position,
+          seen_at: command.at.toISOString(),
+        });
+      } else if (target.pending) {
         const recorded = await client.query(
           recordAcknowledgement.sql,
-          nativeQueryValues(recordAcknowledgement, { ...key, acknowledged_at: at.toISOString() }),
+          nativeQueryValues(recordAcknowledgement, { ...key, acknowledged_at: command.at.toISOString() }),
         );
         if (recorded.rowCount !== 1) throw new RangeError('Unknown notice');
       }
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
-  });
+    },
+    command.deadline,
+  );
 }

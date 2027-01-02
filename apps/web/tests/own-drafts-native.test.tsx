@@ -5,7 +5,7 @@ import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import { nativeOwnDraftRequests } from '../src/threads/own-drafts/native-requests';
 import type { OwnDraftNativePage, OwnDraftNativePost } from '../src/threads/own-drafts/model';
-import { accountId, identity, mountOwnDrafts, row, threadId } from './own-drafts-fixture';
+import { nextDraftRead, accountId, identity, mountOwnDrafts, row, threadId } from './own-drafts-fixture';
 
 const entry = row();
 const page: OwnDraftNativePage = {
@@ -74,12 +74,13 @@ test('mounted generated reads retain exact retries, sparse continuation and expl
     expect(fixture.host.textContent).toContain('Exact native selected body');
     await fixture.click('Return to drafts');
     expect(fixture.window.document.activeElement?.textContent).toBe('Inspect draft privately');
-    await fixture.click('Continue to older drafts');
+    await fixture.move('next');
     await fixture.click('Retry this page');
     expect(calls[3]?.url).toBe(calls[4]?.url);
     expect(fixture.host.textContent).not.toContain('No server-saved drafts');
     expect(fixture.host.querySelectorAll('li')).toHaveLength(0);
-    await fixture.click('Continue to older drafts');
+    // The successful retry returned an empty page with a continuation.
+    await nextDraftRead();
     expect(fixture.host.textContent).toContain(m.own_drafts_restart_required());
     expect(fixture.host.textContent).not.toContain('Retry this page');
     await fixture.click(m.own_drafts_first_page());
@@ -182,14 +183,14 @@ test('native conflict inspection retires replaced revision advice and erase revi
       },
     });
     await fixture.click('Inspect draft privately');
-    await fixture.click('Erase draft');
+    await fixture.click(m.own_drafts_erase());
     expect(fixture.window.document.activeElement?.textContent).toBe('Cancel');
     await act(async () =>
       fixture.window.document.activeElement?.dispatchEvent(
         new fixture.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       ),
     );
-    expect(fixture.window.document.activeElement?.textContent).toBe('Erase draft');
+    expect(fixture.window.document.activeElement?.textContent).toBe(m.own_drafts_erase());
     await fixture.click('Use server-saved body in editor');
     await fixture.click('Save changes');
     await fixture.click('Review current version');

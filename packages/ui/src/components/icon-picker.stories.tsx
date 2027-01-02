@@ -3,8 +3,7 @@ import { BookOpen, Compass, Heart, MapPin, Moon, Pencil, Star, Sun } from 'lucid
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { defineIconCatalogue, IconPicker, type IconSelection } from './icon-picker';
-import { iconPickerPagination } from './icon-picker-messages';
-import { uiCopyLocale } from '../i18n/copy';
+import { pageNavigationLabels } from './page-navigation-messages';
 import { withSurface } from '../stories/support';
 
 const catalogue = defineIconCatalogue([
@@ -86,9 +85,7 @@ export const LargeCatalogue: Story = {
   async play({ canvasElement, globals }) {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('option')).toHaveLength(24);
-    await expect(
-      canvas.getByRole('button', { name: iconPickerPagination[uiCopyLocale(globals.locale)][1] }),
-    ).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: pageNavigationLabels(globals.locale).page(2) })).toBeEnabled();
   },
 };
 
@@ -99,7 +96,7 @@ export const LargeCatalogueSearch: Story = {
   async play({ canvasElement, globals }) {
     const canvas = within(canvasElement);
     const search = canvas.getByRole('combobox', { name: 'Search icons' });
-    await userEvent.click(canvas.getByRole('button', { name: iconPickerPagination[uiCopyLocale(globals.locale)][1] }));
+    await userEvent.click(canvas.getByRole('button', { name: pageNavigationLabels(globals.locale).page(2) }));
     await expect(search).toHaveFocus();
     await expect(canvas.getAllByRole('option')).toHaveLength(24);
     await expect(canvas.queryByRole('option', { name: 'Open book' })).toBeNull();

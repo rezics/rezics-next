@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../../search/visited-pages';
 import { type FocusEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Columns3, Ellipsis, Plus, RefreshCw, Table2 } from 'lucide-react';
 import { Menu } from '@rezics/ui/menu';
@@ -62,7 +64,7 @@ export function ProjectPanel({
   const [error, setError] = useState<Failure>();
   const [refresh, setRefresh] = useState(0);
   const seen = useRef(save.generation);
-  const [path, setPath] = useState<string[]>([]);
+  const [path, setPath] = useState(() => firstCursorPage());
   const [page, setPage] = useState<Awaited<ReturnType<TableLibrary['list']>>>();
   const work = useRef<AbortController | null>(null);
   const library = libraries[location]!;
@@ -75,6 +77,7 @@ export function ProjectPanel({
     opener.current = event.currentTarget;
   };
   const homeButton = useRef<HTMLButtonElement>(null);
+  const homeHeading = useRef<HTMLHeadingElement>(null);
 
   useLayoutEffect(() => () => work.current?.abort(), []);
   useEffect(() => {
@@ -88,7 +91,7 @@ export function ProjectPanel({
     const { signal } = controller;
     setPage(undefined);
     setError(undefined);
-    void library.list(signal, path.at(-1)).then(
+    void library.list(signal, path.at(-1)?.cursor).then(
       (result) => {
         if (!signal.aborted) setPage(result);
       },
@@ -142,7 +145,7 @@ export function ProjectPanel({
         else await destination.rename(action.item, name.trim(), signal);
         if (signal.aborted) return;
         setAction(undefined);
-        setPath([]);
+        setPath(firstCursorPage());
         homeButton.current?.focus();
         return;
       }
@@ -175,14 +178,16 @@ export function ProjectPanel({
       {home ? (
         <section className="space-y-3 pb-3 border-b border-border">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto font-semibold text-lg">{words.home}</h2>
+            <h2 ref={homeHeading} tabIndex={-1} className="mr-auto font-semibold text-lg">
+              {words.home}
+            </h2>
             <Button
               ref={homeButton}
               variant="ghost"
               className={control}
               aria-label={m.knowledge_retry()}
               disabled={busy}
-              onClick={() => setPath([])}
+              onClick={() => setPath(firstCursorPage())}
             >
               <RefreshCw aria-hidden />
             </Button>
@@ -308,26 +313,15 @@ export function ProjectPanel({
                     })}
                   </ul>
                 )}
-                {(path.length > 0 || page.nextCursor) && (
-                  <div className="flex gap-2">
-                    <Button
-                      className={control}
-                      variant="outline"
-                      disabled={busy || !path.length}
-                      onClick={() => setPath(path.slice(0, -1))}
-                    >
-                      {m.prq_previous()}
-                    </Button>
-                    <Button
-                      className={control}
-                      variant="outline"
-                      disabled={busy || !page.nextCursor}
-                      onClick={() => setPath([...path, page.nextCursor!])}
-                    >
-                      {m.prq_next()}
-                    </Button>
-                  </div>
-                )}
+                <VisitedPageNavigation
+                  section={words.home}
+                  locale={locale}
+                  busy={busy}
+                  {...cursorPageNavigation(path, page.nextCursor, (next) => {
+                    setPath(next);
+                    homeHeading.current?.focus();
+                  })}
+                />
               </>
             )
           )}

@@ -275,8 +275,8 @@ export async function stepContextDirectory(
         rows = (
           await tx.query<SourceContext>(
             `SELECT route,context_id::text AS id,kind,labels,state,security_revision::text AS version,erasure_key::text
-         FROM semantic.context WHERE route=$1 AND erasure_key>$2
-           ${progress.complete ? 'AND directory_pending' : ''} ORDER BY erasure_key LIMIT 1`,
+         FROM semantic.context c WHERE route=$1 AND erasure_key>$2
+           ${progress.complete ? 'AND directory_pending' : ''} ORDER BY c.erasure_key LIMIT 1`,
             [route, key],
           )
         ).rows;

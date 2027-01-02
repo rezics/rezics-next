@@ -181,9 +181,11 @@ renderer, native client or authority engine. Ordinary Realm routes and standalon
 the Community view takes an explicit application value and imports none of these private producer implementations.
 
 Content's `adapters/visit-reading.ts` binds existing generated Home operations or the existing BFF shelf/publication
-operations. It retains the credential captured by each sender and the native language chain. A continuation performs
-one explicit physical page read. Board and publication windows remain independent, sparse and ordered; unavailable
-Realm carriers never fall back to Global, and unpublished command preparation remains explicitly unavailable.
+operations. It retains the credential captured by each sender and the native language chain. Board and publication
+windows stay independent. A selected shelf follows up to three empty or duplicate-only pages, including after an
+explicit continuation. The mounted Home read counts as its first page. Each extra read waits for a visible, online
+visit and checks the same shelf and reader. A selected row or cursor returns to its exact window. Unavailable Realm
+carriers never fall back to Global, and unpublished command preparation remains explicitly unavailable.
 
 [Publication completion](application/publication-completion.ts) hands the acknowledgement to refresh. A saved receipt creates
 one refresh intent; only that intent's current admitted continuation and a committed render deliver completion once.
@@ -284,7 +286,9 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
 - The schedule editor retains up to twelve unsaved removals in the current form. Undo restores
   the meeting ID, date, selected Edition and reading text in place. Removed meetings do not count
   toward the twelve scheduled meetings. Sending the edit clears Undo, including when the delivery
-  outcome is unknown. A retry reuses the original command.
+  outcome is unknown. A retry reuses the original command. Check a conflicted or interrupted
+  save against the [current schedule](realm-management/README.md#compare-an-interrupted-or-conflicting-edit)
+  without reloading the route or replacing other editors.
 - [Reading assignments](reading-schedule.ts) use the Kernel limit of 300 Unicode code points.
   Keep a [long paste](../stories/realms/readers-across-languages/readers-across-languages-settings.stories.tsx)
   intact and block saving until corrected or removed. Undo restores the same error.

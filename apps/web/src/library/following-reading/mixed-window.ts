@@ -2,15 +2,16 @@ import type { MixedPosition, MixedSource } from './mixed-reader';
 
 // Slots match the current selection in order. Changing the selection discards every vector.
 type Positions = readonly MixedPosition[];
-export type MixedWindow = { positions: Positions; history: readonly Positions[] };
+export type MixedWindow = { page: number; positions: Positions; history: readonly Positions[] };
 
 export function latestWindow(ids: readonly string[]): MixedWindow {
-  return { positions: ids.map(() => 'latest' as const), history: [] };
+  return { page: 1, positions: ids.map(() => 'latest' as const), history: [] };
 }
 
-export function previousWindow({ history }: MixedWindow): MixedWindow | null {
-  const positions = history.at(-1);
-  return positions ? { positions, history: history.slice(0, -1) } : null;
+export function previousWindow({ history, page }: MixedWindow, target = page - 1): MixedWindow | null {
+  const index = history.length - (page - target);
+  const positions = history[index];
+  return positions ? { positions, page: target, history: history.slice(0, index) } : null;
 }
 
 export function olderWindow(window: MixedWindow, ids: readonly string[], pages: ReadonlyMap<string, MixedSource>) {
@@ -34,5 +35,8 @@ export function olderWindow(window: MixedWindow, ids: readonly string[], pages: 
     } else positions.push('end');
   }
   if (!advancing) return null;
-  return { requested, window: { positions, history: [...window.history, window.positions].slice(-8) } };
+  return {
+    requested,
+    window: { positions, page: window.page + 1, history: [...window.history, window.positions].slice(-8) },
+  };
 }

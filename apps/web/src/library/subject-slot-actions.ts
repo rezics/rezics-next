@@ -147,6 +147,10 @@ export function validateSubjectLabelMutation(input: unknown): SubjectLabelMutati
   }
   if (
     (value.intent === 'assign' || value.intent === 'capture-assign') &&
+    typeof value.expectedLabelRevision === 'number' &&
+    Number.isSafeInteger(value.expectedLabelRevision) &&
+    value.expectedLabelRevision > 0 &&
+    value.expectedLabelRevision <= 2147483647 &&
     typeof value.labelId === 'string' &&
     value.labelId.length > 0 &&
     value.labelId.length <= 128
@@ -155,6 +159,7 @@ export function validateSubjectLabelMutation(input: unknown): SubjectLabelMutati
       intent: value.intent,
       subjectId,
       labelId: value.labelId,
+      expectedLabelRevision: value.expectedLabelRevision,
       idempotencyKey,
     };
   if (

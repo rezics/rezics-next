@@ -1,3 +1,4 @@
+import { comparisonCopy } from '../../../studio/hosted-release-comparison-copy';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -9,6 +10,7 @@ import type { HistoricalReaderSource } from '../../../threads/historical-reader-
 import type { HostedOwnedBook } from '../../../studio/hosted-contract';
 import type {
   ActivationProgress,
+  ReadComparison,
   HostedReleaseActivationOperations,
 } from '../../../studio/hosted-release-activation-contract';
 import type { ReleaseProgress } from '../../../studio/hosted-release-preparation-contract';
@@ -18,7 +20,7 @@ import { HostedReleasePreparationVisit } from '../../../studio/hosted-release-pr
 import { HostedReleasePreparationView } from '../../../studio/hosted-release-preparation-view';
 
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
-type Scenario = 'checking' | 'restart' | 'lost-reply';
+type Scenario = 'order' | 'continuous' | 'checking' | 'restart' | 'lost-reply' | 'changes';
 const owner: HostedOwnedBook = {
   viewer: { accountId: id(10), authnEpoch: 1 },
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
@@ -85,6 +87,12 @@ async function prepare(scenario: Scenario, locale: Locale) {
       csrfReady: true,
     }),
   };
+  const total = scenario === 'continuous' || scenario === 'order' ? 514 : 22;
+  const stage = structuredClone(prepared);
+  if (total === 514 && stage.candidate) {
+    stage.stage.candidateCount = stage.candidate.placementCount = String(total);
+    stage.stage.sourceFrontier = stage.candidate.afterSourceOrder = stage.candidate.chapterCount = String(total - 1);
+  }
   let current = owner;
   let step = 0;
   let passId = id(40);
@@ -96,8 +104,8 @@ async function prepare(scenario: Scenario, locale: Locale) {
     stageId: id(20),
     state,
     passId,
-    checkedTargetCount: step === 0 ? '0' : step === 1 ? '20' : '22',
-    totalTargetCount: '22',
+    checkedTargetCount: String(Math.min(step * 20, total)),
+    totalTargetCount: String(total),
     candidateGenerationId: id(31),
     publicationId: state === 'activated' ? id(60) : null,
     restartRequired: state === 'restart',
@@ -107,8 +115,11 @@ async function prepare(scenario: Scenario, locale: Locale) {
     async (input) => {
       const replay = receipts.get(input.idempotencyKey);
       if (replay) return { ok: true, value: replay };
-      if (kind === 'advance') step += 1;
-      let value = progress(step >= 2 ? 'ready' : 'checking');
+      if (kind === 'advance') {
+        if (scenario === 'continuous') await new Promise<void>((resolve) => setTimeout(resolve, 400));
+        step += 1;
+      }
+      let value = progress(step * 20 >= total ? 'ready' : 'checking');
       if (kind === 'activate') {
         value = progress(scenario === 'restart' && !restarted ? 'restart' : 'activated');
         if (value.state === 'activated') current = { ...owner, item: { ...owner.item, publicationId: id(60) } };
@@ -126,6 +137,84 @@ async function prepare(scenario: Scenario, locale: Locale) {
       }
       return { ok: true, value };
     };
+  const placement = (ordinal: number, title: string, parentTitle: string | null) => ({
+    ordinal,
+    title,
+    kind: parentTitle ? ('chapter' as const) : ('part' as const),
+    parentId: parentTitle ? id(62) : null,
+    parentTitle,
+  });
+  const readComparison: ReadComparison = async ({
+    catalogueId,
+    stageId,
+    candidateGenerationId,
+    expectedPublicationId,
+    cursor,
+  }) => ({
+    ok: true,
+    value: {
+      catalogueId,
+      stageId,
+      candidateGenerationId,
+      expectedPublicationId,
+      sourceRevisionId: id(4),
+      outline:
+        scenario === 'order' && cursor
+          ? [
+              {
+                occurrenceId: id(62),
+                unavailable: false,
+                before: placement(510, 'Winter', null),
+                after: placement(510, 'Winter crossings', null),
+              },
+              {
+                occurrenceId: id(63),
+                unavailable: false,
+                before: placement(512, 'Night ferry', 'Winter'),
+                after: placement(511, 'Night ferry', 'Winter crossings'),
+              },
+              {
+                occurrenceId: id(64),
+                unavailable: false,
+                before: placement(511, 'Night ferry', 'Winter'),
+                after: placement(512, 'Night ferry', 'Winter crossings'),
+              },
+              { occurrenceId: id(65), unavailable: false, before: placement(514, 'Postscript', 'Winter'), after: null },
+            ]
+          : [],
+      items:
+        cursor && scenario === 'order'
+          ? [
+              {
+                occurrenceId: id(65),
+                language: null,
+                change: 'removed',
+                after: null,
+                before: {
+                  title: 'Postscript',
+                  isDefault: true,
+                  target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+                },
+              },
+            ]
+          : cursor
+            ? [
+                {
+                  occurrenceId: id(61),
+                  language: 'fr',
+                  change: 'added',
+                  before: null,
+                  after: {
+                    title: 'Les mares de marée',
+                    isDefault: false,
+                    target: { threadId: id(70), postId: id(71), revisionId: id(72), sha256: 'a'.repeat(64) },
+                  },
+                },
+              ]
+            : [],
+      nextCursor: cursor ? null : 'later-changes',
+    },
+  });
   const native = createHostedReleaseActivationTransport({
     startHostedPublicationActivation: command('start'),
     advanceHostedPublicationActivationAuthority: command('advance'),
@@ -141,6 +230,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
       },
     }),
     admitPublic: async () => true,
+    ...(scenario === 'changes' || scenario === 'order' ? { readComparison } : {}),
   });
   const visit = new HostedReleasePreparationVisit({
     owner,
@@ -148,7 +238,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
     locale,
     csrfToken: 'illustrative-csrf',
     stageId: id(20),
-    native: { readOwn: async () => ({ ok: true, value: owner }), command: async () => ({ ok: true, value: prepared }) },
+    native: { readOwn: async () => ({ ok: true, value: owner }), command: async () => ({ ok: true, value: stage }) },
   });
   await visit.readProgress();
   return { visit, binding: { source, native, csrfToken: 'illustrative-csrf' } };
@@ -209,12 +299,30 @@ async function checkToReady(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const copy = activationCopy[getLocale()];
   await userEvent.click(await canvas.findByRole('button', { name: copy.start }));
-  await userEvent.click(await canvas.findByRole('button', { name: copy.next }));
-  await expect(canvas.queryByRole('button', { name: copy.activate })).toBeNull();
-  await userEvent.click(await canvas.findByRole('button', { name: copy.next }));
   await expect(await canvas.findByRole('button', { name: copy.activate })).toBeEnabled();
   return { canvas, copy };
 }
+export const OutlineOrder: Story = {
+  name: 'Compare moved chapters with the same title',
+  args: { scenario: 'order' },
+};
+export const Continuous: Story = {
+  name: 'Check 513 chapters and pause between batches',
+  args: { scenario: 'continuous' },
+};
+export const ReviewChanges: Story = {
+  args: { scenario: 'changes' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = comparisonCopy[getLocale()];
+    await userEvent.click(await canvas.findByRole('button', { name: copy.first }));
+    const pages = within(await canvas.findByRole('navigation', { name: copy.heading }));
+    await userEvent.click(
+      pages.getByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
+    await expect(await canvas.findByText('Les mares de marée')).toBeVisible();
+  },
+};
 export const CheckThenActivate: Story = {
   name: 'Check and activate a release',
   parameters: {
@@ -226,6 +334,7 @@ export const CheckThenActivate: Story = {
     await expect(canvas.getByText(shortenIdentifier(id(5)), { exact: true })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: copy.activate }));
     await expect(await canvas.findByText(copy.verified)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: copy.read })).toBeNull();
     await expect(
       await canvas.findByRole('link', {
         name: new RegExp(m.studio_hosted_view_published_book({}, { locale: getLocale() })),
@@ -252,8 +361,7 @@ export const AuthorityRestartRetainsCandidate: Story = {
     await expect(await updated.findByText(id(41), { exact: true })).toBeVisible();
     await expect(updated.getByText(id(31), { exact: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(canvas.getByRole('button', { name: copy.pause }));
-    await expect(await canvas.findByRole('status')).toHaveTextContent(copy.paused);
+    await expect(await canvas.findByRole('button', { name: copy.activate })).toBeEnabled();
   },
 };
 export const LostReplySameIntentRecovery: Story = {
@@ -263,12 +371,10 @@ export const LostReplySameIntentRecovery: Story = {
     const { canvas, copy } = await checkToReady(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: copy.activate }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.unknown);
-    await userEvent.click(
-      canvas.getByRole('button', { name: m.studio_draft_point_refresh({}, { locale: getLocale() }) }),
-    );
     await expect(await canvas.findByText(copy.observed)).toBeVisible();
     await expect(canvas.getByRole('button', { name: copy.retry })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: copy.retry }));
     await expect(await canvas.findByText(copy.verified)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: copy.read })).toBeNull();
   },
 };

@@ -6,6 +6,7 @@ import {
   editionDiscussion,
   prepareReplyExample,
   replyEdition,
+  unlinkReplyEdition,
   withdrawEditionReply,
 } from '../../../kernel/fake/book-reply-evidence';
 import { m } from '../../../paraglide/messages.js';
@@ -61,6 +62,27 @@ export const Cleared: Story = {
 export const Direct: Story = {
   name: 'Open the shared revision independently',
   render: () => visit('edited', true),
+};
+
+export const RevisedLinks: Story = {
+  ...Direct,
+  name: 'An edition leaves the discussion during inspection',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const action = m.reply_evidence_action();
+    await userEvent.click(await canvas.findByRole('button', { name: action }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: action });
+    const editions = () => dialog.querySelectorAll<HTMLButtonElement>('button[data-edition]');
+    await waitFor(() => expect(editions()).toHaveLength(3));
+    const first = editions()[0]!;
+    unlinkReplyEdition(first.dataset.edition!);
+    await userEvent.click(first);
+    await expect(await within(dialog).findByText(m.reply_evidence_edition_updated())).toBeVisible();
+    await expect(editions()).toHaveLength(3);
+    await expect([...editions()].some((row) => row.dataset.edition === first.dataset.edition)).toBe(false);
+    await expect(within(dialog).queryByRole('button', { name: m.subject_view_retry() })).toBeNull();
+    await expect(dialog.querySelector('[aria-expanded=true]')).toBeNull();
+  },
 };
 
 export const InspectSeveralEditions: Story = {

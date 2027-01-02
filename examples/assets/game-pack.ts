@@ -1,3 +1,4 @@
+import { applyShopGamePack, reviewShopGamePack } from '../../packages/launcher-core/src/shop-game-pack.ts';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
@@ -15,6 +16,7 @@ const { values: args } = parseArgs({
     version: option,
     file: option,
     size: option,
+    receipt: option,
     sha256: option,
     remove: option,
     list: { type: 'boolean' },
@@ -28,12 +30,33 @@ async function run() {
     throw new Error('Choose --game factorio, mindustry or terraria and --root GAME_DATA_DIRECTORY.');
   }
   const root = resolve(args.root);
-  const installOptions = [args.file, args.version, args.size, args.sha256].some((value) => value !== undefined);
+  const installOptions = [args.file, args.version, args.size, args.sha256, args.receipt].some(
+    (value) => value !== undefined,
+  );
   if (args.list) {
     if (args.remove !== undefined || args.confirm !== undefined || installOptions) {
       throw new Error('Use --list with --game and --root only.');
     }
     return listGamePacks({ game, root });
+  }
+  if (args.receipt !== undefined) {
+    if (
+      !args.file ||
+      !args.version ||
+      args.remove !== undefined ||
+      args.size !== undefined ||
+      args.sha256 !== undefined
+    )
+      throw new Error('Use --receipt with --file and --version. The receipt supplies both pins.');
+    const input = {
+      game,
+      root,
+      gameVersion: args.version,
+      file: resolve(args.file),
+      receipt: resolve(args.receipt),
+    } as const;
+    if (args.confirm === undefined) return reviewShopGamePack(input);
+    return { applied: await applyShopGamePack(input, args.confirm) };
   }
   let request: GamePackRequest;
   if (args.remove !== undefined) {

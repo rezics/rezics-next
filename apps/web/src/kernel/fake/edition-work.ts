@@ -1,3 +1,6 @@
+import { bookShelfAdvice } from './book-discovery-shelf';
+import { recordedBookState } from './library-entry-states';
+import { storyAccountId, storyViewerId } from './identities';
 import { communityCurrentEntry, communityThreadPage } from './subject-community';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -247,7 +250,34 @@ export function traversalPage(
   };
 }
 
+const shelfSubjects = [traversalSubjects.original, traversalSubjects.namesake];
+
+export function traversalBookEntry(id: string) {
+  if (id !== traversalSubjects.original.id || storyAccountId() !== storyViewerId) return;
+  return {
+    subjectId: id,
+    state: recordedBookState('active')!,
+    audience: 'private' as const,
+    revision: 1,
+    incarnationId: rowId(931),
+    createdAt: '2025-01-05T00:00:00.000Z',
+    updatedAt: '2025-01-05T00:00:00.000Z',
+  };
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/libraryEntries\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const id = match![1]!;
+      if (!shelfSubjects.some((book) => book.id === id)) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const entry = traversalBookEntry(id);
+      return entry ? { status: 200, libraryEntry: entry } : { status: 404, code: 'not_found' };
+    },
+  },
+  bookShelfAdvice((id) => shelfSubjects.find((book) => book.id === id)?.type),
   {
     method: 'POST',
     path: '/v1/pages:read',

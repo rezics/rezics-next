@@ -1,11 +1,13 @@
 import type { Pool } from 'pg';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { finishMainStage, preparedTicket } from './main-stage.ts';
-import { isMainTicket, type MainAuthority } from './main-protocol.ts';
+import { isMainTicket, type MainAuthority, type MainConnection } from './main-protocol.ts';
 import prepared from './main-in-doubt.sql';
 import delivery from './main-delivery-read.sql';
 import high from './main-delivery-high.sql';
 import remove from './main-delivery-delete.sql';
+import publish from './main-recovery-publish.sql';
+import retire from './main-recovery-retire.sql';
 
 const start = { partition_no: -1, attempt_id: '00000000-0000-0000-0000-000000000000' };
 
@@ -80,9 +82,66 @@ export function mainReconciliation(pool: Pool, authority: MainAuthority) {
           partition_no: row.partition,
           attempt_id: row.attemptId,
           binding: row.binding,
+          installation: row.installation,
         }),
       );
       return true;
     },
+  };
+}
+
+/** Only an active worker can advertise new writes. Recovery itself never
+ * needs this proof, including after an isolated restore or during a drain. */
+export function activeMainRecovery(
+  pool: Pool,
+  authority: MainConnection & { probe(deadline: number): Promise<string> },
+) {
+  const worker_run = crypto.randomUUID();
+  const recovery = mainReconciliation(pool, authority);
+  const last = { settle: -Infinity, acknowledge: -Infinity };
+  let lag: { publishedAt: number; oldestPreparedAt: number | null; oldestDeliveryAt: number | null } | undefined;
+
+  function observe(task: keyof typeof last) {
+    return async (deadline: number) => {
+      try {
+        const active = await recovery[task](deadline);
+        last[task] = performance.now();
+        return active;
+      } catch (error) {
+        last[task] = -Infinity;
+        throw error;
+      }
+    };
+  }
+
+  async function withdraw(deadline: number) {
+    lag = undefined;
+    await withBoundedCommandConnection(pool, deadline, (client) => retire.run(client, { worker_run }));
+  }
+
+  return {
+    settle: observe('settle'),
+    acknowledge: observe('acknowledge'),
+    lag: () => lag ?? {},
+    async refresh(deadline: number) {
+      // A scheduler timer alone is not evidence. Both independent polls must
+      // have completed and this worker must reach the private listener.
+      const installation = await authority.probe(deadline);
+      if (performance.now() - Math.min(last.settle, last.acknowledge) > 5000) {
+        await withdraw(deadline);
+        return false;
+      }
+      const row = await withBoundedCommandConnection(pool, deadline, (client) =>
+        publish.run(client, { worker_run, installation, binding: authority.recoveryBinding }),
+      );
+      if (row?.observed_at == null) throw new Error('Missing Main recovery observation');
+      lag = {
+        publishedAt: Math.floor(row.observed_at * 1000),
+        oldestPreparedAt: row.oldest_prepared == null ? null : Math.floor(row.oldest_prepared * 1000),
+        oldestDeliveryAt: row.oldest_delivery == null ? null : Math.floor(row.oldest_delivery * 1000),
+      };
+      return false;
+    },
+    withdraw,
   };
 }

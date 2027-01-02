@@ -19,12 +19,13 @@ import {
 } from '../../packages/updater/src/index.ts';
 import { current, download } from '../../packages/updater/src/client.ts';
 import { acquireLock, productionRoot, requirePublishedTool } from './operator.ts';
+import { nativeBuild } from './native-build.ts';
 import { issue, signed } from './app-sign.ts';
 import { read, repository as sourceRepo, run } from './runtime.ts';
 
 export const applicationUsage = `Installed applications (browser or vault)
 bun run release status <product>
-bun run release build <product>
+bun run release build <product> [--timeout-seconds N]
 bun run release plan <product> <directory> --channel beta|nightly [--preview]
 bun run release publish <product> <directory> --channel beta|nightly [--preview] --approve
 bun run release promote <product> --channel stable --approve
@@ -123,8 +124,10 @@ function publishAssets(product: Product, r: ApplicationRelease, dir?: string) {
     ' ' +
     r.version +
     (r.preview ? ' · Testing preview' : '');
+  console.error('Signing release manifest', product, r.version);
   const manifest =
     JSON.stringify(signed(product, JSON.stringify({ schema: 'rezics.release.v1', product, release: r }))) + '\n';
+  console.error('Publishing and verifying installers', product, r.version);
   const files = [
     ...r.assets,
     {
@@ -240,6 +243,15 @@ async function deliver(
   throw Error('Committed. Check or rerun delivery at https://github.com/' + repository + '/actions');
 }
 
+async function operatorStep<T>(stage: string, work: () => T | Promise<T>): Promise<T> {
+  console.error(stage);
+  try {
+    return await work();
+  } catch {
+    throw Error(stage + ' failed. Check the operator profile and signing setup.');
+  }
+}
+
 export async function applications(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
@@ -248,24 +260,17 @@ export async function applications(args: string[]) {
       approve: { type: 'boolean' },
       preview: { type: 'boolean' },
       channel: { type: 'string' },
+      'timeout-seconds': { type: 'string' },
       help: { type: 'boolean' },
     },
   });
   if (values.help) return console.log(applicationUsage);
   const [action, app, directory] = positionals;
   const product = app as Product;
+  if (action !== 'build' && values['timeout-seconds'] !== undefined) throw Error(applicationUsage);
   if (action === 'status' || action === 'build') {
     if (values.channel || values.approve || values.preview || positionals.length !== 2) throw Error(applicationUsage);
-    if (action === 'build') {
-      run(
-        product === 'browser'
-          ? ['python3', 'browser/tools/browser.py', 'build', '--archive']
-          : ['bun', 'run', '--cwd', 'apps/vault', 'tauri', 'build'],
-        undefined,
-        true,
-      );
-      return;
-    }
+    if (action === 'build') return nativeBuild(product, values['timeout-seconds']);
     for (const channel of channels) {
       const index = await current(product, channel);
       console.log(
@@ -294,9 +299,11 @@ export async function applications(args: string[]) {
   )
     throw Error(applicationUsage);
   if (action !== 'plan') {
-    if (!acquireLock(productionRoot(), true)) return;
+    const root = await operatorStep('Preparing operator credentials', productionRoot);
+    if (!acquireLock(root, true)) return;
     requirePublishedTool();
   }
+  console.error('Checking distribution channel', product, channel);
   const base = await head(product, channel);
   let release = base.prior.release;
   let dir: string | undefined;
@@ -316,7 +323,9 @@ export async function applications(args: string[]) {
   if (release && action !== 'renew' && base.prior.highest && compare(release.version, base.prior.highest) <= 0)
     throw Error('Advance the version beyond ' + base.prior.highest);
   if (action === 'plan') return console.log(JSON.stringify({ product, channel, release }, null, 2));
+  console.error('Signing channel index', product, channel);
   const next = await issue(product, channel, base.prior, release);
   if (release && action !== 'renew') publishAssets(product, release, dir);
+  console.error('Publishing channel and waiting for public delivery', product, channel);
   await deliver(product, channel, action, base, next);
 }

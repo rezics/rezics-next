@@ -1,7 +1,6 @@
-import { Button } from '@rezics/ui/shadcn/button';
-import { ClientOnly, useRouter } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { useRouter } from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SampleWork } from './sample-page';
 
 export function DiscoveryGrid({
@@ -21,7 +20,6 @@ export function DiscoveryGrid({
 }) {
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
-  const id = useId();
   const [pageSize, setPageSize] = useState(6);
   useLayoutEffect(() => {
     const node = host.current!;
@@ -45,52 +43,19 @@ export function DiscoveryGrid({
 
   return (
     <div ref={host} data-discovery-paged={kind} data-page-size={pageSize}>
-      {pageHref && pages > 1 && (
-        <ClientOnly
-          fallback={
-            <nav className="zone-sample-chips" aria-label={`${label} pages`}>
-              {page > 1 && <a href={pageHref(page - 1)}>Previous {items}</a>}
-              {page < pages && <a href={pageHref(page + 1)}>Next {items}</a>}
-            </nav>
+      {pageHref && (
+        <CataloguePageNavigation
+          className="justify-end py-0"
+          page={page}
+          pages={pages}
+          hrefForPage={pageHref}
+          labels={{ navigation: label + ' pages', previous: 'Previous ' + items, next: 'Next ' + items }}
+          onPageChange={(target) =>
+            void router.navigate({ href: pageHref(target), resetScroll: false, hashScrollIntoView: false })
           }
-        >
-          <div className="discovery-grid-controls" role="group" aria-label={`${label} pages`}>
-            <Button
-              className="ui-touch-target"
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-label={`Previous ${items}`}
-              aria-controls={id}
-              aria-disabled={page === 1}
-              onClick={() =>
-                page > 1 && router.navigate({ href: pageHref(page - 1), resetScroll: false, hashScrollIntoView: false })
-              }
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <span role="status">
-              Page {page} of {pages}
-            </span>
-            <Button
-              className="ui-touch-target"
-              type="button"
-              size="icon"
-              variant="outline"
-              aria-label={`Next ${items}`}
-              aria-controls={id}
-              aria-disabled={page === pages}
-              onClick={() =>
-                page < pages &&
-                router.navigate({ href: pageHref(page + 1), resetScroll: false, hashScrollIntoView: false })
-              }
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
-        </ClientOnly>
+        />
       )}
-      <div id={id} role="region" aria-label={label} data-discovery-page={page}>
+      <div role="region" aria-label={label} data-discovery-page={page}>
         {children(works.slice(start, start + pageSize))}
       </div>
     </div>

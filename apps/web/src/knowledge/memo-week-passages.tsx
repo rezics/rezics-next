@@ -1,5 +1,6 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
@@ -98,33 +99,13 @@ export function WeekPassages({
         >
           {selected.size ? m.notes_week_passage_clear() : m.knowledge_memo_insert_all()}
         </Button>
-        {parts.length > pageSize && (
-          <div className="flex items-center gap-2 tabular-nums">
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              className="ui-touch-target"
-              aria-label={m.notes_week_passage_prev()}
-              disabled={!start}
-              onClick={() => move(start - pageSize)}
-            >
-              <ChevronLeft aria-hidden />
-            </Button>
-            {start + 1}–{end}
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              className="ui-touch-target"
-              aria-label={m.notes_week_passage_next()}
-              disabled={end === parts.length}
-              onClick={() => move(end)}
-            >
-              <ChevronRight aria-hidden />
-            </Button>
-          </div>
-        )}
+        <OffsetPageNavigation
+          label={m.knowledge_clip_choose()}
+          offset={start}
+          size={pageSize}
+          total={parts.length}
+          onOffsetChange={move}
+        />
       </div>
       <ol className="divide-y divide-border">
         {parts.slice(start, end).map(({ text }, offset) => {

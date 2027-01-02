@@ -156,26 +156,40 @@ thread/board/Realm witnesses and current consumer observations. A changed, denie
 observation withholds the figure and follows that page owner's existing retry/error behavior. `confirm` proves
 only that native activity coverage and its native witnesses stayed current; it cannot certify Access or disclosure.
 
-The effect remains the sole producer and is installed by `registerContent` in the existing supervisor. Its
-admission transaction validates the exact source outbox envelope. A post-local publication, erase, restoration
-or takedown replaces that episode's current eligibility and adjusts an already-current opening summary by the
-old/new inclusion delta. Workflow replay updates the native episode and its earliest publication time. Only
-admission and bounded repair replace the public inclusion bit alongside the opening summary. Removing its latest contribution runs the public live-episode index with `LIMIT 1` to
-find the next current contribution. If the opening summary is not current or the transition lacks time proof,
-the producer retires it for repair. Revision creation rechecks eligibility against the current head and
-retains the original contribution time. A board or thread moderation event advances its invalidation frontier. It does not
-create a second count authority. Duplicate or older source tuples cannot move a frontier backwards. The opening
-episode row stores the currently covered reply count and latest contribution; neither is inferred from prefix length.
+The registered effect validates the exact outbox envelope. For each Post, [lock the opening](conversation-activity-adjust-summary.sql)
+before reading [current eligibility](conversation-activity-adjust-source.sql). Count the previous contribution only
+when its `included_generation` matches the opening’s retained `repair_generation`. A deleted reply skipped by a
+recount can retain an older marker. Its delayed removal updates the episode without debiting the new total.
+A restore uses the original publication time. Admission writes the episode and summary together. A directly
+replayed workflow can maintain native eligibility and publication time but cannot assign counted membership.
 
-`repairConversationActivityPage(pool, partition, deadline)` advances one committed native page. It either walks
-the fixed route span with a raw `(route,thread_id)` cursor and cut, applies one pending board invalidation page,
-or resumes one dirty thread's `(created_at,post_id)` page through the public-post partial index. Each post's
-earliest persisted contribution time is retained, or is reconstructed from its indexed native publication
-envelope. History repair is resumable; routine removal of the latest post uses the single-row descending-prefix
-lookup described above. The page updates no revision body or unavailable/hidden post history.
-Missing publication provenance retires current coverage instead of guessing. Source enumeration completion
-and visible convergence are separate return fields. `createContentWork` registers this page in the default
-maintenance runner once per minute for each configured partition.
+`repairConversationActivityPage(pool, partition, deadline)` advances one committed page of the source census,
+a board invalidation or one dirty discussion. The [first discussion page](conversation-activity-repair-context.sql)
+fixes the source cut and last public `(created_at, post_id)`. Every [page](conversation-activity-repair-posts.sql)
+retains the earliest publication time or recovers it from the indexed publication envelope. A changed Thread
+or policy revision or generation restarts the recount.
+
+During a recount, ordinary admissions for keys through the saved cursor or beyond the fixed end adjust
+the partial total immediately. The remaining interval belongs to subsequent pages, which reread the current
+Post and head. A body edit preserves the cursor and time.
+
+The [final summary update](conversation-activity-repair-summary.sql) reads one entry from the generation
+index, even when the last page is empty. Missing times sort first. A surviving member with no publication
+time or an empty generation withholds the result. Otherwise the first entry supplies the latest contribution.
+Removing a reply or recovering its timestamp before completion can resolve a gap from an earlier page.
+After completion, removing the latest contribution checks one dated candidate in the same generation.
+A contradictory candidate retires coverage for repair. The opening keeps the membership generation.
+The separate `coverage_generation` advances on later summary changes, preserving reader confirmation.
+
+`repair_pending_since` starts when an opening first needs repair, including an opening created by direct
+workflow replay. It survives restarts and clears on completion or unrecoverable coverage. The oldest pending
+opening has the earliest such timestamp. `repair_restarts` counts interrupted passes on the opening.
+The [maintenance sample](../../scripts/placement/README.md#feed-maintenance) seeks the first
+pending opening by age. Inspect its cursor and end separately when diagnosing delayed coverage.
+`createContentWork` schedules one page per due partition per minute. For a discussion with N public posts
+and no changes to its remaining interval, expect `ceil(N/100)` discussion turns after enumeration.
+Ordinary edits to existing posts and new appends beyond the end add no turns. Other due openings share that
+partition’s turns. Enumeration alone establishes no visible result.
 
 Expose exact public reply counts through 10,000 and return a lower bound of 10,000 above that while retaining the exact maintained source count.
 
@@ -201,10 +215,10 @@ returning an empty page or exact zero.
   and their distinct opening summaries; a board-target event touches one board-frontier key. No Access, foreign
   checkout, document body or user receipt is added. The invoking command and supervisor retain their own work.
 - Bound: admission first proves one exact outbox envelope, which examines at most 1,000 event slots. A post
-  event has at most 100 targets; each target performs one bounded source/episode/publication lookup and one
-  monotonic episode upsert. Up to 100 removed targets may each read an opening summary; each distinct thread
-  then reads its opening summary and board generation, may perform one `LIMIT 1` public live-prefix lookup,
-  and updates one opening summary. Thus the local body-query ceiling is `1 + 3p + 5q`, with `p <= 100`
+  event has at most 100 targets. Each target locks the opening with Post and episode point probes, reads
+  the current source and publication and upserts one episode. Each distinct Thread can read the board
+  generation, probe the latest contribution in the selected generation and update its opening or reset
+  and seed it. The local body-query ceiling is `1 + 3p + 4q`, with `p <= 100`
   targets and `q <= p` affected threads, before the original command's partition, Access/control, receipt,
   transaction, outbox and runner work. A board event is one proof plus one board PK upsert; a thread event is
   one proof plus the bounded opening reset/seed. The same-home episode writes preserve source tuple order.
@@ -246,25 +260,36 @@ returning an empty page or exact zero.
 - Touches: one configured partition and at most one raw source page, board-invalidation page, or thread post page.
   A page uses at most 101 source keys to decide whether 100 are left; thread repair resolves one thread's current
   post/head/thread/board data and the indexed earliest publication envelope. It writes at most 100 episode rows
-  and one opening summary/frontier. It reads no revision body and joins no foreign home.
-- Bound: every page has four common body statements: partition read, repair-frontier insert/lock, and pending-board
+  and one opening summary/frontier. A board page locks at most 100 distinct target partitions before
+  invalidating their openings. No page reads a revision body.
+- Bound: every page has four common body statements: active partition lock, repair-frontier insert/lock, and pending-board
   lookup. The source branch adds one 101-thread query, an opening insert and initialization update (at most 100
   rows each), and one cursor update: at most eight body statements. The board branch adds one 101-thread query,
-  the same two opening seed statements, one at-most-100 opening reset and one board cursor update: at most nine.
+  one target partition lock query, one at-most-100 opening reset and one board cursor update: at most eight.
   The thread branch adds one repair-cursor read, one or two dirty-opening reads, one cursor update, one 101-post
-  query, at most 100 episode upserts, one board-generation lookup and one opening-summary update: at most twelve
-  body statements. Each ordered post page uses the partial index excluding unavailable, erased and non-public
-  posts; its lateral publication lookup uses the partial outbox index and examines at most one matching source
-  row per returned post. `BEGIN`, `COMMIT`/`ROLLBACK`, deadline control and index maintenance add transaction
-  costs. Each minute the scheduler checks all configured partitions in windows of 128. For an uninitialized
+  query, a batch upsert of at most 100 episodes, one Thread and board context query and one opening update.
+  At most twelve body statements run. The context query adds one descending public-post seek for the initial
+  end. The page seeks after the cursor through that end in the same partial index. Its lateral publication
+  lookup uses the partial outbox index and examines at most one matching source row per returned post.
+  The last opening update adds one ordered seek in `conversation_activity_public_latest_idx` using
+  route, thread and membership generation. Earlier pages skip that seek.
+  `BEGIN`, `COMMIT`/`ROLLBACK`, deadline control and index maintenance add transaction costs.
+  Each minute the scheduler checks all configured partitions in windows of 128. For an uninitialized
   home one ordered `thread_pkey` probe checks the full route range for any Thread, including drafts. A home
   with no Thread, board invalidation or pending opening can skip this page and keeps no frontier. A later
-  import is eligible on the next sweep. Missing or moved partitions, incomplete frontiers and explicit repair
-  requests retain their normal page checks. A full sweep can still dispatch one step per configured partition
-  in batches of eight. Runner, retry and checkpoint work are additional. Missing timestamp proof leaves the
-  opening unrecoverable. `sourceComplete` records enumeration only. Each opening still needs current proof.
-- Growth check: focused native repair outcome runs through opening, two replies, removal of the newest reply,
-  restoration and edit retention. Check plans at three scales for Post history, unrelated threads,
+  import is eligible on the next sweep. Discovery skips missing, fenced and moved homes. A page locks its
+  active home before writing. If that home or a board target is unavailable, the scheduled page rolls
+  back without advancing its frontier. The sweep continues with independent homes in batches of eight and
+  revisits deferred work on the next sweep. Explicit pages report placement errors. Other failures, including
+  a failed rollback, reach the worker retry policy. Runner, retry and checkpoint work are additional.
+  Missing timestamp proof leaves the opening unrecoverable. `sourceComplete` records enumeration only.
+  Each opening still needs current proof.
+- Growth check: [native repair cases](../../test/content/conversation-activity-native-source.test.ts) interleave a
+  recount with delayed removal, restore and replay. A three-page case tracks pending age from replay,
+  changes the prefix and remainder, appends a reply and removes an undated reply. A surviving undated
+  reply still withholds coverage. A moved discussion blocks its board page while a later batch completes
+  another discussion. Restoring the home resumes the board at the same page.
+  Check plans at three scales for Post history, unrelated threads,
   Board frontiers and runner work across all pools.
 
 ## Home and Subject conversation activity

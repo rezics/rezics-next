@@ -1,12 +1,11 @@
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { useRouter } from '@tanstack/react-router';
 import {
   ArrowRight,
   AudioLines,
   Brush,
-  ChevronLeft,
   ChevronRight,
   Clapperboard,
   Layers,
@@ -128,12 +127,15 @@ function DiscoveryShelf({ visit, catalogue }: Source) {
   const size = 6;
   const pages = Math.ceil(Math.min(active.items.length, 30) / size);
   const page = Math.min(Number(home.get('shelf') ?? 1), pages);
-  function change(id: string, number = 1) {
+  function address(id: string, number = 1) {
     const next = new URLSearchParams(home);
     next.set('tab', id);
     if (number === 1) next.delete('shelf');
     else next.set('shelf', String(number));
-    void router.navigate({ href: visit.href('', next), resetScroll: false, hashScrollIntoView: false });
+    return visit.href('', next);
+  }
+  function change(id: string, number = 1) {
+    void router.navigate({ href: address(id, number), resetScroll: false, hashScrollIntoView: false });
   }
   const entries = active.items.slice((page - 1) * size, page * size);
   const more = 'entry-more-' + active.id;
@@ -161,29 +163,18 @@ function DiscoveryShelf({ visit, catalogue }: Source) {
             </TabsTrigger>
           ))}
         </TabsList>
-        <div role="group" aria-label={active.label} className="ms-auto flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={page === 1}
-            aria-label={m.collection_discovery_previous()}
-            onClick={() => change(active.id, page - 1)}
-          >
-            <ChevronLeft aria-hidden />
-          </Button>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {page} / {pages}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={page === pages}
-            aria-label={m.collection_discovery_next()}
-            onClick={() => change(active.id, page + 1)}
-          >
-            <ChevronRight aria-hidden />
-          </Button>
-        </div>
+        <CataloguePageNavigation
+          className="ms-auto me-0 w-auto py-0"
+          page={page}
+          pages={pages}
+          labels={{
+            navigation: active.label,
+            previous: m.collection_discovery_previous(),
+            next: m.collection_discovery_next(),
+          }}
+          hrefForPage={(number) => address(active.id, number)}
+          onPageChange={(number) => change(active.id, number)}
+        />
       </div>
       <TabsContent value={active.id} className="space-y-4">
         <AssetCards tiles={entries.map((work) => catalogue.tile(work, 'rank'))} />

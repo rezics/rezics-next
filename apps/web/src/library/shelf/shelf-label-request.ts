@@ -5,11 +5,11 @@ import type { LabelAssignment, LibraryLabelSummary } from '../subject-labels.ts'
 import type { ShelfLabelTarget } from './shelf-label-selection';
 
 export type ShelfLabelKind = 'assign' | 'unassign';
-export type ShelfLabelResult = Pick<ShelfLabelOutcome, 'status' | 'reason' | 'undo'>;
+export type ShelfLabelResult = Pick<ShelfLabelOutcome, 'status' | 'reason' | 'undo' | 'currentLabelName'>;
 export type ShelfLabelRequest = {
   id: string;
   kind: ShelfLabelKind;
-  label: Pick<LibraryLabelSummary, 'id' | 'name'>;
+  label: LibraryLabelSummary;
   membership?: ShelfLabelMembership;
   targets: readonly { entry: ShelfLabelIntent['entry']; title: string }[];
 };
@@ -111,6 +111,7 @@ export async function executeShelfLabelRequest(
       intent: 'assign' as const,
       subjectId: target.entry.subjectId,
       labelId: request.label.id,
+      expectedLabelRevision: request.label.revision,
       idempotencyKey: crypto.randomUUID(),
     };
     const intent: ShelfLabelIntent = {
@@ -137,7 +138,9 @@ export async function executeShelfLabelRequest(
         else if (!read.assignment) result = { status: 'unchanged' };
         else {
           intent.input = {
-            ...input,
+            subjectId: input.subjectId,
+            labelId: input.labelId,
+            idempotencyKey: input.idempotencyKey,
             intent: 'unassign',
             assignmentId: read.assignment.id,
             revision: read.assignment.revision,

@@ -18,7 +18,9 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 The full build uses relative refs and includes each index once. Each standalone server has its own preview,
 styles, component metadata and local story IDs.
 
-The Web manager forwards the user's toolbar globals to each ready child preview, including on direct links.
+The Web manager forwards supported toolbar choices to each ready child preview, including on direct links.
+In Web and Account Web, use the [Visitor toolbar](../../../docs/development/storybook/preview.md#visitor)
+to start the same visit signed in or as a guest. Named access scenarios retain their fixtures.
 Use the preview locale for interface copy. Keep authored content, explicit language examples and custom
 control values intact. Scripted interactions that require a specific language can pin it in story globals.
 The UI catalogue reads editor labels from Web message files at startup. Restart it after editing those files.
@@ -112,7 +114,7 @@ Run `task visual-review:gallery` to build and browse a snapshot of the full cata
 and illustrative states. The command prints a loopback URL. Choose another port with
 `task visual-review:gallery -- --port 6010`. For live component edits, run `task visual-review:all`.
 
-In **Site Shell → Review Tools → Route Review**, enter an application path in Controls and choose a visitor.
+In **Site Shell → Review Tools → Route Review**, enter an application path in Controls and choose a visitor in the toolbar.
 For example, open `/orders` signed in to compare three payment states and follow an order to its receipt.
 A direct iframe link can also provide the URL-encoded application path in the `entry` query parameter.
 A route with no matching record shows its normal unavailable or empty state.
@@ -128,29 +130,15 @@ guide’s group and link labels, including component names and their uses. Press
 **Find components** in the sidebar to search the full catalogue. The link carries
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
 
-Expand **Journeys** for a topic or open [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs)
-from the Web row in Overview. Try a heading like `Find a long book`, `標籤投票`, a story ID or a pasted
-Storybook link. Each step opens a fresh sample. Back restores the filter, task and selected step.
-Open the guide beside a result for access limits and the walkthrough for its evidence.
+Open **Handbook** from the Web row to [find a task](../../../docs/journeys/README.md).
+On a story, **Guides** (the open book icon on a phone) lists every walkthrough that uses
+the example. Each link opens the task in a new tab, keeping the current preview and toolbar
+choices in place. A story with no linked task has no Guides menu.
 
-Author each task once in [Reader journeys](../../../docs/journeys/README.md). Storybook and the
-[repository command](../../../docs/development/storybook/preview.md#agent-access) read these
-[blocks](../../../docs/journeys/discovery.md#try-find-books-by-tags). Leave one blank line between parts.
-
-1. Keep a unique `<a id="try-task-key"></a>` across title changes. Follow it with the task’s H2.
-2. Use `<!-- terms: alias | another alias -->` for additional searches, including local names.
-3. Begin the scenario with the audience in bold, a middle dot and the reader’s goal.
-4. Number visible story links from 1, one per line. Show the decision and result.
-5. Say what should change and how to return. Optionally add a quoted paragraph starting
-   `**Large collections**` for a [capacity boundary](../../../docs/design/README.md#research-and-capacity).
-   Use `**Start with this large collection**` on the example to show first.
-6. End with a relative link to the owner, a middle dot and a relative link to evidence.
-
-Keep topic list entries on one line under **Choose a topic**. Match the topic H1 to its link
-and its MDX ID to `journeys-<filename>` without the extension. The directory keeps `id="journeys"`.
-Publish replacement examples before linking them and keep older targets through the transition.
-Publication checks the kind and visibility of linked examples against the built catalogues.
-Open the story and try the named action yourself before recommending it.
+[Author journeys in the Handbook](../../handbook/README.md#write-a-journey).
+The [manager](related-guides.tsx) receives only the task titles and addresses for each story.
+Restart the local Storybook server after changing those links. Keep component reference pages,
+controls and interactive examples here. Open a story and try the action before recommending it.
 
 Child guides link to standalone examples in a new tab. The shared
 [catalogue links](../../../scripts/storybook/overview-links.ts) handler forwards the current toolbar
@@ -171,9 +159,7 @@ a same-origin manager, tab storage and a Navigation API entry key.
 
 For example, **Explore by task → Review corrections** opens a language selection across pages or a
 comparison of two sources for the same title. Leave the choice to the reviewer. Keep scripted acceptance
-in a separate regression. The [link resolver](story-link-redirect.js) sends earlier comparison links to
-Subject Candidate Review. It restores the language of older editorial reader, Library selection, game,
-manga, presentation and managed account links unless the URL already specifies a locale.
+in a separate regression.
 In Library → Entries → Selection Review, use the locale toolbar for the same five works. Status Unavailable
 keeps its own example because the reader cannot change the selection's status there.
 
@@ -189,8 +175,8 @@ in the composed **UI Library**. `Overview` links to representative pages and the
 
 [Account Web](../../auth/development.md#account-web-storybook) owns the account site, sign-in, registration, recovery,
 security, connected applications, organizations, managed accounts and account lifecycle pages served by Auth.
-Web keeps its own account menu, settings, inbox and site navigation. Older Web manager and canvas links for
-the moved groups still open the matching Account Web story. Use the composed ID for new Web manager links.
+Web keeps its own account menu, settings, inbox and site navigation. Use the `account_` prefix
+in the composed manager and the local story ID in Account Web and its preview.
 
 ### Shared interfaces across hosts
 
@@ -256,9 +242,9 @@ Keep reading a book, saving it and writing it in separate areas. Browse the publ
 **Book → Catalogue**. Open **Library → Shelf** for the signed-in visit, followed by layouts and preferences.
 Public collection filters belong beside the directory in **Discover → Collections**.
 
-Use **Studio → Home** to start at [Studio home](https://storybook.rezics.com/?path=/story/pages-studio-entry--overview)
-or [My books](https://storybook.rezics.com/?path=/story/pages-studio-entry--works). Open
-**Studio → Books → Write chapters** for the [chapter editor](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--placed-chapter).
+Use **Studio → Home** to start at [Studio home](https://storybook.rezics.dev/?path=/story/pages-studio-entry--overview)
+or [My books](https://storybook.rezics.dev/?path=/story/pages-studio-entry--works). Open
+**Studio → Books → Write chapters** for the [chapter editor](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--placed-chapter).
 Keep outline editing, chapter release, book release and editing permissions under Books. Gamebooks, drafts,
 the shared editor, replies and insights are adjacent tasks in Studio. Keep the populated visit ahead
 of first use, unavailable data and recovery.
@@ -270,8 +256,8 @@ Organize a full page around its reader or editor task. A Zone catalogue may cont
 catalogue to the Zone and its reusable configured list to Lists. Give the public Collection directory to Discover, Collection reading to Lists and
 the signed-in collection workspace to Library. Start Lists with Collection Visit, where a reader can follow
 a work and return to the list. Collection Page compares visitor and owner views. Start Library collections
-with a populated directory and keep Collection Editor beside it. Export checks and pin-count permutations
-keep their direct URLs outside the sidebar. A catalogue correction belongs with Catalogue,
+with a populated directory and keep Collection Editor beside it. Keep export checks and pin-count permutations
+in the regression suite. A catalogue correction belongs with Catalogue,
 the affected book belongs with Book and a generic Subject reference belongs with Subjects. Link journeys across
 these areas.
 
@@ -288,15 +274,15 @@ scope. Group a Search hit and its evidence in one list item. Directory cards sta
 Zone both use the Web-specific adapter.
 
 Use tags for filters across folders, such as `interaction`. Record fixture provenance and gates in story guidance.
-A retired exhibit can keep its direct URL with `!dev`. Link it from the historical review and surface the current
-route in the normal sidebar. See the [catalogue research](../../../docs/research/engineering/storybook-directory.md).
+Reserve `!dev` for regression cases with distinct behavior. Link readers to a visible example and
+point maintainers to the source for the interaction check. See the [catalogue research](../../../docs/research/engineering/storybook-directory.md).
 [Storybook naming](https://storybook.js.org/docs/11/writing-stories/naming-components-and-hierarchy),
 [Storybook tags and filtering](https://storybook.js.org/blog/storybook-tags).
 
 ### UI Library
 
-Choose **Find a component** on [Web Overview](https://storybook.rezics.com/?path=/docs/overview--docs).
-[UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs) compares alternatives for a task.
+Choose **Find a component** on [Web Overview](https://storybook.rezics.dev/?path=/docs/overview--docs).
+[UI Overview](https://storybook.rezics.dev/ui/?path=/docs/overview--docs) compares alternatives for a task.
 Search by export, example or package path. Open a name for the live example and the adjacent source link
 for its owner. In Web, filter **Shared components** by the same task to see the component in a product.
 For example, search for “pager” and compare Games with the account directory.
@@ -363,8 +349,6 @@ Start with [Studio mail in Vault](http://127.0.0.1:6009/?path=/story/everyday--s
 or [the same login in Web](http://127.0.0.1:6006/?path=/story/vault_everyday--studio-accounts).
 The Web manager prefixes the stable ID with `vault_`. Use the visible path **Items → Logins → Studio mail login**
 when directing a reviewer. The Vault guide opens standalone examples in new tabs.
-[Vault bookmark redirects](../../vault/.storybook/story-link-redirect.js) cover the split item, backup and
-setup stories in both managers and standalone canvases.
 
 - **Items** includes logins, saved recovery codes, folders and trash.
 - **Authenticator** separates rotating codes across vaults from a login’s linked account.
@@ -375,8 +359,8 @@ setup stories in both managers and standalone canvases.
 
 Use the words someone can see or act on in the product. Put the distinction early in the story name because
 search shortens long breadcrumbs. When the same task has several examples, distinguish the page, the part
-and the outcome. Keep the component name in its title for API lookup. Change the display name with CSF
-`name` and keep the export that supplies the URL.
+and the outcome. Keep the component name in its title for API lookup. Use CSF `name`
+for the display label and a descriptive export for the outcome.
 
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts),
 [UI config](../../../packages/ui/.storybook/main.ts), [Library config](../../library/.storybook/main.ts),
@@ -384,16 +368,12 @@ Set literal CSF `title` values and keep the sidebar order in `storySorts` in the
 [REZICS Browser config](../../browser-extension/.storybook/main.ts).
 All six catalogues alphabetize titles within their ordered sections. Web uses export order within a title
 unless the second sorter names starting examples for that title. Keep those labels in sync with CSF
-`name` and check the first visible story after a rename. Set the explicit CSF `id` when a continuing
-story moves to a different title. When splitting a file across components, keep the old prefix with
-one owner. Route moved bookmarks through the [link resolver](story-link-redirect.js). Reusing a
-component ID across files causes the manifest to publish only one file's description and props.
-Keep the original IDs for Studio’s chapter selection and whole-book preparation examples. Their
-historical size suffixes share one responsive story per outcome. Use the toolbar to change width.
-[Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
-[Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
+`name` and check the first visible story after a rename. Give each component ID one file so the
+manifest includes all its descriptions and props. Use the toolbar for width, theme and locale.
+[Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts).
 
-Update current documentation links and affected [smoke selectors](../scripts/storybook-smoke.ts).
+Follow the [catalogue link policy](../../../docs/development/storybook.md#catalogue-and-ownership).
+Update affected [smoke selectors](../scripts/storybook-smoke.ts) alongside the stories.
 Use the [catalogue checks](../tests/storybook-catalogue.test.ts) to verify the new paths in the built indexes,
 browse from Overview, search by a public name and open the representative canvases.
 
@@ -480,7 +460,7 @@ its recorded cover image. It checks for browser errors and failed story images.
 
 Each publication uploads `storybook-static` from the [catalogue Worker project](cloudflare.config.ts).
 It assigns the uploaded version 100 percent of traffic and checks that
-`https://storybook.rezics.com/build.json` reports the deployed commit. The CLI runs from `.storybook` to keep
+`https://storybook.rezics.dev/build.json` reports the deployed commit. The CLI runs from `.storybook` to keep
 the catalogue independent of the Web server configuration. Local and CI releases preserve the existing domain.
 Share review links on the custom domain. Version preview URLs are disabled.
 

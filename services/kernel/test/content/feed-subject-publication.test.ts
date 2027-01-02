@@ -267,6 +267,20 @@ test('Following delivers first-published discussions through current Subject and
 
     const visible = async () => (await following()).feedItems.map(({ key }) => key.id);
     expect(await visible()).toEqual([mixed.id, adaptation.id]);
+    // Split all three reasons across independent native pages. Consume even
+    // empty pages until the inbox itself says there is no next raw position.
+    const single = '/v1/feedItems?stream=following&kind=thread&limit=1';
+    const throughEnd: string[] = [];
+    let cursor: string | null = null;
+    for (let turn = 0; turn <= delivered.length; turn++) {
+      const path = cursor ? single + '&cursor=' + encodeURIComponent(cursor) : single;
+      const page: FeedPage = await world.command<FeedPage>('GET', path, undefined, viewer);
+      throughEnd.push(...page.feedItems.map(({ key }) => key.id));
+      cursor = page.next;
+      if (!cursor) break;
+    }
+    expect(cursor).toBeNull();
+    expect(throughEnd).toEqual([mixed.id, adaptation.id]);
     await withdraw(book.id, bookHead);
     expect(await visible()).toEqual([mixed.id, adaptation.id]);
     // The Concept adopted after the first opening cannot substitute for a withdrawn Works reason.

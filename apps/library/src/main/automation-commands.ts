@@ -47,6 +47,12 @@ const hostCommands = {
   'restore-archived-local-games': { input: 'json' },
   'game-status': { input: 'none' },
   'start-game': { input: 'text', argument: 'instance-id', runningHost: true },
+  'confirm-game-closed': {
+    input: 'text',
+    argument: 'session-id',
+    runningHost: true,
+    description: 'After checking the game and helpers are closed, finish a waiting tracked session by its exact ID.',
+  },
   'stop-game': { input: 'text', argument: 'session-id' },
   'quit-host': {
     input: 'none',
@@ -233,6 +239,11 @@ export async function runAutomation(
     }
     case 'start-game':
       return { value: await core.launch(text(argument)) };
+    case 'confirm-game-closed': {
+      const sessionId = text(argument);
+      await core.confirmGameClosed(sessionId);
+      return { value: { status: 'closed', sessionId } };
+    }
     case 'stop-game': {
       const sessionId = text(argument);
       await core.stopGame(sessionId);
@@ -246,19 +257,22 @@ export async function runAutomation(
       return { value: overlay.status() };
     case 'overlay-preferences':
       return { value: overlay.preferences() };
-    case 'read-portable-preferences':
-      return { value: { overlay: overlay.preferences(), favoriteExtensions: await core.workbench.favorites() } };
+    case 'read-portable-preferences': {
+      const { enabled, shortcut } = overlay.preferences();
+      return { value: { overlay: { enabled, shortcut }, favoriteExtensions: await core.workbench.favorites() } };
+    }
     case 'apply-portable-preference': {
       const fields = record(argument);
       const patch = record(fields.patch);
       const expected = record(fields.expected);
       if (patch.overlay) {
-        const before = overlayPreferencesPatch(expected.overlay);
+        const before = overlayPreferencesPatch(expected.overlay, false);
         const current = overlay.preferences();
         if (current.enabled !== before.enabled || current.shortcut !== before.shortcut) {
           throw new Error('Local Overlay settings changed. Preview sync again.');
         }
-        return { value: { overlay: await overlay.updatePreferences(overlayPreferencesPatch(patch.overlay)) } };
+        const { enabled, shortcut } = await overlay.updatePreferences(overlayPreferencesPatch(patch.overlay, false));
+        return { value: { overlay: { enabled, shortcut } } };
       }
       if (!Array.isArray(patch.favoriteExtensions) || !Array.isArray(expected.favoriteExtensions)) {
         throw new Error('Supply the previous and next favorites.');

@@ -26,34 +26,19 @@ import {
   money,
   section,
   span,
-  when,
+  availability,
+  constraints,
   type Actions,
   type Address,
 } from '../shared';
 import { StandingEditor } from './editor';
 
-type Props = Actions & { page: OpeningPage; search: Address; restart: () => void };
-
-function availability({ from, until, timezone }: StandingPreferences) {
-  if (from === undefined && until === undefined) return m.access_no_time_limit();
-  const dates =
-    from === undefined
-      ? m.access_no_start({ end: when(until!, timezone) })
-      : until === undefined
-        ? m.access_no_end({ start: when(from, timezone) })
-        : span({ start: from, end: until }, timezone);
-  return dates + ' · ' + timezone;
-}
-
-function constraints(p: StandingPreferences) {
-  return [
-    m.library_team_seats() + ' · ' + p.seats,
-    m.opening_ceiling() + ' · ' + money(p, p.ceiling) + ' ' + p.currency,
-    ...(p.bid !== undefined ? [m.opening_bid() + ' · ' + money(p, p.bid)] : []),
-    m.opening_notice() + ' · ' + p.noticeHours,
-    availability(p),
-  ];
-}
+type Props = Actions & {
+  draft?: StandingPreferences | undefined;
+  page: OpeningPage;
+  search: Address;
+  restart: () => void;
+};
 
 function SavedList({ records }: { records: StandingRecord[] }) {
   const labels = useSubjectLabels(records.flatMap((r) => (r.preferences ? [r.preferences.subjectId] : [])));
@@ -297,18 +282,10 @@ function Detail({ saved, page, restart, send, locked }: Omit<Props, 'search'> & 
   );
 }
 
-export default function Standing({ page, search, restart, send, locked }: Props) {
+export default function Standing({ page, search, restart, send, locked, draft }: Props) {
   const saved = page.standingRequest;
   if (search.edit === 'standing' && (!search.standingId || saved?.preferences)) {
-    return (
-      <StandingEditor
-        subjectId={search.subjectId}
-        saved={saved}
-        known={page.standingRequests ?? []}
-        send={send}
-        locked={locked}
-      />
-    );
+    return <StandingEditor draft={draft} subjectId={search.subjectId} saved={saved} send={send} locked={locked} />;
   }
   if (saved) return <Detail saved={saved} page={page} restart={restart} send={send} locked={locked} />;
   return <SavedList records={page.standingRequests ?? []} />;

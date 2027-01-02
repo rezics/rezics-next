@@ -17,6 +17,7 @@ function deferred<T>(): Deferred<T> {
 }
 
 const loaderReads: unknown[] = [];
+const observations: unknown[] = [];
 const readCalls: { query: Record<string, unknown>; result: Deferred<ExposureReaderEnvelope> }[] = [];
 const changeCalls: {
   operation: Extract<Outcome, { status: 'recorded' | 'uncertain' }>['operation'];
@@ -40,6 +41,10 @@ mock.module('../src/platform/exposure/actions', () => ({
     const result = deferred<ExposureReaderEnvelope>();
     readCalls.push({ query: structuredClone(data), result });
     return result.promise;
+  },
+  observePlatformExposure: async ({ data, headers }: { data: unknown; headers: Record<string, string> }) => {
+    observations.push({ data, token: headers['X-CSRF-Token'] });
+    return envelope(subjectA, 'collections', 'retry-cursor');
   },
   changePlatformExposure: ({
     data,
@@ -273,15 +278,14 @@ test('production route and page retire reader-bound work without losing same-own
   expect(changeCalls).toHaveLength(1);
   expect(changeCalls[0]!.csrfToken).toBe('csrf-one');
   const originalIntent = changeCalls[0]!.operation;
-  await resolveChange(0, {
-    status: 'uncertain',
-    operation: originalIntent,
-    current: readyPage('collections', 'retry-cursor'),
+  await act(async () => {
+    changeCalls[0]!.result.reject(new Error('lost response'));
   });
+  expect(observations).toEqual([{ data: { query: changeCalls[0]!.query, subject: subjectA }, token: 'csrf-one' }]);
   expect(container.textContent).toContain(m.exposure_uncertain());
 
   // Same-owner paging keeps the unresolved intent and the original readback query for retry.
-  await click(button(container, m.exposure_next_page()));
+  await click(button(container, '2'));
   expect(readCalls).toHaveLength(2);
   expect(readCalls[1]!.query).toEqual({ cursor: 'retry-cursor', limit: 20 });
   // The same group can still be listed while public changes are no longer eligible.
@@ -316,6 +320,7 @@ test('production route and page retire reader-bound work without losing same-own
     await Promise.resolve();
     await Promise.resolve();
   });
+  expect(observations).toHaveLength(1);
   expect(button(container, m.exposure_confirm()).disabled).toBe(true);
   await resolveChange(2, {
     status: 'recorded',
@@ -428,7 +433,7 @@ test('an expired continuation can restart the same visit at its first-page limit
   const root = createRoot(container);
   await act(async () => root.render(createApp(client, router)));
 
-  await click(button(container, m.exposure_next_page()));
+  await click(button(container, '2'));
   expect(readCalls[0]!.query).toEqual({ cursor: 'expired-cursor', limit: 20 });
   await resolveRead(0, {
     page: { status: 'invalid-cursor', discovery: { status: 'available', groups: ['collections'] } },

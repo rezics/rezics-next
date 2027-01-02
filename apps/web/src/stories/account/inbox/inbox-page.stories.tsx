@@ -18,6 +18,8 @@ import {
   reportTitle,
   withdrawnReplyId,
   inboxReadRecoveryStory,
+  inboxTriageStory,
+  inboxTriageVisit,
   inboxSeenAccessStory,
   inboxSeenRecoveryStory,
   largeInboxNoticeCount,
@@ -63,7 +65,9 @@ async function readablePostAnchor({ canvasElement }: { canvasElement: HTMLElemen
 }
 
 async function emptyReady({ canvasElement }: { canvasElement: HTMLElement }) {
-  await within(canvasElement).findByText(m.inbox_empty());
+  const canvas = within(canvasElement);
+  await canvas.findByText(m.inbox_empty());
+  await expect(canvas.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
 }
 
 function InboxStory({ fixture }: { fixture: string }) {
@@ -82,7 +86,14 @@ export const DiscussionAlerts: Story = {
     const discussion = list.querySelector('details[data-inbox-conversation] > summary')!;
     await userEvent.click(discussion);
     const answer = within(list).getByText(m.inbox_answer_accepted()).closest('[data-notice-id]')!;
-    await expect(answer.querySelector('a')).toHaveAttribute('href', report(recordedReply.id));
+    await expect(answer.querySelector('a')).toHaveAttribute(
+      'href',
+      inboxContent.threadHref(getLocale(), {
+        id: recordedThread.thread.id,
+        postId: recordedReply.id,
+        revisionId: recordedReply.revisionId,
+      }),
+    );
     const status = list.querySelector<HTMLElement>('[data-kind="status_change"]')!;
     await expect(within(status).getByText(m.inbox_status_changed({ status: 'Fixed' }))).toBeVisible();
     await expect(status.querySelector('a')).toHaveAttribute('href', report(recordedThread.thread.firstPost.id));
@@ -117,7 +128,7 @@ export const NotificationOptionsReturn: Story = {
       'href',
       expect.stringContaining('/inbox/notice?noticeId='),
     );
-    await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
+    await waitFor(() => expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible());
     await waitFor(() => expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveFocus());
     await userEvent.tab();
     await expect(
@@ -125,7 +136,14 @@ export const NotificationOptionsReturn: Story = {
         name: `${m.inbox_notification_preferences()} · ${m.settings_notification_reply()}`,
       }),
     ).toHaveFocus();
-    await expect(entry.getByRole('button', { name: m.inbox_conversation_mute_options() })).toBeVisible();
+    await userEvent.click(entry.getByRole('button', { name: m.inbox_conversation_mute_options() }));
+    const mute = await entry.findByRole('button', { name: m.inbox_conversation_mute() });
+    await userEvent.click(mute);
+    // The fixture applies the mute and drops its response. Only a status read can expose the inverse.
+    const unmute = await entry.findByRole('button', { name: m.inbox_conversation_unmute() });
+    await expect(entry.getByRole('button', { name: m.thread_mute_check() })).toHaveFocus();
+    await userEvent.click(unmute);
+    await expect(await entry.findByRole('button', { name: m.inbox_conversation_mute() })).toBeEnabled();
     await expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(disclosure).toHaveFocus());
@@ -162,18 +180,18 @@ export const Unavailable: Story = {
   play: rowsReady,
 };
 export const SparseUnread: Story = {
+  beforeEach: inboxTriageVisit,
   render: () => <InboxStory fixture="sparse-unread" />,
   play: async ({ canvasElement }) => {
     const main = within(await inboxMain(canvasElement));
-    await main.findByText(m.inbox_selection_sparse());
+    await main.findByRole('list', { name: m.inbox_heading() });
+    await waitFor(() => expect(inboxTriageStory.sparseCounts).toBe(2));
+    await waitFor(() => expect(main.queryByText(m.inbox_unread_mismatch())).toBeNull());
     const unread = main.getByRole('button', { name: m.inbox_triage_filter_unread() });
     unread.focus();
     await expect(unread).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await main.findByText(m.inbox_triage_no_unread_loaded());
-    const next = await main.findByRole('button', { name: m.inbox_next_page() });
-    next.focus();
-    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(unread).toHaveAttribute('aria-pressed', 'true'));
     await main.findByRole('list', { name: m.inbox_heading() });
   },
 };

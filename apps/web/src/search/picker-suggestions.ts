@@ -6,7 +6,7 @@ import { parsePickerPage, type PickerPage } from './header-search/suggestion-pag
 import { validSuggestionText } from './contracts/suggestion-prefix';
 
 export type PickerWindow = { cursor?: string | undefined };
-export type PickerTarget = FilterDocument | 'work' | 'subject' | 'global';
+export type PickerTarget = FilterDocument | { relationTargets: readonly string[] } | 'work' | 'subject' | 'global';
 
 export function pickerInput(text: string) {
   return classifySubjectInput(text, globalThis.location?.origin ?? 'https://rezics.com');
@@ -31,7 +31,9 @@ export function pickerSuggestionRequest(
       ? ''
       : typeof target === 'string'
         ? `&picker=${target}`
-        : `&filter=${encodeURIComponent(JSON.stringify(target))}`;
+        : 'relationTargets' in target
+          ? `&picker=relation&filter=${encodeURIComponent(JSON.stringify({ type: { in: target.relationTargets } }))}`
+          : `&filter=${encodeURIComponent(JSON.stringify(target))}`;
   const query = exactId ? 'match=' + exactId : 'q=' + encodeURIComponent(text.trim());
   const window = !exactId && page ? '&page=1' + (page.cursor ? '&cursor=' + encodeURIComponent(page.cursor) : '') : '';
   return {
@@ -75,7 +77,12 @@ export async function readPickerResults(
   const result = await response.json();
   signal.throwIfAborted();
   if (request.exactId || page) return parsePickerPage(result, request.exactId, page?.cursor);
-  return parsePickerPage({ subjects: result.subjects, types: result.types, next: null });
+  return parsePickerPage({
+    subjects: result.subjects,
+    types: result.types,
+    ...(result.pickerTargets && { pickerTargets: result.pickerTargets }),
+    next: null,
+  });
 }
 
 /** The same field predicate and disclosure checks apply to every page, including sparse pages. */

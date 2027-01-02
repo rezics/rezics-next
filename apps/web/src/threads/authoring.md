@@ -38,10 +38,12 @@ The expanded reader stays in page flow on phones and uses a bounded side panel b
 
 Keep the title and body together. The optional related discussion check follows the Subject and poll controls
 so typing a title leaves the editor in place. A discussion writer can visit Drafts from the header through the
-same departure guard. The account draft choice stays beside Send and changes it to Save private draft.
-Explain beside the choice that the writer must press Save private draft to request an account save.
-Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
-Polls and account draft saving remain mutually exclusive.
+same departure guard. Offer **Save private draft** beside **Publish**. Each action prepares its own command.
+Enter in the discussion title moves to the body. Nothing typed into either field can trigger publication.
+Only a confirmed response establishes an account save. Browser recovery stays on this browser.
+Hide private saving for polls, including unfinished ones, reviews and delegated publication.
+When the outcome is unknown, show the original action in place and allow only its exact retry.
+Keep focus with a writer who has already moved on.
 
 ## Look for an earlier question
 
@@ -110,11 +112,12 @@ ordinary discussion.
 
 Offer this only to the personal author of a new Realm discussion. Read the directory
 with the same viewer and filter. Start without return cursors. The linked view needs a readable opening
-for the exact ID and type. If the first twelve associations yield no readable opening, offer another
-bounded read whenever `nextThreadCursor` is present. Keep only that visit's position and recheck the
-same window on selection. Retry a failed read in place and restart an expired position. The managed
+for the exact ID and type. When a window of twelve associations has no readable opening, follow up to
+eight fresh `nextThreadCursor` values in this visible visit. Stay silent until there is a choice. At the
+limit offer to check more. A repeated or expired position needs a restart. Retry a failed read in place.
+Keep only this visit's position and recheck the same window on explicit selection. The managed
 view verifies the explicit Subject even if no opening matches every condition. Discard a late result after a change of
-reader, role, draft mode, filing or selected Subjects. A refusal or redirect offers a jump to the
+reader, role, writing session, filing or selected Subjects. A refusal or redirect offers a jump to the
 ordinary subject search. Never substitute a same-name match or infer manager approval.
 
 A confirmed link joins the ordinary ordered list of up to 128 unique opening Subjects.
@@ -131,16 +134,15 @@ shows at most eight fields and 64 options. Before the title, summarize direct se
 out each unmet requirement. Expand the summary to inspect or change choices. A Subject choice
 retains its original type and identity even when its localized type name is unavailable.
 A local choice retains its option ID. Neither creates an opening reference. Classification does not
-apply to Global, reviews, replies or private draft saves. If the writer has choices when
-switching to a private draft, explain beside the switch that saving the draft omits them.
-Switching back before saving restores those choices. Publishing a saved draft requires
-a fresh decision under the current policy.
+apply to Global, reviews, replies or private draft saves. If the writer has choices, explain beside
+the private action that it omits them. Leave those choices intact while editing. Publishing a saved
+draft requires a fresh decision under the current policy.
 
 A direct managed intersection can propose an editable set of assignments. Treat a union, descendant
 match, unassigned filter, unreadable option, incomplete observation or prohibited combination as
 insufficient to choose. Manager privileges require an explicit choice, even when a manager follows
 a filtered link. Never infer an approval from an opening being written. Review the destination
-and selected values before publishing. Refresh after a policy conflict without replacing the text.
+and selected values before publishing. A policy conflict reloads the choices without replacing the text.
 A failed form read blocks publication and leaves draft saving available.
 
 The [choice rules](../community/realm-community/discussion-choices.ts) check required fields,
@@ -160,8 +162,9 @@ On a fresh classified write, [decode the native problem](opening-classification.
 longer permitted, keep the title, body, references and other controls. Clear an inadmissible set
 as a whole. Withdraw labels and choices on lost access. Explain the change and require confirmation
 for the replacement before publishing. Check the form again on focus and reconnect. Apply the
-same review when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
-the original refusal in place. A failed read blocks publication until the author refreshes.
+same review when a fresh Realm Home reveals the change. Restore the open choices and keyboard
+position only from a current form. A matching form leaves the original refusal in place.
+Only an unsuccessful read exposes **Refresh choices**. It blocks publication until recovery.
 Keep a revision precondition failure and an idempotency conflict separate from a policy change.
 
 An uncertain delivery retains the original command and key. A later refusal can precede receipt
@@ -188,16 +191,20 @@ selection from the command being submitted, including a locked retry. Never echo
 Disable publication while choosing. Check the selected place before leaving and let
 the writer retry or stay with their writing on refusal.
 
-With writing present, offer a one-time browser copy for the new place before guarded navigation.
-Explain shared-browser exposure and what stays behind before saving. Copy only the title and supported
+Group the review title, body and shared bottom toolbar inside one boundary. Keep the field labels available
+to assistive technology. The work title can guide the first sentence. Put optional choices below the editor.
+Use the [shared editor](../../../../docs/capabilities/creation/editor.md) to fit controls to the available width.
+
+With local drafts enabled, offer a one-time browser copy for the new place before guarded navigation.
+Explain what stays behind before saving. Copy only the title and supported
 document of an unsent review by the same account about the same work. Refuse attachment loss, an
 unresolved submission, an existing destination copy or a full store. The writer can still continue
-without copying. Keep the original browser copy and any saving preference scoped to the original place.
+without copying. The original browser copy belongs to its place. The preference applies to this browser.
 Never transfer theme choices, rating citations, posting authority or submission keys. Recheck admission
-on arrival, show any browser preview before the fields, and wait for Restore. Keep the original reading
-return address across the change.
+on arrival and [resume the matching copy](writing-recovery.md#browser-only-writing-recovery)
+in an empty editor. Keep the original reading return address across the change.
 
-[ReviewRating](./review-rating.tsx) lets the author save a ten-point rating above the title without leaving the
+[ReviewRating](./review-rating.tsx) lets the author save a ten-point rating below the editor without leaving the
 [editor](../stories/book/works/review-composer.stories.tsx). Offer the editor only when the existing
 Subject read identifies an exact [work target](../../../../services/kernel/src/rating/docs/votes.md#target-types).
 A missing type or a different grain leaves the review writer and independently admitted citations available.
@@ -206,7 +213,7 @@ Only **Show in review** includes the confirmed answer and its revision. Before s
 can announce the score and explain that the review will show it even if the rating is private.
 A changed rating needs fresh consent.
 
-[Review themes](./review-theme-picker.tsx) and **Other ratings** share the row above the title.
+[Review themes](./review-theme-picker.tsx) and **Other ratings** share the row below the editor.
 Theme search opens beside its button or in a phone sheet. The button shows the chosen names.
 Authors can inspect and change their choices in **Edit** after publication.
 The work's list shows [theme counts](../../../../docs/capabilities/catalogue/community.md#review-themes).
@@ -244,7 +251,9 @@ saves the review.
 
 On the Reviews page, **Your reviews** finds the author's work across publication places independently of
 public filters. **My ratings** narrows that selection to citations of the original question. Both show the
-publication place and the rating as written. The composer checks
+publication place and every matching published score, including zero. For an edition or game release,
+keep custom scores in their recorded units. Share up to five distinct current question names across the
+ten rows. When a name is unavailable, keep the question reference. The composer checks
 [the same selection](../../../../services/kernel/src/content/authors-contract.md#public-author-contribution-context)
 for the chosen place before starting or copying a draft. An occupied place offers the existing review
 and the option to change destination. Keep any unsent browser copy available for reading at its original
@@ -356,3 +365,17 @@ Keep revision and erase idempotency keys as RFC 8941 quoted strings.
 Exercise [edit conflict recovery](../../tests/post-edit-conflict-recovery.test.tsx)
 and [own drafts](own-drafts/README.md). A private draft remains separate from the
 submitted public revision.
+
+### Player-reported review details
+
+Game, edition, add-on and software release composers can insert a plain paragraph in the draft.
+Only the play date is required to insert it. Preview the platform, language, build, optional device,
+minutes and source before inserting. No Footprint, ownership or Library data is read. The source is
+a player statement, never proof. Edit the paragraph or remove it like any other text. Published
+revisions retain their original text, so omit private details before publication.
+
+A review search such as `played=2026-01-01..2026-01-31 · linux · * · 1.2` matches a single visible
+paragraph in the current opening. The dates are inclusive and either bound may be empty. The three
+slots match platform, language and version exactly after ordinary review normalization. A star in
+a slot accepts omissions too. Search and totals use the same current reads as other review text.
+Publication order and this reported play date are independent.

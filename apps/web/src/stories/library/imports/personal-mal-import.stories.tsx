@@ -294,8 +294,7 @@ function MalImportStory({ navigation }: { navigation?: NavigationState } = {}) {
         <p>
           Illustrative contract-shaped fixtures. Upload the sample, inspect matched and unmatched items, choose a target
           and review state, labels and score independently. Replacement needs consent. The first apply loses its
-          acknowledgement; retry shows mixed results. Readback is a separate action. Opening is still; change locale and
-          viewport manually.
+          acknowledgement. Retry shows mixed results. The score question loads with the review.
         </p>
         <a
           className="underline"
@@ -331,6 +330,7 @@ export const ReviewSelectedChanges: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_mal_upload() }));
     const first = await canvas.findByRole('heading', { level: 3, name: 'The Lantern Keeper’s Almanac' });
     const row = within(first.closest('li')!);
+    await expect(await row.findByRole('radio', { name: m.library_mal_score_keep() })).toBeChecked();
     await userEvent.click(row.getByRole('checkbox', { name: m.library_mal_select_status() }));
     await userEvent.click(row.getByRole('checkbox', { name: m.library_mal_label_select({ index: 1 }) }));
     await userEvent.type(row.getByLabelText(m.library_mal_label_name()), 'Firefly Club');

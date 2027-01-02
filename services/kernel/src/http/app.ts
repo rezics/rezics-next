@@ -354,7 +354,7 @@ export function createApp({
       const original = originalRequests.get(request) ?? request;
       const mounted = mountedFor(request, route);
       const detail = mounted?.hooks?.detail as Record<string, unknown> | undefined;
-      assertMainRoute(pool, route, detail);
+      assertMainRoute(pool, route, request.method, detail);
       const gated = typeof detail?.['x-exposure'] === 'string' && detail['x-exposure'].startsWith('gate:');
       if (
         !gated &&

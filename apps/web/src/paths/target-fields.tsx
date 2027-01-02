@@ -1,5 +1,6 @@
 import { ZONE_PAGE_ID_PATTERN } from '@rezics/composition';
 import type { PathFamily, PathPolicy, PathTarget } from '@rezics/operations/paths';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -9,7 +10,7 @@ import { RealmPicker, type RealmChoice } from '../community/realm-picker';
 import { CollectionPicker, type CollectionChoice } from '../library/collections/collection-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { ResourcePicker, type ResourceChoice, type PickerSource } from '../resource-picker';
+import { ResourcePicker, suppliedReference, type ResourceChoice, type PickerSource } from '../resource-picker';
 import { zonePageChoice } from '../zones/page-choice';
 import { findPathChoice, readPathDirectory, readPathIdentity, readZonePathPages } from './server';
 import { familyName, TargetIdentity } from './shared';
@@ -101,8 +102,6 @@ function PathDirectory({
         directory: namespace ? m.paths_namespaces() : m.zones_owner_title(),
         emptyPage: m.paths_no_matches(),
         empty: namespace ? m.paths_empty() : m.zones_owner_empty(),
-        previous: m.collection_discovery_previous(),
-        more: m.collection_discovery_next(),
         looking: m.candidate_loading(),
         lookup: m.paths_find(),
         confirm: m.paths_use_target(),
@@ -200,13 +199,19 @@ export function AddressLookup({
   open?: (id: string) => void;
 }) {
   const [text, change] = useState('');
+  const [typed, schedule] = useState<string>();
+  const fieldRef = useRef<HTMLInputElement>(null);
   const [busy, wait] = useState(false);
   const [error, report] = useState('');
   const [choice, choose] = useState<PathTarget & { detail?: string | null }>();
   const pending = useRef<AbortController | null>(null);
   const input = useId();
   useEffect(() => () => pending.current?.abort(), []);
-  function edit(value: string) {
+  useVisibleRead(typed, typed && typed === text && !busy ? 240 : null, () => {
+    if (!fieldRef.current?.closest('details:not([open])')) void lookup();
+  });
+  function edit(value: string, complete = false) {
+    schedule(complete ? value : undefined);
     pending.current?.abort();
     wait(false);
     change(value);
@@ -249,6 +254,7 @@ export function AddressLookup({
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Input
           id={input}
+          ref={fieldRef}
           type="text"
           dir="ltr"
           value={text}
@@ -256,7 +262,14 @@ export function AddressLookup({
           autoComplete="off"
           autoCapitalize="none"
           maxLength={2048}
-          onChange={(event) => edit(event.target.value)}
+          onChange={(event) =>
+            edit(
+              event.target.value,
+              suppliedReference(event, (value, origin) =>
+                family === 'namespace' ? directoryQuery(value, origin, family) : targetFromLink(value, origin, family),
+              ),
+            )
+          }
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault();
@@ -377,7 +390,7 @@ export function OtherTarget({ family, viewer, choice }: { family: OtherFamily; v
     default:
       return (
         <>
-          <AddressLookup family={family} viewer={viewer} />
+          <AddressLookup key={JSON.stringify([viewer, family])} family={family} viewer={viewer} />
           <p className="text-sm text-muted-foreground">{m.paths_target_hint()}</p>
         </>
       );

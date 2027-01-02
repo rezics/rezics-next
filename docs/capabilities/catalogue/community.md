@@ -14,7 +14,7 @@ uses the same native control when it reads Subject threads.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
 omits that section, community navigation can still expose an admitted Reviews view. Subject review rows place
-[reviewer identity](https://storybook.rezics.com/?path=/story/community-reviews-review-section--reviewer)
+[reviewer identity](https://storybook.rezics.dev/?path=/story/community-reviews-review-section--reviewer)
 beside the content on desktop and above it on phone. Stack the portrait, name, available totals and a text
 Follow button on desktop. On phone, put totals below the name and Follow beside it. Drop the second total
 and then the shortcut when space runs out. The link still opens the profile. The [interactive preview](../../../apps/web/src/threads/reading.md#post-reading-rhythm)
@@ -41,6 +41,9 @@ review search and order. Keep the rating chart stable. Do not publish a count, t
 reader's follows. A single review could identify a private follow. Following implies neither friendship nor a
 library state. Keep the choice and continuation out of shared addresses and caches. Back repeats the private read
 for the same session and restores the review when still available. Switching off restores the ordinary window.
+When the selected review list has no visible results but offers another page, follow up to three empty
+windows in place. Keep the editorial summary and current controls. Stop at the first visible result,
+failed read or repeated position. Keep Next available if the bounded search still has a fresh position.
 
 ## Browse and narrow reviews
 
@@ -50,12 +53,12 @@ uses the first review node for the work's score and invitation, and the requeste
 A second list keeps its own rows and return address. Without a review list a work can still show
 [ratings](scores.md#scores-on-pages). Keep the personal vote with the Subject actions.
 
-Compare the [Game Overview](https://storybook.rezics.com/?path=/story/community-reviews-review-section--overview)
-and [full Book Reviews](https://storybook.rezics.com/?path=/story/community-reviews-review-section--page).
+Compare the [Game Overview](https://storybook.rezics.dev/?path=/story/community-reviews-review-section--overview)
+and [full Book Reviews](https://storybook.rezics.dev/?path=/story/community-reviews-review-section--page).
 Give the heading one admitted **Write a review** link. It opens the [composer](../../../apps/web/src/threads/authoring.md#writing-a-work-review)
 for that work and place, through sign-in for guests. Keep a denied action or failed advice by the list.
 A missing personal rating control leaves the invitation available. A failed review read leaves an
-independently published score readable. On the [filtered page](https://storybook.rezics.com/?path=/story/community-reviews-review-section--recovery),
+independently published score readable. On the [filtered page](https://storybook.rezics.dev/?path=/story/community-reviews-review-section--recovery),
 retry keeps the request. Let the reader remove a filter even if the failure withheld its name. Wait
 for current creation advice before showing the writing link.
 
@@ -81,7 +84,7 @@ review directly when the first page is complete. Otherwise show the choices with
 places and recorded scores. Keep later pages reachable even when a page has no visible entries.
 Back returns to **Your reviews** while the control is still available.
 
-When [two questions share a title](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--cited-writing-style),
+When [two questions share a title](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--cited-writing-style),
 distinguish them by wording, scale and step. Keep the selected question recognizable across directory pages.
 Show the review's published citation for that question even when it comes second. Use its recorded units
 and explain a missing original scale. A current question label can identify the filter but cannot establish
@@ -139,6 +142,11 @@ the discussion itself previews its opening Post. A recorded revision link also l
 Future published changes by the author will appear here. If the preview or selection changes before
 confirmation, check it again. **Manage summary** can replace the Post or remove the selection,
 even after the source becomes unreadable. The Post itself stays intact.
+
+After a change, read the current selection in the same place. If the response was interrupted,
+keep the change unconfirmed even if the current selection matches. Offer an explicit retry of
+the same request only while the moderator still has the same selection and permission. A failed
+read can be reloaded separately.
 
 One [Content selection](../../../services/kernel/src/content/reviews-contract.md#living-review-summaries) belongs to
 the canonical Subject and the actual Global or Realm review population. Two Realms using the same

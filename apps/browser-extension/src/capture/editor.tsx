@@ -1,6 +1,7 @@
+import { useDeviceVersion } from '../device-changes';
 import { clipTime } from './clip-time';
 import { Open, Reference } from './choice';
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { AccountDestination, AccountTransfer } from './account-transfer';
 import { prepareAccountClip, writeAccountClip } from './account-clip';
 import { defaultInclusion } from './clip-export';
@@ -40,7 +41,7 @@ export function Editor({
   webOrigin: string;
   close: (saved?: SavedClip, deleted?: boolean, finishedFrom?: SavedClip['reading']) => void;
 }) {
-  const { updateClip, locate, getClip } = useCapture();
+  const { updateClip, locate, getClip, readSelection } = useCapture();
   const [comparing, compare] = useState(false);
   const comparison = useRef<HTMLButtonElement>(null);
   const [saved, remember] = useState(initial);
@@ -64,6 +65,63 @@ export function Editor({
   const [error, fail] = useState('');
   const [missing, showRecovery] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const changes = useDeviceVersion('clips');
+  const checked = useRef(0);
+  const [conflict, setConflict] = useState<SavedClip | null>();
+  const [unavailable, setUnavailable] = useState(false);
+  const [retry, tryAgain] = useState(0);
+  const [linking, setLinking] = useState(false);
+  const tracked = saved.revision ? saved.id : duplicate?.id;
+
+  function accept(next: SavedClip) {
+    ask(undefined);
+    setUnavailable(false);
+    setConflict(undefined);
+    set(next);
+    remember(next);
+    setInclude(defaultInclusion(next));
+    report('');
+    fail('');
+  }
+
+  const reconcile = useEffectEvent((current?: SavedClip) => {
+    setUnavailable(false);
+    if (duplicate) {
+      setDuplicate(current);
+      return;
+    }
+    if (current && current.revision <= saved.revision) return;
+    ask(undefined);
+    if (!current || dirty || reading) setConflict(current ?? null);
+    else accept(current);
+  });
+
+  useEffect(() => {
+    if (!tracked || busy || comparing || checked.current === changes) return;
+    let active = true;
+    void readSelection([tracked]).then(
+      (copies) => {
+        if (!active) return;
+        checked.current = changes;
+        reconcile(copies.get(tracked));
+      },
+      () => {
+        if (active) setUnavailable(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [tracked, changes, busy, comparing, readSelection, retry]);
+
+  const problem =
+    conflict === null
+      ? 'This clip was deleted in another window. Copy any edits before leaving.'
+      : conflict && dirty
+        ? 'This clip changed in another window. Your edits are still here.'
+        : unavailable
+          ? 'Could not check this saved clip.'
+          : '';
 
   function cancel() {
     ask(undefined);
@@ -106,6 +164,8 @@ export function Editor({
       return '';
     }
     setDuplicate(undefined);
+    setUnavailable(false);
+    setConflict(undefined);
     set(next);
     remember(next);
     requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
@@ -184,23 +244,19 @@ export function Editor({
       <Reader
         item={saved}
         busy={busy}
-        error={error}
+        changed={conflict ?? undefined}
+        error={problem || error}
         back={back}
         backLabel={backLabel}
         edit={() => {
           fail('');
+          if (conflict) accept(conflict);
           read(false);
           window.scrollTo(0, 0);
         }}
         webOrigin={webOrigin}
         initialStart={start}
-        refresh={(next) => {
-          set(next);
-          remember(next);
-          setInclude((options) => ({ ...options, note: false }));
-          fail('');
-          report('');
-        }}
+        refresh={accept}
         saveDraft={async (highlightDraft) => {
           await updateReading({ highlightDraft });
         }}
@@ -257,7 +313,7 @@ export function Editor({
             <Button
               size="sm"
               className="ui-control-sm"
-              disabled={busy || !value.title.trim()}
+              disabled={busy || conflict !== undefined || !value.title.trim()}
               onClick={() => void run(save)}
             >
               <Save aria-hidden />
@@ -270,10 +326,12 @@ export function Editor({
                     : 'Save on device'}
             </Button>
           ) : (
-            <span className="clip-saved" role="status">
-              <Saved size={16} aria-hidden />
-              Saved on device
-            </span>
+            !problem && (
+              <span className="clip-saved" role="status">
+                <Saved size={16} aria-hidden />
+                Saved on device
+              </span>
+            )
           )}
         </ActionBar>
         {duplicate && !confirm && (
@@ -343,7 +401,22 @@ export function Editor({
           </div>
         )}
         {!value.title.trim() && !confirm && <p role="alert">Enter a title in Edit citation to save this clip.</p>}
-        {error && !confirm && <div role="alert">{error}</div>}
+        {problem && !confirm && (
+          <div className="notice stack" role="alert">
+            {problem}
+            {conflict && (
+              <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => accept(conflict)}>
+                Discard edits and open current clip
+              </Button>
+            )}
+            {unavailable && (
+              <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => tryAgain(retry + 1)}>
+                Retry reading clip
+              </Button>
+            )}
+          </div>
+        )}
+        {error && !confirm && !problem && <div role="alert">{error}</div>}
         {status && !confirm && <p role="status">{status}</p>}
       </header>
       <fieldset disabled={busy} className="stack">
@@ -384,7 +457,7 @@ export function Editor({
           </div>
         )}
         <ClipSource item={value} />
-        {!!value.revision && !dirty && available && <AccountTransfer item={value} />}
+        {!!value.revision && !dirty && !problem && available && <AccountTransfer item={value} />}
         {value.markdown && (
           <div className="row">
             {!value.revision ? (
@@ -392,7 +465,13 @@ export function Editor({
                 Add to Read later
               </Check>
             ) : (
-              <Button className="ui-control-sm" size="sm" variant="outline" disabled={dirty} onClick={openReader}>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                disabled={dirty || !!problem}
+                onClick={openReader}
+              >
                 <BookOpen aria-hidden />
                 {missing
                   ? 'Open offline copy'
@@ -408,7 +487,7 @@ export function Editor({
                 className="ui-control-sm"
                 size="sm"
                 variant="outline"
-                disabled={dirty}
+                disabled={dirty || !!problem}
                 onClick={() => void move(queuePlace())}
               >
                 <Bookmark aria-hidden /> Add to Read later
@@ -420,7 +499,7 @@ export function Editor({
                 className="ui-control-sm"
                 size="sm"
                 variant="outline"
-                disabled={dirty}
+                disabled={dirty || !!problem}
                 onClick={() => {
                   fail('');
                   report('');
@@ -530,12 +609,14 @@ export function Editor({
           <NativeDisclosure
             label={value.subjectId ? 'Linked Subject' : 'Link a Subject'}
             onToggle={(event) => {
+              setLinking(event.currentTarget.open);
               if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' });
             }}
           >
             <Subjects
               webOrigin={webOrigin}
               clip={value}
+              active={linking}
               pendingLink={saved.subjectId !== value.subjectId}
               setId={(subjectId, subjectHint, subjectTie) => change({ subjectId, subjectHint, subjectTie })}
             />
@@ -579,7 +660,7 @@ export function Editor({
             ? 'Keep private links, sign-in details and conversations out of this clip.'
             : 'Anyone using this browser profile can read saved device clips, annotations and surrounding text.'}
         </small>
-        {!!value.revision && (
+        {!!value.revision && !problem && (
           <Button
             className="ui-control-sm"
             variant="destructive"

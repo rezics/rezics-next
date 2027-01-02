@@ -61,7 +61,7 @@ SELECT l.thread_id::text, l.post_id::text,
        (SELECT count(*)::integer FROM page) AS revisions,
        (SELECT count(*)::integer FROM cleared) AS cleared,
        (SELECT count(*)::integer FROM title_change) AS titles,
-       (SELECT recorded_at::text FROM page ORDER BY recorded_at DESC, revision_id DESC LIMIT 1) AS after_at,
-       (SELECT revision_id::text FROM page ORDER BY recorded_at DESC, revision_id DESC LIMIT 1) AS after_revision
+       (SELECT recorded_at::text FROM page p ORDER BY p.recorded_at DESC, p.revision_id DESC LIMIT 1) AS after_at,
+       (SELECT revision_id::text FROM page p ORDER BY p.recorded_at DESC, p.revision_id DESC LIMIT 1) AS after_revision
 FROM locked l LEFT JOIN erased e ON e.post_id = l.post_id
 LEFT JOIN terminal x ON x.post_id = l.post_id;

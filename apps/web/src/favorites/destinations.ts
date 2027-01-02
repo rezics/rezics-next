@@ -8,7 +8,6 @@ import { useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureQuery } from '../kernel/viewer-exposure';
 import {
   firstCollectionVisit,
-  nextCollectionVisit,
   previousCollectionVisit,
   type SubjectCollectionVisit,
 } from '../library/subject-collection-journey/visit';
@@ -52,9 +51,12 @@ type Destinations = {
   restart: () => void;
   title: string;
   search: (title: string) => void;
-  next?: () => void;
-  previous?: () => void;
-  first?: () => void;
+  paging?: {
+    visit: SubjectCollectionVisit;
+    previous: SubjectCollectionVisit | null;
+    offered: string | null;
+    load: (visit: SubjectCollectionVisit) => void;
+  };
 };
 type Visit = { reader: FavoritesReader; locale: string; subjectId: string | undefined };
 type Page = { visit: Visit; position: SubjectCollectionVisit; title: string };
@@ -136,14 +138,14 @@ export function useSaveDestinations(
     title: page?.title ?? '',
     restart: () => go(firstCollectionVisit(), ''),
     search: (title) => go(firstCollectionVisit(), title),
-    ...(page?.position.cursor ? { first: () => go(firstCollectionVisit()) } : {}),
-    ...(previous ? { previous: () => go(previous) } : {}),
+    ...(page
+      ? { paging: { visit: page.position, previous, offered: repeated ? null : (next ?? null), load: go } }
+      : {}),
     retry: () => {
       if (admission === 'unavailable' && currentReader?.current()) {
         void client.invalidateQueries({ queryKey: viewerExposureQuery(currentReader).queryKey });
       } else if (response?.state === 'expired' || repeated) go(firstCollectionVisit());
       else if (page) go(page.position);
     },
-    ...(page && next && !repeated ? { next: () => go(nextCollectionVisit(page.position, next)) } : {}),
   };
 }

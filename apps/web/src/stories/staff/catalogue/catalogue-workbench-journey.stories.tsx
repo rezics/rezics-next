@@ -13,6 +13,7 @@ import { workbenchQueueHref, workbenchSearch } from '../../../moderation/workben
 import { m } from '../../../paraglide/messages.js';
 import { deLocalizeUrl } from '../../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../page';
+import { visitedPageName } from '../../support/visited-page-name';
 import { queueViewports } from '../moderation/fixtures';
 
 const origin = workbenchQueueHref(
@@ -48,6 +49,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Queue: Story = {};
+
+export const RestartAndReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    const selected = m.moderation_workbench_open_case({ id: selectedCatalogueReport.id });
+    await canvas.findByRole('link', { name: selected });
+    await expect(canvas.queryByRole('button', { name: visitedPageName(1) })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('first') }));
+    const next = await canvas.findByRole('button', { name: visitedPageName(2) });
+    await expect(canvas.queryByRole('link', { name: selected })).toBeNull();
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: selected })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: visitedPageName(1) })).toBeVisible();
+  },
+};
 
 let visit: PageStoryContext | undefined;
 function captureVisit(current: PageStoryContext) {

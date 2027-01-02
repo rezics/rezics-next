@@ -218,7 +218,7 @@ function linksOf(
     const order_key = order === 'name' ? holder.name : order === 'date' ? holder.date : position;
     const slot_id =
       relationStatement && metadata.subject
-        ? relationSlotForStatement(metadata.subject, link.property, fact.body, relation)
+        ? relationSlotForStatement(metadata.subject, link.property, fact.body, relation, metadata.type)
         : statementSlotId(metadata.subject, link.property);
     const values = new Set(['00000000-0000-0000-0000-000000000000']);
     const filters = Array.isArray(relation?.filter) ? relation.filter : relation?.filter ? [relation.filter] : [];

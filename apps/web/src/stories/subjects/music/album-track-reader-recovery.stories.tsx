@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -14,14 +15,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const PreviousAndStart: Story = {
+  args: { scenario: 'sparse' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.work_parts_more() }));
-    const previous = await canvas.findByRole('button', { name: m.album_tracks_previous() });
+    await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
+    const previous = await canvas.findByRole('button', { name: visitedPageName('previous') });
     await expect(previous).toBeEnabled();
+    await expect(canvas.getAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) })).toHaveLength(1);
     await userEvent.click(previous);
-    await expect(canvas.getAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) }).length).toBe(3);
-    await userEvent.click(canvas.getByRole('button', { name: m.work_parts_restart() }));
+    await canvas.findByRole('status', { name: m.library_window_number({ page: 1 }) });
     await expect(canvas.getAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) }).length).toBe(3);
   },
 };

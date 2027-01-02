@@ -1,4 +1,5 @@
-import type { OpeningCommand, OpeningDefinition, OpeningQuery } from '@rezics/openings';
+import type { OpeningCommand, OpeningDefinition, OpeningPage, OpeningQuery } from '@rezics/openings';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -8,6 +9,7 @@ import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { useSparseNavigation } from '../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 import type { BrowserSession } from '../session/browser-state';
@@ -18,10 +20,16 @@ import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { readOpenings, sendOpening, type Failure } from './api';
 import { Detail, Directory, History } from './board';
 import { Editor } from './editor';
+import { acceptsRequest, canKeepEdit, EditorTerms, type OpeningEdit } from './editor-terms';
 import { RequestEditor } from './participant';
 import { action, href, line, link, OpeningLink, type Actions, type Address } from './shared';
 
-type Pending = { command: OpeningCommand; key: string; saved?: (() => void) | undefined };
+type Pending = {
+  command: OpeningCommand;
+  key: string;
+  saved?: (() => void) | undefined;
+  duplicate?: ((id: string) => void) | undefined;
+};
 const Standing = lazy(() => import('./standing'));
 const Studio = lazy(() => import('../openings-studio'));
 
@@ -126,6 +134,9 @@ function Workspace({
   const [notice, setNotice] = useState('');
   const [retry, setRetry] = useState<Pending>();
   const [busy, setBusy] = useState(false);
+  const [follow, setFollow] = useState<{ delay: number }>();
+  const [held, setHeld] = useState<{ page: OpeningPage; command: OpeningEdit }>();
+  const [editor, setEditor] = useState<{ version: number; draft?: OpeningEdit }>({ version: 0 });
   const operation = useRef<AbortController | null>(null);
   const status = useRef<HTMLDivElement>(null);
   const restore = useRef<string | undefined>(returning?.opener);
@@ -144,21 +155,89 @@ function Workspace({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const page = read.data?.ok ? read.data.value : undefined;
+  const observed = read.data?.ok ? read.data.value : undefined;
+  // An in-flight read must never rebind an existing form to a different
+  // version. Install the current revision only after an explicit choice.
+  const page = held?.page ?? observed;
+  const currentTerms = held && !follow && !read.isFetching && !read.error ? observed : undefined;
+  const compatible = !!(held && currentTerms && canKeepEdit(held.command, held.page, currentTerms));
+  const changes = editor.draft;
+  function reopen(keep: boolean) {
+    if (!held || !currentTerms || !reader.current(0) || !reader.current(1) || retry || busy || (keep && !compatible))
+      return;
+    setEditor({ version: editor.version + 1, ...(keep ? { draft: held.command } : {}) });
+    setHeld(undefined);
+    setNotice('');
+    setError(undefined);
+    restore.current = 'start';
+  }
+  useVisibleRead(follow, follow?.delay ?? null, () => void observe());
+  async function observe() {
+    if (!reader.current(0)) return;
+    const result = await read.refetch();
+    if (!reader.current(0)) return;
+    setFollow(undefined);
+    if (result.isSuccess && !result.data.ok && (result.data.reason === 'denied' || result.data.reason === 'missing')) {
+      setRetry(undefined);
+      setHeld(undefined);
+      setError(result.data.reason);
+      return;
+    }
+    if (
+      held &&
+      result.isSuccess &&
+      result.data.ok &&
+      ((held.command.kind === 'saveStanding' && !result.data.value.standingRequest?.preferences) ||
+        (held.command.kind === 'revise' && !result.data.value.detail?.organizer))
+    ) {
+      setHeld(undefined);
+      setRetry(undefined);
+      setEditor({ version: editor.version + 1 });
+      setError('missing');
+      return;
+    }
+    if (error === 'conflict' && result.isSuccess && result.data.ok) {
+      setError(undefined);
+      setNotice(m.opening_stale());
+    }
+  }
   const detail = page?.detail;
-  const pending = busy || !!retry;
-  const locked = !reader.allowed[1] || pending || read.isFetching || !!read.error || (!edit && error === 'conflict');
-  const departure = useAuthoringDeparture(pending, pending, 'opening-command');
-  useLoadingFeedback(busy || read.isFetching);
+  // Directory eligibility and standing matches are checked after the raw page limit.
+  const sparse = useSparseNavigation({
+    cursor: cursor ?? null,
+    prior: trail.prior,
+    next:
+      !edit &&
+      !read.isFetching &&
+      !read.error &&
+      !busy &&
+      !follow &&
+      !error &&
+      page &&
+      !page.items.length &&
+      !page.matches?.length &&
+      !page.standingRequests?.length &&
+      !page.history?.length
+        ? page.nextCursor
+        : null,
+    replace(next) {
+      if (reader.current(0)) setPosition({ cursor: next, trail });
+    },
+  });
+  const pending = busy || !!retry || sparse.pending || !!follow;
+  const locked =
+    !!held || !reader.allowed[1] || pending || read.isFetching || !!read.error || (!edit && error === 'conflict');
+  const departure = useAuthoringDeparture(busy || !!retry, busy || !!retry, 'opening-command');
+  useLoadingFeedback(busy || read.isFetching || sparse.pending || !!follow);
   useEffect(() => () => operation.current?.abort(), []);
   useLayoutEffect(() => {
-    if (error || notice || (restore.current && !read.isPending)) {
+    if (error || notice || (restore.current && !read.isPending && !sparse.pending)) {
       const target = restore.current ? document.getElementById('opening-' + restore.current) : null;
       restore.current = undefined;
       (target ?? status.current)?.focus({ preventScroll: true });
       (target ?? status.current)?.scrollIntoView({ block: 'nearest' });
     }
-  }, [error, notice, read.isPending]);
+  }, [error, notice, read.isPending, sparse.pending, editor.version]);
 
   async function run(request: Pending) {
     if (operation.current) return;
@@ -178,10 +257,27 @@ function Workspace({
       if (!current()) return;
       setRetry(undefined);
       if (!result.ok) {
+        if (result.duplicateStandingId && request.duplicate) {
+          request.duplicate(result.duplicateStandingId);
+          return;
+        }
         // A linked catalogue entry can disappear between lookup and save.
         // Keep the editable fields available so the author can choose another entry.
         setError(edit && result.reason === 'missing' ? 'invalid' : result.reason);
         if (result.reason === 'uncertain') setRetry(request);
+        if (result.reason === 'uncertain' || result.reason === 'conflict') {
+          const command = request.command;
+          if (!edit) setFollow({ delay: result.delay ?? 0 });
+          else if (
+            page &&
+            (command.kind === 'revise' ||
+              command.kind === 'request' ||
+              (command.kind === 'saveStanding' && command.standingId))
+          ) {
+            setHeld({ page, command });
+            setFollow({ delay: result.delay ?? 0 });
+          }
+        }
         return;
       }
       const kind = request.command.kind;
@@ -193,7 +289,10 @@ function Workspace({
             ? href({ view: 'standing', standingId: result.value.id })
             : kind === 'removeStanding'
               ? href({ view: 'standing' })
-              : href({ id: result.value.id, ...(kind === 'book' ? { view: 'history' } : {}) });
+              : href({
+                  id: result.value.id,
+                  ...(request.command.kind === 'book' ? { view: 'history', roundId: request.command.roundId } : {}),
+                });
         try {
           await router.navigate({ href: next, replace: !!edit || standing });
         } catch {
@@ -201,8 +300,8 @@ function Workspace({
           if (current()) window.location.replace(next);
         }
       } else {
-        const refreshed = await read.refetch();
-        if (current() && refreshed.isSuccess && refreshed.data.ok) setNotice(m.collection_reading_saved());
+        setNotice(m.collection_reading_saved());
+        setFollow({ delay: 0 });
       }
     } finally {
       operation.current = null;
@@ -210,13 +309,14 @@ function Workspace({
     }
   }
 
-  const send: Actions['send'] = (command, saved) => {
-    if (!locked) void run({ command, key: crypto.randomUUID(), saved });
+  const send: Actions['send'] = (command, saved, duplicate) => {
+    if (!locked) void run({ command, key: crypto.randomUUID(), saved, duplicate });
   };
   function refresh() {
-    setError(undefined);
-    setNotice('');
-    void read.refetch();
+    if (!reader.current(0) || busy || follow || read.isFetching) return;
+    if (!retry) setError(undefined);
+    if (!read.error) setNotice('');
+    void observe();
   }
   function turn(next: string | undefined, move: PageMove) {
     if (!reader.current(0) || pending) return;
@@ -226,7 +326,13 @@ function Workspace({
     restore.current = 'start';
   }
 
-  const issue = error ?? (read.data && !read.data.ok ? read.data.reason : read.error ? 'unavailable' : undefined);
+  const issue = sparse.cycle
+    ? 'cursor'
+    : read.error
+      ? 'unavailable'
+      : read.data && !read.data.ok
+        ? read.data.reason
+        : error;
   const previous = positions.get(router);
   const back: Address =
     search.id && search.roundId
@@ -276,21 +382,40 @@ function Workspace({
             {failure(issue)}
           </p>
         )}
-        {!issue && notice && <p role="status">{notice}</p>}
-        {retry ? (
-          <Button variant="outline" disabled={busy} onClick={() => void run(retry)}>
-            {m.buyer_history_retry()}
-          </Button>
-        ) : issue === 'cursor' ? (
+        {notice && <p role="status">{notice}</p>}
+        {retry && issue !== 'uncertain' && <p role="alert">{failure('uncertain')}</p>}
+        {retry && !accessLost && (
+          <>
+            <Button variant="outline" disabled={busy || !!follow || read.isFetching} onClick={() => void run(retry)}>
+              {m.buyer_history_retry()}
+            </Button>
+            {!edit && (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setRetry(undefined);
+                  setError(undefined);
+                }}
+              >
+                {m.opening_leave_unconfirmed()}
+              </Button>
+            )}
+          </>
+        )}
+        {issue === 'cursor' ? (
           <Button variant="outline" onClick={() => turn(undefined, 'first')}>
             {m.knowledge_collaboration_first_page()}
           </Button>
-        ) : issue === 'conflict' && edit ? (
+        ) : issue === 'conflict' && edit && !held ? (
           <OpeningLink className={link} search={back}>
             {m.contribute_back()}
           </OpeningLink>
         ) : (
           issue &&
+          !(held && issue === 'conflict') &&
+          !follow &&
+          issue !== 'uncertain' &&
           issue !== 'invalid' && (
             <Button variant="outline" disabled={busy || read.isFetching} onClick={refresh}>
               {m.knowledge_retry()}
@@ -298,15 +423,36 @@ function Workspace({
           )
         )}
       </div>
-      {read.isPending ? (
+      {held && currentTerms && !accessLost && (
+        <section className="grid min-w-0 gap-2 border-y py-4 text-sm">
+          <h2 className="text-lg font-semibold">{m.opening_current_terms()}</h2>
+          <EditorTerms command={held.command} page={currentTerms} compatible={compatible} />
+          {!retry && reader.allowed[1] && (
+            <div className={line}>
+              {compatible && (
+                <Button type="button" disabled={busy} className={action} onClick={() => reopen(true)}>
+                  {m.opening_edit_draft()}
+                </Button>
+              )}
+              <Button type="button" disabled={busy} className={action} variant="outline" onClick={() => reopen(false)}>
+                {m.opening_discard_edit()}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+      {read.isPending || sparse.pending ? (
         <Loading />
       ) : (
         page &&
+        !sparse.cycle &&
         !accessLost && (
-          <div className="grid min-w-0 gap-4 scroll-mt-20" id="opening-start" tabIndex={-1}>
+          <div key={editor.version} className="grid min-w-0 gap-4 scroll-mt-20" id="opening-start" tabIndex={-1}>
+            {held && <h2 className="text-lg font-semibold">{m.knowledge_private_your_draft()}</h2>}
             {standing ? (
               <Suspense fallback={<Loading />}>
                 <Standing
+                  draft={changes?.kind === 'saveStanding' ? changes.preferences : undefined}
                   page={page}
                   search={search}
                   restart={() => (cursor ? turn(undefined, 'first') : refresh())}
@@ -326,11 +472,12 @@ function Workspace({
             ) : edit === 'revise' ? (
               detail?.organizer && detail.phase === 'pool' ? (
                 <Editor
+                  draft={changes?.kind === 'revise' ? changes.definition : undefined}
                   original={{
                     id: detail.id,
                     version: detail.version,
-                    visibility: detail.visibility,
-                    definition: detail.organizer.definition,
+                    visibility: changes?.kind === 'revise' ? changes.visibility : detail.visibility,
+                    definition: changes?.kind === 'revise' ? changes.definition : detail.organizer.definition,
                   }}
                   send={send}
                   locked={locked}
@@ -339,12 +486,13 @@ function Workspace({
                 blocked
               )
             ) : edit === 'request' ? (
-              detail &&
-              detail.phase !== 'retired' &&
-              !detail.booked &&
-              (!detail.full || detail.mine) &&
-              (!detail.mine || detail.phase === 'pool') ? (
-                <RequestEditor detail={detail} send={send} locked={locked} />
+              detail && acceptsRequest(detail) ? (
+                <RequestEditor
+                  detail={detail}
+                  draft={changes?.kind === 'request' ? changes.intent : undefined}
+                  send={send}
+                  locked={locked}
+                />
               ) : (
                 blocked
               )

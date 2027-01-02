@@ -35,6 +35,7 @@ const publicBooks = { catalogue: [...browseBooks.catalogue, ...almanacCatalogue,
 const titles = '[data-search-results] a[data-slot="list-row-link"]';
 
 export const PublicEntry: Story = {
+  globals: { visitor: 'guest' },
   render: () => <BookListVisit key={getLocale()} scenario={publicBooks} />,
   play: async ({ canvas, canvasElement }) => {
     const input = await canvas.findByRole('searchbox', {
@@ -158,7 +159,8 @@ export const CatalogueUnavailable: Story = {
 };
 
 export const MemberShelfHandoff: Story = {
-  render: () => <BookListVisit key={getLocale()} member />,
+  globals: { visitor: 'member' },
+  render: () => <BookListVisit key={getLocale()} />,
 };
 
 function prepareComparison() {

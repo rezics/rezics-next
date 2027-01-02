@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, StrictMode, type ReactNode } from 'react';
@@ -821,7 +822,10 @@ test('a sparse appeal page continues from its opaque cursor after a full thread 
   appeals = [];
   await paint('appeals', await load('appeals'));
   expect(host.textContent).toContain(m.moderation_appeals_read_sparse());
-  await click(m.threads_next_page());
+  await act(async () => {
+    pageButton(host, 'next')!.click();
+    await tick();
+  });
   expect(navigations).toEqual(['opaque-next+/==']);
   expect(nativeReads).toHaveLength(2);
   expect(nativeWrites).toHaveLength(0);

@@ -37,8 +37,8 @@ It covers search decisions only. It does not establish behavior on a particular 
   Replace the map pins and list together. Keep the next action within reach
   after a long list on a phone.
 - **Try again** repeats the interrupted page. Sparse readable matches can
-  exhaust the [Geo scan](../../../services/kernel/src/geo/reader.ts) before
-  it proves that another match exists. [Filtered distance searches](../../../services/kernel/src/search/geo-execution.ts)
+  reach the [Geo scan](../../../services/kernel/src/geo/reader.ts) limit and
+  offer **Next page** without promising another readable match. [Filtered distance searches](../../../services/kernel/src/search/geo-execution.ts)
   also bound the work per request. A failure leaves the question open. A
   stale position calls for a fresh first page at the original center.
 - **Search around map center** takes a new center and radius. This is also how

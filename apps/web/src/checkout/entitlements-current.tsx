@@ -1,3 +1,4 @@
+import { usePreparationRead } from './use-preparation-read';
 import { useBuyerHistoryFocus, useBuyerHistoryNavigation, type BuyerHistoryNavigation } from './buyer-history-visit';
 import type { PurchaseHistoryPosition } from './purchase-return';
 import { createPurchaseReaderOrigin } from './purchase-return';
@@ -22,6 +23,7 @@ type PageProps<T> = {
   page: T;
   locale: string;
   retry?: () => void;
+  preparing?: boolean;
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition | undefined;
   viewerId?: string;
@@ -31,7 +33,11 @@ type CurrentProps<T extends Page> = {
   initial: BuyerEntitlementsCurrentRead<T>;
   history?: PurchaseHistoryPosition | undefined;
   address: EntitlementsAddress;
-  read: (address: EntitlementsAddress) => Promise<BuyerEntitlementsCurrentRead<T>>;
+  read: (
+    address: EntitlementsAddress,
+    subject: string,
+    signal: AbortSignal,
+  ) => Promise<BuyerEntitlementsCurrentRead<T>>;
   Presentation: ComponentType<PageProps<T>>;
 };
 type Outcome<T> = { kind: 'accepted'; value: BuyerEntitlementsCurrentRead<T> } | { kind: 'failed' };
@@ -49,16 +55,22 @@ function matches<T>(value: BuyerEntitlementsCurrentRead<T>, subject: string, add
   return value.sessionSubject === subject && sameEntitlementsAddress(value.requested, address);
 }
 
-async function readList(address: EntitlementsAddress) {
+async function readList(address: EntitlementsAddress, subject: string, signal: AbortSignal) {
   if (address.kind !== 'list') throw new Error('Expected entitlement list address');
   return readBuyerEntitlementsCurrent({
+    headers: { 'X-Receipt-Buyer': subject },
+    signal,
     data: { locale: address.locale, ...(address.cursor ? { cursor: address.cursor } : {}) },
   });
 }
 
-async function readDetail(address: EntitlementsAddress) {
+async function readDetail(address: EntitlementsAddress, subject: string, signal: AbortSignal) {
   if (address.kind !== 'detail') throw new Error('Expected entitlement detail address');
-  return readBuyerEntitlementCurrent({ data: { locale: address.locale, id: address.id } });
+  return readBuyerEntitlementCurrent({
+    data: { locale: address.locale, id: address.id },
+    headers: { 'X-Receipt-Buyer': subject },
+    signal,
+  });
 }
 
 export function EntitlementsCurrent({
@@ -183,29 +195,33 @@ function EntitlementsRead<T extends Page>({
     ...personalRead,
     queryKey: ['buyer-entitlements-current', subject, true, address.kind, address, lifetime],
     enabled: hydrated && personalRead.enabled,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!origin.isCurrent()) return null;
       try {
-        const value = await read(address);
+        const value = await read(address, subject, AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
+        if (signal.aborted) return null;
         if (!origin.isCurrent() || !matches(value, subject, address)) {
           navigation.failed();
           return null;
         }
         if (address.kind === 'list') {
           if (value.page.kind === 'ready') navigation.ready();
-          else navigation.failed();
+          else if (value.page.kind !== 'preparing') navigation.failed();
         }
         return { kind: 'accepted', value };
       } catch {
+        if (signal.aborted) return null;
         navigation.failed();
         return origin.isCurrent() ? { kind: 'failed' } : null;
       }
     },
     ...(initialData ? { initialData } : {}),
     // Hydration enables the previously disabled browser query. Only this lifetime's
-    // ready loader read is fresh; all replacements and explicit retries read anew.
+    // ready loader result or explicitly scheduled preparation may suppress a duplicate read.
     staleTime: (query) =>
-      query.state.dataUpdateCount === 0 && initialData?.kind === 'accepted' && initialData.value.page.kind === 'ready'
+      query.state.dataUpdateCount === 0 &&
+      initialData?.kind === 'accepted' &&
+      (initialData.value.page.kind === 'ready' || initialData.value.page.kind === 'preparing')
         ? Infinity
         : personalRead.staleTime,
     refetchOnMount: !initialData,
@@ -226,6 +242,13 @@ function EntitlementsRead<T extends Page>({
       page: query.data.kind === 'accepted' ? query.data.value.page : ({ kind: 'unavailable' } as T),
     });
   }
+  const following = usePreparationRead(
+    hydrated && origin.isCurrent() && query.data?.kind === 'accepted' && query.data.value.page.kind === 'preparing',
+    query.fetchStatus !== 'idle',
+    () => {
+      if (origin.isCurrent()) void query.refetch({ cancelRefetch: false });
+    },
+  );
   useBuyerHistoryFocus(
     navigation,
     address.kind === 'list' && display.page.kind === 'ready' && !query.isFetching,
@@ -243,6 +266,7 @@ function EntitlementsRead<T extends Page>({
       page={hydrated && !origin.isCurrent() ? ({ kind: 'preparing' } as T) : display.page}
       locale={address.locale}
       retry={retry}
+      preparing={following || query.isPending || (!hydrated && display.page.kind === 'preparing')}
       history={history}
       navigation={address.kind === 'list' ? navigation.controls : undefined}
       {...(address.kind === 'detail' ? { onOpenReader, viewerId: subject } : {})}

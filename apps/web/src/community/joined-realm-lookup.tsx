@@ -1,3 +1,6 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { suppliedReference } from '../resource-picker';
+import { usePublicationChecks } from './use-publication-checks';
 import { X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -30,11 +33,21 @@ export function JoinedRealmLookup({
   const input = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const [text, setText] = useState('');
+  const [typed, schedule] = useState<string>();
+  const [receipt, start] = useState<object>();
   const [result, setResult] = useState<JoinedRealmResult | 'invalid' | 'loading' | null>(null);
   useLayoutEffect(() => () => request.current?.abort(), []);
+  useVisibleRead(typed, typed && typed === text && !result ? 240 : null, () => void lookup());
+  const checking = usePublicationChecks(
+    receipt,
+    typeof result === 'object' && result?.kind === 'pending',
+    () => void lookup(true),
+  );
   if (!enabled && !text) return children;
 
-  function edit(value: string) {
+  function edit(value: string, complete = false) {
+    schedule(complete ? value : undefined);
+    start(undefined);
     request.current?.abort();
     request.current = null;
     setText(value);
@@ -42,13 +55,15 @@ export function JoinedRealmLookup({
     if (!value.trim()) onClear?.();
   }
 
-  async function lookup() {
+  async function lookup(continuing = false) {
+    schedule(undefined);
     if (request.current || !text.trim()) return;
     const query = realmPickerQuery(text, window.location.origin);
     if (!query) {
       setResult('invalid');
       return;
     }
+    if (!continuing) start({});
     const controller = new AbortController();
     request.current = controller;
     setResult('loading');
@@ -92,7 +107,7 @@ export function JoinedRealmLookup({
             maxLength={2048}
             value={text}
             className="ui-control min-w-0 flex-1"
-            onChange={(event) => edit(event.target.value)}
+            onChange={(event) => edit(event.target.value, suppliedReference(event, realmPickerQuery))}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
               event.preventDefault();
@@ -119,15 +134,15 @@ export function JoinedRealmLookup({
           type="button"
           variant="outline"
           className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-          disabled={!text.trim() || result === 'loading'}
+          disabled={!text.trim() || result === 'loading' || checking}
           focusableWhenDisabled={result === 'loading'}
           onClick={() => void lookup()}
         >
-          {result === 'loading' ? m.home_realm_loading() : m.home_realm_lookup()}
+          {result === 'loading' || checking ? m.home_realm_loading() : m.home_realm_lookup()}
         </Button>
       </div>
       {error && (
-        <p id={id} role="alert" className="text-sm">
+        <p id={id} role={checking ? 'status' : 'alert'} className="text-sm">
           {error}
         </p>
       )}

@@ -100,8 +100,9 @@ The visible Subject and current native account link establish the association. A
 label, and the native account fence suppresses the association immediately.
 
 - Returns per live visible account: `id`, `kind` (`actor` or `organization`), `handle`, `displayName`, `state`
-  (`active`), `automated` and `operatorId`. An account with an operator is `automated: true` and names its operator;
-  every other live account is `automated: false` with `operatorId: null`. A deleted identity's contract is exactly
+  (`active`), `automated` and `operatorId`. An operated account has `automated: true`. Platform
+  names the operator. The restricted [Main projection](accounts-contract.md#account-graph-agents) carries
+  only the flag and returns a null operator ID. Other live accounts have `automated: false` with `operatorId: null`. A deleted identity's contract is exactly
   `{ id, kind, state: 'deleted' }` for both actors and organizations, without profile fields or an automation label.
   Deleted rows return before Subject, avatar or operator hydration. Pending accounts are absent and no private
   field is selected.

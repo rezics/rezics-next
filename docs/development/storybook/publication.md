@@ -71,42 +71,42 @@ the runtime can start without importing the page harness. Keep the `iframe-` pre
 so publication and preview recovery can check them. Put display fixtures alongside their stories.
 The recorded handler registry imports every module in `src/kernel/fake/` when a page makes its first request.
 
-If a stylesheet fails on a repeat visit, compare the cold and cached preview requests. A successful
-stylesheet response alongside hundreds of requests with no response can indicate a burst of module
-preloads. Check the selected route and its dependencies before changing cache or recovery policy.
+If a repeat visit reports a CSS error despite HTTP 200, compare cold and cached requests. Hundreds of
+unanswered requests suggest a burst of module preloads. Check the selected route and its dependencies.
 
-The Web and composed UI builds give content-hashed assets a one-year immutable browser cache. The Storybook
-[static headers](../../../apps/web/.storybook/public/_headers) apply only to the Vite asset and manager chunk
-directories. Keep mutable output such as entry HTML, catalogue indexes and build metadata under the default
-revalidation policy.
+[Static headers](../../../apps/web/.storybook/public/_headers) cache hashed Web and UI assets and manager
+chunks as immutable for one year. Keep HTML, indexes and build metadata under default revalidation.
 
-A preview can open during publication or outlive it. All six static catalogues install a recovery script
-before the entry module. A missing entry, stylesheet or [lazy import](https://vite.dev/guide/build.html#load-error-handling)
+### Preview recovery
+
+All six static catalogues install [recovery](../../../apps/web/.storybook/preview-recovery.js) before the
+entry module. A missing entry, stylesheet or [lazy import](https://vite.dev/guide/build.html#load-error-handling)
 starts recovery. Leave application errors to Storybook.
 
-Check the fresh preview HTML and its entry, runtime and styles. Reuse cached bodies for these hashed URLs.
-Refresh known failures with GET before reloading. A temporary 404 can carry the same immutable headers as
-a successful response, and a HEAD can hit another publication. Use real HTTP caching to reproduce this.
-Check up to eight assets at once and keep repairing later batches when an early file is missing.
+A missing neighbor can interrupt a working example. In marked previews the [runtime patch](../../../patches/storybook@11.1.0.patch)
+skips sibling, hover and search imports. Keep the selected story's dependencies and development preloads.
+When the story or view mode changes in the same frame, cancel checks and clear the notice. Ignore a late
+import error only when Storybook discards that render. [Browser case](../../../apps/web/tests/storybook-catalogue.test.ts)
 
-For the same entry module, include every known failed import and preload. A replacement can reuse a
-failed lazy dependency absent from its HTML. Each catalogue publishes its own list of JavaScript and CSS
-filenames in `preview-assets-<artifact identity>.json`. Fetch that list only when a changed entry leaves
-failures unresolved by its links. Repair the shared files and ignore retired ones. An ordinary visit
-needs no inventory request.
+Check fresh HTML, entry, runtime and styles. Reuse cached bodies for hashed URLs. Refresh known failures
+with GET before reloading. A 404 can carry immutable headers and HEAD can hit another publication.
+Reproduce with real HTTP caching. Check eight assets at a time and continue past missing early files.
 
-The original module can recover immediately if the first check succeeds. After any failure or change,
-require two consecutive successful checks of the same module. Schedule up to ten checks in a 30-second
-window, with waits capped at four seconds. Let the last scheduled check finish and confirm a viable
-candidate once more even if the window expires. Keep the story address, query and fragment. Reload
-automatically at most once per minute for that address. Offer manual retry if
-storage is unavailable or the problem persists. Recheck the story and user activity after network waits.
-Keep running work in place and cancel a pending manual reload if the user resumes editing.
+For an unchanged entry, include every known failed import and preload. A replacement can reuse lazy
+dependencies absent from its HTML. Fetch the catalogue's JavaScript and CSS list in
+`preview-assets-<artifact identity>.json` only when a new entry leaves failures unresolved by its links.
+Repair shared files and ignore retired ones.
 
-Publication and status compare the artifact identity in each live preview with `build.json` and request
-the matching JavaScript entries, preloaded iframe runtimes and stylesheets. A matching commit alone can
-appear while assets are still propagating. These probes verify startup resources from the caller's location. They do not
-exercise individual Stories.
+Accept the original module on first success. After any failure or change, require two consecutive successes
+for the same module. Schedule up to ten checks in 30 seconds with waits capped at four seconds. Finish the
+last check and confirm a viable candidate once even beyond the deadline. Preserve the address, query and
+fragment. Reload automatically at most once per minute for that address. Offer manual retry if storage
+is unavailable or the failure persists. Recheck the story and activity after waits. Protect running work
+and cancel a manual reload if editing resumes.
+
+Publication and status match each live preview's artifact identity to `build.json` and request its entry,
+preloaded runtimes and styles. A matching commit can precede asset propagation. These checks cover startup
+at the caller's location. Individual stories need separate review.
 
 GitHub Actions installs dependencies from the lockfile and builds the Vault worker before caching the static
 Storybook artifact by build identity and toolchain. On a clean local checkout run `rustup target add wasm32-unknown-unknown`

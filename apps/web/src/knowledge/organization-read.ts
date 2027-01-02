@@ -191,7 +191,7 @@ export async function readOrganization(
             ...(request.parentPlacementId === null ? {} : { parentPlacementId: request.parentPlacementId }),
           },
         });
-  return admitOrganizationPage(result.status, result.data, request);
+  return admitOrganizationPage(result.status, result.error ?? result.data, request);
 }
 
 export async function moveOrganizationPlacement(

@@ -106,7 +106,7 @@ test('email change uses separate mail proofs and an exact reviewed apply before 
   expect(ui.host.querySelector('#security-email-change-heading')).toBeNull();
 });
 
-test('an uncertain start permits only a deliberate status check and exact outstanding-code resend', async () => {
+test('an uncertain start checks the exact address and never resends an outstanding code automatically', async () => {
   let started = false;
   const ui = await mount(async (request) => {
     if (request.action === 'status') return started ? pending : { kind: 'idle' };
@@ -118,14 +118,38 @@ test('an uncertain start permits only a deliberate status check and exact outsta
   });
   await click(ui.host, m.auth_security_email_change_begin());
   await submit(formInput(ui.host, 'address'), pending.new_email);
-  expect(ui.requests).toHaveLength(2);
+  expect(ui.requests).toHaveLength(3);
   expect(button(ui.host, m.auth_security_email_change_send())).toBeUndefined();
-  expect(button(ui.host, m.auth_security_email_change_resend())).toBeUndefined();
   expect(ui.host.textContent).toContain(m.auth_security_email_change_unknown());
-  await click(ui.host, m.auth_security_check_current());
-  expect(ui.requests[2]).toEqual({ ...binding, action: 'status' });
+  expect(ui.requests[2]).toEqual({ ...binding, action: 'status', newEmail: pending.new_email });
   await click(ui.host, m.auth_security_email_change_resend());
   expect(ui.requests[3]).toEqual({ ...binding, action: 'start', operationId, newEmail: pending.new_email });
+});
+
+test('an interrupted proof cannot transfer a review to a different current operation', async () => {
+  let proved = false;
+  const ui = await mount(async (request) => {
+    if (request.action === 'status')
+      return proved
+        ? {
+            ...pending,
+            operation_id: '20261201-0000-4000-8000-000000000002',
+            new_email: 'replacement@example.test',
+            current_confirmed: true,
+            new_confirmed: true,
+          }
+        : pending;
+    proved = true;
+    throw new Error('Lost reply');
+  });
+  await click(ui.host, m.auth_security_email_change_begin());
+  await submit(formInput(ui.host, 'current-code'), 'c'.repeat(43));
+  expect(ui.requests.map(({ action }) => action)).toEqual(['status', 'prove', 'status']);
+  expect(ui.requests[2]).toEqual({ ...binding, action: 'status', operationId });
+  expect(ui.host.textContent).not.toContain('replacement@example.test');
+  expect(ui.host.textContent).not.toContain(pending.new_email);
+  expect(button(ui.host, m.auth_security_email_change_review())).toBeUndefined();
+  expect(button(ui.host, m.auth_security_check_current())).toBeDefined();
 });
 
 test('an applied notice retry from a fresh session leaves that session signed in', async () => {
@@ -154,6 +178,20 @@ test('unavailable feature discovery stays closed and contradictory native result
   const command = { action: 'start', operationId, newEmail: pending.new_email } as const;
   const signal = new AbortController().signal;
   expect(await receiveEmailChangeResponse(command, Response.json(pending), signal)).toEqual(pending);
+  expect(
+    await receiveEmailChangeResponse(
+      command,
+      Response.json({}, { status: 503, headers: { 'Retry-After': '8' } }),
+      signal,
+    ),
+  ).toEqual({ kind: 'deferred' });
+  expect(
+    await receiveEmailChangeResponse(
+      { action: 'status', newEmail: 'elsewhere@example.test' },
+      Response.json(pending),
+      signal,
+    ),
+  ).toEqual({ kind: 'unavailable' });
   expect(
     await receiveEmailChangeResponse(
       command,

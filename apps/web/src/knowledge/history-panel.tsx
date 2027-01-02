@@ -1,3 +1,6 @@
+import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
+import { readHistoryWindow } from './history-turn';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { ResourceDetails } from '../resource-details';
 import { knowledgeControl, KnowledgeIdentity } from './workspace';
@@ -19,6 +22,7 @@ import {
   type KnowledgeHistoryComparison,
   type KnowledgeHistoryFailure,
   type KnowledgeHistoryOperations,
+  type KnowledgeHistoryRead,
   type KnowledgeHistoryPage,
   type KnowledgeHistoryPair,
   type KnowledgeHistoryRevision,
@@ -28,8 +32,7 @@ import { saver, type ParagraphRecovery } from './history-paragraph';
 import { KnowledgeHistoryComparisonView } from './history-comparison';
 import {
   firstKnowledgeHistoryPage,
-  nextKnowledgeHistoryPage,
-  previousKnowledgeHistoryPage,
+  knowledgeHistoryPages,
   retainKnowledgeHistoryNavigation,
   type KnowledgeHistoryNavigation,
 } from './history-navigation';
@@ -65,7 +68,7 @@ function RevisionBacklinks({
   );
 }
 
-/** Editor-owned lifetime: no router navigation, query cache, persistence or automatic reads. */
+/** The open editor owns this disclosure, its reads and all comparison selections. */
 export function KnowledgeHistoryPanel({
   address,
   binding,
@@ -111,6 +114,7 @@ export function KnowledgeHistoryPanel({
   const live = useRef(false);
   const sequence = useRef(0);
   const busy = useRef(false);
+  const pageRead = useRef<AbortController | null>(null);
   const backlinksTrigger = useRef<HTMLButtonElement>(null);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const conflictTrigger = useRef<HTMLButtonElement>(null);
@@ -142,6 +146,7 @@ export function KnowledgeHistoryPanel({
     live.current = true;
     return () => {
       live.current = false;
+      pageRead.current?.abort();
       sequence.current++;
       focus.cancel();
       focusTarget.current = null;
@@ -170,9 +175,10 @@ export function KnowledgeHistoryPanel({
     backlinks?.ownedAdmission,
   ]);
 
-  function requestFocus(event: MouseEvent<HTMLElement>, ticket: number) {
+  function requestFocus(event: KnowledgeActivation, ticket: number) {
     focusTarget.current = null;
-    focus.request(event.currentTarget, event.detail === 0, () => current(ticket));
+    const { trigger, keyboard } = navigationActivation(event);
+    return focus.request(trigger, keyboard, () => current(ticket));
   }
   function arrive(ticket: number, target: 'heading' | 'return') {
     focusTarget.current = { ticket, target };
@@ -183,6 +189,7 @@ export function KnowledgeHistoryPanel({
   }
   function invalidate() {
     sequence.current++;
+    pageRead.current?.abort();
     busy.current = false;
     setPending(false);
     focus.cancel();
@@ -212,10 +219,11 @@ export function KnowledgeHistoryPanel({
       onRetire(result.state);
     }
   }
-  async function load(request: KnowledgeHistoryNavigation, event: MouseEvent<HTMLElement>) {
+  async function load(request: KnowledgeHistoryNavigation, event: KnowledgeActivation) {
     if (!operations || busy.current || !live.current || !isCurrent() || admission !== 'available') return;
     const ticket = ++sequence.current;
-    requestFocus(event, ticket);
+    // Keep the dialog from redirecting focus to its root when a page action unmounts.
+    if (requestFocus(event, ticket) && open) focus.arrive(heading.current);
     if (!open) editorReturnTarget.current = historyTrigger.current;
     busy.current = true;
     setPending(true);
@@ -227,24 +235,40 @@ export function KnowledgeHistoryPanel({
     setPair(null);
     setAttempt(request);
     setPageState('preparing');
+    const controller = new AbortController();
+    pageRead.current = controller;
     try {
-      const result = await operations.read(address, request.cursor, expected);
-      if (!current(ticket)) return;
+      const turn = await readHistoryWindow<KnowledgeHistoryRead>({
+        request,
+        signal: controller.signal,
+        current: () => current(ticket),
+        read: (cursor, signal) => operations.read(address, cursor, expected, signal),
+        describe: (result) =>
+          result.state === 'ready'
+            ? { empty: !result.page.revisions.length, next: result.page.next }
+            : result.state === 'stale'
+              ? 'stale'
+              : 'stop',
+        unavailable: { state: 'unavailable' },
+      });
+      if (!turn || !current(ticket)) return;
+      request = turn.request;
+      const result = turn.value;
       if (result.state === 'ready') {
         const base = result.page.revisions.find((row) => row.revisionId === workingRevisionId);
-        if (base || !request.cursor) setWorkingRow(base ?? null);
-        setPage(result.page);
-        setNavigation(retainKnowledgeHistoryNavigation(request, result.page.next));
+        if (base || request.trail.page === 1) setWorkingRow(base ?? null);
+        const page = turn.cycle ? { ...result.page, next: null } : result.page;
+        setPage(page);
+        setNavigation(retainKnowledgeHistoryNavigation(request, page.next));
         setAttempt(null);
         setPageState('ready');
       } else {
+        setAttempt(request);
         setPageState(result.state);
         refused(result);
       }
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      if (current(ticket)) setPageState('unavailable');
     } finally {
+      if (pageRead.current === controller) pageRead.current = null;
       if (current(ticket)) {
         busy.current = false;
         setPending(false);
@@ -260,7 +284,8 @@ export function KnowledgeHistoryPanel({
   ) {
     if (!operations || busy.current || !live.current || !isCurrent() || compareAdmission !== 'available') return;
     const ticket = ++sequence.current;
-    requestFocus(event, ticket);
+    // Keep the dialog from redirecting focus to its root when a page action unmounts.
+    if (requestFocus(event, ticket) && open) focus.arrive(heading.current);
     if (!open) editorReturnTarget.current = initiator;
     busy.current = true;
     setPending(true);
@@ -897,37 +922,32 @@ export function KnowledgeHistoryPanel({
                 ) : null}
               </>
             ) : null}
-            <div role="group" aria-label={m.knowledge_history_heading({}, options)} className="min-w-0 space-y-3">
-              <h3 className="text-sm font-semibold">{m.knowledge_history_heading({}, options)}</h3>
-              <div className="flex min-w-0 flex-wrap gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={control}
-                  disabled={pending || !canRead || !navigation.previous.length}
-                  onClick={(event) => void load(previousKnowledgeHistoryPage(navigation), event)}
-                >
-                  {m.knowledge_history_previous({}, options)}
-                </Button>
-                {page?.next ? (
+            {page && (
+              <div className="flex min-w-0 flex-wrap items-center gap-3">
+                {navigation.trail.page === 1 && (
                   <Button
                     type="button"
                     variant="outline"
                     className={control}
                     disabled={pending || !canRead}
-                    onClick={(event) => void load(nextKnowledgeHistoryPage(navigation, page.next!), event)}
+                    onClick={(event) => void load(firstKnowledgeHistoryPage(), event)}
                   >
-                    {m.knowledge_history_more({}, options)}
+                    {m.settings_reload({}, options)}
                   </Button>
-                ) : null}
-                {page && firstPage}
+                )}
+                <VisitedPageNavigation
+                  locale={locale}
+                  section={m.knowledge_history_heading({}, options)}
+                  busy={pending || !canRead}
+                  {...knowledgeHistoryPages(navigation, page.next, load)}
+                />
+                {navigation.trail.page !== 1 && !navigation.trail.prior.length && (
+                  <p role="status" className="max-w-prose text-sm text-muted-foreground">
+                    {m.knowledge_history_window_edge({}, options)}
+                  </p>
+                )}
               </div>
-              {page && navigation.truncated && !navigation.previous.length ? (
-                <p role="status" className="max-w-prose text-sm text-muted-foreground">
-                  {m.knowledge_history_window_edge({}, options)}
-                </p>
-              ) : null}
-            </div>
+            )}
           </div>
         </DialogContent>
       </Dialog>

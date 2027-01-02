@@ -60,6 +60,12 @@ falling back to its item code for a standalone copy. Holder and eligibility evid
 The seller submits the current generation, payment asset ID and exact integer price under `market:list`. To cancel
 an open listing, the seller submits its exact listing ID and revision under `market:cancel`. The market checks
 the current custody and listing state on each command. A retry retains the original command key and operands.
+While the seller's exact cancellation receipt still shows the original copy reserved, Web follows that copy
+through up to five visible, online ownership reads at intervals of 3, 5, 10, 20 and 30 seconds. These reads
+require the same session. The response carries reservation state and a digest for comparing the copy,
+generation and any remaining listing terms. A failed read, changed reservation or changed copy stops the
+checks. Loss of ownership or access retires the private view. Release leaves the canceled terms on screen.
+Choosing a new price starts a separate payment asset lookup and review.
 The seller's trade receipt remains available through the private trade views after ownership transfers.
 
 Under `market:read`, `GET /v1/economy/market/listings` lists open, unexpired published offers in the configured book
@@ -72,6 +78,11 @@ Under `market:read`, `GET /v1/economy/market/trades` lists receipts for the curr
 the configured book and item home. Return the same private receipt fields as the individual trade view, with the
 purchase start time for ordering. Include preparing, committing, aborting, completed and aborted trades. Order newest
 first with a stable trade-ID tie break. Bind the bounded continuation to the requesting account and market.
+An opened trade in preparation, delivery or release follows only that receipt, on the same bounded schedule
+as [Spot settlement](#spot-orders-and-fills). A matching receipt updates its status in both the detail and the
+visible list. Keep the recorded item, asset, price, fee and proceeds. A different receipt or terms, conflicting
+delivery outcome or failed read stops the checks. A pending purchase without a receipt ID keeps its original
+explicit retry. Matching a listing or an amount cannot identify that purchase.
 
 The same copy can change hands repeatedly or return to auction. If the displayed item, status, amounts,
 times and other visible terms match, distinguish the rows and their links with a short trade, listing
@@ -120,6 +131,14 @@ settled. Once the ledger posts the fill, include its settlement time and the bas
 in the caller's wallet statements. Page in stable native fill order and bind
 the opaque continuation to the account, book, instrument and order. Keep counterparty and reservation identities
 private. Pending fills stay out of the shared trade feed.
+
+The private response header `Rezics-Spot-Fills-Revision` binds the actor, book, instrument, order, page
+bounds, immutable native fill identities and recorded terms in order. This opaque equality check excludes
+settlement. It supplies no authority, continuation or transaction reference. A visible selected order with
+pending fills checks this exact page after 3, 5, 10, 20 and 30 seconds at most. Only the same page may add
+settlement times and statement links. Changed revisions, ownership, cursor failures, inconsistent prior
+settlements or unavailable reads stop the checks. The book, order selection, prices and balances are outside
+that read. A fresh market review remains explicit.
 
 Before a new placement, the mounted Spot form shows the side, lots, quote minor units per base lot, total base
 quantity, gross quote value at the limit, each policy fee at the limit, the required hold asset and amount, and the
@@ -200,6 +219,12 @@ ownership unchanged.
 Release losing and unused protection using bounded, replay-safe owner work. Recovery reuses retained identities
 after a lost response or worker interruption. Participant receipts distinguish the retained decision from completed
 effects and apply current request authorization on each read.
+
+The selected seller or winning bidder follows an existing auction settlement on the [Spot schedule](#spot-orders-and-fills).
+A seller also follows a pending return of the same canceled or unsold item. Check only the selected auction,
+match the original generation, bid, settlement, fees and participant, and advance only their status in the
+detail and matching private receipt. A refused seller cancellation checks once for a withdrawn cancel action.
+No check discovers a new winning amount, updates offers or retries a command.
 
 The internal Market handoff accepts a retained trade in a test book. Item custody keeps an owner-managed
 reservation on the same exclusive item-generation row until authenticated work prepares or releases it. Market

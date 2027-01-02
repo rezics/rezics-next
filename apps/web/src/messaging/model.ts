@@ -1,3 +1,4 @@
+import type { PlayInvitation, PlayInvitationView } from '@rezics/operations/presence';
 export type Recipient = { accountId: string; name: string; handle?: string };
 export type Member = Recipient & { membership: 'active' | 'invited' };
 export type Conversation = {
@@ -24,7 +25,9 @@ export type Page<T> = { items: T[]; next: string | null };
 export type ThreadList = Page<Conversation> & { viewerAccountId: string };
 
 export type FailureKind = 'closed' | 'denied' | 'unavailable' | 'invalid';
-export type Result<T> = { kind: 'ready'; data: T } | { kind: FailureKind };
+export type Result<T> =
+  | { kind: 'ready'; data: T }
+  | { kind: FailureKind; status?: number; retryAt?: number | undefined };
 export type MessagingCommand =
   | { kind: 'start-direct'; accountId: string; clientMessageId: string; body: string }
   | { kind: 'create-group'; title: string; accountIds: string[]; clientMessageId: string }
@@ -36,6 +39,7 @@ export type MessagingCommand =
 export type DirectDestination = Pick<Conversation, 'id' | 'membership' | 'canSend'>;
 export type CommandResult = { conversationId?: string; firstMessageRecorded?: boolean };
 export type MessagingPort = {
+  invitation?(input: PlayInvitation, signal: AbortSignal): Promise<Result<PlayInvitationView>>;
   list(cursor: string | null, signal: AbortSignal): Promise<Result<ThreadList>>;
   conversation(id: string, signal: AbortSignal): Promise<Result<Conversation>>;
   direct(accountId: string, signal: AbortSignal): Promise<Result<DirectDestination | null>>;

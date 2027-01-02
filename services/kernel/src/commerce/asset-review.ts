@@ -8,6 +8,29 @@ import { approved, assetInventorySchema, shopChunkBytes, type Approval } from '.
 import { validateOffer } from './asset-shop-model.ts';
 import { loadStock } from './asset-shop-stock.ts';
 import { submissionStamp } from './asset-submissions.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import decision from './asset-review-decision.sql';
+import reviewQueue from './asset-review-queue.sql';
+
+export async function reviewPage(
+  pool: Pool,
+  book: string,
+  queue: string,
+  after = '00000000-0000-0000-0000-000000000000',
+) {
+  if (!book.startsWith('test:') || !['ready', 'incomplete', 'changes', 'approved'].includes(queue))
+    throw new Error('Use a test book and choose ready, incomplete, changes or approved.');
+  const { rows } = await pool.query(reviewQueue.sql, nativeQueryValues(reviewQueue, { book, queue, after }));
+  return { queue, submissions: rows.slice(0, 100), next: rows.length > 100 ? rows[99].submission_id : null };
+}
+
+export async function requestAssetChanges(pool: Pool, book: string, submission: string, stamp: string, note: string) {
+  const reason = note.trim();
+  if (!book.startsWith('test:') || !reason || reason.length > 1000 || /[\x00-\x1f\x7f]/.test(reason))
+    throw new Error('Use a test book and one creator-visible reason of up to 1000 characters.');
+  const result = await pool.query(decision.sql, nativeQueryValues(decision, { book, submission, stamp, reason }));
+  if (result.rowCount !== 1) throw new Error('Review the ready queue and select the exact proposal again.');
+}
 
 /** Local reviewer only. Prepare a fresh, unpublished inventory without touching the running host.
  * On failure the operator's old directory remains authoritative. */
@@ -29,7 +52,7 @@ export async function reviewAssetSubmission(
     const draft = (
       await client.query<{ owner_id: string; proposal: Approval; stamp: string; accepted: string[] }>(
         `SELECT owner_id,proposal,stamp,accepted FROM commerce.test_asset_submission
-       WHERE book_id=$1 AND submission_id=$2 AND NOT withdrawn AND received=capacity FOR SHARE`,
+       WHERE book_id=$1 AND submission_id=$2 AND NOT withdrawn AND review_queue='ready' FOR UPDATE`,
         [bookId, submissionId],
       )
     ).rows[0];
@@ -79,9 +102,20 @@ export async function reviewAssetSubmission(
       if (checksum.digest('hex') !== sha256) throw new Error('Submitted bytes do not match the reviewed pins.');
     }
     writeFileSync(join(output, 'store.json.pending'), manifest, { flag: 'wx', mode: 0o600 });
-    await client.query('COMMIT');
     renameSync(join(output, 'store.json.pending'), join(output, 'store.json'));
-    return loadStock(output);
+    const stock = loadStock(output);
+    const result = await client.query(
+      decision.sql,
+      nativeQueryValues(decision, {
+        book: bookId,
+        submission: submissionId,
+        stamp,
+        reason: null,
+      }),
+    );
+    if (result.rowCount !== 1) throw new Error('Submission unavailable.');
+    await client.query('COMMIT');
+    return stock;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     if (created) rmSync(output, { force: true, recursive: true });

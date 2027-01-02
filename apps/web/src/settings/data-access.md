@@ -9,7 +9,11 @@ and custody rules.
 
 ## Trash
 
-In **Settings → Account → Trash**, [review a withdrawn item](trash.tsx), restore selected items,
+Open `/settings#trash` from a removal receipt to go directly to **Settings → Account → Trash**.
+The shortcut opens and focuses the current viewer’s inventory. It carries no item or account identifier,
+loads no previews and never opens a staff inventory. Other visits leave the panel closed.
+
+In **Trash**, [review a withdrawn item](trash.tsx), restore selected items,
 clear them or empty the current set. Show the deadline before confirmation. Surface a failed
 item and completed count when a batch stops. Discard stale pages and previews on identity changes.
 [Account retention policy](../../../../docs/capabilities/accounts/deletion.md) governs every route.
@@ -20,7 +24,7 @@ choose to restore it.
 
 In **Settings → Account**, [review automatic sync](../../../../docs/capabilities/accounts/device-sync.md).
 The [selection](../account-sync/selection.tsx) starts enabled for each account in
-this browser. Pause all or change a category immediately. **Sync now** checks all
+this browser. Pause the listed categories or change one category immediately. Game saves and extensions remain independent. **Sync now** checks all
 enabled features. Each result opens its ordinary controls for conflicts, pause
 and erasure. Count completed passes separately from enabled categories.
 
@@ -47,12 +51,14 @@ A direct proof link has no such origin and opens the full Inbox on return.
 ## Download my data
 
 Open **Settings → Account → Download my data** on your personal account. Choose any combination of
-profile, saved preferences and watches, then choose **Download selected data**. Keep every JSON file private.
+profile, saved preferences and watches, then choose **Prepare selected data** and save the named file. Keep every JSON file private.
 Managed accounts do not offer this action.
 
 Without watches, the file is `rezics-account.json`. A download with watches starts at
-`rezics-account-part-1.json`. If more watches remain, choose **Download watches, part 2** and continue
-one file at a time until the page identifies the last part. Keep the files in the same set together.
+`rezics-account-part-1.json`. If more watches remain, choose **Prepare watches, part 2** and continue
+one file at a time until the page identifies the last part. Check that the current file arrived before preparing another.
+If you cancel Save or the file is missing, choose Save again to retry with identical bytes.
+Only the current prepared file stays in memory. Preparing another releases it. Keep the files in the same set together.
 Closing the download section, changing categories, leaving Account or replacing the session clears the
 position. **Start over** returns to the first part. A failed continuation offers the same part again.
 If the position is invalid or has expired, restart with a new set of files.
@@ -68,7 +74,7 @@ audience and `fullExport: false`. The `categories` field lists only the data in 
   and `publication`. Later parts contain only the unfinished kinds. A concealed target remains null.
   These pages reflect the current inventory at each read. Changes during the download can affect later parts.
 
-One deliberate download sends one private, uncached POST. The server checks the origin, CSRF token and
+Preparing one file sends one private, uncached POST. The server checks the origin, CSRF token and
 expected account against the session. It uses one native read for each selected profile or preferences
 category and up to five pages of 20 watches per unfinished kind, including empty continuation pages.
 All reads share one ten-second deadline. The server checks the current session again before returning
@@ -99,7 +105,7 @@ browser storage. The [connection window](../../../../docs/capabilities/launcher/
 is independent. Closing or disconnecting one window ends its permission and leaves other windows alone.
 
 The active personal Account panel needs the current session, CSRF token and `game_save.read`.
-Entering Settings makes no game data requests. Each deliberate action sends one same-origin, uncached
+Entering Settings makes no game data requests. Each operation sends one same-origin, uncached
 POST to `/api/game-saves` with redirects disabled. The game origin is a value to verify, never a
 destination. Denial or a missing registration removes both the registry and slot details. Leaving the
 panel, losing read access or retiring the session discards this review and ignores late replies.
@@ -110,8 +116,12 @@ displayed game's cloud saves to [Trash](#trash) and advances the deletion revisi
 local copies and connection permissions remain unchanged. A connected writer can save again after
 reading the new version. Stale writes cannot restore withdrawn slots or overwrite a replacement.
 
-Only a matching receipt acknowledges deletion. A conflict, unexpected receipt or ten-second timeout
-requires an explicit reload and a new review before another deletion. Reload reads current state and
+Only a matching receipt acknowledges deletion and offers a direct link to personal Trash. Following it
+opens or refreshes that list without interrupting any review. A conflict, unexpected receipt or ten-second timeout
+starts one separate list POST for that same game and origin, subject to the current viewer, permission,
+rate limit and retry deadline. Hide a replaced generation or older listing. Closing the disclosure cancels
+this check. Reopening it resumes the metadata read. Keep an uncertain deletion distinct from an empty
+list. Another deletion always requires a fresh review and confirmation. Reload reads current state and
 never resends a command. [Transport scenarios](../../tests/settings-game-saves.test.ts) and the
 [Account interactions](../stories/account/security/game-saves.stories.tsx) cover these controls.
 

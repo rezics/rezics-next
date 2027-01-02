@@ -11,7 +11,7 @@ function page(cursor: string, changes: readonly MessagingDeliveryChange[] = []):
   return { kind: 'ready', data: { cursor, changes, hasMore: false, reset: false, notificationsEnabled: true } };
 }
 
-test('ignores a stale live alert after opt-out and accepts a fresh remote opt-in', async () => {
+test.each(['confirmed', 'interrupted'])('suppresses stale alerts after %s opt-out', async (receipt) => {
   const dom = installPostReadingDom();
   const { createRoot } = await import('react-dom/client');
   const host = document.body.appendChild(document.createElement('div'));
@@ -72,20 +72,26 @@ test('ignores a stale live alert after opt-out and accepts a fresh remote opt-in
 
     await act(async () => host.querySelector('button')!.click());
     expect(writes).toEqual([false]);
-    await act(async () => write.resolve({ kind: 'ready', data: { enabled: false } }));
-    expect(preference()).toBe('false');
+    const interrupted = receipt === 'interrupted';
+    await act(async () =>
+      write.resolve(interrupted ? { kind: 'unavailable' } : { kind: 'ready', data: { enabled: false } }),
+    );
+    expect(preference()).toBe(String(interrupted));
 
     await complete(
       2,
       page('stale', [{ kind: 'message', conversationId: 'thread', messageId: 'incoming', notify: true }]),
     );
-    expect(preference()).toBe('false');
+    expect(preference()).toBe(String(interrupted));
     expect(alerts).toEqual([]);
 
-    // The next page has the same server value as the discarded snapshot and carries no conversation changes.
+    // The next read can settle the preference without changes to any conversation.
     expect(polls[3]?.request).toEqual({ after: 'stale', wait: true });
-    await complete(3, page('stale'));
-    expect(preference()).toBe('true');
+    const fresh = page('current');
+    if (fresh.kind === 'ready') fresh.data.notificationsEnabled = !interrupted;
+    await complete(3, fresh);
+    expect(preference()).toBe(String(!interrupted));
+    expect(writes).toEqual([false]);
     expect(alerts).toEqual([]);
   } finally {
     await act(async () => {

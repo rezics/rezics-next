@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -8,7 +10,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { footprintTargetHref } from './target-href';
 import { cachedBrowserSession } from '../session/browser-state';
 import { roleLabel } from './filters';
-import { subjectRoles, type FootprintAddress } from './model';
+import type { Row } from './launcher-file';
+import { providerLabels, subjectRoles, type FootprintAddress } from './model';
 import { readFootprints, type FootprintLoad } from './server';
 import type { ImportProps } from './launcher-import';
 
@@ -47,9 +50,10 @@ export function RunTimeline({
   viewer,
   csrfToken,
   title,
+  rows,
   targetId,
   disabled,
-}: Owner & { title: string; targetId: string; disabled: boolean }) {
+}: Owner & { title: string; rows: Row[]; targetId: string; disabled: boolean }) {
   const [open, show] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -73,16 +77,38 @@ export function RunTimeline({
         closeLabel={m.library_destination_close()}
         finalFocus={() => trigger.current ?? false}
       >
-        {open && <Records viewer={viewer} csrfToken={csrfToken} targetId={targetId} />}
+        {open && (
+          <Records
+            rows={rows}
+            key={JSON.stringify([viewer, targetId])}
+            viewer={viewer}
+            csrfToken={csrfToken}
+            targetId={targetId}
+          />
+        )}
       </ResponsiveDialog>
     </>
   );
 }
 
-function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) {
+function Records({ viewer, csrfToken, targetId, rows }: Owner & { targetId: string; rows: Row[] }) {
   const client = useQueryClient();
-  const [query, load] = useState<{ cursor?: string }>({});
-  const [page, set] = useState<Ready['page'] | null>();
+  const [pages, load] = useState(() => firstCursorPage());
+  const [read, set] = useState<Ready | null>();
+  const page = read && read.page;
+  const overlaps = useMemo(() => {
+    const matches = new Map<string, number>();
+    if (!page) return matches;
+    for (const entry of page.entries) {
+      if (!entry.startedAt || !entry.endedAt) continue;
+      const start = new Date(entry.startedAt).toISOString();
+      const end = new Date(entry.endedAt).toISOString();
+      // Strict intersection only. Matching times cannot establish a shared origin.
+      const match = rows.find(({ run }) => run.startedAt < end && start < run.endedAt);
+      if (match) matches.set(entry.id, match.line);
+    }
+    return matches;
+  }, [page, rows]);
   const peers = useMemo(() => page?.entries.map((entry) => entry.id) ?? [], [page]);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -92,7 +118,11 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
       set(null);
       return;
     }
-    void readFootprints({ data: { runTimeline: true, targetId, ...query }, signal: request.signal })
+    const cursor = pages.at(-1)?.cursor;
+    void readFootprints({
+      data: { runTimeline: true, targetId, ...(cursor ? { cursor } : {}) },
+      signal: request.signal,
+    })
       .catch(() => null)
       .then((result) => {
         if (request.signal.aborted) return;
@@ -102,15 +132,16 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
             result.viewer === viewer &&
             result.csrfToken === csrfToken &&
             result.page.entries.every((entry) => entry.targetId === targetId)
-            ? result.page
+            ? result
             : null,
         );
       });
     return () => request.abort();
-  }, [client, viewer, csrfToken, targetId, query]);
-  function turn(cursor?: string) {
+  }, [client, viewer, csrfToken, targetId, pages]);
+  function turn(target: CursorPage[]) {
+    if (!sameReader(client, { viewer, csrfToken })) return;
     set(undefined);
-    load(cursor ? { cursor } : {});
+    load(target);
     panel.current?.focus();
     panel.current?.scrollIntoView({ block: 'nearest' });
   }
@@ -132,12 +163,43 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
       ) : !page ? (
         <>
           <p role="alert">{m.footprint_unavailable()}</p>
-          <Button type="button" className="ui-control" onClick={() => turn(query.cursor)}>
+          <Button type="button" className="ui-control" onClick={() => turn([...pages])}>
             {m.footprint_run_refresh()}
           </Button>
         </>
       ) : (
         <>
+          {!read?.providers ? (
+            <p role="status">{m.footprint_totals_unavailable()}</p>
+          ) : (
+            read.providers.observations.length > 0 && (
+              <section className="space-y-1 border-b pb-3">
+                <h3 className="font-medium">{m.footprint_provider_totals()}</h3>
+                <p className="text-muted-foreground">{m.footprint_volume_separate()}</p>
+                {read.providers.observations.map((item) => (
+                  <p key={item.id}>
+                    {providerLabels[item.provider]} · {item.sourceAccount} · {item.externalTitle} ·{' '}
+                    {item.window === 'lifetime' ? m.footprint_lifetime() : m.footprint_recent()} ·{' '}
+                    {m.footprint_duration({
+                      hours: String(Math.floor(item.durationSeconds / 3600)),
+                      minutes: String(Math.floor((item.durationSeconds % 3600) / 60)),
+                      seconds: String(item.durationSeconds % 60),
+                    })}
+                  </p>
+                ))}
+                {read.providers.next && (
+                  <a
+                    className="text-destination underline"
+                    href={footprintTargetHref(getLocale(), targetId, 'history')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {m.footprint_run_open()}
+                  </a>
+                )}
+              </section>
+            )
+          )}
           <p role="status" className="text-muted-foreground">
             {page.entries.length ? m.footprint_review_window({ count: page.entries.length }) : m.footprint_no_matches()}
           </p>
@@ -169,6 +231,9 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
                     </span>
                     <ResourceIdentifier value={entry.id} peers={peers} />
                   </div>
+                  {overlaps.has(entry.id) && (
+                    <p className="font-medium">{m.footprint_volume_overlap({ line: overlaps.get(entry.id)! })}</p>
+                  )}
                   {!entry.startedAt && (
                     <p className="text-muted-foreground">
                       {m.footprint_recorded_at({ time: stamp(entry.recordedAt) + ' UTC' })}
@@ -188,23 +253,7 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
               );
             })}
           </ul>
-          <div className="flex flex-wrap gap-2">
-            {query.cursor && (
-              <Button type="button" variant="outline" className="ui-control" onClick={() => turn()}>
-                {m.footprint_first()}
-              </Button>
-            )}
-            {page.next && (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={() => turn(page.next ?? undefined)}
-              >
-                {m.footprint_next()}
-              </Button>
-            )}
-          </div>
+          <VisitedPageNavigation {...cursorPageNavigation(pages, page.next, turn)} section={m.footprint_timeline()} />
         </>
       )}
     </div>

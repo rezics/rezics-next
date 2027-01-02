@@ -266,6 +266,42 @@ for (const [name, transition] of Object.entries(transitions)) {
   );
 }
 
+test('overlapping preference reads share a request until a save settles and timed-out data cannot reach sibling forms', async () => {
+  const first = deferred<SettingsPage>();
+  const second = deferred<SettingsPage>();
+  const projections: number[] = [];
+  let reads = 0;
+  const io = accountPreferenceIO(
+    'alice',
+    () => 'original',
+    () => {},
+    {
+      read: () => (++reads === 1 ? first.promise : second.promise),
+      saveReading: async () => ({ ok: true, preferences: page.preferences }),
+      saveNotifications: async () => {
+        throw new Error('Unexpected write');
+      },
+    },
+    () => true,
+    (current) => projections.push(current.preferences.version),
+  );
+  const controller = new AbortController();
+  const initial = io.reading.read(controller.signal);
+  const sibling = io.notifications.read(controller.signal);
+  expect(reads).toBe(1);
+  await io.reading.save({ expectedVersion: 3, spoilerLevel: 2, idempotencyKey: 'first' });
+  const confirmed = io.shelf.read();
+  expect(reads).toBe(2);
+  const preferences = { ...page.preferences, advice: readingAdviceFor(page.preferences) };
+  second.resolve({ ...page, preferences });
+  await confirmed;
+  controller.abort();
+  first.resolve({ ...page, preferences: { ...preferences, version: 3 } });
+  const results = await Promise.allSettled([initial, sibling]);
+  expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
+  expect(projections).toEqual([4]);
+});
+
 test('late Reading and Notifications receipts cannot confirm versions; exact dispatched inputs stay immutable and unresolved', async () => {
   const h = setup();
   const reading = deferred<PreferenceWriteResult>();
@@ -464,11 +500,9 @@ test('Verification original request remains immutable and a retired query cannot
     });
     const attempt = controller.snapshot().attempt!;
     const bytes = JSON.stringify(attempt);
-    // A lost response clears the grant. Only a fresh observation may admit the exact retry.
-    expect(controller.snapshot().current).toBeNull();
-    await controller.retry();
+    // The owner's current status read can admit a deliberate retry. It cannot resend the command.
+    expect(controller.snapshot().current).toEqual(empty);
     expect(sent).toHaveLength(1);
-    await controller.reload();
     expect(controller.snapshot().attempt).toBe(attempt);
     await controller.retry();
     expect(sent[1]).toBe(sent[0]);
@@ -801,11 +835,9 @@ test('Verification withdrawal uses the original explicit token and keeps its exa
     await controller.withdraw(true);
     const attempt = controller.snapshot().attempt!;
     const bytes = JSON.stringify(attempt);
-    // A lost response clears the grant. Only a fresh observation may admit the exact retry.
-    expect(controller.snapshot().current).toBeNull();
-    await controller.retry();
+    // The owner's current status read can admit a deliberate retry. It cannot resend the command.
+    expect(controller.snapshot().current).toEqual(current);
     expect(sent).toHaveLength(1);
-    await controller.reload();
     expect(controller.snapshot().attempt).toBe(attempt);
     await controller.retry();
     expect(sent[1]).toBe(sent[0]);

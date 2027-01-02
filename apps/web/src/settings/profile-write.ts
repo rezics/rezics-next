@@ -383,6 +383,7 @@ export class ProfileEditor {
         commandRetryAt: extendRetryDeadline(this.state.commandRetryAt, failure?.retryAfter, this.io.ambient.now()),
         failure: failure ? { ...failure, message: '' } : undefined,
       });
+      if (!failure) await this.checkAfterWrite();
       return;
     }
     if (!this.current()) return;
@@ -398,6 +399,7 @@ export class ProfileEditor {
         ),
         failure: { ...result.failure, status: result.status, message: result.message },
       });
+      if (result.status === 409 || (result.status >= 500 && !result.failure)) await this.checkAfterWrite();
       return;
     }
     // Keep the command acknowledgement independent from the current read and its advice.
@@ -410,6 +412,18 @@ export class ProfileEditor {
     // A refusal of current reads is not permission to republish an earlier projection or acknowledgement.
     if (denied) return;
     // A new acknowledgement and a replay are both historical. Always read the current native profile.
+    await this.readCurrent(true);
+  }
+  private async checkAfterWrite() {
+    // A current projection can reconcile the draft, but only a receipt can retire an unresolved command.
+    if (!this.current() || this.state.readAuthority !== 'allowed' || this.state.readStatus === 'failed') return;
+    const now = this.io.ambient.now();
+    if (this.state.commandRetryAt > now || this.state.readRetryAt > now) return;
+    this.update({ phase: 'reloading', readStatus: 'checking' });
+    await this.readCurrent(false);
+  }
+  private async readCurrent(acknowledged: boolean) {
+    if (!this.current()) return;
     const version = this.readVersion;
     try {
       const current = await withProfileDeadline(
@@ -418,7 +432,7 @@ export class ProfileEditor {
         this.io.ambient.timer,
       );
       if (!this.current() || version !== this.readVersion) return;
-      this.finishRead(current, true);
+      this.finishRead(current, acknowledged);
     } catch (error) {
       if (this.current() && version === this.readVersion) this.unavailable(error);
     }
@@ -489,17 +503,8 @@ export class ProfileEditor {
     if (!this.state.attempt) this.laterEdits = {};
     this.pending = true;
     this.update({ phase: 'reloading', readStatus: 'checking', failure: undefined });
-    const version = this.readVersion;
     try {
-      const current = await withProfileDeadline(
-        (signal) => this.io.read(signal),
-        this.lifetime.signal,
-        this.io.ambient.timer,
-      );
-      if (!this.current() || version !== this.readVersion) return;
-      this.finishRead(current, false);
-    } catch (error) {
-      if (this.current() && version === this.readVersion) this.unavailable(error);
+      await this.readCurrent(false);
     } finally {
       this.pending = false;
     }

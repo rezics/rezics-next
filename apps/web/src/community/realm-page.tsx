@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
@@ -12,6 +13,7 @@ import { DiscussionReturn } from './realm-discussion-return';
 import { RealmMembership, useRealmMembershipCheck, type RealmMembershipCheck } from './realm-membership';
 import { realmDiscussionAccess, RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCategories } from './realm-community/categories';
+import type { usePinRefresh } from './realm-community/pin-refresh';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
@@ -58,7 +60,7 @@ import type { ReadingScheduleEntry } from './reading-schedule';
 import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { useCommunityModerationAdvice } from '../moderation/community/entry';
-import { realmReadingSelection, realmShelfReturn } from './realm-reading-return';
+import { isShelfRow, realmReadingSelection, realmShelfReturn } from './realm-reading-return';
 import type { RealmCompleted, RealmPublicationCompletion } from './realm-community/completion';
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
 import { useRealmPublicationCompletion } from './application/publication-completion';
@@ -337,6 +339,21 @@ function PublicationShelf({
     !transport?.publications && reading.requireReaderOrigin,
     shelfGeneration,
   );
+  useVisibleRead(
+    lease,
+    !frozen &&
+      !selection.cursor &&
+      !isShelfRow(returnTo) &&
+      !realm.published.length &&
+      realm.publicationNext &&
+      !publications.busy &&
+      !publications.continuation
+      ? 0
+      : null,
+    () => {
+      if (current()) void publications.fill();
+    },
+  );
   const publicationFocus = useShelfContinuationFocus(publications, m.realm_published_heading());
   const returnFor = (id?: string) =>
     realmShelfReturn({
@@ -455,7 +472,7 @@ export function RealmPage(props: {
   realmClaimAdapter?: RealmClaimAdapter;
   membershipCheck?: RealmMembershipCheck | null;
   onCheckMembership?: () => Promise<unknown>;
-  onDiscussionPinsChanged?: () => void;
+  pinRead?: ReturnType<typeof usePinRefresh>;
 }) {
   const { application } = props;
   const { state, subject, csrfToken } = application.session;
@@ -534,6 +551,9 @@ export function RealmPage(props: {
     lifetime?.current ?? currentWithoutLifetime,
     lifetime?.current ?? currentWithoutLifetime,
   );
+  useEffect(() => {
+    if (currentReader && pageRoot.current) props.pinRead?.arrive(pageRoot.current);
+  }, [currentReader, props.page, props.pinRead]);
   const membershipStatus = useRealmMembershipCheck({
     check: props.membershipCheck,
     scope: JSON.stringify([props.page.realm.id, source.current.revision, lifetime?.admission.sessionRevision]),
@@ -594,7 +614,7 @@ function RealmHome({
   page,
   realmClaimAdapter,
   onCheckMembership,
-  onDiscussionPinsChanged,
+  pinRead,
   viewer,
   followSession,
   shelfGeneration,
@@ -1006,7 +1026,7 @@ function RealmHome({
                 publicRealm,
               }}
               {...(verification ? { verification } : {})}
-              {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
+              {...(pinRead ? { onPinsChanged: () => pinRead.refresh(pageRoot.current) } : {})}
             />
             <FeedInformationSidebar label={m.realm_view_about()}>
               {!publicRealm &&

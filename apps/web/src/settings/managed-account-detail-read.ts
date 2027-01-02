@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { withManagedReadDeadline } from './managed-read-deadline';
 import { preferenceRetryDeadline, type SettingsAmbient } from './ports/ambient';
 import type { ManagedReaderCurrent } from './managed-session-reader';
@@ -50,6 +51,7 @@ export function managedAccountsBackHref(href: string): string {
 type SectionState<T> = {
   page: T | undefined;
   cursor?: string | undefined;
+  pages?: CursorPage[] | undefined;
   pending: boolean;
   failure?: DetailFailure | undefined;
 };
@@ -110,12 +112,14 @@ export class ManagedAccountReader {
     if (!this.disposed && !this.current()) this.clear();
     return !this.disposed;
   }
-  async load(section?: DetailSection, cursor?: string) {
+  async load(section?: DetailSection, cursor?: string, target?: CursorPage[]) {
     if (!this.live()) return;
     // All controls, including callbacks captured before the response, share this endpoint wait.
     if ((this.state.retryAt ?? 0) > this.ambient.now()) return;
     if (this.state.pending || (section && this.state[section].pending)) return;
     if (!section && (this.state.members.pending || this.state.responsibilities.pending)) return;
+    const previous = section ? this.state[section] : undefined;
+    const pages = target ?? (previous?.cursor === cursor ? previous?.pages : undefined) ?? firstCursorPage(cursor);
     const generation = this.generation;
     const observation = ++this.actionObservation;
     this.publish(
@@ -180,6 +184,7 @@ export class ManagedAccountReader {
             page: failure.transient ? this.state[section].page : undefined,
             pending: false,
             cursor,
+            pages,
             failure,
           },
         });
@@ -207,7 +212,12 @@ export class ManagedAccountReader {
       pending: false,
       members:
         !section || section === 'members' || detail.members.state === 'denied'
-          ? { page: detail.members, cursor: section === 'members' ? cursor : undefined, pending: false }
+          ? {
+              page: detail.members,
+              cursor: section === 'members' ? cursor : undefined,
+              pages: section === 'members' && detail.members.state !== 'denied' ? pages : undefined,
+              pending: false,
+            }
           : restricted
             ? { ...this.state.members, pending: false }
             : this.state.members,
@@ -216,6 +226,7 @@ export class ManagedAccountReader {
           ? {
               page: detail.responsibilities,
               cursor: section === 'responsibilities' ? cursor : undefined,
+              pages: section === 'responsibilities' && detail.responsibilities ? pages : undefined,
               pending: false,
             }
           : restricted

@@ -11,6 +11,8 @@ import {
   type StandingPreferences,
   type StandingRecord,
 } from '@rezics/openings';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
@@ -66,7 +68,17 @@ function offer(n: number): StandingMatch {
   };
 }
 
-type Example = 'matches' | 'bid' | 'empty' | 'create' | 'sparse' | 'changed' | 'list' | 'hidden' | 'elapsed';
+type Example =
+  | 'changed-edit'
+  | 'matches'
+  | 'bid'
+  | 'empty'
+  | 'create'
+  | 'sparse'
+  | 'changed'
+  | 'list'
+  | 'hidden'
+  | 'elapsed';
 
 function fixture(example: Example) {
   const release = prepareStoryServerRequests();
@@ -170,7 +182,23 @@ function fixture(example: Example) {
   function write(command: OpeningCommand) {
     if (command.kind === 'saveStanding') {
       const row = records.find((r) => r.standingId === command.standingId);
+      if (row?.preferences && example === 'changed-edit' && row.revision === 1) {
+        row.revision++;
+        row.preferences = { ...row.preferences, seats: 4, ceiling: 16500 };
+      }
       if (row && row.revision !== command.revision) return conflict();
+      const p = command.preferences;
+      const existing = records.find((record) => {
+        const other = record.preferences;
+        return (
+          record !== row &&
+          other?.subjectId === p.subjectId &&
+          standingRegionKey(other.region) === standingRegionKey(p.region) &&
+          standingVersionKey(other.experienceVersion) === standingVersionKey(p.experienceVersion)
+        );
+      });
+      if (existing)
+        return Response.json({ code: 'conflict', duplicateStandingId: existing.standingId }, { status: 409 });
       const current: StandingRecord = row ?? { standingId: crypto.randomUUID(), revision: 0 };
       current.revision++;
       current.preferences = command.preferences;
@@ -264,6 +292,20 @@ export const BeforeListing: Story = { render: visit('create', '/openings?subject
 export const NoSupply: Story = { render: visit('empty') };
 export const SparsePage: Story = { render: visit('sparse') };
 export const SavedRequests: Story = { render: visit('list', list) };
+export const ChangedEdit: Story = {
+  name: 'Current terms and the draft after a conflicting edit',
+  render: visit('changed-edit', '/openings?edit=standing&standingId=' + standingId),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const input = await view.findByRole('spinbutton', { name: m.library_team_seats() });
+    await userEvent.clear(input);
+    await userEvent.type(input, '2');
+    await userEvent.click(view.getByRole('button', { name: m.book_count_save() }));
+    await expect(await view.findByText(m.library_team_seats() + ' · 4')).toBeVisible();
+    await expect(input).toHaveValue(2);
+    await expect(input).toBeDisabled();
+  },
+};
 export const ChangedPrice: Story = { render: visit('changed') };
 export const UnavailableSubject: Story = { render: visit('hidden') };
 export const Expired: Story = { render: visit('elapsed') };

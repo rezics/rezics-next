@@ -319,7 +319,6 @@ function MountedSubjectRatingControl({
     const original = Object.freeze({ request, question, sender, binding, selectedAudience: audience });
     pendingCommand.current = original;
     setRetryable(false);
-    setReading({ kind: 'idle' });
     void dispatch(original);
   };
 
@@ -340,6 +339,7 @@ function MountedSubjectRatingControl({
       activePending.current === attempt;
     activePending.current = attempt;
     setPending(true);
+    setReading({ kind: 'idle' });
     setFailure(null);
     try {
       const saved = await applyOptimisticRatingChange({

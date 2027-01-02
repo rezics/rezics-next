@@ -26,6 +26,8 @@ export type RealmDiscoverySectionProps = Readonly<{
   pending?: boolean;
   retry?: boolean;
   restart?: boolean;
+  cursor?: string | undefined;
+  onFirst?: () => void;
   onNext?: () => void;
   onRetry?: () => void;
   renderActions?: (realm: RealmDiscoveryEntry, href: string) => ReactNode;

@@ -138,7 +138,7 @@ async function insertImage(page: Page, name: string, alt: string, buffer: Buffer
   const image = page.getByRole('button', { name: 'Image', exact: true });
   await expectVisible(image);
   await image.click();
-  const dialog = page.getByRole('dialog', { name: 'Image' });
+  const dialog = page.getByRole('dialog', { name: 'Insert image', exact: true });
   await expectVisible(dialog);
   await dialog.getByLabel('Choose image file', { exact: true }).setInputFiles({ name, mimeType, buffer });
   await dialog.getByLabel('Alt text', { exact: true }).fill(alt);
@@ -210,6 +210,7 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const failedReserve = authorPage.waitForResponse(
     (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
   );
+  await authorPage.getByRole('button', { name: 'Insert', exact: true }).click();
   await insertImage(authorPage, 'opening.png', 'Opening chart', originalImage, 'image/png');
   const failedReservation = await failedReserve;
   expect(failedReservation.status()).toBe(503);

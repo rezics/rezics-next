@@ -100,6 +100,7 @@ type EditorState = {
   snapshot: 'ready' | 'pending' | 'invalid';
   recovery: DocumentNode | null;
   dirty: boolean;
+  outlineConflict?: 'changed' | 'detached';
   uploading: boolean;
   saved: ManuscriptView | null;
   copiedFrom: ManuscriptView | null;
@@ -160,6 +161,7 @@ export class ManuscriptEditorVisit {
   private placedOccurrence: string | undefined;
   /** The location, unlike the document ID, describes a particular use of a chapter. */
   returnPlacement() {
+    if (this.state.outlineConflict) return null;
     const { placed } = this.state;
     if (placed && this.placedOccurrence) return { occurrenceId: this.placedOccurrence, revisionId: placed.revisionId };
     const placement = this.selection.kind === 'chapter' && this.selection.placement;
@@ -167,10 +169,11 @@ export class ManuscriptEditorVisit {
     return { occurrenceId: placement.occurrenceId, revisionId: this.appendedHead ?? placement.revisionId };
   }
   get outlineAdvanced() {
-    return this.appendedHead !== undefined;
+    return this.appendedHead !== undefined || !!this.state.outlineConflict;
   }
   acceptAppend = (expected: string, revisionId: string) => {
     if (!this.isCurrent() || this.selection.kind !== 'chapter' || this.state.phase !== 'editing') return false;
+    if (this.state.outlineConflict) return false;
     if ((this.appendedHead ?? this.selection.placement?.revisionId ?? expected) !== expected) return false;
     this.appendedHead = revisionId;
     void this.refreshNavigation(revisionId);
@@ -245,7 +248,10 @@ export class ManuscriptEditorVisit {
     if (!navigation || this.selection.kind !== 'chapter' || !this.selection.placement) return;
     const { catalogueId, placement } = this.selection;
     navigation.replace(null);
-    const current = () => this.isCurrent() && (this.state.placed?.revisionId ?? this.appendedHead) === revisionId;
+    const current = () =>
+      this.isCurrent() &&
+      !this.state.outlineConflict &&
+      (this.state.placed?.revisionId ?? this.appendedHead) === revisionId;
     try {
       const row = await navigation.read(
         { catalogueId, revisionId, occurrenceId: placement.occurrenceId, expectedViewer: this.address.expectedViewer },
@@ -604,6 +610,7 @@ export class ManuscriptEditorVisit {
       return;
     }
     if (
+      !state.outlineConflict &&
       selection.placement &&
       (this.appendedHead ?? selection.placement.revisionId) !== result.value.item.headRevisionId
     )
@@ -631,23 +638,59 @@ export class ManuscriptEditorVisit {
     };
   }
 
-  /** A failed conditional save never changes its baseline until the author reviews the new one. */
-  compareLatest = async (snapshot: EditorState, signal: AbortSignal) => {
-    const { saved } = snapshot;
-    const active = () => this.isCurrent() && !signal.aborted && this.state === snapshot;
+  /** Discard only the obsolete placement. The private document still needs a fresh conflict review. */
+  continuePrivately = (snapshot: EditorState) => {
     if (
-      !saved ||
-      !active() ||
+      !this.isCurrent() ||
+      this.state !== snapshot ||
+      snapshot.outlineConflict !== 'changed' ||
       snapshot.phase !== 'editing' ||
       snapshot.error?.kind !== 'stale' ||
       !snapshot.dirty ||
       snapshot.uploading ||
       snapshot.snapshot !== 'ready'
     )
+      return;
+    this.update({ outlineConflict: 'detached' });
+  };
+
+  /** A failed conditional save never changes its baseline until the author reviews the new one. */
+  readComparison = async (snapshot: EditorState, signal: AbortSignal) => {
+    const { saved, outlineConflict } = snapshot;
+    // Local typing can outlive the read. Reuse its result only for this unresolved baseline.
+    const active = () =>
+      this.isCurrent() &&
+      !signal.aborted &&
+      this.state.phase === 'editing' &&
+      this.state.saved === saved &&
+      this.state.error?.kind === 'stale' &&
+      this.state.dirty &&
+      this.state.outlineConflict === outlineConflict &&
+      outlineConflict !== 'changed';
+    if (!saved || this.state !== snapshot || !active() || snapshot.uploading || snapshot.snapshot !== 'ready')
       return null;
-    const result = await this.head(saved.catalogueId, saved.documentId, AbortSignal.any([signal, this.signal])).catch(
-      () => null,
-    );
+    const chapter = this.selection.kind === 'chapter' ? this.selection : null;
+    const read = AbortSignal.any([signal, this.signal]);
+    const checkOwner = async () => {
+      const owner = await this.owner(saved.catalogueId, read).catch(() => null);
+      if (!active()) return false;
+      if (!owner?.ok) {
+        if (owner && (owner.error.kind === 'denied' || owner.error.kind === 'withdrawn')) this.dispose();
+        return false;
+      }
+      if (
+        !snapshot.outlineConflict &&
+        chapter?.placement &&
+        (this.appendedHead ?? chapter.placement.revisionId) !== owner.value.item.headRevisionId
+      ) {
+        this.update({ outlineConflict: 'changed' });
+        this.ports.navigation?.replace(null);
+        return false;
+      }
+      return true;
+    };
+    if (chapter?.placement && !snapshot.outlineConflict && !(await checkOwner())) return null;
+    const result = await this.head(saved.catalogueId, saved.documentId, read).catch(() => null);
     if (!active()) return null;
     if (!result?.ok) {
       if (result && (result.error.kind === 'denied' || result.error.kind === 'withdrawn')) this.dispose();
@@ -655,26 +698,16 @@ export class ManuscriptEditorVisit {
     }
     const latest = result.value;
     // A missing title requires the separate erased-title review in a freshly opened editor.
-    if (latest.revisionId === saved.revisionId || !latest.title) return null;
-    const chapter = this.selection.kind === 'chapter' ? this.selection : null;
-    const plan = chapter && !snapshot.copiedFrom ? chapterEdits(saved, snapshot.working, latest) : null;
-    const stage = async (working: ManuscriptInput) => {
-      if (!active() || this.command) return;
-      if (chapter) {
-        const read = AbortSignal.any([signal, this.signal]);
-        const owner = await this.owner(saved.catalogueId, read).catch(() => null);
-        if (!active()) return;
-        if (!owner?.ok) {
-          if (owner && (owner.error.kind === 'denied' || owner.error.kind === 'withdrawn')) this.dispose();
-          return;
-        }
-        if (
-          chapter.placement &&
-          (this.appendedHead ?? chapter.placement.revisionId) !== owner.value.item.headRevisionId
-        )
-          return;
+    if ((latest.revisionId === saved.revisionId && !snapshot.outlineConflict) || !latest.title) return null;
+    return (draft: EditorState) => {
+      const matches = () => active() && this.state === draft && draft.snapshot === 'ready' && !draft.uploading;
+      if (!matches()) return null;
+      const plan = chapter && !draft.copiedFrom ? chapterEdits(saved, draft.working, latest) : null;
+      const stage = async (working: ManuscriptInput) => {
+        if (!matches() || this.command) return;
+        if (chapter && (!(await checkOwner()) || !matches())) return;
         const fresh = await this.head(saved.catalogueId, saved.documentId, read).catch(() => null);
-        if (!active()) return;
+        if (!matches()) return;
         if (!fresh?.ok) {
           if (fresh && (fresh.error.kind === 'denied' || fresh.error.kind === 'withdrawn')) this.dispose();
           return;
@@ -683,35 +716,38 @@ export class ManuscriptEditorVisit {
           !sameHostedTarget(latest, fresh.value) ||
           latest.title !== fresh.value.title ||
           latest.licence !== fresh.value.licence ||
+          latest.visibility !== fresh.value.visibility ||
+          latest.publishedRevisionId !== fresh.value.publishedRevisionId ||
+          JSON.stringify(latest.byline) !== JSON.stringify(fresh.value.byline) ||
           JSON.stringify(latest.subjectIds) !== JSON.stringify(fresh.value.subjectIds)
         )
           return;
-      }
-      const previous = this.receipt;
-      this.receipt = null;
-      this.update({ saved: latest, working, error: null, acknowledged: false, openingResult: null });
-      const staged = this.state;
+        const previous = this.receipt;
+        this.receipt = null;
+        this.update({ saved: latest, working, error: null, acknowledged: false, openingResult: null });
+        const staged = this.state;
+        return {
+          staged,
+          undo: () => {
+            if (!this.isCurrent() || this.state !== staged) return;
+            this.receipt = previous;
+            this.update(draft);
+          },
+        };
+      };
       return {
-        staged,
-        undo: () => {
-          if (!this.isCurrent() || this.state !== staged) return;
-          this.receipt = previous;
-          this.update(snapshot);
+        latest,
+        keepWorking: () => stage(draft.working),
+        changes: plan?.changes,
+        apply: (choices: ReadonlyMap<number, Side>) => {
+          const combined = plan?.combine(choices);
+          return combined ? stage(combined) : null;
         },
       };
     };
-    return {
-      latest,
-      keepWorking: () => stage(snapshot.working),
-      changes: plan?.changes,
-      apply: (choices: ReadonlyMap<number, Side>) => {
-        const combined = plan?.combine(choices);
-        return combined ? stage(combined) : null;
-      },
-    };
   };
 
-  canSave = () => {
+  canRequestSave = () => {
     const { phase, dirty, working, snapshot, error } = this.state;
     return (
       phase === 'editing' &&
@@ -720,12 +756,13 @@ export class ManuscriptEditorVisit {
       snapshot === 'ready' &&
       error?.kind !== 'stale' &&
       validManuscriptTitle(working.title) &&
-      Boolean(working.licence.trim()) &&
       working.licence.length <= 128 &&
       working.subjectIds.length <= 128 &&
       hasDocumentContent(working.body)
     );
   };
+
+  canSave = () => this.canRequestSave() && Boolean(this.state.working.licence.trim());
 
   save = async () => {
     if (!this.isCurrent() || !this.canSave()) return;
@@ -818,7 +855,8 @@ export class ManuscriptEditorVisit {
   /** Check the current outline before review. An observed occurrence stays bound to its original outline revision. */
   review = async (title: string) => {
     const saved = this.reviewBase();
-    if (!saved || this.selection.kind !== 'chapter' || !validManuscriptTitle(title)) return;
+    if (this.state.outlineConflict || !saved || this.selection.kind !== 'chapter' || !validManuscriptTitle(title))
+      return;
     const idempotencyKey = crypto.randomUUID();
     const placement = this.selection.placement;
     // A language body can be saved here. Only the language association command may replace its pin.

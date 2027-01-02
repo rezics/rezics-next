@@ -1,6 +1,6 @@
 import { Languages } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { EditorExtensionTools } from '@rezics/editor';
+import { EditorExtensionAction, type EditorExtensionTools } from '@rezics/editor';
 import type { Condition, Effect } from '@rezics/narrata';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -368,18 +368,13 @@ export function TranslateChapter({ host, tools }: { host: ChoiceHost; tools: Edi
   if (!host.draft) return null;
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="ui-control-sm"
-        aria-haspopup="dialog"
-        title={copy.sync}
-        onClick={() => show(host.draft?.())}
-      >
-        <Languages aria-hidden />
-        {copy.translation}
-      </Button>
+      <EditorExtensionAction
+        id="translation"
+        icon={Languages}
+        label={copy.translation}
+        group="tools"
+        onSelect={() => show(host.draft?.())}
+      />
       {source ? (
         <Translation
           host={host}

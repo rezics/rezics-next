@@ -143,13 +143,45 @@ test('a private plan, two appearances of a Chapter, and a shared guide keep inde
       reading: { revision: 4, currentMemberId: stops[3]!.id },
     });
 
+    // The plan editor still has the empty note when a second editor saves text.
+    expect(last.note).toBeNull();
+    const edit = (patch: unknown, headers: Record<string, string> = match(saved.revision)) =>
+      f.request('alice', 'PATCH', address(last), patch, headers);
+    const note = 'Return to the second crossing.';
+    const change = { destination: secondStop.destination };
+    body(await edit({ note }));
+    expect((await detail()).revision).toBe(saved.revision);
+    body(await edit({ ...change, note: null }), 400);
+    body(await edit({}), 400);
+    body(await edit(change, discoveryKey()), 400);
+    const replacement = match(saved.revision);
+    const updated = await edit(change, replacement);
+    const revision = saved.revision + 1;
+    expect(updated.headers.get('Library-Collection-Revision')).toBe(String(revision));
+    expect(body(await edit(change, replacement))).toEqual(body(updated));
+    body(await edit({ destination: null }), 409);
+    expect((await detail()).revision).toBe(revision);
+    const kept = { id: last.id, note, ...change };
+    expect(body(await f.request('alice', 'GET', ownerPath)).member).toMatchObject(kept);
+
+    const moved = await f.request('alice', 'POST', address(last) + ':move', { after: reprise.id }, match(revision));
+    body(moved);
+    const afterMove = Number(moved.headers.get('Library-Collection-Revision'));
+    expect((await members('alice', guide))[2]).toMatchObject(kept);
+    const clearNote = match(afterMove);
+    body(await edit({ note: null }, clearNote));
+    body(await edit({ destination: null }, clearNote), 422);
+    expect(body(await f.request('alice', 'GET', ownerPath)).member).toMatchObject({ ...kept, note: null });
+    body(await edit({ destination: null }, match(afterMove)));
+    expect((await members('alice', guide))[2]).not.toHaveProperty('destination');
+
     const published = body(
       await f.request(
         'alice',
         'PATCH',
         guide,
         {
-          revision: saved.revision,
+          revision: afterMove + 1,
           visibility: 'public',
         },
         discoveryKey(),
@@ -182,22 +214,7 @@ test('a private plan, two appearances of a Chapter, and a shared guide keep inde
       201,
     ).collection as CollectionView;
     const personal = collections + '/' + copy.id;
-    body(
-      await f.request(
-        'alice',
-        'PATCH',
-        address(start),
-        {
-          note: null,
-          destination: secondStop.destination,
-        },
-        match(published.revision),
-      ),
-    );
-    body(
-      await f.request('alice', 'PATCH', address(start), { note: null, destination: null }, match(published.revision)),
-      409,
-    );
+    body(await f.request('alice', 'PATCH', address(start), change, match(published.revision)));
     const review = body(await f.request('bob', 'GET', personal + '?reviewCopy=true')).collection as CollectionView;
     expect(review.copiedFrom?.review?.readings).toMatchObject([
       { position: 1, noteChanged: false, destinationChanged: true },

@@ -7,33 +7,35 @@ Open **Notes** at `/knowledge` and start writing. A note needs no title.
 
 ## Try Notes before signing in
 
-Write a first line you will recognize. Each new memo stays on this page until
-you choose **Keep in this browser** and confirm. Wait for **Saved in this browser**
-before leaving. Further edits to that memo save automatically. Choose **New memo**
-to start another. To write without saving, leave the new memo on the page.
+Start with a memorable line. A new memo stays on this page until you confirm
+**Keep in this browser**. Wait for **Saved in this browser**. Later edits
+save automatically. Choose **New memo** to start another. For a temporary
+note, leave the new memo on the page.
 
-Use a browser profile you trust. Anyone using it can read these memos, including
-links and spoilers. They are unencrypted and do not sync. Clearing site data
-or closing a private browsing session can erase them. Keep a file for important work.
+Use a trusted profile. These unencrypted memos never sync. Anyone using the
+profile can read links and spoilers. Clearing site data or closing a private
+session can erase them. Keep important work in a file.
 
-Open **This browser** to find a memo again. Search by words in the body, even
-when two first lines match. Search skips spoilers. Open a result to edit or
-choose **Delete from this browser** to remove it permanently. If another tab
-changed the memo, keep your edits as a new memo before opening the latest version.
+Open **This browser** and search the body to distinguish similar memos.
+Search skips spoilers. Open a result to edit it or **Delete from this browser**
+to erase it. If another tab changed it, save your edits as a new memo before
+opening the latest version.
 
 ### Copy selected memos into your account
 
-Sign in using the same browser profile. In **Notes**, open **This browser**.
-If the tools are collapsed, choose **More** first. Check the account ID and select up to ten memos.
-Choose **Review selection**. Review any spoilers and choose separately for
-each memo whether to include link destinations. **Save private copies** adds
-the chosen memos to your account. Open them in Recent. Your originals stay in
-the browser. Edits to either copy stay separate. After all copies are saved,
-use **Delete from this browser** on an individual original to remove it.
-Check any links you left out first. A newer browser edit prevents removal.
+Sign in with the same profile. In **Notes**, open **This browser** under
+**More** if collapsed. Check the account ID. Select up to ten memos and
+choose **Review selection**. Review spoilers and decide which memos should
+include link destinations. **Save private copies** adds them to Recent.
 
-If a reply was lost, retry the same action before continuing with the rest.
-Leaving the review loses that retry. Check Recent before making another copy.
+Originals and copies change independently. After saving all copies, check
+omitted links before you **Delete from this browser** for each original.
+A newer browser edit blocks removal.
+
+If a reply gets lost, retry before continuing. If another tab edited or
+deleted the original, retry only checks whether the reviewed copy reached
+your account. Newer edits stay local. Leaving ends the retry. Check Recent
+before copying again.
 
 ### Keep a file instead
 
@@ -46,16 +48,14 @@ Anyone with the file or clipboard contents can read them.
 - **Plain text** keeps line breaks and typed URLs. It loses formatting, list
   structure, annotations, spoiler protection and link destinations.
 
-Download the file and check that it arrived. If it does not arrive, choose
-**Copy**. Paste the complete contents into a UTF-8 file with the matching
-`.json` or `.txt` extension. Use **View full file** to inspect the JSON.
-If copying fails, use **Select all text** and copy manually. Choose **I have
-my copy** after checking it. Make a fresh copy after any changes.
+Check the download. If it fails, choose **Copy** or **Select all text**
+and copy manually. Paste everything into a UTF-8 `.json` or `.txt` file.
+Use **View full file** to inspect JSON. After checking the file, choose
+**I have my copy**. Repeat after edits.
 
-To use the file after signing in, open **Import & export** in Notes and
-choose **Import files**. Pick the saved file on its own. Review its contents
-and choose again whether to include any link destinations. Select the note
-and choose **Save page**. Open the new private memo in Recent.
+After signing in, open **Import & export** in Notes. Choose **Import files**
+and pick just this file. Review it, choose whether to include links, select
+the note and choose **Save page**. Find the private memo in Recent.
 
 ## Save a private memo
 
@@ -89,27 +89,22 @@ page, reload, sign out or lose access. Save each one you want to keep.
 
 ## Revisit a day
 
-Open **Journal** in Notes or go to `/knowledge?view=journal`.
-Sign in if asked. You start on today’s date in your device’s time zone.
-Tap a nearby day or enter a date and choose **Open day**.
-**Earlier entries** and **Later entries**
-skip days without memos. Imported entries use the original capture date when
-you keep it. A flomo export has no time zone, so look on the day you imported it.
-If you appended the original date as text, you can search for it there.
+Open **Journal** in Notes or visit `/knowledge?view=journal`. Sign in if asked.
+Start on today’s local date. Tap a day or enter a date and choose **Open day**.
+**Earlier entries** and **Later entries** skip empty days. If you kept capture dates,
+look for imports on those dates. For flomo, which omits time zones, check the
+import day or search for the original date if you appended it as text.
 
-**Search this day** looks only within the selected local day. When two entries
-start alike, choose **Show match** on each to compare passages while keeping
-your draft open. Save your writing or choose **Set aside** before opening a
-passage in the editor.
-Choosing a new day clears the search. **Exit journal** brings back your previous
-filters and page.
+**Search this day** skips up to eight empty groups within the local day.
+Use **Show match** to compare passages without closing your draft.
+Save or **Set aside** before editing a passage. Changing days clears search.
+**Exit journal** restores your filters and page.
 
-Choose **Month** to see counts by capture date in your device’s time zone.
-Use the month arrows to look around, or **Earlier with notes** and **Later
-with notes** to skip empty months. Select a date to open its list. **20+**
-means more than twenty memos. The count includes all active memos on that
-day, even during a text search. If counts have changed, choose **Refresh
-list**. Close **Review week** to return to the same calendar.
+**Month** counts all active memos by local capture date, even during search.
+**20+** means over twenty. Browse with arrows or skip empty months with
+**Earlier with notes** and **Later with notes**. Search stays until you open
+another day. Notes rechecks changed counts. If the list still differs, choose
+**Refresh list**. Close **Review week** to return to this calendar.
 
 Choose **Write today** to start a new memo or return to your current draft.
 To build on an older memo, open it and choose **Copy to new memo**. Edit the
@@ -224,16 +219,17 @@ Changing a link leaves your Library alone.
 
 ### Keep a search in the sidebar
 
-Open **Recent memos**. Choose a tag, add **Also tagged** in **Filters** and
-use **Tasks** → **With unfinished tasks**. Choose **Save view**, check the
-conditions, name it *Morning calls* and save. Find it under **Saved views** in
-the sidebar or phone menu. Each visit finds current matches. A date range
-keeps the original start and end times.
+In **Recent memos**, choose a tag, **Filters** → **Also tagged**, then
+**Tasks** → **With unfinished tasks**. Choose **Save view**, review the
+conditions and save as *Morning calls*. **Saved views** in the sidebar or
+phone menu finds current matches within the original date range.
 
-Choose **Saved views** above the list to reorder, rename or remove a shortcut.
-To change what it finds, adjust the filters, choose **Save view**, then
-**Update view** beside the old name and select **Use the current filters**.
-Removing a view leaves your writing intact. Views belong to your account.
+Use **Saved views** above the list to reorder, rename or remove account
+shortcuts without affecting memos. To change a view, adjust filters and choose
+**Save view** → **Update view** beside its name → **Use the current filters**.
+After a competing edit, compare names and filters in the dialog. Apply yours
+or keep the current views. **Keep editing** preserves your proposed name.
+After a lost reply, Notes checks the account before offering the same retry.
 
 ### Link a correction to the right survey
 
@@ -420,7 +416,7 @@ Check the save time. **Edit selection** lets you add more memos.
 
 [Follow a first draft from two memos](../../research/product-visits/firstpage.md).
 
-In the sample notebook, [find the 129th note](https://storybook.rezics.com/?path=/story/pages-knowledge-workspace--filter-branch).
+In the sample notebook, [find the 129th note](https://storybook.rezics.dev/?path=/story/pages-knowledge-workspace--filter-branch).
 Clear the filter to return to the same branch.
 
 For just a passage, confirm the location first. Choose **Use a saved memo**
@@ -431,6 +427,9 @@ Select the words and review the plain text before inserting it.
 **Back to saved memo** reopens the memo you started from, even after adding
 other memos and saving in this visit. After a reload, find it in Notes again.
 
+On the Subject page, choose **Your writing** → **Linked pages** to open a saved
+page from any of your notebooks, including a page nested under a different topic.
+A new revision that removes the link also removes the page from this list.
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
 destination, then decide whether to insert the chapter link.
@@ -513,18 +512,21 @@ references. Ambiguous links stay text. A cycle can put a return link on
 a **Links** child page. Keep exact Notion filenames and subfolders.
 Pages and folders with the same stem stay separate. CSV and media stay local.
 
-**Download transfer record** before and after each batch. Keep the newest
-file private. It lists even unselected paths, account and destination IDs,
-fingerprints and available confirmations. Keep your Markdown too.
-Check the notebook. **Create private pages** saves up to 32 pages including
-folders and links. Future readers with access can read them.
-**Review remaining files** rechecks the notebook before another batch.
+**Download transfer record** before and after each batch. Keep your Markdown
+and the latest record private. It includes all paths, account and destination
+IDs, fingerprints and available confirmations. Check the notebook.
+**Create private pages** saves up to 32 pages including folders and links.
+Future readers with access can read them. Notes checks saved pages and the
+notebook between batches. Review before continuing. **Review remaining files**
+shows files you skipped. **Check again** compares a completed selection to the notebook.
 
-**After an interruption** resume or retry a missing reply before leaving
-the notebook. Leaving discards the retry. To return, open the same folder
-in **Import folder** in that notebook. Choose **Check a transfer record**
-and inspect **Verified pages**. A record from before the reply may help
-locate a matching page. Older records exclude later batches.
+**After an interruption**, retry any unanswered request before leaving the notebook.
+Leaving removes this option.
+On return, reopen the same folder in the notebook’s **Import folder**.
+**Check a transfer record** lists **Verified pages**. Earlier records may
+locate matches but omit later batches. Each check reads up to three groups
+of 512 outline pages or 128 matches. Pause anytime. Checks pause after
+45 seconds of requests or while hidden or offline. Retry at the last checked entry.
 
 Check the outline before duplicating an unconfirmed, moved, edited or
 trashed page. Missing files never delete pages. New files can link to

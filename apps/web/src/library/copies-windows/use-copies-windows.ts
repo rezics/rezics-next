@@ -1,3 +1,4 @@
+import type { PageTrail } from '../../search/visited-pages';
 import { useCallback, useRef, useState } from 'react';
 import type { CopiesAddress } from '../copies-query';
 import type { CopiesPageData } from '../copies-read';
@@ -54,7 +55,9 @@ export function useCopiesWindows({
   const visible = current.current;
   return {
     current: visible.current,
-    previous: visible.predecessors.at(-1),
+    sparse: visible.sparse,
+    replacing: visible.pending?.move === 'skip' && visible.pending.destinationReader === undefined,
+    trail: { page: visible.page, prior: visible.predecessors.map((cursor) => cursor ?? undefined) },
     pending: visible.pending !== null,
     move,
     admit,
@@ -63,7 +66,9 @@ export function useCopiesWindows({
 
 export type CopiesWindowsControls = {
   current: string | null | undefined;
-  previous: string | null | undefined;
+  trail: PageTrail;
+  sparse: ReturnType<typeof useCopiesWindows>['sparse'];
+  replacing: boolean;
   pending?: boolean;
   move: ReturnType<typeof useCopiesWindows>['move'];
 };

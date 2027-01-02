@@ -84,7 +84,7 @@ async function deliver(name: string, id: string) {
   ];
   const effect = effects.find((candidate) => candidate.name === name)!;
   const { rows } = await db.admin.query(
-    `SELECT * FROM core.outbox WHERE subject=$1 OR data->>'targetId'=$1 OR data->>'reportId'=$1
+    `SELECT * FROM core.outbox WHERE subject=$1 OR data->>'targetId'=$1 OR data->>'reportId'=$1 OR data->>'continuationId'=$1
      ORDER BY position,event_seq`,
     [id],
   );
@@ -282,6 +282,12 @@ test('visibility reductions action pending reports, repair late projection after
     [routeOf(id), id, extra],
   );
   await moderate(id, 'hide');
+  const { rows: pages } = await db.admin.query(
+    'SELECT continuation_id FROM content.report_outcome_work WHERE route=$1 AND subject_id=$2 AND NOT done',
+    [routeOf(id), id],
+  );
+  expect(pages).toHaveLength(1);
+  await deliver('content_report_outcome', pages[0].continuation_id);
   expect(
     (
       await db.admin.query(

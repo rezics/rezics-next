@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SearchIcon, XIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { m } from '../../paraglide/messages.js';
 import type { OwnDraftEntry, OwnDraftLocale } from './model';
@@ -32,7 +32,6 @@ export function DraftFinder({
   current: () => boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const scopeId = useId();
   const label = m.rwdraftfind_label({}, { locale });
   const clearLabel = m.rwdraftfind_clear({}, { locale });
   const callbacks = useRef({ isCurrent, onChange, onFirstMatch });
@@ -67,7 +66,7 @@ export function DraftFinder({
       [label, locale, clearLabel, query],
     ),
   );
-  if (inHeader) return <p className="text-sm text-muted-foreground">{m.rwdraftfind_scope({}, { locale })}</p>;
+  if (inHeader) return null;
   const clear = () => {
     onChange('');
     input.current?.focus();
@@ -80,7 +79,6 @@ export function DraftFinder({
           ref={input}
           type="search"
           aria-label={label}
-          aria-describedby={scopeId}
           placeholder={label}
           autoComplete="off"
           autoCapitalize="none"
@@ -115,9 +113,6 @@ export function DraftFinder({
           </Button>
         ) : null}
       </div>
-      <p id={scopeId} className="text-xs leading-relaxed text-muted-foreground">
-        {m.rwdraftfind_scope({}, { locale })}
-      </p>
     </div>
   );
 }

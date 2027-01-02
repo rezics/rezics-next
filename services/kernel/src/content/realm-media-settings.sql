@@ -8,7 +8,7 @@ JOIN community.realm h ON h.route = i.route AND h.realm_id = i.realm_id
 JOIN community.realm_revision r
   ON r.route = i.route AND r.realm_id = h.realm_id AND r.revision_id = h.head_revision_id
 WHERE h.state = 'active'
-  AND h.xmin::text = pg_current_xact_id_if_assigned()::text
-  AND r.xmin::text = pg_current_xact_id_if_assigned()::text
+  AND h.xmin = pg_current_xact_id_if_assigned()::xid
+  AND r.xmin = pg_current_xact_id_if_assigned()::xid
   AND r.predecessor IS NOT NULL AND r.author = i.author_id
 LIMIT 1;

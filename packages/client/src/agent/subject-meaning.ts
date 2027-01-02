@@ -59,7 +59,7 @@ export function propertyMeaning(type: string, property: string, field: PropertyD
   return {
     description: field.descriptions && pickText(field.descriptions, 'en').text,
     targets: field.targets && effectiveRelationTargets(type, property, field.targets),
-    slot: relationHasTargetSlot(property, relation)
+    slot: relationHasTargetSlot(property, relation, type)
       ? { kind: 'target', keyQualifier: relation?.slotKey ?? null }
       : { kind: 'property' },
     ...(relation && {

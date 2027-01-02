@@ -1,3 +1,4 @@
+import type { StoryContext } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { RenameAccountPage } from '../../../routes/account.rename';
 import { AuthShell } from '../../../frame';
@@ -43,9 +44,14 @@ function Page({ mode = 'ready' }: { mode?: 'ready' | 'unavailable' | 'signed-out
     </AuthShell>
   );
 }
-export const Ready = { render: () => <Page /> };
+export const Ready = {
+  render: (_args: unknown, { globals }: StoryContext) => {
+    const mode = globals.visitor === 'guest' ? 'signed-out' : 'ready';
+    return <Page key={mode} mode={mode} />;
+  },
+};
 export const DependencyUnavailable = { render: () => <Page mode="unavailable" /> };
-export const SignedOut = { render: () => <Page mode="signed-out" /> };
+export const SignedOut = { globals: { visitor: 'guest' }, render: () => <Page mode="signed-out" /> };
 export const ExplicitConfirmationAndUnknownOutcome = {
   render: () => <Page mode="unknown" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {

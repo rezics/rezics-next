@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { type AnyRouter, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
@@ -23,11 +25,9 @@ type Props = { expanded?: boolean; reportId?: string | undefined };
 type Task = ModerationTasksPage['entries'][number];
 const tasksHref = '/platform/staff?view=tasks';
 
+type TaskPosition = { cursor: string | undefined; trail: PageTrail };
 // Only reuse an in-memory page address for a fresh read in the same staff visit.
-const pages = new WeakMap<
-  AnyRouter,
-  { owner: string; entry: string; href: string; addresses: (string | undefined)[] }
->();
+const pages = new WeakMap<AnyRouter, { owner: string; entry: string; href: string; position: TaskPosition }>();
 
 function taskHref(task: Task) {
   if (task.targetKind === 'account' || task.targetKind === 'manuscript')
@@ -147,17 +147,17 @@ function TaskPage({
 }) {
   const [scope, setScope] = useState<string>();
   const router = useRouter();
-  const owner = JSON.stringify([source.id, revision, subject]);
-  const [addresses, setAddresses] = useState<(string | undefined)[]>(() => {
+  const owner = JSON.stringify([source.id, revision, subject, getLocale()]);
+  const [position, setPosition] = useState<TaskPosition>(() => {
     const saved = pages.get(router);
     const { state, href } = router.history.location;
     return expanded && !reportId && saved?.owner === owner && saved.entry === state.__TSR_key && saved.href === href
-      ? saved.addresses
-      : [undefined];
+      ? saved.position
+      : { cursor: undefined, trail: startTrail(undefined) };
   });
   const [attempt, setAttempt] = useState(0);
   const [observation, setObservation] = useState<ModerationOverview | null>();
-  const cursor = addresses.at(-1);
+  const { cursor, trail } = position;
   const reload = () => {
     setObservation(undefined);
     setAttempt((value) => value + 1);
@@ -216,9 +216,10 @@ function TaskPage({
   const tasks = observation?.tasks;
   const queues = observation?.queues;
   const page = useRef<HTMLElement>(null);
-  const turnPage = (nextAddresses: typeof addresses) => {
+  const turnPage = (target: string | undefined, move: PageMove) => {
+    if (loading || source.snapshot() !== revision || (observation && observation.validUntil <= Date.now())) return;
     page.current?.focus();
-    setAddresses(nextAddresses);
+    setPosition({ cursor: target, trail: advanceTrail(trail, cursor, target, move) });
     reload();
   };
   useLayoutEffect(() => {
@@ -250,13 +251,17 @@ function TaskPage({
           return event.preventDefault();
         if (!rememberHistoryReturnFocus(router, 'staff-tasks', event, owner, { link, key: link.href })) return;
         const { state, href } = router.history.location;
-        if (expanded && cursor && state.__TSR_key)
-          pages.set(router, { owner, entry: state.__TSR_key, href, addresses });
+        if (expanded && cursor && state.__TSR_key) pages.set(router, { owner, entry: state.__TSR_key, href, position });
         else pages.delete(router);
         const target = link.getAttribute('href');
         if (target && link.hasAttribute('data-staff-task')) {
           event.preventDefault();
-          openCaseVisit(router, target, expanded ? m.staff_triage_mine : m.staff_nav_overview, () => source.snapshot() === revision);
+          openCaseVisit(
+            router,
+            target,
+            expanded ? m.staff_triage_mine : m.staff_nav_overview,
+            () => source.snapshot() === revision,
+          );
         }
       }}
     >
@@ -346,34 +351,15 @@ function TaskPage({
           ))}
         </ul>
       ) : null}
-      {expanded && (cursor || tasks?.next) ? (
-        <div className="flex flex-wrap gap-2">
-          {cursor && (addresses.length !== 2 || addresses[0] !== undefined) && (
-            <Button variant="outline" className="ui-control" disabled={loading} onClick={() => turnPage([undefined])}>
-              {m.moderation_workbench_first()}
-            </Button>
-          )}
-          {addresses.length > 1 && (
-            <Button
-              variant="outline"
-              className="ui-control"
-              disabled={loading}
-              onClick={() => turnPage(addresses.slice(0, -1))}
-            >
-              {m.moderation_workbench_previous()}
-            </Button>
-          )}
-          {tasks?.next && (
-            <Button
-              variant="outline"
-              className="ui-control"
-              disabled={loading}
-              onClick={() => turnPage([...addresses.slice(-8), tasks.next!])}
-            >
-              {m.threads_next_page()}
-            </Button>
-          )}
-        </div>
+      {expanded && !reportId && (cursor || tasks?.next) ? (
+        <VisitedPageNavigation
+          section={m.staff_triage_mine()}
+          busy={loading}
+          current={cursor}
+          trail={trail}
+          offered={tasks?.next}
+          onSelect={turnPage}
+        />
       ) : null}
     </section>
   );

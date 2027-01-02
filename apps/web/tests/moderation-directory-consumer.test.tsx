@@ -166,7 +166,7 @@ test('overlap cannot retain permission after the same place returns with closed 
   const result = await continueDirectory(
     directoryList(page, undefined),
     async (cursor) => {
-      calls.push(cursor);
+      calls.push(cursor ?? 'first');
       if (cursor === 'sealed-frontier') return { ...page, next: 'changed' };
       return {
         ...page,
@@ -238,15 +238,17 @@ test('private continuation recovery keeps the frontier, restores keyboard focus 
 });
 
 test('installed directory failures preserve native denial and stale-cursor distinctions', async () => {
-  for (const [status, code, state] of [
+  for (const [status, code, state, wait] of [
     [400, 'invalid_cursor', 'stale'],
+    [409, 'stale_cursor', 'stale', true],
     [409, 'stale_cursor', 'stale'],
     [401, 'unauthorized', 'denied'],
     [404, 'not_found', 'denied'],
     [503, 'dependency_unavailable', 'unavailable'],
   ] as const) {
     const native = createKernelClient('https://kernel.invalid', {
-      fetch: (async () => Response.json({ code }, { status })) as typeof fetch,
+      fetch: (async () =>
+        Response.json({ code }, { status, ...(wait && { headers: { 'Retry-After': '60' } }) })) as typeof fetch,
     });
     const result = await readWorkbenchPage(
       native,
@@ -257,6 +259,11 @@ test('installed directory failures preserve native denial and stale-cursor disti
         csrfFingerprint: await privateReaderFingerprint(null),
       },
     );
-    expect(result.directory).toEqual({ state, items: [], next: null });
+    expect(result.directory).toEqual({
+      state,
+      items: [],
+      next: null,
+      ...(state === 'stale' && !wait && { rejectedCursor: true }),
+    });
   }
 });

@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { sendRecording } from '@rezics/client/music-library';
 import type { MusicResponse, MusicSubmission } from '@rezics/operations/music';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -132,7 +134,7 @@ function Submission({ initial, review, access }: { initial: MusicSubmission; rev
 }
 
 function Queue({ access, queue }: { access: MusicAccess; queue: 'mine' | 'review' }) {
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState(() => firstCursorPage());
   const [generation, reload] = useState(0);
   const [error, setError] = useState(false);
   const [page, setPage] = useState<MusicResponse['list']>();
@@ -148,7 +150,7 @@ function Queue({ access, queue }: { access: MusicAccess; queue: 'mine' | 'review
     let live = true;
     setPage(undefined);
     setError(false);
-    const cursor = history.at(-1);
+    const cursor = history.at(-1)?.cursor;
     void access.music('list', { queue, ...(cursor && { cursor }) }).then(
       (result) => {
         if (live) setPage(result);
@@ -163,21 +165,14 @@ function Queue({ access, queue }: { access: MusicAccess; queue: 'mine' | 'review
   }, [history, generation, queue, access]);
   return (
     <div className="grid min-w-0 gap-3">
-      <div className="flex items-center justify-between">
-        <Button variant="outline" disabled={!history.length} onClick={() => setHistory(history.slice(0, -1))}>
-          {m.board_directory_previous()}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <VisitedPageNavigation
+          section={queue === 'review' ? m.realm_publication_review_button() : m.open_music_mine()}
+          busy={!error && !page}
+          {...cursorPageNavigation(history, page?.next, setHistory)}
+        />
         <Button variant="ghost" disabled={!error && !page} onClick={() => reload(generation + 1)}>
           {m.creator_offers_refresh()}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={!page?.next}
-          onClick={() => {
-            if (page?.next) setHistory([...history, page.next]);
-          }}
-        >
-          {m.board_directory_next()}
         </Button>
       </div>
       {error ? (

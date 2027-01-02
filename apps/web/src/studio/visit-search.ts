@@ -9,7 +9,7 @@ export const searchSchema = v.pipe(
     orderEditor: v.optional(hostedId),
     catalogueId: v.optional(hostedId),
     postId: v.optional(hostedId),
-    section: v.optional(v.picklist(['drafts', 'history', 'create'])),
+    section: v.optional(v.picklist(['drafts', 'history', 'create', 'game'])),
     books: v.optional(v.picklist(['1', 'new'])),
     manuscript: v.optional(hostedId),
     chapter: v.optional(v.union([v.picklist(['new', 'drafts']), hostedId])),
@@ -32,6 +32,7 @@ export const searchSchema = v.pipe(
     cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
+  v.check(({ section, ...other }) => section !== 'game' || Object.values(other).every((value) => value === undefined)),
   // Starting a book has no existing document, viewer comparison or page continuation.
   v.check(({ books, ...other }) => books !== 'new' || Object.values(other).every((value) => value === undefined)),
   // A handoff link must never enter the full Book loader or carry an owner observation.

@@ -1,4 +1,5 @@
 import { VisibilityField, visibilityLabel } from '../../collection-visibility-field';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { useId, useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../../../paraglide/messages.js';
@@ -13,6 +14,8 @@ import {
   type QueryPublicationResult,
   type QueryPublicationStatus,
 } from './query';
+
+const statusDelays = [1_000, 3_000, 8_000];
 
 type Address = { collectionId: string; id: string };
 type Transport = {
@@ -52,6 +55,7 @@ export function QueryPublicationView({
   const [retentionProblem, setRetentionProblem] = useState(false);
   const live = useRef(true);
   const running = useRef(false);
+  const [checks, setChecks] = useState(0);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -104,8 +108,9 @@ export function QueryPublicationView({
     persist(current);
   }
 
-  async function run(current: Attempt, firstDispatch = false) {
-    if (running.current || !isCurrent()) return;
+  async function run(current: Attempt, firstDispatch = false, automatic = false) {
+    if (running.current || !live.current || !available || !isCurrent() || (automatic && !current.id)) return;
+    if (current.id) setChecks(automatic ? checks + 1 : 0);
     running.current = true;
     setBusy(true);
     setFailure(null);
@@ -126,8 +131,21 @@ export function QueryPublicationView({
           } catch {
             setRetentionProblem(true);
           }
+          // Only a definite first refusal releases the original request for a new review.
+          if (onReload) {
+            setAttempt(null);
+            onReload();
+          }
         }
         setFailure(result.reason === 'stale' && !firstDispatch ? 'unknown' : result.reason);
+        return;
+      }
+      if (
+        result.status.collectionId !== collectionId ||
+        (current.id && result.status.id !== current.id) ||
+        result.status.visibility !== current.input.visibility
+      ) {
+        setFailure('unknown');
         return;
       }
       const accepted = { ...current, id: result.status.id };
@@ -161,6 +179,7 @@ export function QueryPublicationView({
       id: null,
       transport,
     };
+    setChecks(0);
     retain(current);
     void run(current, true);
   }
@@ -168,6 +187,17 @@ export function QueryPublicationView({
   const complete = status?.phase === 'complete';
   const refused = status?.phase === 'refused';
   const recovering = attempt && !complete && !refused && failure !== 'stale';
+  const delay =
+    available && recovering && attempt?.id && !failure && !busy
+      ? status
+        ? statusDelays[checks]
+        : checks === 0
+          ? 0
+          : undefined
+      : undefined;
+  useVisibleRead(attempt, delay ?? null, () => {
+    if (delay !== undefined && attempt?.id) void run(attempt, false, true);
+  });
   if (!available || (revision === null && !attempt)) return null;
   return (
     <section
@@ -180,6 +210,7 @@ export function QueryPublicationView({
           {m.library_query_publication_visit_only()}
         </p>
       ) : null}
+      {!attempt && failure === 'stale' ? <p role="alert">{m.library_publication_stale()}</p> : null}
       {!attempt && revision !== null ? (
         <PublicationConfirmation
           key={JSON.stringify([revision, visibility])}
@@ -219,7 +250,11 @@ export function QueryPublicationView({
                 {m.library_publication_view()}
               </a>
             </div>
-          ) : refused || failure === 'stale' ? null : (
+          ) : refused || failure === 'stale' ? null : delay !== undefined ? (
+            <Button variant="outline" className="ui-control" onClick={() => setChecks(statusDelays.length)}>
+              {m.library_query_publication_stop()}
+            </Button>
+          ) : (
             <Button className="ui-control" disabled={busy || !isCurrent()} onClick={() => void run(attempt)}>
               {attempt.id ? m.library_query_publication_status() : m.library_publication_retry()}
             </Button>
@@ -227,19 +262,6 @@ export function QueryPublicationView({
         </>
       ) : null}
       {busy ? <p role="status">{m.library_query_publication_loading()}</p> : null}
-      {failure === 'stale' && onReload ? (
-        <Button
-          className="ui-control"
-          disabled={busy || !isCurrent()}
-          onClick={() => {
-            setAttempt(null);
-            setFailure(null);
-            onReload();
-          }}
-        >
-          {m.library_collection_reload()}
-        </Button>
-      ) : null}
       {!complete && revision !== null ? (
         <a className={buttonVariants({ variant: 'link' })} href={collectionHref}>
           {m.library_publication_back()}

@@ -1,3 +1,5 @@
+import { CollectionVisitPages } from '../library/collections/collection-visit-pages';
+import { firstCollectionVisit, nextCollectionVisit } from '../library/subject-collection-journey/visit';
 import { FolderPlus, Search, X } from 'lucide-react';
 import { Input } from '@rezics/ui/shadcn/input';
 import { mineCollectionsTitleLimit } from '../library/collections/directory/mine-collections-address';
@@ -291,7 +293,9 @@ function Choices({
   const [draft, setDraft] = useState(page.title ?? '');
   const locked = busy || error === 'uncertain' || page.loading;
   const search = page.search;
-  const searchable = search && (page.title || page.first || page.next || page.destinations.length > 4 || draft);
+  const paging = page.paging;
+  const searchable =
+    search && (page.title || paging?.visit.cursor || paging?.offered || page.destinations.length > 4 || draft);
   function browse(load: () => void) {
     if (locked) return;
     select(undefined);
@@ -305,7 +309,7 @@ function Choices({
   );
   function distinction(list: List) {
     const matches = peers.get(list.id);
-    return matches || page.next || page.first || list.title === m.library_archive_recovery_untitled()
+    return matches || paging?.offered || paging?.visit.cursor || list.title === m.library_archive_recovery_untitled()
       ? shortenIdentifier(list.id, matches)
       : undefined;
   }
@@ -408,33 +412,26 @@ function Choices({
         </p>
       ) : !page.destinations.length ? (
         <p role="status">
-          {page.next
+          {paging?.offered
             ? m.library_subject_chooser_empty_page()
-            : page.first
+            : paging?.visit.cursor
               ? m.library_subject_continuation_exhausted()
               : page.title
                 ? m.library_collections_no_prefix({ title: page.title })
                 : m.favorites_destinations_empty()}
         </p>
       ) : null}
-      {(page.first || page.next) && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {page.first && (
-            <Button type="button" variant="link" disabled={locked} onClick={() => browse(page.first!)}>
-              {m.footprint_first()}
-            </Button>
-          )}
-          {page.previous && (
-            <Button type="button" variant="outline" disabled={locked} onClick={() => browse(page.previous!)}>
-              {m.library_subject_continuation_previous()}
-            </Button>
-          )}
-          {page.next && (
-            <Button type="button" variant="outline" disabled={locked} onClick={() => browse(page.next!)}>
-              {m.library_subject_continuation_next()}
-            </Button>
-          )}
-        </div>
+      {paging && (
+        <CollectionVisitPages
+          section={m.favorites_choose_destination()}
+          visit={paging.visit}
+          previous={paging.previous}
+          offered={paging.offered}
+          busy={locked}
+          restart={() => browse(() => paging.load(firstCollectionVisit()))}
+          advance={nextCollectionVisit}
+          load={(visit) => browse(() => paging.load(visit))}
+        />
       )}
       {destination && (
         <p role="status" className="border-t pt-2">

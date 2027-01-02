@@ -31,6 +31,7 @@ export function editorialContextFixture(scenario: EditorialScenario = 'ready', l
   let context = structuredClone(review.context);
   if (scenario === 'global') context = { ...context, id: candidateContext, kind: 'global' };
   let deleted = scenario === 'deleted' || scenario === 'unretained';
+  let expired = false;
   let readUnavailable = scenario === 'unavailable';
   let uncertain = scenario === 'uncertain';
   let refusal: number | undefined =
@@ -57,7 +58,7 @@ export function editorialContextFixture(scenario: EditorialScenario = 'ready', l
           const actions =
             id === PAGE_GLOBAL_CONTEXT
               ? [{ action: 'context:create', operations: ['context.create'] }]
-              : id !== context.id || (deleted && scenario === 'expired')
+              : id !== context.id || (deleted && expired)
                 ? null
                 : deleted && scenario === 'unretained'
                   ? [{ action: 'context:read', operations: ['context.get'] }]
@@ -81,7 +82,7 @@ export function editorialContextFixture(scenario: EditorialScenario = 'ready', l
         return json({ code: 'overloaded' }, 503);
       }
       if (path.endsWith('/lifecycle')) {
-        if (scenario === 'missing' || (deleted && scenario === 'expired')) return json({ code: 'not_found' }, 404);
+        if (scenario === 'missing' || (deleted && expired)) return json({ code: 'not_found' }, 404);
         return json({
           context: {
             id: context.id,
@@ -103,7 +104,10 @@ export function editorialContextFixture(scenario: EditorialScenario = 'ready', l
         refusal,
       );
     if (scenario === 'global') return json({ code: 'forbidden' }, 403);
-    if (scenario === 'expired' && path.endsWith(':restore')) return json({ code: 'conflict' }, 409);
+    if (scenario === 'expired' && path.endsWith(':restore')) {
+      expired = true;
+      return json({ code: 'conflict' }, 409);
+    }
     const key = request.headers.get('idempotency-key')!;
     if (receipts.has(key)) return json(receipts.get(key), path === '/v1/contexts' ? 201 : 200);
     let result: unknown;

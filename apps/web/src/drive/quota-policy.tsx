@@ -48,7 +48,7 @@ function LimitForm({
   const required = target.category === 'gallery_pending';
   const modes: Settings['mode'][] = ['observe', 'warn'];
   if (ENFORCED_QUOTA_CATEGORIES.some((kind) => kind === target.category)) modes.push('enforce');
-  const next = draft?.settings ?? inherited;
+  const next = draft?.settings ?? result.observed?.inherited ?? inherited;
   const unchanged =
     (!target.accountId || overridden) &&
     !!draft?.settings &&
@@ -74,6 +74,7 @@ function LimitForm({
   }
   return (
     <>
+      {!draft && result.notice}
       <form hidden={!!draft} onSubmit={review}>
         <p className="text-muted-foreground">
           {source(overridden)} · {m.drive_rule_version()} {revision}
@@ -127,6 +128,7 @@ function LimitForm({
       </form>
       {draft && (
         <PolicyReview
+          stale={result.notice}
           label={m.drive_policy()}
           command={command}
           back={back}

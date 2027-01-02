@@ -167,8 +167,7 @@ test('an interrupted permission write keeps the reviewed chapter available for e
   const f = pointFixture();
   try {
     await f.visit.refresh();
-    f.visit.observeDraft(f.chapter.occurrenceId);
-    await f.visit.readVersion();
+    await f.visit.observeDraft(f.chapter.occurrenceId);
     f.visit.review();
     f.consent.mockImplementationOnce(async () => {
       throw new Error('Lost permission reply');
@@ -199,8 +198,7 @@ test('review looks up only the exact permission, keeps failed reads unknown and 
   lookup.mockImplementationOnce(async () => hostedFailure('unavailable', 'Lookup unavailable'));
   const f = pointFixture(lookup);
   await f.visit.refresh();
-  f.visit.observeDraft(f.chapter.occurrenceId);
-  await f.visit.readVersion();
+  await f.visit.observeDraft(f.chapter.occurrenceId);
   f.visit.review();
   const host = document.createElement('div');
   document.body.append(host);
@@ -265,10 +263,9 @@ test('review looks up only the exact permission, keeps failed reads unknown and 
     expect(host.textContent).toContain('source service denied this action');
     await act(async () => {
       f.visit.cancelReview();
-      f.visit.observeDraft(f.chapter.occurrenceId);
+      await f.visit.observeDraft(f.chapter.occurrenceId);
     });
     expect(f.visit.sourceConsent!.snapshot()).toEqual({ kind: 'inactive' });
-    await act(async () => f.visit.readVersion());
     await act(async () => {
       f.visit.review();
     });

@@ -23,7 +23,7 @@ Open **Needs checking** to see which books lack evidence for a requirement.
 but cannot guarantee it. Save an edition to **Read next**, or [find a reading
 partner](../../capabilities/library/reading-matches.md) on the work.
 
-In the sample shelf, [check which edition was bought and left unread](https://storybook.rezics.com/?path=/story/books-choice--my-shelf).
+In the sample shelf, [check which edition was bought and left unread](https://storybook.rezics.dev/?path=/story/books-choice--my-shelf).
 Follow the [recommendation](../../journeys/discovery.md#try-pick-a-book-with-your-own-model) to see what happens when the search stops early.
 
 ## Browse before choosing a title
@@ -32,7 +32,7 @@ In **Books → Catalogue**, choose books, series or editions. Pick a length or a
 in the sidebar. On a phone, open **Filters** and confirm your choices. Use **Advanced**
 to enter an exact character range.
 
-[Try the catalogue with a million-character minimum](https://storybook.rezics.com/?path=/story/pages-books-catalogue--long-books).
+[Try the catalogue with a million-character minimum](https://storybook.rezics.dev/?path=/story/pages-books-catalogue--long-books).
 Click the search field to check the applied filters, then enter “Glass Almanac”.
 Search keeps those filters. Use Back to return to the list you started from.
 
@@ -51,7 +51,7 @@ Suppose the online serial and the paperback share a title. Open the work and sel
 An extra chapter might appear only in the paperback. Save each edition you want to
 return to. If two authors used the same title, check the author before choosing a book.
 
-Try [comparing chapter availability](https://storybook.rezics.com/?path=/story/pages-library-books--edition-coverage).
+Try [comparing chapter availability](https://storybook.rezics.dev/?path=/story/pages-library-books--edition-coverage).
 How many of the paperback’s 120 chapters can you read online?
 
 Looking for a long serial? [Combine a title, length and tags](../knowledge/search.md#find-a-long-book)

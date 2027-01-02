@@ -1,3 +1,7 @@
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { SearchProgress, preparationDelay } from '../../search/search-window/progress';
+import { rememberCursor, seenCursor, type CursorHistory } from '../../search/visited-pages';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { ResourceIdentifier } from '../../resource-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -72,6 +76,7 @@ export function ProviderQueue({
   initialChoice,
   initialReturn,
   onReviewCandidate,
+  activeTab = true,
   hideHeading = false,
   canWrite = true,
   current = providerAlwaysCurrent,
@@ -82,6 +87,7 @@ export function ProviderQueue({
   initialScope?: QueueScope;
   initialChoice?: ProviderContextChoice;
   initialReturn?: ProviderQueueReturnVisit | undefined;
+  activeTab?: boolean;
   hideHeading?: boolean;
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
   canWrite?: boolean;
@@ -115,7 +121,7 @@ export function ProviderQueue({
   const filters = useRef<HTMLFormElement>(null);
   const formVersion = useRef(0);
   const choiceVersion = useRef(0);
-  const lookup = useRef<ProviderContextLookup>({ query: '', pages: [] });
+  const lookup = useRef<ProviderContextLookup>({ query: '' });
   const [choiceEpoch, setChoiceEpoch] = useState(0);
   const renderedForm = formVersion.current;
   const renderedChoice = choiceVersion.current;
@@ -145,7 +151,7 @@ export function ProviderQueue({
   if (owned.current !== visit) {
     owned.current = visit;
     active.current = undefined;
-    lookup.current = { query: '', pages: [] };
+    lookup.current = { query: '' };
     setChangingContext(false);
     setChoiceDenied(false);
     setLoad(null);
@@ -387,6 +393,7 @@ export function ProviderQueue({
           canWrite={canWrite}
           locale={locale}
           onReviewCandidate={onReviewCandidate}
+          activeTab={activeTab}
           actionHeld={actionHeld}
           onActionHeldChange={setActionHeld}
           onChoiceResolved={(next) => {
@@ -395,7 +402,7 @@ export function ProviderQueue({
           }}
           onChoiceRefused={() => {
             if (loadedCurrent()) {
-              lookup.current = { query: '', pages: [] };
+              lookup.current = { query: '' };
               replaceForm();
               replace(null);
               setChoice(null);
@@ -429,6 +436,7 @@ function ProviderQueueResults({
   canWrite,
   locale,
   onReviewCandidate,
+  activeTab,
   actionHeld,
   onActionHeldChange,
   onChoiceResolved,
@@ -445,6 +453,7 @@ function ProviderQueueResults({
   canWrite: boolean;
   locale: string;
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
+  activeTab: boolean;
   actionHeld: boolean;
   onActionHeldChange: (held: boolean) => void;
   onChoiceResolved: (choice: ProviderContextChoice) => void;
@@ -489,7 +498,14 @@ function ProviderQueueResults({
   const [showingResults, setShowingResults] = useState(false);
   const rowsLive = useRef(true);
   const actionCurrent = useMemo(() => () => visit.live() && rowsLive.current, [visit, actionEpoch]);
-  const session = useRef(initialReturn?.session ?? (initial.state === 'ready' ? initial.session : undefined));
+  const session = useRef(
+    initialReturn?.session ??
+      (initial.state === 'ready' || initial.state === 'preparing' ? initial.session : undefined),
+  );
+  const activeProgress = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => activeProgress.current?.abort(), [visit]);
+  const progressHistory = useRef<CursorHistory | undefined>(undefined);
+  const waiting = useRetryWait(page.state === 'unavailable' ? page.retryAt : undefined);
   const started = useRef<ProviderVisit | null>(null);
   const lastVisit = useRef(visit);
   if (lastVisit.current !== visit) {
@@ -505,11 +521,11 @@ function ProviderQueueResults({
       });
     }
   }, [visit]);
-  async function resolved(): Promise<boolean> {
+  async function resolved(signal?: AbortSignal): Promise<boolean> {
     if (!visit.live()) return false;
     if (contexts === unavailableProviderContexts) return true; // Typed standalone recording seam only.
     const result = await contexts.resolve(scope.context);
-    if (!visit.live()) return false;
+    if (signal?.aborted || !visit.live()) return false;
     if ('kind' in result || result.context.id !== scope.context || result.context.state !== 'active') {
       if ('kind' in result && result.kind === 'unavailable') setPage({ state: 'unavailable' });
       else onChoiceRefused();
@@ -529,35 +545,71 @@ function ProviderQueueResults({
     historyRef.current = next;
     setHistory(next);
   }
-  async function read(targetHistory = historyRef.current, cursor = providerQueueCursor(targetHistory)) {
+  function advance() {
+    if (page.state !== 'preparing' || !visit.live() || actionOwned.current || running.current || custodyBusy.current)
+      return;
+    const current = historyRef.current;
+    const controller = new AbortController();
+    activeProgress.current = controller;
+    if (!page.next) {
+      void read(current, providerQueueCursor(current), controller.signal);
+      return;
+    }
+    if (current.addresses.includes(page.next) || seenCursor(progressHistory.current, page.next)) {
+      setPage({ state: 'invalid' });
+      return;
+    }
+    const cursor = providerQueueCursor(current);
+    if (cursor) progressHistory.current = rememberCursor(progressHistory.current, cursor);
+    // Replace this unfinished page, keeping Previous on the last usable page.
+    const addresses = current.addresses.slice();
+    addresses[current.index] = page.next;
+    void read({ ...current, addresses }, page.next, controller.signal);
+  }
+  async function read(
+    targetHistory = historyRef.current,
+    cursor = providerQueueCursor(targetHistory),
+    checking?: AbortSignal,
+  ) {
     if (!visit.live() || running.current || custodyBusy.current || requestAtRender !== requests.current) return;
-    if (cursor !== undefined && cursor.length > 4096) {
+    if (cursor !== undefined && (!cursor || cursor.length > 4096)) {
       setPage({ state: 'invalid' });
       return;
     }
     requests.current++;
-    const retaining = page.state === 'ready' && !actionOwned.current;
+    const retaining = (checking || page.state === 'ready') && !actionOwned.current;
+    if (!checking) progressHistory.current = undefined;
     if (!retaining) rememberHistory(targetHistory);
     if (!actionOwned.current) rowsLive.current = false;
     running.current = true;
     setBusy(true);
     if (!retaining) setPage({ state: 'loading' });
     try {
-      if (!(await resolved()) || !visit.live()) return;
-      const result = await transport.read(scope, cursor, session.current);
-      if (!visit.live()) return;
+      if (!(await resolved(checking)) || checking?.aborted || !visit.live()) return;
+      const result = await transport.read(scope, cursor, session.current, checking);
+      if (checking?.aborted || !visit.live()) return;
       rememberHistory(targetHistory);
       rowsLive.current = true;
       if (!actionOwned.current) setActionEpoch((value) => value + 1);
-      setPage(result);
+      if (result.state === 'preparing' && result.session) session.current = result.session;
+      const requested = checking && page.state === 'preparing' && page.requested;
+      if (requested && result.state === 'unavailable' && result.notReady) {
+        setPage({ state: 'preparing', requested: true, waiting: true, retryAt: result.retryAt });
+      } else setPage(result);
       if (result.state === 'ready') {
         session.current = result.session;
-        focusOnRead.current = !actionOwned.current;
+        focusOnRead.current =
+          !actionOwned.current &&
+          (!checking || focusReturn.current || !!results.current?.contains(document.activeElement));
       }
     } catch {
-      if (visit.live()) setPage({ state: 'unavailable' });
+      if (!checking?.aborted && visit.live()) {
+        if (checking) rememberHistory(targetHistory);
+        setPage({ state: 'unavailable' });
+      }
     } finally {
       if (visit.live()) {
+        activeProgress.current = undefined;
         running.current = false;
         setBusy(false);
       }
@@ -574,6 +626,8 @@ function ProviderQueueResults({
       if (!(await resolved()) || !visit.live()) return;
       const next = await transport.prepare(scope);
       if (visit.live()) {
+        progressHistory.current = undefined;
+        if (next.state === 'preparing' && next.session) session.current = next.session;
         rowsLive.current = true;
         if (!actionOwned.current) setActionEpoch((value) => value + 1);
         setPage(next);
@@ -787,8 +841,9 @@ function ProviderQueueResults({
   // A retained page is a read-only copy. The previous visit's command callbacks
   // are retired synchronously, even before the pending render commits.
   const retainingRows = busy && page.state === 'ready' && !actionOwned.current;
-  const canRetry = page.state === 'preparing' || page.state === 'invalid' || page.state === 'unavailable';
-  const hasRecovery = canRetry || page.state === 'idle' || history.index > 0;
+  const returnedEmpty = page.state === 'preparing' && page.filtered && focusReturn.current;
+  const canRetry = page.state === 'invalid' || page.state === 'unavailable';
+  const hasRecovery = canRetry || page.state === 'preparing' || page.state === 'idle' || history.index > 0;
   if (!visit.live()) return null;
   return (
     <div ref={results} className="flex min-w-0 flex-col gap-3 [&_li[data-slot=list-row]]:scroll-mt-24" aria-busy={busy}>
@@ -820,7 +875,7 @@ function ProviderQueueResults({
           </div>
           {page.state !== 'ready' ? (
             <EmptyState
-              title={messages[page.state]()}
+              title={returnedEmpty ? m.prq_return_moved() : messages[page.state]()}
               description={page.state === 'invalid' && returnCandidate ? m.prq_return_unavailable() : undefined}
               density="compact"
               tone={page.state === 'invalid' || page.state === 'unavailable' ? 'attention' : 'default'}
@@ -833,23 +888,38 @@ function ProviderQueueResults({
                       <Button
                         className="ui-control"
                         type="button"
-                        disabled={busy || custodyLocked || actionHeld || !canWrite}
+                        disabled={waiting || busy || custodyLocked || actionHeld || !canWrite}
                         onClick={() => void prepare()}
                       >
                         {m.prq_prepare()}
                       </Button>
                     )}
-                    {canRetry && (
+                    {page.state === 'preparing' && !returnedEmpty && (
+                      <SearchProgress
+                        receipt={page}
+                        read={advance}
+                        onStop={() => activeProgress.current?.abort()}
+                        canRead={() => visit.live() && !running.current && !custodyBusy.current && !actionOwned.current}
+                        suspended={!activeTab || busy || actionHeld || custodyLocked}
+                        retryAt={page.retryAt}
+                        limit={page.requested ? 8 : 16}
+                        delay={page.waiting ? preparationDelay : 0}
+                        locale={locale}
+                      />
+                    )}
+                    {(canRetry || returnedEmpty) && (
                       <Button
                         className="ui-control"
                         type="button"
                         variant="outline"
-                        disabled={busy || custodyLocked || actionHeld}
-                        onClick={() =>
-                          page.state === 'preparing' && page.next
-                            ? void read(nextProviderQueuePage(historyRef.current, page.next), page.next)
-                            : void read()
-                        }
+                        disabled={waiting || busy || custodyLocked || actionHeld}
+                        onClick={() => {
+                          if (page.state === 'preparing' && page.next) {
+                            setReturnCandidate(undefined);
+                            focusReturn.current = false;
+                            void read(nextProviderQueuePage(historyRef.current, page.next), page.next);
+                          } else void read();
+                        }}
                       >
                         {page.state === 'preparing' && page.next ? m.prq_continue() : m.prq_retry()}
                       </Button>
@@ -905,7 +975,7 @@ function ProviderQueueResults({
                     {m.prq_refresh_page()}
                   </Button>
                 )}
-                {(!page.page.candidates.length || providerQueueCursor(history) !== undefined) && (
+                {(!page.page.candidates.length || history.index > 0 || history.truncated) && (
                   <Button
                     className="ui-control"
                     type="button"
@@ -916,27 +986,48 @@ function ProviderQueueResults({
                     {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
                   </Button>
                 )}
-                {history.index > 0 && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
+                {!history.truncated && history.addresses[0] === undefined ? (
+                  <CataloguePageNavigation
+                    page={history.index + 1}
+                    pages={history.index + 1 + Number(!!page.page.next)}
                     disabled={busy || custodyLocked || actionHeld}
-                    onClick={previousPage}
-                  >
-                    {m.prq_previous()}
-                  </Button>
-                )}
-                {page.page.next && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={busy || custodyLocked || actionHeld}
-                    onClick={nextPage}
-                  >
-                    {m.prq_next()}
-                  </Button>
+                    labels={{
+                      navigation: m.prq_title(),
+                      page: (page) => m.library_window_number({ page }),
+                      previous: m.prq_previous(),
+                      next: m.prq_next(),
+                    }}
+                    onPageChange={(number) => {
+                      if (!visit.live() || historyRef.current !== history) return;
+                      if (number === history.index + 2) nextPage();
+                      else void read({ ...history, index: number - 1 });
+                    }}
+                  />
+                ) : (
+                  <>
+                    {history.index > 0 && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={previousPage}
+                      >
+                        {m.prq_previous()}
+                      </Button>
+                    )}
+                    {page.page.next && (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        disabled={busy || custodyLocked || actionHeld}
+                        onClick={nextPage}
+                      >
+                        {m.prq_next()}
+                      </Button>
+                    )}
+                  </>
                 )}
               </div>
               {history.truncated && <p role="status">{m.prq_history_truncated()}</p>}
@@ -1061,7 +1152,8 @@ function ProviderQueueResults({
           if (!visit.live()) return;
           const next = refreshed.current.get(queue) ?? { state: 'unavailable' as const };
           setPage(next);
-          if (next.state === 'ready') session.current = next.session;
+          progressHistory.current = undefined;
+          if (next.state === 'ready' || (next.state === 'preparing' && next.session)) session.current = next.session;
         }}
       />
     </div>

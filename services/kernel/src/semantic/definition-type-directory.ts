@@ -139,25 +139,39 @@ export function createTypeDirectory(dependencies: { pool: Pool; tokens: KeyRing;
       if (!(await typeDirectoryReady(client, head.catalogue))) throw new ProblemError('semantic_not_ready');
       const entry = await entryAt(client, head.catalogue, key(typeId));
       if (!entry || entry.id !== typeId) throw new ProblemError('not_found');
-      const ids = entry.body.properties;
       const columns = propertyBodies ? 'id,body' : 'id';
-      const properties = head.native
-        ? (
-            await client.query<PropertyRow<Buffer>>(
-              `SELECT ${columns} FROM semantic.definition_catalogue_member WHERE route=0 AND root_digest=$1
-             AND release_digest=$2 AND category='property' AND id_key=ANY($3::text[])`,
-              [head.catalogue, entry.release_digest, ids.map((id) => `sha256:${key(id)}`)],
-            )
-          ).rows.map(({ id, body }) => ({ id: id.toString('utf8'), body }))
-        : (
-            await client.query<PropertyRow<string>>(
-              `SELECT ${columns} FROM semantic.definition_type_property WHERE route=0 AND release_digest=$1 AND id_key=ANY($2::text[])`,
-              [entry.release_digest, ids.map(key)],
-            )
-          ).rows;
-      const required = new Set(ids);
-      if (properties.length !== ids.length || !properties.every(({ id }) => required.delete(id)))
-        throw new ProblemError('semantic_not_ready');
+      const readProperties = async (ids: string[]) => {
+        const properties: PropertyRow<string>[] = head.native
+          ? (
+              await client.query<PropertyRow<Buffer>>(
+                `SELECT ${columns} FROM semantic.definition_catalogue_member WHERE route=0 AND root_digest=$1
+               AND release_digest=$2 AND category='property' AND id_key=ANY($3::text[])`,
+                [head.catalogue, entry.release_digest, ids.map((id) => `sha256:${key(id)}`)],
+              )
+            ).rows.map(({ id, body }) => ({ id: id.toString('utf8'), ...(body && { body }) }))
+          : (
+              await client.query<PropertyRow<string>>(
+                `SELECT ${columns} FROM semantic.definition_type_property WHERE route=0 AND release_digest=$1 AND id_key=ANY($2::text[])`,
+                [entry.release_digest, ids.map(key)],
+              )
+            ).rows;
+        const required = new Set(ids);
+        if (
+          properties.length !== ids.length ||
+          !properties.every(({ id, body }) => required.delete(id) && (!propertyBodies || !!body))
+        )
+          throw new ProblemError('semantic_not_ready');
+        return properties;
+      };
+      const properties = await readProperties(entry.body.properties);
+      if (propertyBodies) {
+        // A qualifier is evidence on a primary assertion. Keep the primary property list intact.
+        const nested = new Set<string>();
+        const direct = new Set(entry.body.properties);
+        for (const { body } of properties)
+          for (const qualifier of body!.qualifiers) if (!direct.has(qualifier)) nested.add(qualifier);
+        if (nested.size) properties.push(...(await readProperties([...nested])));
+      }
       return { entry, properties };
     });
   }

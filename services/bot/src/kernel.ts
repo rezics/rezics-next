@@ -49,9 +49,9 @@ function refusal(): never {
   throw new RemoteError('REZICS', 404);
 }
 
-function item(post: Entry, published?: string): Candidate[] {
-  if (!available(post) || !('createdAt' in post)) return [];
-  const time = Date.parse(published ?? post.createdAt);
+function item(post: Entry, orderedAt: string | undefined): Candidate[] {
+  if (!available(post) || !orderedAt) return [];
+  const time = Date.parse(orderedAt);
   if (!Number.isFinite(time)) return [];
   return [{ time, threadId: post.threadId, postId: post.id, parentId: post.parentId }];
 }
@@ -210,7 +210,9 @@ export class KernelApi implements Kernel {
     if (source.kind === 'thread') {
       const result = await this.discussion(source.id, cursor);
       return page(
-        result.replies.items.flatMap((post) => (post.threadId === source.id ? item(post) : [])),
+        result.replies.items.flatMap((post) =>
+          post.threadId === source.id && 'createdAt' in post ? item(post, post.createdAt) : [],
+        ),
         result.replies.next,
       );
     }
@@ -230,8 +232,9 @@ export class KernelApi implements Kernel {
     }
     const result = await this.call<PublicationThreadsResponse>(`/publication-places/${source.id}/threads?${query}`);
     if (result.placeId !== source.id) refusal();
-    const openings = (thread: Thread) =>
-      thread.placeId === source.id && publicThread(thread) ? item(thread.firstPost, thread.createdAt) : [];
+    // The board orders drafts by first publication. An unknown time cannot end a scan.
+    const openings = (thread: PublicationThreadsResponse['threads'][number]) =>
+      thread.placeId === source.id && publicThread(thread) ? item(thread.firstPost, thread.publishedAt) : [];
     return page(
       [
         ...result.threads.flatMap(openings),

@@ -15,7 +15,7 @@ import {
   composedZoneWithheldFake,
 } from '../src/kernel/fixtures/static-zones';
 import { isolatePublicZonePage, receiveZonePage } from '../src/zones/receive';
-import { projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
+import { emptyZoneWindow, projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -210,6 +210,15 @@ test('sparse and empty Zone continuations stay on the Zone reader', async () => 
   const sparseBody = sparseSlots.reads.r0?.body as { subjects: unknown[]; next: string | null };
   expect(sparseBody.subjects).toEqual([]);
   expect(sparseBody.next).toBe('next_sparse-2');
+  expect(emptyZoneWindow(sparseSlots)).toBe(sparseBody.next);
+  const plan = { ...sparseSlots.plan, reads: { ...sparseSlots.plan.reads, r1: sparseSlots.plan.reads.r0! } };
+  for (const r1 of [
+    { status: 200, body: { subjects: [{ id: subjectId }], next: sparseBody.next } },
+    { status: 200, body: { subjects: [], next: 'another-window' } },
+    { status: 503, body: null },
+  ]) {
+    expect(emptyZoneWindow({ ...sparseSlots, plan, reads: { ...sparseSlots.reads, r1 } })).toBeNull();
+  }
   expect(sparseSlots.listHref('books', sparseBody.next ?? undefined)).toBe(
     `/en/zones/${composedZoneSparseFake.zone.id}?cursor=next_sparse-2`,
   );

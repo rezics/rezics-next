@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
@@ -509,10 +510,11 @@ describe('Complete saved rule and selected Publication owner authority preserves
       await h.perform(() => h.button(m.search_apply()).click());
       await settle(choices[3]!, { viewerId: 'alice', address: { q: 'latest', cursor: null }, choices: privateChoices });
       expect(h.host.textContent).toContain('Rejected old label');
-      const more = handler(h.button(m.library_label_more()), 'onClick');
+      const moreButton = numberedPageButton(h.host, 2);
+      const more = handler(moreButton, 'onClick');
       await h.perform(() => {
         editText(input(), 'newest');
-        more();
+        more({ currentTarget: moreButton, detail: 1 });
         expect(choices).toHaveLength(4);
       });
       const apply = handler(h.button(m.search_apply()), 'onClick');

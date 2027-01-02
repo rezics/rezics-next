@@ -236,15 +236,29 @@ export const SparseContinued: Story = {
     const view = within(context.canvasElement);
     await expect(view.getByText(m.library_labels_member_page_count({ count: 1 }))).toBeVisible();
     await expect(view.getByText('The Left Hand of Darkness')).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.library_next_page() }));
+    await userEvent.click(
+      view.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.library_labels_heading()].join(' · '),
+      }),
+    );
     await waitFor(() =>
       expect(context.canvasElement.querySelectorAll('[data-slot="cover-card"], [data-slot="tombstone"]')).toHaveLength(
         2,
       ),
     );
     await expect(view.getByText(m.library_labels_member_page_count({ count: 2 }))).toBeVisible();
-    await expect(view.getByRole('link', { name: m.library_label_previous_page() })).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+    await expect(
+      view.getByRole('link', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.library_labels_heading()].join(
+          ' · ',
+        ),
+      }),
+    ).toBeVisible();
+    await expect(
+      view.queryByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 3 }), m.library_labels_heading()].join(' · '),
+      }),
+    ).toBeNull();
   },
 };
 

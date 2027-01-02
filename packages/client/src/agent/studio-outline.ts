@@ -25,6 +25,7 @@ const revision = {
   revisionId: hostedId,
 };
 const point = { ...revision, occurrenceId: hostedId };
+const chapterNumber = t.Optional(t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }));
 const change = { catalogueId: hostedId, expectedRevisionId: hostedId, key: id };
 const location = { parentId: nullableId, beforeOccurrenceId: nullableId };
 const role = t.Union([t.Literal('main'), t.Literal('bonus')]);
@@ -86,6 +87,62 @@ export function studioOutlineTools(context: AgentContext) {
         return page;
       },
       { access: 'private', operations: ['hosted_catalogue.outline'] },
+    ),
+    tool(
+      'studio_chapter_window',
+      'Read up to 20 chapter titles, Part paths and saved targets on one private Book structure. Use around with an occurrence ID, fromChapter for a forward read or throughChapter for a backward read. Numbers start at 1. Search titles and Part paths without around. Continue from lastChapter + 1 or through firstChapter - 1 even after an empty range.',
+      t.Object(
+        {
+          catalogueId: hostedId,
+          revisionId: hostedId,
+          around: t.Optional(hostedId),
+          fromChapter: chapterNumber,
+          throughChapter: chapterNumber,
+          search: t.Optional(t.String({ minLength: 1, maxLength: 512, pattern: '\\S' })),
+        },
+        closed,
+      ),
+      async ({ catalogueId, revisionId, around, fromChapter, throughChapter, search }) => {
+        requireSelection(
+          [around, fromChapter, throughChapter].filter((point) => point !== undefined).length <= 1 &&
+            !(search && around),
+        );
+        const page = result(
+          await book(catalogueId).outline.chapters.get({
+            query: {
+              revisionId,
+              ...(around && { around }),
+              ...(fromChapter && { fromChapter: String(fromChapter) }),
+              ...(throughChapter && { throughChapter: String(throughChapter) }),
+              ...(search && { search }),
+            },
+          }),
+        );
+        requireSelection(
+          page.catalogueId === catalogueId &&
+            page.revisionId === revisionId &&
+            Number.isSafeInteger(page.chapterCount) &&
+            page.chapterCount >= 0 &&
+            (page.chapterCount === 0
+              ? page.firstChapter === 0 && page.lastChapter === 0 && !page.items.length
+              : page.firstChapter > 0 &&
+                page.firstChapter <= page.lastChapter &&
+                page.lastChapter <= page.chapterCount) &&
+            (!fromChapter || page.firstChapter === fromChapter) &&
+            (!throughChapter || page.lastChapter === throughChapter) &&
+            page.items.length <= 20 &&
+            new Set(page.items.map((row) => row.occurrenceId)).size === page.items.length &&
+            page.items.every(
+              (row, index) =>
+                row.number >= page.firstChapter &&
+                row.number <= page.lastChapter &&
+                (!index || row.number > page.items[index - 1]!.number) &&
+                chapterFor(catalogueId, row.target),
+            ),
+        );
+        return page;
+      },
+      { access: 'private', operations: ['hosted_catalogue.chapter_window'] },
     ),
     tool(
       'studio_placement',

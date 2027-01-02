@@ -6,7 +6,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 export const chapterRowLink =
-  'ui-control-sm flex min-w-0 scroll-my-28 items-center gap-3 rounded px-2 py-2 text-sm hover:bg-muted/60 aria-[current=location]:border-s-2 aria-[current=location]:border-foreground aria-[current=location]:bg-muted aria-[current=location]:font-semibold focus-visible:ring-2 focus-visible:ring-ring';
+  'ui-navigation-row ui-control-sm flex min-w-0 scroll-my-28 items-center gap-3 rounded-md px-2 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring';
 
 /** The shell may still own focus on return. Leave any deliberate move alone. */
 export function useChapterReturnFocus<T extends HTMLElement>(active: boolean) {

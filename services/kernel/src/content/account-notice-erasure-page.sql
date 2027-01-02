@@ -132,11 +132,11 @@ SELECT
     OR (SELECT present FROM watch_remaining)
     OR (SELECT present FROM seen_remaining)
   )::integer AS pending,
-  (SELECT created_at::text FROM deleted_notice ORDER BY created_at ASC, notice_id ASC LIMIT 1) AS "noticeCreatedAt",
-  (SELECT notice_id::text FROM deleted_notice ORDER BY created_at ASC, notice_id ASC LIMIT 1) AS "noticeId",
-  (SELECT created_at::text FROM deleted_finalization ORDER BY created_at DESC, kind DESC, source_id DESC LIMIT 1)
+  (SELECT created_at::text FROM deleted_notice n ORDER BY n.created_at ASC, n.notice_id ASC LIMIT 1) AS "noticeCreatedAt",
+  (SELECT notice_id::text FROM deleted_notice n ORDER BY n.created_at ASC, n.notice_id ASC LIMIT 1) AS "noticeId",
+  (SELECT created_at::text FROM deleted_finalization f ORDER BY f.created_at DESC, f.kind DESC, f.source_id DESC LIMIT 1)
     AS "finalizationCreatedAt",
-  (SELECT kind FROM deleted_finalization ORDER BY created_at DESC, kind DESC, source_id DESC LIMIT 1)
+  (SELECT kind FROM deleted_finalization f ORDER BY f.created_at DESC, f.kind DESC, f.source_id DESC LIMIT 1)
     AS "finalizationKind",
-  (SELECT source_id::text FROM deleted_finalization ORDER BY created_at DESC, kind DESC, source_id DESC LIMIT 1)
+  (SELECT source_id::text FROM deleted_finalization f ORDER BY f.created_at DESC, f.kind DESC, f.source_id DESC LIMIT 1)
     AS "finalizationSourceId";

@@ -1,7 +1,9 @@
 # Realm publication caller lifetime
 
 A Realm needs a configured catalogue before it can publish Subjects. A Book editor may supply a Realm ID
-or address for inspection. Address resolution identifies the destination only. A private preparation must
+or address for inspection. A complete ID or pasted local address starts a visible read after 240 ms.
+Typing a name still requires submission. Editing the destination retires its previous lookup and review.
+Address resolution identifies the destination only. A private preparation must
 supply a valid Context and current command advice before the editor can confirm a decision.
 
 Publication review extends the existing curation visit. Explicit selection reads one preparation for the original
@@ -11,9 +13,9 @@ separate. Only the admitted command buttons confirm a write; selection, inspecti
 Shelf heads do not supply review preconditions. The existing command remains responsible for current authorization,
 including receipt replay.
 
-A 409/412 consumes the preparation. Review explicitly reads a replacing preparation; a subsequent explicit decision
-uses that preparation's original subject, destination and quoted precondition with a fresh key. No adopted-only point
-read or automatic retry participates. An unavailable write retains its exact original sender, action, body, key,
+A 409/412 consumes the preparation. The open review checks the same original Subject and Realm once
+after a conflict or lost response. A later explicit decision uses the new preparation and a fresh key.
+Collapsing review pauses that read. Opening again or retrying a failed check never sends a command. An unavailable write retains its exact original sender, action, body, key,
 subject and precondition. Read-only inspection may explain current state but never resolves that write or changes its
 retry operands, even if its verdict matches. Definitive results release the original command.
 
@@ -34,11 +36,16 @@ With no current head, only Publish here is eligible. A published work offers wit
 Historical heads lead with publication and keep remaining admitted commands under Other decisions. The Book
 editor fixes the work, offers just publication or withdrawal, and links to the Realm shelf after confirmation.
 
-**Find shelves in this partition** reads one [same-home inventory page](../../../../services/kernel/src/community/docs/book-placements.md#book-editor-same-home-placement-inventory).
-Use **Next page of shelves** even on an empty page. The last examined Realm may be concealed.
-Retry a failed page from the same private position or start again after expiry. Keep one page per
-Book, reader, credential and editor revision. Choosing a shelf always prepares that exact destination
-again. Known Realm IDs and addresses remain available independently of this list.
+The visible signed-in Book editor reads its [same-home inventory](../../../../services/kernel/src/community/docs/book-placements.md#book-editor-same-home-placement-inventory)
+on entry and after a confirmed placement change. Up to three automatic successors can pass concealed
+Realms. A prepared page always stops at a visible shelf. **Next page of shelves** remains for more results
+and the bounded fallback. Each turn permits up to eight checks of the same-home `state: preparing`
+response, with one-, two-, four- then eight-second intervals and any longer native delay. The
+`allRealms` field only describes coverage. The reader may stop and resume checking. Hidden or offline
+visits suspend follow-up reads. A change in Book, reader, credential or editor revision cancels the read.
+A pending decision pauses the list. Expired positions restart deliberately, and an unavailable page
+retries from its private cursor. Choosing a shelf prepares only that destination. A returned list never
+changes a typed address, chooses a Realm or submits a placement decision.
 
 ## Installed caller
 
@@ -69,8 +76,8 @@ precondition match the existing command contract. GET success never supplies com
 
 ## Cost and bounds
 
-- **Touches:** One generated preparation read per explicit selection or inspection and one existing native command
-  per confirmed decision or original retry. No per-row reads, polling, background conflict lookup or shelf scan.
+- **Touches** include one generated preparation per selection, inspection or uncertain result in an open review,
+  plus one existing native command per confirmed decision or original retry. The check cannot reset the shelf.
 - **Response and retained detail:** At most 128 KiB of serialized UTF-8 JSON for `{preparation}`, checked by both
   producer and installed reader before retaining it. Two Realm title outcomes and two selected Subject label/cover
   pairs fit the current presentation contract: each available title or label has at most 4096 characters (at most
@@ -81,7 +88,7 @@ precondition match the existing command contract. GET success never supplies com
 - **Focused coverage:** Kernel projection assertions cover 1/10/20 supplied summaries, original and terminal
   identities, multibyte label and complete credit retention, and whole-cover unavailability at its field boundary.
   Installed receiver assertions cover 1/10/20 supplied detail populations and reject an over-budget response.
-  Current-head conflict, explicit readmission, exact unknown retry, and source/session/locale/exposure replacement
+  Current-head conflict, visible readmission, exact unknown retry, and source/session/locale/exposure replacement
   remain pinned by the connected caller fixtures and visit owner.
 - **Deferred acceptance:** Native producer recordings, physical growth proof, and rendered phone/desktop, light/dark,
   eight-locale review remain with their existing owners. Generated declarations and focused source fixtures establish

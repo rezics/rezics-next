@@ -1,8 +1,9 @@
+import { expiredKnowledgePosition } from './continuation-error';
 import type { KernelClient } from '@rezics/client';
 import { isKnowledgeId } from './private-knowledge';
 
 export type KnowledgeNavigationAddress =
-  | { kind: 'owned'; subjectId?: string }
+  | { kind: 'owned'; subjectId?: string; view?: 'documents' }
   | { kind: 'outline'; notebookId: string; parentPlacementId: string | null };
 export type KnowledgeNavigationRequest = KnowledgeNavigationAddress & { cursor?: string };
 export type KnowledgeNotebookRow = Readonly<{
@@ -19,8 +20,21 @@ export type KnowledgePlacementRow = Readonly<{
   position: string;
   title: string;
 }>;
+export type KnowledgeLinkedPage = Readonly<{
+  documentId: string;
+  revisionId: string;
+  placementId: string;
+  notebookId: string;
+  title: string;
+  notebookTitle: string;
+}>;
 export type KnowledgeNavigationPage =
-  | { kind: 'owned'; notebooks: readonly KnowledgeNotebookRow[]; next: string | null }
+  | {
+      kind: 'owned';
+      notebooks: readonly KnowledgeNotebookRow[];
+      documents?: readonly KnowledgeLinkedPage[];
+      next: string | null;
+    }
   | {
       kind: 'outline';
       notebookId: string;
@@ -43,6 +57,10 @@ export function parseKnowledgeNavigationRequest(value: unknown): KnowledgeNaviga
   const frontier = value.cursor === undefined ? {} : { cursor: value.cursor as string };
   if (value.kind === 'owned') {
     if (value.subjectId !== undefined && !isKnowledgeId(value.subjectId)) return null;
+    if (value.view !== undefined) {
+      if (value.view !== 'documents' || !isKnowledgeId(value.subjectId)) return null;
+      return { kind: 'owned', subjectId: value.subjectId, view: 'documents', ...frontier };
+    }
     return { kind: 'owned', ...frontier, ...(value.subjectId === undefined ? {} : { subjectId: value.subjectId }) };
   }
   if (value.kind !== 'outline' || !isKnowledgeId(value.notebookId)) return null;
@@ -57,15 +75,44 @@ export function admitKnowledgeNavigationPage(
   request: KnowledgeNavigationRequest,
 ): KnowledgeNavigationResult {
   if (status === 401 || status === 403) return { state: 'denied' };
-  if (
-    status === 409 ||
-    (status === 400 && request.cursor !== undefined && (request.kind === 'outline' || request.subjectId !== undefined)) ||
-    (status === 404 && request.kind === 'outline')
-  )
+  if (expiredKnowledgePosition(status, value, request.cursor) || (status === 404 && request.kind === 'outline'))
     return { state: 'changed' };
   if (status !== 200 || !record(value) || !cursor(value.next)) return { state: 'unavailable' };
   if (request.kind === 'owned') {
     if (!Array.isArray(value.notebooks) || value.notebooks.length > 20) return { state: 'unavailable' };
+    if (request.view === 'documents') {
+      if (
+        !request.subjectId ||
+        value.notebooks.length ||
+        !Array.isArray(value.documents) ||
+        value.documents.length > 20
+      )
+        return { state: 'unavailable' };
+      const documents: KnowledgeLinkedPage[] = [];
+      for (const row of value.documents) {
+        if (
+          !record(row) ||
+          !isKnowledgeId(row.documentId) ||
+          !isKnowledgeId(row.revisionId) ||
+          !isKnowledgeId(row.placementId) ||
+          !isKnowledgeId(row.notebookId) ||
+          !text(row.title, 512) ||
+          !text(row.notebookTitle, 256) ||
+          documents.some((item) => item.documentId === row.documentId)
+        )
+          return { state: 'unavailable' };
+        documents.push({
+          documentId: row.documentId,
+          revisionId: row.revisionId,
+          placementId: row.placementId,
+          notebookId: row.notebookId,
+          title: row.title,
+          notebookTitle: row.notebookTitle,
+        });
+      }
+      return { state: 'ready', page: { kind: 'owned', notebooks: [], documents, next: value.next } };
+    }
+    if (value.documents !== undefined) return { state: 'unavailable' };
     const notebooks: KnowledgeNotebookRow[] = [];
     // The native filtered read admits the canonical scope. Each row keeps its stored attachment ID.
     for (const row of value.notebooks) {
@@ -141,6 +188,7 @@ export async function readKnowledgeNavigation(
       limit: 20,
       ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
       ...(request.kind === 'owned' && request.subjectId !== undefined ? { subjectId: request.subjectId } : {}),
+      ...(request.kind === 'owned' && request.view ? { view: request.view } : {}),
     },
     headers: { authorization: input.authorization },
     fetch: { cache: 'no-store', redirect: 'manual' } as const,
@@ -156,5 +204,7 @@ export async function readKnowledgeNavigation(
             ...(request.parentPlacementId === null ? {} : { parentPlacementId: request.parentPlacementId }),
           },
         });
-  return admitKnowledgeNavigationPage(result.status, result.data, request);
+  if ((result.status === 400 || result.status === 409) && result.response?.headers.has('Retry-After'))
+    return { state: 'unavailable' };
+  return admitKnowledgeNavigationPage(result.status, result.error ?? result.data, request);
 }

@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
@@ -126,8 +127,8 @@ test('Realm governance views compose shared rows and case frames without truncat
       adapter: reviewAdapter,
     }),
   );
-  expect(sparseReview).toContain(m.realm_review_sparse());
-  expect(sparseReview).toContain(m.realm_review_next());
+  expect(sparseReview).toContain(m.realm_review_working());
+  expect(sparseReview).not.toContain(m.library_window_number({ page: 2 }));
   expect(sparseReview).not.toContain(m.realm_review_empty());
   const deniedReview = rendered(
     createElement(RealmClaimReviewView, {
@@ -186,7 +187,7 @@ test('Realm governance views compose shared rows and case frames without truncat
   expect(bans).toContain(longBanReason);
   expect(bans).toContain(`dateTime="${previousBan.at}"`);
   expect(bans).toContain('UTC</time>');
-  expect(bans).toContain(m.realm_bans_next());
+  expect(bans).toContain(m.library_window_number({ page: 2 }));
   const sparseBans = rendered(
     createElement(RealmBansControl, {
       realmId,
@@ -197,8 +198,8 @@ test('Realm governance views compose shared rows and case frames without truncat
       write: async () => ({ ok: false, reason: 'unavailable' }),
     }),
   );
-  expect(sparseBans).toContain(m.realm_bans_empty());
-  expect(sparseBans).toContain(m.realm_bans_next());
+  expect(sparseBans).toContain(m.realm_bans_loading());
+  expect(sparseBans).not.toContain(m.library_window_number({ page: 2 }));
   const withheldBans = rendered(
     createElement(RealmBansControl, {
       realmId,
@@ -311,11 +312,8 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     rootMounted = true;
     await flush();
     expect(host.querySelectorAll('h1')).toHaveLength(1);
-    expect(host.textContent).toContain(m.realm_review_sparse());
-    await click(m.realm_review_next());
-    expect(host.textContent).toContain(m.realm_review_sparse());
-    expect(button(m.realm_review_next())).toBeTruthy();
-    await click(m.realm_review_next());
+    await flush();
+    await flush();
     expect(reviewReads.slice(0, 2)).toEqual(['claim-page-1', 'claim-page-2']);
     expect(host.textContent).toContain(claimantId);
     const claimantFact = [...host.querySelectorAll('ul > li dl > div')].find(
@@ -329,7 +327,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     expect(button(m.realm_review_cancel())).toBeTruthy();
     await click(m.realm_review_confirm());
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.realm_review_uncertain());
-    await click(m.realm_review_inspect_original());
+    await flush();
     expect(button(m.realm_review_retry())).toBeTruthy();
     await click(m.realm_review_retry());
     expect(reviewCalls).toHaveLength(2);
@@ -491,15 +489,12 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
       true,
     );
 
-    await click(m.realm_bans_next());
-    expect(banReads).toEqual([undefined, 'ban-page-1']);
-    expect(host.textContent).toContain(m.realm_bans_empty());
-    expect(button(m.realm_bans_next())).toBeTruthy();
-    expect(host.textContent).not.toContain(laterAccountId);
-    await click(m.realm_bans_next());
+    await act(async () => pageButton(host as unknown as HTMLElement, 'next')!.click());
+    await flush();
+    await flush();
     expect(banReads).toEqual([undefined, 'ban-page-1', 'ban-page-2']);
     expect(host.textContent).toContain(laterAccountId);
-    expect(button(m.realm_bans_next())).toBeUndefined();
+    expect(pageButton(host as unknown as HTMLElement, 'next')).toBeUndefined();
   } finally {
     if (rootMounted) await act(async () => root.unmount());
     setLocale('en', { reload: false });

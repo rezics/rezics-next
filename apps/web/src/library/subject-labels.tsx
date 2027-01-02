@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readSubjectLabelPage } from './labels-actions';
@@ -42,14 +44,16 @@ export function SubjectLabelNotice({ result }: { result?: string }) {
 /** Continues the existing picker with one signed page, without accumulating the owner's catalogue. */
 export function SubjectLabelMore({
   query,
+  pages,
   next,
   onPage,
   isCurrent,
   acceptPage,
 }: {
   query: string;
+  pages: CursorPage[];
   next: string | null;
-  onPage: (page: Awaited<ReturnType<typeof readSubjectLabelPage>>) => void;
+  onPage: (page: Awaited<ReturnType<typeof readSubjectLabelPage>>, pages: CursorPage[]) => void;
   /** Optional owning Subject workflow fences; existing shelf callers retain their page behavior. */
   isCurrent?: () => boolean;
   acceptPage?: (
@@ -70,48 +74,58 @@ export function SubjectLabelMore({
       requestId.current++;
       inFlight.current = null;
     };
-  }, [query, next]);
-  if (!next) return null;
+  }, [query, next, pages]);
+  if (!next && !pages.at(-1)?.cursor) return null;
   const restart = failure === 'stale_cursor' || failure === 'invalid_cursor';
+  async function load(target: CursorPage[]) {
+    if (inFlight.current !== null) return;
+    const id = ++requestId.current;
+    inFlight.current = id;
+    const cursor = target.at(-1)?.cursor;
+    const request = { query, ...(cursor ? { cursor } : {}) };
+    try {
+      if (isCurrent && !isCurrent()) return;
+      setBusy(true);
+      const page = await readSubjectLabelPage({
+        data: request,
+      });
+      if (id !== requestId.current || (isCurrent && !isCurrent())) return;
+      if (acceptPage && !acceptPage(page, request)) {
+        setFailure('unavailable');
+        return;
+      }
+      if (page.state === 'loaded') onPage(page, target);
+      else setFailure(page.reason ?? page.state);
+    } catch {
+      if (id === requestId.current && (!isCurrent || isCurrent())) setFailure('unavailable');
+    } finally {
+      if (id === requestId.current) {
+        const current = !isCurrent || isCurrent();
+        inFlight.current = null;
+        if (current) setBusy(false);
+      }
+    }
+  }
   return (
     <div className="space-y-2">
       {failure ? <p role="alert">{labelReadMessage(failure) ?? m.library_subject_label_unavailable()}</p> : null}
-      <Button
-        className="ui-control"
-        type="button"
-        variant="outline"
-        disabled={busy}
-        onClick={async () => {
-          if (inFlight.current !== null) return;
-          const id = ++requestId.current;
-          inFlight.current = id;
-          const request = { query, ...(restart ? {} : { cursor: next }) };
-          try {
-            if (isCurrent && !isCurrent()) return;
-            setBusy(true);
-            const page = await readSubjectLabelPage({
-              data: request,
-            });
-            if (id !== requestId.current || (isCurrent && !isCurrent())) return;
-            if (acceptPage && !acceptPage(page, request)) {
-              setFailure('unavailable');
-              return;
-            }
-            if (page.state === 'loaded') onPage(page);
-            else setFailure(page.reason ?? page.state);
-          } catch {
-            if (id === requestId.current && (!isCurrent || isCurrent())) setFailure('unavailable');
-          } finally {
-            if (id === requestId.current) {
-              const current = !isCurrent || isCurrent();
-              inFlight.current = null;
-              if (current) setBusy(false);
-            }
-          }
-        }}
-      >
-        {restart ? m.library_label_first_page() : m.library_label_more()}
-      </Button>
+      {restart ? (
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void load(firstCursorPage())}
+        >
+          {m.library_label_first_page()}
+        </Button>
+      ) : (
+        <VisitedPageNavigation
+          section={m.library_labels_heading()}
+          busy={busy}
+          {...cursorPageNavigation(pages, next, (target) => void load(target))}
+        />
+      )}
     </div>
   );
 }

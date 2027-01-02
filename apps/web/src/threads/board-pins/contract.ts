@@ -1,4 +1,3 @@
-import type { BoardReplyStatus } from '../board-question-status';
 import type { BoardPinAdviceQuery, BoardPinAdviceResult } from './advice';
 
 export type BoardPinAction = 'pin' | 'unpin';
@@ -38,15 +37,6 @@ export type BoardPinCommandResult =
   | Readonly<{ state: 'applied'; boardId: string; thread: BoardPinThread }>
   | Readonly<{ state: 'denied' | 'conflict' | 'unknown' | 'unavailable' }>;
 
-export type BoardPinJson =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly BoardPinJson[]
-  | { readonly [key: string]: BoardPinJson };
-export type BoardPinJsonRecord = { readonly [key: string]: BoardPinJson };
-
 export const BOARD_PINNED_SECTION_LIMIT = 5;
 
 const pinId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -59,38 +49,9 @@ export function validBoardPinRevision(value: unknown): value is string {
   return typeof value === 'string' && /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n;
 }
 
-export type BoardPinBoardQuery = Readonly<{
-  boardId: string;
-  sort?: 'active' | 'hot' | 'new';
-  cursor?: string;
-  replyStatus?: BoardReplyStatus;
-  signal: AbortSignal;
-}>;
-
-export type BoardPinBoardRead =
-  | Readonly<{
-      state: 'ready';
-      boardId: string;
-      management: 'allowed' | 'denied';
-      pinRevision: string;
-      pinnedThreads: readonly BoardPinJsonRecord[];
-      threads: readonly BoardPinJsonRecord[];
-      next: string | null;
-      rankRefreshedAt: string | null;
-      authors: { readonly [id: string]: BoardPinJsonRecord } | null;
-    }>
-  | Readonly<{ state: 'denied' }>
-  | Readonly<{ state: 'unavailable' }>
-  | Readonly<{ state: 'restart' }>
-  | Readonly<{ state: 'malformed' }>;
-
 export type BoardPinProducer = Readonly<{
   /** Inspect only displayed exact sources; the Board opening remains the reading owner. */
   inspectSelected?(query: BoardPinAdviceQuery, sender: BoardPinSender): Promise<BoardPinAdviceResult>;
-  /** Read statuses for the exact ordinary feed page; no directory or second feed is requested. */
-  readPage(input: { boardId: string; threadIds: readonly string[]; signal: AbortSignal }): Promise<BoardPinReadResult>;
-  /** Re-read the native board page, including the pinned section. Absence keeps the decorator-only refresh. */
-  readBoard?(query: BoardPinBoardQuery): Promise<BoardPinBoardRead>;
   change(command: BoardPinCommand): Promise<BoardPinCommandResult>;
 }>;
 
@@ -111,15 +72,6 @@ export type BoardPinRowStatus =
   | Readonly<{ state: 'submitting'; action: BoardPinAction }>
   | Readonly<{ state: 'applied'; action: BoardPinAction }>
   | Readonly<{ state: 'denied' | 'conflict' | 'unknown' | 'unavailable'; action: BoardPinAction }>;
-
-export const unavailableBoardPinProducer: BoardPinProducer = Object.freeze({
-  async readPage() {
-    return { state: 'unavailable' } as const;
-  },
-  async change() {
-    return { state: 'unavailable' } as const;
-  },
-});
 
 /** Attach producer data to existing page rows without changing their order or inventing missing states. */
 export function joinBoardPinPage(
@@ -156,40 +108,8 @@ export function joinBoardPinPage(
   };
 }
 
-export function pinnedIdentitySet(pinned: unknown): ReadonlySet<string> {
-  const ids = new Set<string>();
-  if (!Array.isArray(pinned)) return ids;
-  for (const item of pinned) {
-    if (item && typeof item === 'object' && 'id' in item && typeof item.id === 'string') ids.add(item.id);
-  }
-  return ids;
-}
-
-export function pinReadFromMembership(
-  boardId: string,
-  threadIds: readonly string[],
-  pinnedIds: ReadonlySet<string>,
-  management: 'allowed' | 'denied',
-  actionsFor: (threadId: string, pinned: boolean) => readonly BoardPinAction[] = () => [],
-): BoardPinReadResult {
-  return {
-    state: 'ready',
-    boardId,
-    management,
-    threads: threadIds.map((threadId) => {
-      const pinned = pinnedIds.has(threadId);
-      return { threadId, pinned, actions: actionsFor(threadId, pinned) };
-    }),
-  };
-}
-
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function jsonRecords(value: unknown): readonly BoardPinJsonRecord[] | undefined {
-  if (!Array.isArray(value) || value.some((item) => !record(item))) return undefined;
-  return value as BoardPinJsonRecord[];
 }
 
 function pinPosition(value: unknown, pinned: boolean): number | null | undefined {
@@ -225,43 +145,6 @@ export function parseBoardPinCommandResult(
       pinned,
       actions: pinned ? ['unpin'] : ['pin'],
     },
-  };
-}
-
-function authorMap(value: unknown): { readonly [id: string]: BoardPinJsonRecord } | null | undefined {
-  if (value === null) return null;
-  if (!record(value)) return undefined;
-  const authors: { [id: string]: BoardPinJsonRecord } = {};
-  for (const [id, item] of Object.entries(value)) {
-    if (!record(item)) return undefined;
-    authors[id] = item as BoardPinJsonRecord;
-  }
-  return authors;
-}
-
-export function parseBoardPinBoard(boardId: string, body: unknown): BoardPinBoardRead {
-  if (!record(body)) return { state: 'unavailable' };
-  const threads = jsonRecords(body.threads);
-  const pinnedThreads = body.pinnedThreads === undefined ? [] : jsonRecords(body.pinnedThreads);
-  if (!threads || !pinnedThreads) return { state: 'unavailable' };
-  const next = body.next === null || typeof body.next === 'string' ? body.next : undefined;
-  const rankRefreshedAt =
-    body.rankRefreshedAt === null || typeof body.rankRefreshedAt === 'string' ? body.rankRefreshedAt : undefined;
-  const pinRevision = validBoardPinRevision(body.pinRevision) ? body.pinRevision : undefined;
-  if (next === undefined || rankRefreshedAt === undefined || pinRevision === undefined) return { state: 'unavailable' };
-  const management = body.management === 'allowed' ? 'allowed' : 'denied';
-  const authors = body.authors === undefined ? null : authorMap(body.authors);
-  if (authors === undefined) return { state: 'unavailable' };
-  return {
-    state: 'ready',
-    boardId,
-    management,
-    pinRevision,
-    pinnedThreads,
-    threads,
-    next,
-    rankRefreshedAt,
-    authors,
   };
 }
 

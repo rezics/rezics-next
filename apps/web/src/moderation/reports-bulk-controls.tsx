@@ -3,7 +3,7 @@ import type { AuthoringLocation } from '../threads/authoring-departure';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import type { BulkItemState, BulkSnapshot, ReportsBulkAction } from './reports-bulk-action';
+import type { BulkOutcome, BulkItemState, BulkSnapshot, ReportsBulkAction } from './reports-bulk-action';
 import type { ReportQueueAction } from './reports-view-action';
 
 export const reportReviewNavigationContext = ({ pathname, search }: AuthoringLocation) =>
@@ -49,7 +49,7 @@ export function ReportsBulkControls({
   snapshot: BulkSnapshot;
   reviewContext?: string;
   onAction: ReportQueueAction;
-  onRefresh?: () => Promise<void>;
+  onRefresh?: (keyboard?: boolean) => Promise<void>;
 }) {
   type FocusTarget = 'review' | 'results' | 'trigger';
   type FocusIntent = {
@@ -89,6 +89,11 @@ export function ReportsBulkControls({
     }
     focusIntent.current = null;
     return false;
+  }
+  function refreshResults(source: HTMLButtonElement) {
+    const accepted = acceptKeyboardIntent(source, 'results');
+    const intent = focusIntent.current;
+    return onRefresh && (() => onRefresh(accepted && focusIntent.current === intent));
   }
   useEffect(() => {
     mounted.current = true;
@@ -143,11 +148,17 @@ export function ReportsBulkControls({
     <ContentItemFrame
       as="article"
       aria-labelledby={`${id}-title`}
-      className={idle
-        ? 'flex min-w-0 flex-wrap items-center justify-between gap-2 py-2'
-        : 'min-w-0 max-w-full space-y-3 py-3 text-start leading-relaxed wrap-anywhere'}
+      className={
+        idle
+          ? 'flex min-w-0 flex-wrap items-center justify-between gap-2 py-2'
+          : 'min-w-0 max-w-full space-y-3 py-3 text-start leading-relaxed wrap-anywhere'
+      }
     >
-      <ContentItemHeading id={`${id}-title`} level={2} className={idle ? 'text-sm font-medium' : 'text-lg font-semibold'}>
+      <ContentItemHeading
+        id={`${id}-title`}
+        level={2}
+        className={idle ? 'text-sm font-medium' : 'text-lg font-semibold'}
+      >
         {m.moderation_bulk_title()}
       </ContentItemHeading>
       <div className="flex min-w-0 flex-col gap-3">
@@ -219,8 +230,7 @@ export function ReportsBulkControls({
                 className="ui-control text-start"
                 onKeyDown={(event) => rememberKeyboardIntent(event, 'results')}
                 onClick={(event) => {
-                  acceptKeyboardIntent(event.currentTarget, 'results');
-                  void controller.confirm(onAction, onRefresh);
+                  void controller.confirm(onAction, refreshResults(event.currentTarget));
                 }}
               >
                 {m.moderation_bulk_confirm({ count: snapshot.selected.length })}
@@ -263,8 +273,7 @@ export function ReportsBulkControls({
                       disabled={snapshot.phase === 'running'}
                       onKeyDown={(event) => rememberKeyboardIntent(event, 'results')}
                       onClick={(event) => {
-                        acceptKeyboardIntent(event.currentTarget, 'results');
-                        void controller.retry(item.reportId, onAction, onRefresh);
+                        void controller.retry(item.reportId, onAction, refreshResults(event.currentTarget));
                       }}
                     >
                       {m.moderation_bulk_retry()}
@@ -274,9 +283,16 @@ export function ReportsBulkControls({
               ))}
             </ol>
             {snapshot.refreshing ? <p role="status">{m.moderation_bulk_refreshing()}</p> : null}
-            {snapshot.stale ? <p role="alert">{m.moderation_bulk_stale()}</p> : null}
+            {snapshot.stale ? (
+              <p role="alert">
+                {snapshot.items.some((item) => item.state === 'dismissed')
+                  ? m.moderation_bulk_stale()
+                  : m.moderation_queue_error()}
+              </p>
+            ) : null}
             {onRefresh &&
             snapshot.phase === 'complete' &&
+            (!snapshot.retired || snapshot.stale) &&
             !snapshot.refreshing &&
             !snapshot.items.some((item) => item.state === 'uncertain') ? (
               <Button
@@ -295,22 +311,26 @@ export function ReportsBulkControls({
   );
 }
 
-/** A failed replacement read may retain public command receipts, never old evidence or retry intents. */
-export function ReportsBulkRefreshFailure({ items }: { items: readonly import('./reports-bulk-action').BulkItem[] }) {
+/** Results describe the submitted positions, independent of any replacement rows. */
+export function ReportsBulkReceipt({ items, stale = false }: { items: readonly BulkOutcome[]; stale?: boolean }) {
   const id = useId();
   return (
     <ContentItemFrame
       as="article"
-      role="alert"
+      role={stale ? 'alert' : 'status'}
+      tabIndex={-1}
+      data-bulk-receipt
       aria-labelledby={`${id}-title`}
-      className="min-w-0 max-w-full space-y-3 p-4 text-start leading-relaxed [overflow-wrap:anywhere] sm:p-6"
+      className="min-w-0 max-w-full space-y-2 border-s-2 border-foreground ps-4 text-start leading-relaxed wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ContentItemHeading id={`${id}-title`} level={2} className="text-base font-semibold">
-        {m.moderation_bulk_stale()}
+        {stale && items.some((item) => item.state === 'dismissed')
+          ? m.moderation_bulk_stale()
+          : m.moderation_bulk_previous()}
       </ContentItemHeading>
-      <ol className="flex min-w-0 flex-col gap-3 text-sm leading-relaxed">
+      <ol className="grid min-w-0 gap-1.5 text-sm leading-relaxed sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <li key={item.reportId} className="min-w-0 whitespace-pre-wrap">
+          <li key={item.position} className="min-w-0 whitespace-pre-wrap">
             {m.moderation_bulk_item({ number: item.position })} {outcome(item.state)}
           </li>
         ))}

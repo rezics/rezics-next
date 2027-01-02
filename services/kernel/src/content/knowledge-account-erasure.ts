@@ -1,3 +1,5 @@
+import type { MediaId } from './model.ts';
+import { erasePublisherData } from './pages/erase.ts';
 import eraseMemoViews from './memos/erase-views.sql';
 import eraseReports from './benchmark-reports/erase.sql';
 import eraseSponsorship from './benchmarks/sponsor-erase.sql';
@@ -14,6 +16,7 @@ import markDocument from './knowledge-account-erasure-mark.sql';
 import prepareDocument from './knowledge-account-erasure-document.sql';
 
 const phases = [
+  'publishers',
   'reports',
   'conversations',
   'tables',
@@ -45,7 +48,7 @@ export type KnowledgeAccountErasureCursor = Readonly<{
   after: readonly (string | null)[] | null;
 }>;
 const initial = (): KnowledgeAccountErasureCursor => ({
-  phase: 'reports',
+  phase: 'publishers',
   afterNotebook: null,
   notebookId: null,
   afterDocument: null,
@@ -68,7 +71,7 @@ export function isKnowledgeAccountErasureCursor(value: unknown): value is Knowle
         row.after.every((key) => key === null || (typeof key === 'string' && /^[0-9a-f-]{1,64}$/i.test(key)))));
   if (!basic) return false;
   const phase = row.phase as Phase;
-  if (phase === 'tables' || phase === 'memos')
+  if (phase === 'publishers' || phase === 'tables' || phase === 'memos')
     return (
       row.afterNotebook === null &&
       row.notebookId === null &&
@@ -221,7 +224,9 @@ export async function advanceKnowledgeAccountErasure(
   accountId: string,
   input: unknown,
   limit = 100,
-): Promise<Readonly<{ next: KnowledgeAccountErasureCursor | null; found: number; pending?: boolean }>> {
+): Promise<
+  Readonly<{ next: KnowledgeAccountErasureCursor | null; found: number; pending?: boolean; purgeMediaId?: MediaId }>
+> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100)
     throw new RangeError('Knowledge erasure page exceeds its bound');
   if (input !== null && input !== undefined && !isKnowledgeAccountErasureCursor(input))
@@ -234,6 +239,11 @@ export async function advanceKnowledgeAccountErasure(
   const recordedAt = authoritativeTimeValue(time);
   let used = 0;
   let found = 0;
+  if (cursor.phase === 'publishers') {
+    const publisher = await erasePublisherData(tx, accountId, route, recordedAt);
+    if (publisher) return { next: cursor, found: 1, ...(publisher === true ? {} : publisher) };
+    cursor = { ...cursor, phase: 'reports' };
+  }
   if (cursor.phase === 'reports') {
     const size = Math.min(limit, 16);
     const removed = await tx.query(

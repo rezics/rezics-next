@@ -54,6 +54,8 @@ import {
 import type { DiscoverySubjectRefusal, SubjectHomePositionObservation } from './discovery-current.ts';
 import type { BookRankDisclosureRefusal } from './book-rank-window-reader.ts';
 import { openPreparedBookCardPage, type PreparedBookCardOpening } from './book-card-opening.ts';
+import { withDiscoveryBookDetails } from './book-card-details.ts';
+import type { ReleaseActivation } from './source.ts';
 import type { BookCardPublicationReader } from './native-ports.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
 import { bookCardOptions, isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
@@ -208,6 +210,7 @@ export type DefaultDiscoverySearch = Readonly<{
 type SemanticDiscoveryHit = Extract<DiscoveryUnionHit, { summary: { kind: 'subject' } }>;
 type DiscoveryReadWithBookPresentation = RetainedDiscoveryRead & {
   installBookPresentation?: (prepare: BookPagePresentationClose) => void;
+  release: ReleaseActivation;
 };
 type EnrichedDiscoveryPage = Readonly<{
   page: DiscoveryPage;
@@ -538,7 +541,8 @@ export function createDefaultDiscoverySearch(
             for (const current of bookCandidates)
               await current(client, confirmOriginalAnchors, activation, identityClose);
             await present?.(client, confirmOriginalAnchors, activation, identityClose);
-            if (present && activation) await mountedBookDisclosure?.session?.close(client, identityClose?.keyword);
+            if (present && activation)
+              await mountedBookDisclosure?.session?.close(client, activation, identityClose?.keyword);
           };
         };
         if (presentation?.recover) close.recover = presentation.recover;
@@ -1165,6 +1169,7 @@ export function createDefaultDiscoverySearch(
         descriptions: request.descriptions === true,
       });
       const wrapped: DiscoveryReadWithBookPresentation = Object.freeze({
+        release: { digest: current.digest, head: current.head },
         search: () => read.search(),
         currentPrimaryCandidates: (keys) => read.currentPrimaryCandidates(keys),
         currentSelectedCandidates: (keys) => read.currentSelectedCandidates(keys),
@@ -1342,10 +1347,26 @@ export function createDefaultDiscoverySearch(
             follows.state === 'current'
               ? { ...follows, rows: follows.rows.filter((row) => row.targetType === 'subject') }
               : follows;
+          const displayed = context.bookCardCapacity
+            ? await withDiscoveryBookDetails(
+                enriched.page,
+                {
+                  pool: config.pool,
+                  routeKey: config.routeKey,
+                  access: config.access,
+                  actor: context.actor,
+                  deadline: context.deadline,
+                },
+                read.release,
+                languages,
+                request.filter,
+                context.bookCardCapacity,
+              )
+            : enriched.page;
           // Recheck public Account context after private preparation without changing eligibility/counts.
-          await revalidateAccounts(enriched.page, context);
+          await revalidateAccounts(displayed, context);
           if (!(await enriched.realms.finish())) throw new ProblemError('search_restart_required');
-          const reviewedPage = await reviews.finish({ ...enriched.page, collectionFollows, accountFollows });
+          const reviewedPage = await reviews.finish({ ...displayed, collectionFollows, accountFollows });
           const viewerCurrent =
             !enriched.viewer ||
             (await viewerFactsCurrent(

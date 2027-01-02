@@ -33,12 +33,13 @@ export type ItemApplication = Readonly<{
     target: string,
     slotKey?: { declared: boolean; value: string },
   ): string;
-  relationSlotForStatement(subject: string, property: string, body: unknown, relation?: RelationDefinition): string;
+  relationSlotForStatement(subject: string, property: string, body: unknown, relation?: RelationDefinition, holder?: string): string;
   relationSlotForApi(
     subject: string,
     property: string,
     relation: RelationDefinition | undefined,
     input: { target?: string; sameAs?: string; key?: string },
+    holder?: string,
   ): string;
   storedFacts(facts: readonly ItemFact[], releaseDigest: string, release: Release): ReturnType<typeof storedFactsFor>;
   relationProperties(release: Release, type: string): string[];
@@ -55,10 +56,10 @@ export function createItemApplication(ports: Readonly<{ hashing: HashPort; routi
     isRelationProperty,
     statementSlotId: (subject, property) => statementSlotId(routing, subject, property),
     relationSlotId: (subject, property, target, slotKey) => relationSlotId(routing, subject, property, target, slotKey),
-    relationSlotForStatement: (subject, property, body, relation) =>
-      relationSlotForStatement(routing, subject, property, body, relation),
-    relationSlotForApi: (subject, property, relation, input) =>
-      relationSlotForApi(routing, subject, property, relation, input),
+    relationSlotForStatement: (subject, property, body, relation, holder) =>
+      relationSlotForStatement(routing, subject, property, body, relation, holder),
+    relationSlotForApi: (subject, property, relation, input, holder) =>
+      relationSlotForApi(routing, subject, property, relation, input, holder),
     storedFacts: storedFactsFor,
     relationProperties: relationPropertiesOf,
   });

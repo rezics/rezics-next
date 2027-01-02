@@ -6,7 +6,7 @@ import {
   type ReviewTheme,
   BOOK_REVIEW_QUESTION_ID,
   bookReviewStarBand,
-  normalizeReviewTitle,
+  matchesReviewQuery,
   parseSubjectReviewQuery,
   standardBookReviewRating,
   type SubjectReviewQuery,
@@ -268,8 +268,7 @@ function matchesReviewText(
   body: Extract<ThreadView['firstPost'], { availability: 'available' }>['body'],
   query: string,
 ): boolean {
-  if (title !== null && normalizeReviewTitle(title).includes(query)) return true;
-  return documentTextOutsideSpoilers(body).some((text) => normalizeReviewTitle(text).includes(query));
+  return matchesReviewQuery(title, () => documentTextOutsideSpoilers(body), query);
 }
 
 async function currentReviewTotal(

@@ -65,7 +65,7 @@ For a named paragraph, open **Account bookmarks** on **Continue**. This also wor
 for a [book without a catalogue entry](../applications/reader.md#read-and-return).
 Opening a bookmark leaves your saved position and sessions unchanged.
 
-Try [returning from chapter 3](https://storybook.rezics.com/?path=/story/pages-book-installed-reader--saved-place-after-turn).
+Try [returning from chapter 3](https://storybook.rezics.dev/?path=/story/pages-book-installed-reader--saved-place-after-turn).
 Check that the [saved passage](../../journeys/discovery.md#try-read-ahead-without-losing-your-place) belongs to the right volume.
 
 ## Continue watching a video
@@ -123,7 +123,7 @@ version in Progress, so the edition shown may belong to another work.
 If the reading saved but the shelf change is uncertain, retry the shelf change
 from the same review.
 
-In the sample journal, [retry just the interrupted shelf change](https://storybook.rezics.com/?path=/story/library-progress-finish-a-book--interrupted-shelf).
+In the sample journal, [retry just the interrupted shelf change](https://storybook.rezics.dev/?path=/story/library-progress-finish-a-book--interrupted-shelf).
 Check how many times the reading appears in the report.
 
 ## Review what happened

@@ -17,6 +17,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   localSaveChanged,
   localSaveFolder,
+  managedBackupScope,
   LocalSaveGuard,
   LocalSaveProblem,
   type LocalSaveContext,
@@ -111,6 +112,7 @@ function snapshotView({
   roots: _roots,
   newestWorldVersion: _version,
   localSave: _local,
+  nativeScope: _scope,
   ...snapshot
 }: SnapshotRecord): Snapshot {
   return snapshot;
@@ -198,7 +200,13 @@ export class Saves {
     return folder;
   }
 
+  private checkManagedScope({ nativeScope }: { nativeScope?: string }) {
+    if (nativeScope !== managedBackupScope(this.local?.game))
+      throw new Error('This backup belongs to a different game release or save format. Your current saves were kept.');
+  }
+
   private async checkImportedTarget(record: SnapshotRecord) {
+    this.checkManagedScope(record);
     if (!record.localSave?.imported) return;
     const folder = await localSaveFolder(this.local);
     if (!folder || !localSnapshot(record, folder.source))
@@ -333,6 +341,8 @@ export class Saves {
     await mkdir(stage);
     try {
       const record: SnapshotRecord = { id, createdAt: new Date().toISOString(), files: 0, bytes: 0, roots: [] };
+      const nativeScope = managedBackupScope(this.local?.game);
+      if (nativeScope) record.nativeScope = nativeScope;
       if (label) record.label = label;
       if (context && 'kind' in context) record.visualNovelSession = context;
       else if (context) record.minecraft = context;
@@ -404,7 +414,8 @@ export class Saves {
   ): Promise<Snapshot> {
     if (local) await this.checkLocalCloudFolder(local.revision);
     const bundle = await readSaveBundle(sourceFolder, this.path);
-    const { snapshot, roots: sourceRoots } = bundle.manifest;
+    this.checkManagedScope(bundle.manifest);
+    const { snapshot, roots: sourceRoots, nativeScope } = bundle.manifest;
     if (Boolean(snapshot.minecraft) !== (receivingKind === 'minecraft')) {
       throw new Error('This backup belongs to a different type of game.');
     }
@@ -428,6 +439,7 @@ export class Saves {
       const record: SnapshotRecord = {
         id,
         createdAt: snapshot.createdAt,
+        ...(nativeScope && { nativeScope }),
         files: snapshot.files,
         bytes: snapshot.bytes,
         ...(snapshot.label && { label: snapshot.label }),

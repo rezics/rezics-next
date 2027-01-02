@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -75,8 +76,11 @@ async function ui() {
       button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
     });
   };
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label);
+  const click = async (label: string | HTMLButtonElement) => {
+    const button =
+      typeof label === 'string'
+        ? Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label)
+        : label;
     if (!button) throw new Error(`Missing button: ${label}`);
     button.focus();
     await act(async () => {
@@ -177,7 +181,7 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     await mounted.select(0);
     expect(document.activeElement).toBe(mounted.host.querySelectorAll('[data-slot="music-release-row"] button')[0]);
     await mounted.select(1);
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain(m.music_release_window_unavailable());
     expect(inspection()).not.toBeNull();
     fixture.recover();
@@ -187,7 +191,7 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     expect(mounted.host.textContent).toContain(m.album_tracks_complete());
     expect(document.activeElement?.textContent).toBe(m.music_release_title());
     fixture.fail(503);
-    await mounted.click(m.album_tracks_previous());
+    await mounted.click(pageButton(mounted.host, 'previous')!);
     expect(mounted.host.textContent).toContain(m.music_release_window_unavailable());
     expect(mounted.host.textContent).toContain(m.music_release_retry_previous());
     fixture.fail(0);
@@ -201,18 +205,13 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     const removedOrigin = Array.from(inspection().querySelectorAll('a')).find(
       (node) => node.textContent === m.album_tracks_open(),
     )!;
-    const restart = Array.from(mounted.host.querySelectorAll('button')).find(
-      (node) => node.textContent === m.work_parts_restart(),
-    )!;
+    const activeStream = mounted.host.querySelector<HTMLButtonElement>('[data-stream-key][aria-pressed=true]')!;
     await act(async () => {
-      restart.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      activeStream.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
     expect(removedOrigin.isConnected).toBe(false);
     expect(addresses.at(-1)?.cursor).toBeUndefined();
-    const previousButton = Array.from(mounted.host.querySelectorAll('button')).find(
-      (node) => node.textContent === m.album_tracks_previous(),
-    );
-    expect(previousButton?.disabled).toBe(true);
+    expect(pageButton(mounted.host, 'previous')).toBeUndefined();
     expect(addresses.length).toBe(5);
   } finally {
     await mounted.close();
@@ -237,7 +236,7 @@ test('inverse stream starts without another frontier, and withheld targets expos
       },
     });
     await mounted.select(1);
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     const inverseButton = mounted.host.querySelector<HTMLButtonElement>('button[data-stream-key="inverse:wdt:P361"]')!;
     const choices = inverseButton.closest('details')!;
     expect(choices.open).toBe(false);
@@ -285,7 +284,7 @@ test('retirement discards delayed controls across session/provider/source A/B/A 
       mounted.client.setQueryData(['exposure', 'viewer', reader, 1], { subject: reader, admitted: [] });
     });
     expect(mounted.host.querySelector('[data-slot="music-release-inspection"]')).not.toBeNull();
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     await act(async () => {
       mounted.client.setQueryData(['session'], { state: 'signed-in', subject: recordingId, csrfToken: 'changed' });
       mounted.client.setQueryData(['session'], { state: 'signed-out' });

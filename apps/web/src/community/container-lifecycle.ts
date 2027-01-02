@@ -82,6 +82,7 @@ export type LifecycleState = Readonly<{
   busy: boolean;
   /** A fresh read is required before reviewing a refused intent as a new command. */
   reviewed: boolean;
+  followUp?: boolean;
 }>;
 
 function sameTarget(a: ContainerTarget, b: ContainerTarget) {
@@ -169,7 +170,7 @@ export function createContainerLifecycle(
     if (!ownership.current() || state.busy) return;
     const ticket = ownership.ticket();
     operationTicket = ticket;
-    if (!update({ busy: true, destination: null }, ticket)) return;
+    if (!update({ busy: true, destination: null, followUp: false }, ticket)) return;
     const result = await read(ticket);
     if (!ownership.owns(ticket)) return;
     const destination =
@@ -236,6 +237,7 @@ export function createContainerLifecycle(
           ...(isNewIntent ? { intent } : {}),
           busy: true,
           outcome: 'sending',
+          followUp: false,
           problem: null,
           destination: null,
           reviewed: false,
@@ -264,7 +266,7 @@ export function createContainerLifecycle(
       result = { kind: 'unavailable' };
     if (result.kind === 'unavailable') {
       operationTicket = null;
-      update({ busy: false, outcome: 'uncertain' }, ticket);
+      update({ busy: false, outcome: 'uncertain', followUp: true }, ticket);
       return;
     }
     if (result.kind === 'refused') {
@@ -273,6 +275,7 @@ export function createContainerLifecycle(
         {
           busy: false,
           outcome: result.status === 409 || result.status === 412 ? 'conflict' : 'refused',
+          followUp: result.status === 409 || result.status === 412,
           problem: result,
           read: result,
         },

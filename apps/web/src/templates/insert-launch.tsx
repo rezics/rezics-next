@@ -1,5 +1,5 @@
 import type { SubjectBoard } from '@rezics/document';
-import type { EditorExtensionTools } from '@rezics/editor';
+import { EditorExtensionAction, type EditorExtensionTools } from '@rezics/editor';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useLocation } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -57,18 +57,28 @@ export function TemplateLaunch(props: Props) {
   if (mode !== 'active' && !open && !source && !triggered) return null;
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-haspopup="dialog"
-        title={props.tools ? label + ' · /template' : label}
-        className="ui-control-sm"
-        onClick={() => setOpen(true)}
-      >
-        <BookCopyIcon aria-hidden />
-        {label}
-      </Button>
+      {props.tools ? (
+        <EditorExtensionAction
+          id="template"
+          icon={BookCopyIcon}
+          label={label}
+          hint="/template"
+          onSelect={() => setOpen(true)}
+        />
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-haspopup="dialog"
+          title={label}
+          className="ui-control-sm"
+          onClick={() => setOpen(true)}
+        >
+          <BookCopyIcon aria-hidden />
+          {label}
+        </Button>
+      )}
       {open || source || triggered ? (
         <Dialog
           open

@@ -2,6 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useId } from 'react';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { m } from '../paraglide/messages.js';
+import { preparationDelay, SearchProgress } from '../search/search-window/progress';
 import type { BookReadFailure } from './topics';
 
 type Surface = 'discovery' | 'topic' | 'zone-list';
@@ -24,7 +25,7 @@ function message(state: BookReadFailure['state'], surface: Surface) {
   }
 }
 
-/** A deadline enables manual recovery. No polling or background requests. */
+/** Follow a classified preparation read. A refusal, rate limit or transport failure never starts it. */
 export function BookReadNotice({
   failure,
   surface,
@@ -33,6 +34,7 @@ export function BookReadNotice({
   retry,
   retryKey,
   preparingText,
+  receipt,
 }: {
   failure: BookReadFailure;
   surface: Surface | 'facets';
@@ -41,23 +43,41 @@ export function BookReadNotice({
   retry: (keyboard: boolean) => void;
   retryKey?: string;
   preparingText?: string | undefined;
+  receipt: number | string;
 }) {
   const id = useId();
   const { state, retryAt } = failure;
-  const waiting = useRetryWait(retryAt);
+  const waiting = useRetryWait(state === 'preparing' ? undefined : retryAt);
   const owner = surface === 'facets' ? 'discovery' : surface;
   const preparingTopics = surface === 'facets' && state === 'preparing' && !busy;
-  const keepRetry = surface === 'facets' || (surface === 'discovery' && state === 'preparing' && !!label);
+  const keepRetry = surface === 'facets';
+  if (state === 'preparing') {
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        <div id={id} className="min-w-0 flex-1 wrap-anywhere">
+          {label && !preparingTopics && <bdi className="block font-medium text-foreground">{label}</bdi>}
+          <p role="status">
+            {preparingTopics ? (preparingText ?? m.books_discovery_topics_preparing()) : message(state, owner)}
+          </p>
+        </div>
+        <SearchProgress
+          describedBy={id}
+          receipt={receipt}
+          retryAt={retryAt}
+          limit={failure.cursor ? 32 : 12}
+          delay={failure.cursor ? 200 : preparationDelay}
+          suspended={busy}
+          read={() => retry(false)}
+        />
+      </div>
+    );
+  }
   const restart = owner === 'discovery' ? m.discovery_restart_action : m.home_feed_restart;
   return (
     <div role="status" className="flex min-w-0 items-center gap-3 text-sm text-muted-foreground">
       <div id={id} className="min-w-0 wrap-anywhere">
         {label && !preparingTopics && <bdi className="block font-medium text-foreground">{label}</bdi>}
-        {busy
-          ? m.candidate_loading()
-          : preparingTopics
-            ? (preparingText ?? m.books_discovery_topics_preparing())
-            : message(state, owner)}
+        {busy ? m.candidate_loading() : message(state, owner)}
         {waiting && !busy && <> {m.search_recovery_wait()}</>}
       </div>
       {(!busy || keepRetry) && state !== 'denied' && state !== 'unsupported' && (

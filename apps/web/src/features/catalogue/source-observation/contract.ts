@@ -338,7 +338,9 @@ export function admitSourceObservation(
       value.history.items.length > SOURCE_OBSERVATION_PAGE_SIZE ||
       !value.history.items.every((item) => validItem(request.source, item)) ||
       (value.history.nextCursor !== null &&
-        (typeof value.history.nextCursor !== 'string' || value.history.nextCursor.length > 512))
+        (typeof value.history.nextCursor !== 'string' ||
+          value.history.nextCursor.length < 1 ||
+          value.history.nextCursor.length > 512))
     )
       return null;
     history = { items: value.history.items, nextCursor: value.history.nextCursor };

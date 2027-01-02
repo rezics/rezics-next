@@ -96,9 +96,12 @@ const meta = {
   render: () => <Example />,
   beforeEach: ({ parameters }) => {
     const original = globalThis.fetch;
+    let checks = 0;
     globalThis.fetch = (async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
       if (url.pathname !== '/api/search/trending') return original(input, init);
+      if (parameters.trendingWarm && checks++ === 0)
+        return Response.json({ code: 'semantic_not_ready' }, { status: 503, headers: { 'retry-after': '1' } });
       return trendingResponse(new Request(url, init), {}, async () => {
         if (parameters.trendingFailure) throw problem(503, parameters.trendingFailure, 'Unavailable');
         return trending;
@@ -295,7 +298,7 @@ export const ScopeRemoved: Story = {
   },
 };
 export const FiltersOpen: Story = {
-  render: () => <PageStory visitor="Signed Out" path={searchFacetStoryPaths.active} />,
+  render: () => <PageStory path={searchFacetStoryPaths.active} />,
   play: async (context) => {
     await searchTypedReady(context);
     const { header, input } = await openStorySearch(context.canvasElement);
@@ -403,6 +406,14 @@ export const TrendingPreparing: Story = {
     const { canvas } = await expand(context);
     await expect(await canvas.findByText(m.discovery_not_ready())).toBeVisible();
     await expect(await canvas.findByRole('heading', { name: discoveryRealm.name })).toBeVisible();
+  },
+};
+export const TrendingPreparingThenReady: Story = {
+  parameters: { trendingWarm: true },
+  play: async (context) => {
+    const { canvas } = await expand(context);
+    await expect(await canvas.findByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: 'Earthsea' }, { timeout: 5000 })).toBeVisible();
   },
 };
 export const TrendingUnavailable: Story = {
@@ -561,7 +572,7 @@ export const ListBoundary: Story = {
 };
 
 export const CatalogueHandoff: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm?view=catalogue" />,
+  render: () => <PageStory path="/realms/by-address/readers-realm?view=catalogue" />,
   play: async (context) => {
     await pageReady(context);
     await within(context.canvasElement).findByRole('link', { name: m.realm_catalogue_browse() });

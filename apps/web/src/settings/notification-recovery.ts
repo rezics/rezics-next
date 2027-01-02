@@ -41,7 +41,7 @@ export type NotificationEditorState = {
 };
 export type NotificationEditorIO = {
   save: (input: NotificationChange) => Promise<NotificationWriteResult>;
-  read: () => Promise<SettingsPage>;
+  read: (signal?: AbortSignal) => Promise<SettingsPage>;
   confirmed?: (version: number) => void;
 };
 
@@ -181,6 +181,20 @@ export class NotificationEditor {
     if (!this.live()) return;
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((listener) => listener());
+  }
+  observe(current: PreferencePage) {
+    const { known, phase } = this.state;
+    if (
+      !this.live() ||
+      this.state.pending ||
+      this.state.confirmedReceipt ||
+      (phase !== 'review' &&
+        ((phase !== 'idle' && phase !== 'saved') || notificationsNeedNavigationDecision(this.state))) ||
+      current.version <= known.version ||
+      current.version < this.minimumVersion()
+    )
+      return;
+    this.adoptPage(current, phase === 'review', 'idle');
   }
   private waitingForCommand() {
     return this.ambient.now() < this.state.commandRetryAt;
@@ -402,7 +416,7 @@ export class NotificationEditor {
       return;
     }
     if (!result.ok) {
-      if (result.reason === 'conflict' && result.page) {
+      if (result.reason === 'conflict' && result.page && result.page.version >= this.minimumVersion()) {
         this.adoptPage(result.page, true, 'conflict');
         return;
       }
@@ -430,7 +444,9 @@ export class NotificationEditor {
     }
     if (
       !Number.isSafeInteger(result.version) ||
-      result.version < Math.max(attempt.input.expectedVersion, this.state.known.version)
+      result.version < attempt.input.expectedVersion ||
+      (!recovering && result.version < this.state.known.version) ||
+      result.page.version !== result.version
     ) {
       this.update({ phase: 'uncertain', commandReason: 'unavailable', commandFailure: undefined });
       return;
@@ -458,7 +474,8 @@ export class NotificationEditor {
       });
       return;
     }
-    // A replay receipt completes the command, but only an uncached native GET establishes current values.
+    // A retry can acknowledge the original at a version older than the comparison already on screen.
+    // Only a new GET can establish current values after that acknowledgement.
     const confirmation = Object.freeze({ attempt, receipt });
     this.minimumVersion(receipt.version);
     if (this.live()) this.io.confirmed?.(receipt.version);
@@ -499,13 +516,15 @@ export class NotificationEditor {
     if (!this.live()) return null;
     this.update({ currentAdvice: null, readReason: undefined, readFailure: undefined });
     try {
-      const page = await withManagedReadDeadline(() => this.io.read(), undefined, this.ambient.timer);
+      const page = await withManagedReadDeadline((signal) => this.io.read(signal), undefined, this.ambient.timer);
       if (!this.live()) return null;
       if (
         !page.signedIn ||
         !('preferences' in page) ||
         !page.page ||
         !page.notifications ||
+        page.page.version !== page.preferences.version ||
+        page.preferences.advice?.allowedActions.read.allowed === false ||
         !Number.isSafeInteger(page.preferences.version) ||
         page.preferences.version < this.minimumVersion()
       ) {

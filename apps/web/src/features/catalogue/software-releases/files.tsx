@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { useQuery } from '@tanstack/react-query';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -9,7 +10,7 @@ import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
 import { PageReadError } from '../../pages/page-read-failure';
 import { useSubjectRelationWindow } from '../../pages/subject-relation-window';
-import type { ConnectionWindowResume } from '../../pages/subject-connections-window';
+import { connectionPages, type ConnectionWindowResume } from '../../pages/subject-connections-window';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { isRecord } from '../../pages/shared';
 import { StatementReferenceGroups } from '../statement-reference-groups';
@@ -365,7 +366,9 @@ export function useFileWindow(
   const busy = snapshot.pending.size > 0;
   const loaded = snapshot.visit && fileWindow(scope, snapshot.visit, realm, stream);
   const initial = !snapshot.visit && !snapshot.failure && !busy;
-  return { visit, snapshot, busy, loaded, page, failure, initial };
+  const section = snapshot.visit?.sections.relations?.section;
+  const next = loaded?.next && section?.ok && typeof section.body.next === 'string' ? section.body.next : undefined;
+  return { visit, snapshot, busy, loaded, page, failure, initial, next };
 }
 
 export function FilePages({
@@ -375,39 +378,30 @@ export function FilePages({
   move,
 }: {
   page: ReturnType<typeof useFileWindow>['page'];
-  next: boolean;
+  next: string | undefined;
   locale: string;
-  move: (direction: 'previous' | 'next' | 'restartGroup') => void;
+  move: (direction: 'previous' | 'next' | 'restartGroup', index?: number) => void;
 }) {
   const o = { locale: locale as never };
   return (
-    (!!page?.index || next || (page?.page ?? 1) > 1) && (
-      <div className="flex flex-wrap items-center gap-2">
-        {!page?.index && (page?.page ?? 1) > 1 && (
-          <Button type="button" variant="outline" onClick={() => move('restartGroup')}>
-            {m.release_fidelity_restart({}, o)}
-          </Button>
-        )}
-        {!!page?.index && (
-          <Button type="button" variant="outline" onClick={() => move('previous')}>
-            {m.subject_connections_previous({}, o)}
-          </Button>
-        )}
-        <span role="status">{m.subject_connections_page_status({ page: page?.page ?? 1 }, o)}</span>
-        {next && (
-          <Button type="button" variant="outline" onClick={() => move('next')}>
-            {m.subject_connections_next({}, o)}
-          </Button>
-        )}
-      </div>
-    )
+    <VisitedPageNavigation
+      section={m.release_fidelity_related({}, o)}
+      locale={locale}
+      offered={next}
+      {...connectionPages(page, move)}
+    />
   );
 }
 
 function Comparison({ files, scope, viewer, ...reading }: Visit) {
   const { locale, realm } = reading;
   const o = { locale: locale as never };
-  const { visit, snapshot, busy, loaded, page, failure, initial } = useFileWindow({ scope, viewer, locale, realm });
+  const { visit, snapshot, busy, loaded, page, failure, initial, next } = useFileWindow({
+    scope,
+    viewer,
+    locale,
+    realm,
+  });
   const [opened, setOpened] = useState<OpenedFile>();
   const canEdit =
     viewer &&
@@ -427,10 +421,10 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
   };
   const action = useRef<HTMLButtonElement>(null);
   const list = useId();
-  const move = (direction: 'next' | 'previous' | 'restartGroup') => {
+  const move = (direction: 'next' | 'previous' | 'restartGroup', index?: number) => {
     setOpened(undefined);
     action.current?.focus();
-    void visit[direction]('relations');
+    void visit[direction]('relations', index);
   };
   return (
     <>
@@ -490,7 +484,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
               opened={opened}
               {...reading}
             />
-            <FilePages page={page} next={loaded.next} locale={locale} move={move} />
+            <FilePages page={page} next={next} locale={locale} move={move} />
           </>
         )}
       </div>

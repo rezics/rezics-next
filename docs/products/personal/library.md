@@ -14,11 +14,14 @@ Open **Books** to find something to read. Open **My Library** to return to your 
 shelves or manage your follows. [Feeds](feeds.md) can put updates from those works and
 authors on Home.
 
+When a filter or unavailable works leave a page empty, opening your shelf or choosing **Next**
+can check up to three more pages. A page number or **Previous** takes you to the page you chose.
+
 Bringing your shelf from [StoryGraph or Goodreads](../../capabilities/library/import-goodreads.md)?
 In **Library → Import**, review edition matches and choose which private details to keep.
 Select **Record dated readings in History** to count past finishes in your reports.
 
-Try the [1,000-book sample](https://storybook.rezics.com/?path=/story/library-imports-book-transfer--story-graph).
+Try the [1,000-book sample](https://storybook.rezics.dev/?path=/story/library-imports-book-transfer--story-graph).
 Check the exceptions before choosing which [reading dates to import](../../journeys/library.md#try-import-a-storygraph-or-goodreads-shelf).
 
 If an assistant has suggested status changes, open **My Library → Organize → Open status proposal**.
@@ -48,8 +51,9 @@ Use [Continue](progress.md) to resume actual reading. Adding an edition creates 
 ## Check what changed in the catalogue
 
 In **My Library**, open the **Shelf record** for the exact item or edition. Expand **Catalogue changes**.
-Leave **After revision** blank for recent edits, or enter a revision number from that item’s History.
-Choose **Check changes**. Entering 6 shows only revisions newer than 6, newest first.
+Recent edits appear automatically. Enter a revision number from that item’s History in **After revision**
+to narrow the list. Entering 6 shows only revisions newer than 6, newest first. Choose **Check again**
+for a new snapshot.
 
 A [personal watch](../../../examples/agents/watch.md#read-a-digest) for this Subject can give you
 both numbers. Enter `subjectHead.afterRevision` to start from the previous completed check, when available.
@@ -57,7 +61,8 @@ both numbers. Enter `subjectHead.afterRevision` to start from the previous compl
 your first check to use next time. The shelf reads the catalogue again, so it can show newer edits.
 A Library status revision and the date you added an item cannot tell you which catalogue edits you’ve seen.
 
-Choose **More revisions** even if a page has no visible edits. **Retry** repeats the interrupted page.
+The shelf follows empty pages automatically, up to four pages at a time. **More revisions** looks further
+back. **Retry** repeats the interrupted page.
 Missing revisions mean the visible list may be incomplete. Checking the shelf leaves your watch unchanged.
 Review and acknowledge pages in the watch itself. A check with `end: false` still has more pages,
 and accepting a gap leaves that part of the history incomplete.
@@ -89,15 +94,15 @@ same book and your reading plans stay in place.
 3. Add a location, a platform or a private account nickname if useful. Leave passwords out.
 4. Record a second copy separately. A paper copy lent to a friend can coexist with your ebook.
 
-In the sample reading group, [compare borrowers and due dates](https://storybook.rezics.com/?path=/story/pages-library-loans--reading-group).
+In the sample reading group, [compare borrowers and due dates](https://storybook.rezics.dev/?path=/story/pages-library-loans--reading-group).
 Which copy is due back before the meeting?
 
 To find one release again, open **Copies → Filters → Work or edition**. Search the
 catalogue by title or paste a REZICS catalogue link or ID. Use **Search all matches**
 to compare full IDs across pages. The ID stays visible after you choose a release.
-Select **Apply copy filters**. A shelf or platform can have an empty page with **More**
-still available. Check the location and note on each copy before replacing a
-missing map or manual.
+Select **Apply copy filters**. If a shelf or platform page has no matches, the list keeps looking
+through up to four pages. Choose **Next** to look further. Check the location and note on each
+copy before replacing a missing map or manual.
 
 To switch releases, use **Clear selection** under **Work or edition**, choose
 another release and apply. If a title is unavailable, its ID keeps your place.
@@ -114,8 +119,9 @@ on loan and this is a second copy, choose **Add another copy** and save its loca
 **Next book** skips without saving. Choose a recent number to check it again.
 
 If a complete lookup finds no edition, **Add edition or release** opens a new tab
-with the ISBN. Choose the book by title and **Check existing publications** first.
-An edition may already exist without that ISBN. Opening the tab saves nothing.
+with the ISBN. Choose the book by title. An edition may already exist without that ISBN.
+**Check existing publications** opens a separate catalogue search to compare them. Opening
+the tab saves nothing.
 [Adding an edition](../../capabilities/catalogue/releases.md#independently-identified-publications)
 requires separate permission. Return to the scanner tab to continue.
 

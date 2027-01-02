@@ -1,3 +1,4 @@
+import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -306,13 +307,13 @@ export function PlaceHighlight({
             </Button>
           )}
           {!choice && starts.length > 4 && (
-            <Steps
-              noun="Match page"
-              page={page}
-              count={Math.ceil(starts.length / 4)}
-              go={(n) => {
+            <IndexedPageNavigation
+              labels={{ navigation: 'Matches' }}
+              page={page + 1}
+              pages={Math.ceil(starts.length / 4)}
+              onPageChange={(target) => {
                 reset();
-                go(n);
+                go(target - 1);
               }}
             />
           )}

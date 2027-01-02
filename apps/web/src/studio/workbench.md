@@ -106,8 +106,8 @@ During creation, the submitted title, destination and replay action stay togethe
 retains recovery when the form is hidden. Version history is a
 secondary disclosure opened only by an explicit action; it temporarily occupies the canvas and closes back to the
 same writing canvas. Opening history requests its first bounded metadata page only when none is retained. Reopening
-keeps the admitted page, inspected version and copy confirmation; explicit First/Previous/Next and retry keep their
-existing controller semantics. Closing retires history readers, inspectors and pending keyboard focus, while the
+keeps the admitted page, inspected version and copy confirmation. Choose a page number to move to
+another admitted position. Closing retires history readers, inspectors and pending keyboard focus, while the
 bounded metadata and confirmation stay local. History does not silently copy or reload a draft. Copying a saved
 version still requires its separate current confirmation and is the deliberate editor replacement. Locale
 replacement retires the list, inspected body, copy review and page coordinates together. Reads that finish after
@@ -189,13 +189,18 @@ content uses the canvas width while the shared reader owns prose measure, overfl
 
 ## Revision conflict recovery
 
-A stale draft save leaves the working editor and its undo history available. **Review revision conflict** makes an
-authorized read of the current head for the same draft and compares changed text by stable block ID. The writer can
-copy an unsent passage, close the review, or continue editing. Closing the review leaves both bodies intact.
+A rejected draft save opens an inline comparison as soon as the visit is visible and online.
+Keep the writer's focus, editor and undo history. Read the same authorized draft once, or use a head
+already inspected for recovery. If the complete writing and private context match, adopt that head without
+another save. **Cancel** closes the comparison. **Review revision conflict** opens it again.
 
-The review owns its read lifetime. A canceled or retired review discards late results, and a comparison never
-advances the writer’s original save baseline. Reopening the draft through the existing Studio flow loads the
-current head after the writer has chosen how to keep their unsent changes.
+Compare the title and whole paragraphs by stable ID, in the same order, under unchanged audience,
+licence, subjects and media. Keep independent edits and ask only about overlaps. **Save reviewed draft**
+checks the inspected version and live editor again, then conditionally saves the reviewed result if it
+differs from the saved draft. A new edit, closed comparison or retired visit invalidates a pending decision.
+A newer head replaces the comparison, never the writing. Preserve the separate confirmation for discard.
+When structure or context cannot be combined, keep the original editor and offer inspection and copying.
+A lost save reply keeps its exact recovery flow.
 
 ## Saved-version language
 
@@ -214,8 +219,10 @@ aggregate counts based on the two loaded snapshots.
 The compact rows draw on [affectUI Change Summary](https://www.affectui.com/components/change-summary).
 
 Saved-version navigation keeps one native metadata page of at most 20 rows, eight predecessor
-cursors and one staged address. Previous, Next and explicit First commit their coordinate only after success;
-retry reuses the failed cursor, including a null first-page cursor. Sparse pages remain continuable, and generic
+cursors and one staged address. The [shared page controls](../search/visited-page-navigation.tsx)
+offer the first page, retained addresses and the next supplied cursor. Each successful read advances the
+rank or returns directly to a retained page. Retry reuses the failed cursor, including a null first-page cursor.
+Sparse pages remain continuable, and generic
 unavailability never infers cursor expiry. No page/body cache, refill, prefetch or row read is added. Comparison uses
 independent shared structured/wide-content reader visits. Copy review binds the inspected exact version and working
 document; replacement refreshes the review and requires another deliberate acknowledgement. Copy retains history

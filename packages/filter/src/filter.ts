@@ -1,3 +1,27 @@
+import {
+  fail,
+  appendPointer,
+  record,
+  ownData,
+  ownValue,
+  array,
+  stringValue,
+  uuidPattern,
+  requiredValue,
+  parseConceptSelection,
+  FilterError,
+  type FieldErrorCode,
+  type FilterProblem,
+  type ConceptSelection,
+  type FilterValidationError,
+} from './input.ts';
+export {
+  FilterError,
+  type FieldErrorCode,
+  type FilterProblem,
+  type ConceptSelection,
+  type FilterValidationError,
+} from './input.ts';
 import { readGameGenreFilter, visualNovelGenre } from './game-genre.ts';
 import type { OwnerLeaf } from './owner-filter.ts';
 import { calendarRangeBounds, readCalendarDate, type CalendarRange } from './calendar-date.ts';
@@ -5,14 +29,6 @@ import { canonicalQuantityDecimal, compareDecimals } from './decimal.ts';
 
 export const FILTER_LIMITS = Object.freeze({ leaves: 32, depth: 4, or: 16, in: 64, qualifiers: 4 } as const);
 
-export type FieldErrorCode =
-  | 'required'
-  | 'unknown_field'
-  | 'invalid_type'
-  | 'invalid_format'
-  | 'out_of_range'
-  | 'unsupported';
-export type FilterProblem = 'invalid_request' | 'unsupported_query';
 export type NumericFilterRange = {
   readonly type?: never;
   readonly gte?: number;
@@ -31,8 +47,6 @@ export type FilterRange = NumericFilterRange | TimeFilterRange | DecimalFilterRa
 export type FilterQualifier =
   | { readonly property: string; readonly in: readonly string[] }
   | { readonly property: string; readonly range: NumericFilterRange | DecimalFilterRange };
-export type ConceptSelection = Readonly<{ scheme: string; includeChildren?: boolean }>;
-
 /** Canonical equality operands for the released, dimensionless spoiler quantity. */
 export const SPOILER_LEVELS = Object.freeze(['0', '1', '2'] as const);
 
@@ -159,74 +173,6 @@ export type FilterAdmissionOptions = {
   spoilerThreshold?: SpoilerThreshold;
 };
 
-export type FilterValidationError = { problem: FilterProblem; pointer: string; code: FieldErrorCode };
-
-export class FilterError extends Error {
-  readonly problem: FilterProblem;
-  readonly errors: { pointer: string; code: FieldErrorCode }[];
-
-  constructor(problem: FilterProblem, pointer: string, code: FieldErrorCode) {
-    super(`${problem}: ${code} at ${pointer || '(root)'}`);
-    this.name = 'FilterError';
-    this.problem = problem;
-    this.errors = [{ pointer, code }];
-  }
-}
-
-function fail(pointer: string, code: FieldErrorCode, problem: FilterProblem = 'invalid_request'): never {
-  throw new FilterError(problem, pointer, code);
-}
-
-function appendPointer(pointer: string, key: string | number): string {
-  return `${pointer}/${String(key).replace(/~/g, '~0').replace(/\//g, '~1')}`;
-}
-
-function record(input: unknown, pointer: string): Record<string, unknown> {
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) fail(pointer, 'invalid_type');
-  return input as Record<string, unknown>;
-}
-
-type OwnData = { found: boolean; value: unknown };
-
-function ownData(input: object, key: string | number): OwnData {
-  const descriptor = Object.getOwnPropertyDescriptor(input, key);
-  if (!descriptor || !Object.hasOwn(descriptor, 'value')) return { found: false, value: undefined };
-  return { found: true, value: descriptor.value };
-}
-
-// Missing array elements and accessor-backed elements must not resolve through prototypes or execute code.
-function ownValue(input: object, key: string | number, pointer: string): unknown {
-  const field = ownData(input, key);
-  if (!field.found) fail(pointer, 'invalid_type');
-  return field.value;
-}
-
-function array(input: unknown, pointer: string, limit?: number): unknown[] {
-  if (!Array.isArray(input)) fail(pointer, 'invalid_type');
-  if (input.length === 0) fail(pointer, 'out_of_range');
-  if (limit !== undefined && input.length > limit) fail(pointer, 'out_of_range', 'unsupported_query');
-  return input;
-}
-
-const curiePattern = /^[a-z][a-z0-9]*:[A-Za-z][A-Za-z0-9_]*$/;
-const controlCharacters = /[\u0000-\u001f\u007f-\u009f]/;
-const encoder = new TextEncoder();
-
-function stringValue(input: unknown, pointer: string, curie: boolean): string {
-  if (typeof input !== 'string') fail(pointer, 'invalid_type');
-  const maxBytes = curie ? 128 : 256;
-  const match = curie ? curiePattern.exec(input)?.[0] : input;
-  if (
-    input.length === 0 ||
-    input.length > maxBytes ||
-    controlCharacters.test(input) ||
-    (curie && match !== input) ||
-    encoder.encode(input).byteLength > maxBytes
-  )
-    fail(pointer, 'invalid_format');
-  return input;
-}
-
 function values(input: unknown, pointer: string, curie: boolean): string[] {
   const items = array(input, pointer, FILTER_LIMITS.in);
   const result: string[] = [];
@@ -342,25 +288,6 @@ function parseQualifier(input: unknown, pointer: string): FilterQualifier {
   return { property, in: selected };
 }
 
-function parseConceptSelection(input: unknown, pointer: string): ConceptSelection {
-  const fields = record(input, pointer);
-  let scheme: string | undefined;
-  let includeChildren: boolean | undefined;
-  for (const key of Object.getOwnPropertyNames(fields)) {
-    const fieldPointer = appendPointer(pointer, key);
-    if (key === 'scheme') {
-      scheme = stringValue(ownValue(fields, key, fieldPointer), fieldPointer, false);
-      if (uuidPattern.exec(scheme)?.[0] !== scheme) fail(fieldPointer, 'invalid_format');
-    } else if (key === 'includeChildren') {
-      const value = ownValue(fields, key, fieldPointer);
-      if (typeof value !== 'boolean') fail(fieldPointer, 'invalid_type');
-      includeChildren = value;
-    } else fail(fieldPointer, 'unknown_field');
-  }
-  if (scheme === undefined) fail(appendPointer(pointer, 'scheme'), 'required');
-  return { scheme, ...(includeChildren === undefined ? {} : { includeChildren }) };
-}
-
 function parseQualifiers(input: unknown, pointer: string): FilterQualifier[] {
   const items = array(input, pointer, FILTER_LIMITS.qualifiers);
   const result: FilterQualifier[] = [];
@@ -380,17 +307,10 @@ function parseSaved(input: unknown, pointer: string): string {
 }
 
 const ownerIdPattern = /^[a-z][a-z0-9_.-]{0,63}$/;
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 function ownerId(input: unknown, pointer: string): string {
   const value = stringValue(input, pointer, false);
   if (ownerIdPattern.exec(value)?.[0] !== value) fail(pointer, 'invalid_format');
   return value;
-}
-
-function requiredValue(fields: object, key: string, pointer: string): unknown {
-  if (!Object.hasOwn(fields, key)) fail(pointer, 'required');
-  return ownValue(fields, key, pointer);
 }
 
 function parseRatingQuestion(input: unknown, pointer: string): RatingQuestionLeaf {

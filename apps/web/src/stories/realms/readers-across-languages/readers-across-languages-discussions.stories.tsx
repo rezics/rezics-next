@@ -193,11 +193,12 @@ export const SparseHot: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(m.board_threads_page_empty())).toBeVisible();
-    const next = canvas.getByRole('link', { name: m.threads_next_page() });
-    await expect(next).toHaveAttribute('href', expect.stringContaining('?sort=hot&cursor=older'));
-    await userEvent.click(next);
-    await expect(await canvas.findByRole('list', { name: m.rw_discover_all() })).toBeVisible();
+    const list = await canvas.findByRole('list', { name: m.rw_discover_all() });
+    const row = within(list)
+      .getAllByRole('link')
+      .find((link) => link.hasAttribute('data-content-item-link'))!;
+    const origin = new URL(row.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('placeReturn');
+    await expect(origin).toContain('?sort=hot&cursor=older');
   },
 };
 

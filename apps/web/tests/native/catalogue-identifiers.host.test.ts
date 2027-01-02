@@ -198,7 +198,6 @@ test('the identifier editor filters the released edition fields and reviews its 
   const accepted = await confirm(reviewerPage, 'Accept suggestion');
   expect(accepted.status()).toBe(200);
   expect(await accepted.json()).toMatchObject({ ok: true, kind: 'accepted' });
-  await reviewerPage.getByRole('button', { name: 'Reload current values', exact: true }).click();
   const choice = reviewerPage.locator('[data-candidate-choice]').filter({ hasText: isbn });
   await choice.waitFor({ state: 'visible' });
   await choice.getByRole('checkbox').click();

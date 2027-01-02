@@ -82,8 +82,10 @@ test('the mounted private view separates inaccessible targets, uncertain removal
   };
   let fail = false;
   let writes = 0;
+  const recheck = Promise.withResolvers<void>();
   const io: WatchManagementIO = {
     read: async () => {
+      if (writes === 1) recheck.resolve();
       if (fail) throw new Error('offline');
       return response;
     },
@@ -116,11 +118,12 @@ test('the mounted private view separates inaccessible targets, uncertain removal
     expect(host.textContent).toContain(m.settings_watches_access_lost());
     expect(host.textContent).not.toContain('hidden-owner-id');
     expect(host.querySelectorAll('a')).toHaveLength(1);
+    fail = true;
     await click(m.settings_watches_stop());
+    await act(async () => recheck.promise);
     expect(host.textContent).toContain(m.settings_watches_uncertain_text());
     expect(host.textContent).not.toContain(m.settings_watches_removed());
-    fail = true;
-    await click(m.settings_watches_refresh());
+    expect(writes).toBe(1);
     const retryButton = () =>
       [...host.querySelectorAll('button')].find((item) => item.textContent === m.settings_watches_retry_original())!;
     expect(host.textContent).toContain(m.settings_watches_failed_text());
@@ -208,9 +211,9 @@ test('the mounted private view separates inaccessible targets, uncertain removal
     expect(host.textContent).toContain(m.settings_watches_sparse());
     expect(host.textContent).not.toContain(m.settings_watches_empty());
     response = { kind: 'page', page: { ...envelope, watches: [], next: null } };
-    await click(m.settings_watches_next());
+    await click('2');
     expect(host.textContent).toContain(m.settings_watches_end());
-    await click(m.settings_watches_first());
+    await click('1');
     expect(host.textContent).toContain(m.settings_watches_empty());
     fail = true;
     await click(m.settings_watches_refresh());
@@ -260,21 +263,25 @@ test('keyboard removal and window actions continue focus through exact retry and
   const last = watch('last');
   const first = watch('first');
   let serverRows: ManagedWatch[] = [first, middle, last];
+  const recheck = Promise.withResolvers<void>();
   const attempts: Parameters<WatchManagementIO['stop']>[0][] = [];
   let finishUnknown!: (result: Awaited<ReturnType<WatchManagementIO['stop']>>) => void;
   const unknown = new Promise<Awaited<ReturnType<WatchManagementIO['stop']>>>((resolve) => {
     finishUnknown = resolve;
   });
   const io: WatchManagementIO = {
-    read: async ({ cursor, kind }) => ({
-      kind: 'page',
-      page: {
-        viewer: { state: 'current', accountId: 'alice' },
-        actions: { remove: 'available' },
-        watches: kind === 'thread' && cursor === null ? serverRows : [],
-        next: kind === 'thread' && cursor === null && serverRows.length > 0 ? 'later' : null,
-      },
-    }),
+    read: async ({ cursor, kind }) => {
+      if (attempts.length === 3) recheck.resolve();
+      return {
+        kind: 'page',
+        page: {
+          viewer: { state: 'current', accountId: 'alice' },
+          actions: { remove: 'available' },
+          watches: kind === 'thread' && cursor === null ? serverRows : [],
+          next: kind === 'thread' && cursor === null && serverRows.length > 0 ? 'later' : null,
+        },
+      };
+    },
     stop: async (intent) => {
       attempts.push(intent);
       if (
@@ -319,10 +326,10 @@ test('keyboard removal and window actions continue focus through exact retry and
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop(), 1));
     await keyboard(button(m.settings_watches_stop(), 1));
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop()));
-    await keyboard(button(m.settings_watches_next()));
+    await keyboard(button('2'));
     expect(host.textContent).toContain(m.settings_watches_end());
     expect(window.document.activeElement).toBe(host.querySelector('h2'));
-    await keyboard(button(m.settings_watches_previous()));
+    await keyboard(button('1'));
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop()));
 
     window.document.body.append(outside);
@@ -335,16 +342,15 @@ test('keyboard removal and window actions continue focus through exact retry and
       finishUnknown({ kind: 'uncertain', problem: { status: 503, code: 'deadline_exceeded' } });
       await unknown;
     });
+    await act(async () => recheck.promise);
     expect(window.document.activeElement).toBe(outside);
-    await keyboard(button(m.settings_watches_refresh()));
     // A refresh cannot settle the unresolved stop or enable a new removal.
     expect(button(m.settings_watches_stop()).disabled).toBe(true);
-    expect(window.document.activeElement).toBe(host.querySelector('h2'));
     expect(button(m.settings_watches_retry_original()).disabled).toBe(false);
     await keyboard(button(m.settings_watches_retry_original()));
     expect(attempts[2]).toBe(attempts[3]);
     expect(host.textContent).toContain(m.settings_watches_sparse());
-    expect(button(m.settings_watches_next()).disabled).toBe(false);
+    expect(button('2').disabled).toBe(false);
     expect(window.document.activeElement).toBe(host.querySelector('h2'));
   } finally {
     await act(async () => root.unmount());
@@ -376,9 +382,11 @@ test('a disclosed later-page visit returns to its exact current window without s
   const concealedOnReturn = watch('concealed-on-return', 8, { title: 'Second target', href: '/threads/a/second' });
   const absentOnReturn = watch('absent-on-return', 9, { title: 'Third target', href: '/threads/a/third' });
   let laterRows: readonly ManagedWatch[] = [visited, concealedOnReturn, absentOnReturn];
+  const recheck = Promise.withResolvers<void>();
   const io: WatchManagementIO = {
     read: async ({ kind, cursor }) => {
       requests.push({ kind, cursor });
+      if (requests.length === 3) recheck.resolve();
       return {
         kind: 'page',
         page: {
@@ -474,7 +482,7 @@ test('a disclosed later-page visit returns to its exact current window without s
         ),
       );
     });
-    await act(async () => button(m.settings_watches_next()).click());
+    await act(async () => button('2').click());
     expect(requests).toEqual([
       { kind: 'thread', cursor: null },
       { kind: 'thread', cursor: 'later-window' },
@@ -482,6 +490,8 @@ test('a disclosed later-page visit returns to its exact current window without s
     expect(link('Later thread').getAttribute('href')).toBe('/threads/a/later');
 
     await act(async () => button(m.settings_watches_stop()).click());
+    await act(async () => recheck.promise);
+    expect(requests[2]).toEqual({ kind: 'thread', cursor: 'later-window' });
     expect(host.textContent).toContain(m.settings_watches_uncertain_text());
     await act(async () => link('Later thread').click());
     expect(window.document.querySelector('[role="alertdialog"]')?.textContent).toContain(
@@ -505,7 +515,7 @@ test('a disclosed later-page visit returns to its exact current window without s
     expect(host.textContent).toContain(m.settings_watches_returned());
     expect(window.document.activeElement).toBe(button(m.settings_watches_stop()));
     expect(requests.at(-1)).toEqual({ kind: 'thread', cursor: 'later-window' });
-    expect(button(m.settings_watches_previous())).toBeTruthy();
+    expect(button('1')).toBeTruthy();
     expect(link('Later thread')).toBeTruthy();
     await act(async () => button(m.settings_watches_stop()).click());
     expect(attempted[0]).toMatchObject({ watchId: 'visited-window', kind: 'thread', expectedRevision: 7 });
@@ -544,26 +554,30 @@ test('uncertain removal stays with the original viewer; replacement clears it be
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   let writes = 0;
+  const recheck = Promise.withResolvers<void>();
   const io: WatchManagementIO = {
-    read: async () => ({
-      kind: 'page',
-      page: {
-        viewer: { state: 'current', accountId: 'alice' },
-        actions: { remove: 'available' },
-        watches: [
-          {
-            subscriptionId: 'hidden-owner-id',
-            kind: 'thread',
-            revision: 8,
-            createdAt: '2026-11-02T10:00:00.000Z',
-            command: { watchId: 'hidden-owner-id', kind: 'thread', expectedRevision: 8 },
-            remove: 'available',
-            target: null,
-          },
-        ],
-        next: null,
-      },
-    }),
+    read: async () => {
+      if (writes) recheck.resolve();
+      return {
+        kind: 'page',
+        page: {
+          viewer: { state: 'current', accountId: 'alice' },
+          actions: { remove: 'available' },
+          watches: [
+            {
+              subscriptionId: 'hidden-owner-id',
+              kind: 'thread',
+              revision: 8,
+              createdAt: '2026-11-02T10:00:00.000Z',
+              command: { watchId: 'hidden-owner-id', kind: 'thread', expectedRevision: 8 },
+              remove: 'available',
+              target: null,
+            },
+          ],
+          next: null,
+        },
+      };
+    },
     stop: async () => {
       writes++;
       return { kind: 'uncertain', problem: { status: 503, code: 'deadline_exceeded' } };
@@ -587,6 +601,7 @@ test('uncertain removal stays with the original viewer; replacement clears it be
       stop!.focus();
       stop!.click();
     });
+    await act(async () => recheck.promise);
     expect(host.textContent).toContain(m.settings_watches_uncertain_text());
     const retry = [...host.querySelectorAll('button')].find(
       (item) => item.textContent === m.settings_watches_retry_original(),

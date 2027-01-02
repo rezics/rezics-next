@@ -1,12 +1,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 
 type MuteRequest = { viewerId: string; threadId: string; muted?: boolean };
-type MuteResult = { kind: 'current'; muted: boolean } | { kind: 'unavailable' };
+type MuteResult = { kind: 'current'; muted: boolean } | { kind: 'unavailable' } | { kind: 'waiting'; retryAt?: number };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isId(value: unknown): value is string {
@@ -55,5 +56,16 @@ export const requestConversationMute = createServerFn({ method: 'POST' })
       (data.muted === undefined || data.muted === value.muted)
     )
       return { kind: 'current', muted: value.muted };
+    if (
+      data.muted !== undefined &&
+      (result.status === 200 ||
+        result.status === 408 ||
+        result.status === 409 ||
+        result.status === 412 ||
+        result.status >= 500)
+    ) {
+      const retryAt = parseRetryAfterDeadline(new Headers(result.headers).get('retry-after'), Date.now());
+      return { kind: 'waiting', ...(retryAt === undefined ? {} : { retryAt }) };
+    }
     return { kind: 'unavailable' };
   });

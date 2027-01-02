@@ -454,7 +454,7 @@ describe('deployment sequencing', () => {
         JSON.stringify([{ version_id: version, percentage: 100 }]),
       ],
     ]);
-    expect(storybook.worker.domains).toEqual(['storybook.rezics.com']);
+    expect(storybook.worker.domains[0]).toBe('storybook.rezics.dev');
     expect(storybook.worker.previewUrls).toBe(false);
   });
 

@@ -181,20 +181,24 @@ async function publicChoices(
       if (!subject || subject.id !== exact) throw new Error();
       if (!types.includes(subject.type)) return empty;
       const title = pickText(subject.labels, ctx.locale).text?.trim().slice(0, 160);
-      return validPlatformTitle(title) ? { matches: [{ id: exact, title }], next: null } : empty;
+      return validPlatformTitle(title)
+        ? { matches: [{ id: exact, title, ...(scope === 'game' && { type: subject.type }) }], next: null }
+        : empty;
     }
     const page = await searchCatalogueSubjects(
       client,
       value,
-      { types },
+      { types, gameFacts: scope === 'game' },
       ctx.locale,
       localeChain(ctx.locale),
       signal,
       cursor,
     );
-    const matches = page.matches.flatMap(({ title: name, id, description }) => {
+    const matches = page.matches.flatMap(({ title: name, id, type, cue, description }) => {
       const title = name.slice(0, 160);
-      return validPlatformTitle(title) ? [{ id, title, ...(description && { description }) }] : [];
+      return validPlatformTitle(title)
+        ? [{ id, title, ...(scope === 'game' && { type }), ...(cue && { cue }), ...(description && { description }) }]
+        : [];
     });
     return { matches, next: page.next };
   } catch {
@@ -312,7 +316,7 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
       const data = result.data;
       if (!data || !('copies' in data) || !Array.isArray(data.copies) || data.copies.length > limit)
         return { status: 'unavailable' };
-      const titles = new Map<string, ReturnType<typeof entry>>();
+      const titles = new Map<string, ReturnType<typeof entry> & { type: string }>();
       let metadataUnavailable = false;
       for (const copy of data.copies) {
         if (copy.status !== 'owned' || copy.platformId !== platformId) return { status: 'unavailable' };
@@ -323,7 +327,7 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
         }
         const types: string[] = 'types' in subject && Array.isArray(subject.types) ? subject.types : [];
         if (!gameTypes.has(subject.type) && !types.some((type) => gameTypes.has(type))) continue;
-        titles.set(copy.subjectId, entry(copy, auth.token));
+        titles.set(copy.subjectId, { ...entry(copy, auth.token), type: subject.type });
       }
       return {
         status: 'ready',
@@ -449,7 +453,17 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
         choice,
         next: nextCursor(data.next, auth.token),
         metadataUnavailable,
-        entries: data.members.map((row) => entry(row, auth.token)),
+        entries: data.members.flatMap((row) => {
+          // Curated occurrences can refer to posts, lists or unavailable resources.
+          if (row.subjectId === null || ('target' in row && row.target === null)) return [];
+          if (!metadataUnavailable) {
+            const subject = row.subject;
+            if (!subject || subject.id !== row.subjectId) return [];
+            const types = 'types' in subject && Array.isArray(subject.types) ? subject.types : [];
+            if (!gameTypes.has(subject.type) && !types.some((type) => gameTypes.has(type))) return [];
+          }
+          return [entry(row, auth.token)];
+        }),
       };
     } catch {
       return failed('unavailable');

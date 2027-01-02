@@ -52,6 +52,7 @@ export class LocalSession {
   #visit = 0;
   #pending: FileOperation | 'proof' | null = null;
   #conflict: Extract<SaveManuscript, { status: 'conflict' }> | null = null;
+  #resolved = false;
   #failure: LocalFailure | null = null;
   #mode: 'source' | 'preview' = 'source';
 
@@ -79,6 +80,9 @@ export class LocalSession {
   get conflict() {
     return this.#conflict;
   }
+  get resolved() {
+    return this.#resolved;
+  }
   get failure() {
     return this.#failure;
   }
@@ -95,7 +99,9 @@ export class LocalSession {
   }
 
   edit(source: string | Draft) {
-    if (!this.replacing) this.#source = source;
+    if (this.replacing) return;
+    this.#resolved = false;
+    this.#source = source;
   }
 
   show(mode: 'source' | 'preview') {
@@ -120,6 +126,7 @@ export class LocalSession {
     if (signal.aborted || this.#pending || !this.isCurrent(comparison)) return false;
     if (!sameConflict(latest, comparison.conflict)) {
       this.#conflict = latest;
+      this.#resolved = latest === null;
       return false;
     }
     return true;
@@ -134,6 +141,7 @@ export class LocalSession {
   observeOriginal(source: string | null) {
     const conflict = source === this.#savedSource ? null : { status: 'conflict' as const, externalSource: source };
     if (conflict?.externalSource === this.#conflict?.externalSource) return false;
+    this.#resolved = false;
     this.#conflict = conflict;
     return true;
   }
@@ -226,6 +234,7 @@ export class LocalSession {
   }
 
   async #run(operation: FileOperation, run: () => Promise<void>) {
+    this.#resolved = false;
     this.#pending = operation;
     this.#failure = null;
     try {

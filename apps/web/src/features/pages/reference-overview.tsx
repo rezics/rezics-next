@@ -7,6 +7,7 @@ import { ChefHat, Clock, MapPin, Users } from 'lucide-react';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { m } from '../../paraglide/messages.js';
+import { eventDateLabel, storySummary } from './event-values';
 import { CandidateValue } from './scalar-value';
 import { fieldLabel, pageText, type PageLink, type Related, type Subject } from './shared';
 import { publicPublicationStatements, type PublicationDefinitions } from './subject-metadata';
@@ -24,7 +25,18 @@ const properties: Record<string, string[]> = {
     'wdt:P178',
   ],
   'rezics:AIModelRelease': ['rezics:releaseOfAIModel', 'rezics:versionLabel', 'wdt:P178'],
-  'schema:Event': ['schema:endDate', 'schema:location'],
+  'schema:Event': [
+    'schema:endDate',
+    'rezics:storyWork',
+    'rezics:eventKind',
+    'wdt:P921',
+    'schema:location',
+    'wdt:P710',
+    'rezics:eventWork',
+    'schema:superEvent',
+    'rezics:previousEvent',
+    'wdt:P1542',
+  ],
   'schema:Place': ['schema:containedInPlace'],
   'schema:AdministrativeArea': ['schema:containedInPlace'],
   'skos:Concept': ['skos:broader', 'skos:inScheme', 'foaf:focus'],
@@ -134,9 +146,8 @@ export function ReferenceFacts(
                     fullHref={rows.length > 8 ? detailsHref : undefined}
                   >
                     {(n) =>
-                      rows
-                        .slice(0, n)
-                        .map((row) => (
+                      rows.slice(0, n).map((row) => {
+                        const target = (
                           <CandidateValue
                             key={row.id}
                             snak={row}
@@ -144,7 +155,36 @@ export function ReferenceFacts(
                             locale={locale}
                             link={referenceLink}
                           />
-                        ))
+                        );
+                        if (subject.type !== 'schema:Event') return target;
+                        const role =
+                          key === 'wdt:P710' &&
+                          row.qualifiers.find(
+                            (part) =>
+                              part.property.id === 'wdt:P3831' &&
+                              part.value.type === 'value' &&
+                              typeof part.value.content === 'string' &&
+                              related[part.value.content],
+                          );
+                        const story = storySummary(
+                          row,
+                          locale,
+                          pageText(props.definitions.properties['rezics:revealAt']?.labels, locale).text,
+                        );
+                        return (
+                          <span key={row.id} className="min-w-0">
+                            {eventDateLabel(row, locale) || target}
+                            {role && (
+                              <span className="font-normal text-muted-foreground">
+                                {' ('}
+                                <CandidateValue snak={role} related={related} locale={locale} link={referenceLink} />
+                                {')'}
+                              </span>
+                            )}
+                            {story && <span className="block text-sm font-normal text-muted-foreground">{story}</span>}
+                          </span>
+                        );
+                      })
                     }
                   </SubjectListPreview>
                 </dd>

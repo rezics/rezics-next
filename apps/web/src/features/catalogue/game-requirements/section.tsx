@@ -1,3 +1,4 @@
+import { DeviceComparison } from './device';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useId, useState, type ReactNode } from 'react';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -131,11 +132,19 @@ export function GameReleaseRequirements({
         {(platformId) =>
           requirements
             .filter(({ platform }) => !platformId || platform.id === platformId)
-            .map(({ platform, tiers }) => (
+            .map(({ platform, tiers, tests }) => (
               <section key={platform.id} className="min-w-0 space-y-3 border-t border-border pt-4">
                 <h3 className="break-words font-semibold" lang={platform.language ?? undefined}>
                   {platform.label}
                 </h3>
+                <DeviceComparison
+                  key={[read.subject.id, read.subject.revision, digest, locale].join('/')}
+                  statements={tests ?? []}
+                  read={read}
+                  definitions={definitions}
+                  locale={locale}
+                  digest={digest}
+                />
                 <div className="grid min-w-0 gap-3 md:grid-cols-2">
                   {tiers.map(({ property, statements }) => {
                     const title = label(property);

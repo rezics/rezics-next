@@ -119,6 +119,14 @@ Use `studio_outline` with `catalogueId`, `kind: "structure"` and the **Book's**
 including repeated uses of one document. Use `studio_placement` for a single position
 and `studio_languages` for all its translations. An unavailable position remains unknown.
 
+For a chapter number or title in a draft, use `studio_chapter_window` with `catalogueId`
+and the exact structure `revisionId`. Pass an occurrence ID as `around` to see neighboring
+titles. Use `fromChapter` or `throughChapter` to seek by number, starting at 1. With a
+title or Part path in `search`, keep the query and revision fixed and omit `around`.
+Continue forward from `lastChapter + 1` until `chapterCount`, or backward through
+`firstChapter - 1` until 1. Empty ranges can have more matches. Use the returned
+occurrence ID for further work. The tool needs `agent_studio:read`.
+
 For a paired connection, `studio_placement` needs `agent_progress:read` and reads
 published positions only. Check a draft through `studio_outline` with `agent_studio:read`.
 A draft language page needs both permissions. A publication watch can confirm a change
@@ -167,8 +175,8 @@ separately authorized host.
    or an empty candidate. Reader access stays unchanged.
 4. Pass the returned `selection` fields directly to `studio_release_review`. Check additions,
    replacements and removals for every occurrence and language, including the default.
-   Continue even when no changes appear on a page. Check order and Parts separately
-   against the pinned outline. Resolve missing access before proceeding. Keep the last
+   Follow every page, including empty pages. Match `outline` entries by occurrence ID
+   and review part names, parents and zero-based positions including parts. Resolve missing access before proceeding. Keep the last
    page's complete `review` object. A changed stage, candidate, source or prior publication
    requires fresh review.
 

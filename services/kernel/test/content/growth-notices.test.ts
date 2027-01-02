@@ -165,7 +165,7 @@ test('notice writes and bounded pages stay constant while other recipients and p
         decisionId: null,
         reportId: null,
         sourceId: newId(atRoute),
-        createdAt: new Date('2026-10-02T00:00:00Z'),
+        createdAt: '2026-10-02T00:00:00.000Z',
       };
       const result = await observed(growthDb.pool, () => writeNotices(growthDb.pool, [input]));
       expect(result.value).toBe(1);

@@ -97,6 +97,10 @@ function SearchRealmDiscoveryPage({
       <RealmDiscoverySection
         sort={sort}
         state={window.state}
+        cursor={snapshot && sameRealmDiscoveryOwner(snapshot.owner, owner) ? snapshot.cursor : undefined}
+        onFirst={() => {
+          if (isCurrent()) void active.current?.first();
+        }}
         locale={locale}
         pending={window.pending}
         retry={window.retry}
@@ -111,7 +115,11 @@ function SearchRealmDiscoveryPage({
           />
         )}
         {...(!window.retry && window.state.kind === 'ready' && window.state.next !== null
-          ? { onNext: () => void active.current?.next() }
+          ? {
+              onNext: () => {
+                if (isCurrent()) void active.current?.next();
+              },
+            }
           : {})}
         {...(!window.pending && window.retry ? { onRetry: () => void active.current?.retry() } : {})}
       />

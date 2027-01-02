@@ -144,7 +144,7 @@ test('each requested page uses one shared loader call and locale, sort and reque
   }
 });
 
-test('sparse pages advance explicitly, accepted pages replace the finite window, and failures retain it', () => {
+test('sparse page tokens advance once, accepted pages replace the finite window, and failures retain it', () => {
   let window = fresh({ kind: 'ready', realms: [card], next: cursor });
   window = reduceRealmDiscovery(window, { kind: 'loading' });
   expect(window.pending).toBe(true);

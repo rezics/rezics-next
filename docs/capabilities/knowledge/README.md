@@ -112,6 +112,11 @@ matching child at position 129. **More** checks the next window under that paren
 window was empty. **Notebook root** returns to the top level. Filtering loaded titles remains local
 to the revealed rows.
 
+On the Subject, **Linked pages** lists the current saved pages with that association
+across all notebooks the reader owns. Opening a page goes to its original notebook.
+The private list follows [current head links](objects.md#private-pages-on-a-subject)
+independently of publication, outline order and general Search.
+
 Knowledge owns each association through its document revision. Public discovery receives one association per
 distinct Subject in the notebook anchor and the explicitly published revision’s selections. A mention in the
 body or a later private edit adds no association. Each result names the Subject being visited, so the exact

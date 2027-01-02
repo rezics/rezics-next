@@ -34,8 +34,9 @@ clear. Repeating the same command or changing unrelated assignments produces no 
   qualifies for that acceptance once, even with an overlapping watch. Replacements and clears reach
   watchers without identifying the former author.
 - [Current disclosure](discussion-notice-source.ts) requires the opening, current place policy and
-  exact live decision. For an answer require both the reply head and the selected revision. A clear
-  points at the opening. Status additionally requires classification admission, the designated
+  exact live decision. For an answer require both the reply head and the selected revision. Only an acceptance includes
+  the selected `revisionId` in the `thread_post` action. Both disclosure rounds must agree.
+  A clear points at the opening. Status additionally requires classification admission, the designated
   field, the [same uninterrupted designation](realm-discussions-contract.md#which-changes-are-valid)
   and the exact current assignment or absence. No prior label, answer or text travels in the notice.
 - `discussion_view` defaults on behind an explicit saved-view subscription. The matching owner supplies
@@ -121,18 +122,20 @@ remains separate from account lifecycle authority; a late redrive cannot recreat
   inspects at most eight fields and 64 options. A publication overlap check probes at most four
   recipient/kind/source keys under the recipient lock. A sent decision or saved-view item adds one
   ordered kind-index entry. Retention and account erasure share the existing page limits.
-- Report outcomes write at most one notice per report, amortized against that report's creation. A takedown
-  resolves open reports in bounded batches rather than requiring an unbounded synchronous fan-out.
+- Report outcomes write at most one notice per report. A decision takes [one pending page](decisions-contract.md#report-settlement-and-delivery)
+  per effect. Its committed resolution event retries delivery for that exact report.
 - List and current-visible summary use native partition-batched target disclosure, current Accounts identities and
   separate one-item and bulk seen state. See [Inbox costs](inbox-contract.md#cost-current-inbox-disclosure). After retention
   no Inbox scan is needed.
 - Each delivered row adds two partial [Unread index](inbox-contract.md#cost-current-visible-unread-summary) entries.
   A watch page delivering to 100 recipients adds 200 such entries. A suppressed or replayed delivery adds none.
 - Retention deletes bounded batches on recipient routes. The Content erasure participant removes notices, watch
-  edges and the one seen marker in bounded batches; neither cleanup requires one transaction over an inbox or thread.
+  edges, [seen command bindings](inbox-contract.md#cost-exact-one-notice-acknowledgement) and the one seen marker
+  in bounded batches.
 
 Hourly notice retention and collection read the next eight indexed (time, route) witnesses per original source.
-The notice cutoff covers notices, finalizations and both watch work tables. Collection elects expired unfinished
+The notice cutoff covers notices, seen command bindings, finalizations, both watch work tables and cleared
+conversation mutes, for a total of at most 48 witnesses. Collection elects expired unfinished
 posts, eligible unclaimed media and already pending media. A pending media route uses the existing pending index.
 Each durable directory step stores its exact database time and route frontier for each source. Rows with equal
 time and route elect the same owner, which drains its existing bounded pages with its normal ownership and state

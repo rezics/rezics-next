@@ -5,10 +5,12 @@ import type { ViewTab } from '../../features/pages/views';
 import type { viewNames } from '../../features/pages/view-labels';
 import { realmsWindowHref } from './realm-windows/address';
 import type { Movement } from './realm-windows/visit';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ContentItem } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { PageTrail } from '../../search/visited-pages';
 import { accountHref } from '../../subject/subject-href';
 import { PublicAccountState } from './state';
 import type { PublicRealms } from './read';
@@ -69,6 +71,7 @@ export function PublicRealmsPage({
   title,
   locale,
   result,
+  check,
   retry,
   search = '',
   hash = '',
@@ -79,14 +82,14 @@ export function PublicRealmsPage({
   title: string;
   locale: string;
   result: PublicRealms;
+  check?: { owner: string; receipt: unknown; read: () => void } | undefined;
   retry?: (() => void) | undefined;
   search?: string;
   hash?: string;
   regionRef?: Ref<HTMLElement>;
   navigation?: {
-    previous: string | undefined;
-    hasPrevious: boolean;
-    later: boolean;
+    cursor: string | undefined;
+    trail: PageTrail;
     move: (movement: Movement, target: string | undefined, action: HTMLElement) => void;
   };
 }) {
@@ -96,10 +99,7 @@ export function PublicRealmsPage({
     event.preventDefault();
     navigation.move(movement, cursor, event.currentTarget);
   };
-  const actionClass = cn(
-    buttonVariants({ variant: 'outline', size: 'sm' }),
-    'ui-control-sm',
-  );
+  const actionClass = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm');
   return (
     <article
       ref={regionRef}
@@ -118,7 +118,7 @@ export function PublicRealmsPage({
       </header>
       {result.state !== 'ready' ? (
         <>
-          <PublicAccountState state={result.state} retry={retry} />
+          <PublicAccountState state={result.state} retryAt={result.retryAt} check={check} retry={retry} />
           {result.state === 'invalid-cursor' && (
             <a className={actionClass} href={continuationHref()} onClick={navigate('first')}>
               {m.public_account_start_again()}
@@ -144,29 +144,18 @@ export function PublicRealmsPage({
               {result.next ? m.public_account_realms_more() : m.public_account_realms_empty()}
             </p>
           )}
-          {navigation?.hasPrevious || navigation?.later || result.next ? (
-            <nav aria-label={m.public_account_realms()} className="flex flex-wrap gap-x-6 gap-y-2">
-              {navigation?.hasPrevious && (
-                <a
-                  className={actionClass}
-                  href={continuationHref(navigation.previous)}
-                  onClick={navigate('previous', navigation.previous)}
-                >
-                  {m.music_context_previous_page()}
-                </a>
-              )}
-              {navigation?.later && (
-                <a className={actionClass} href={continuationHref()} onClick={navigate('first')}>
-                  {m.public_account_start_again()}
-                </a>
-              )}
-              {result.next && (
-                <a className={actionClass} href={continuationHref(result.next)} onClick={navigate('next', result.next)}>
-                  {m.public_account_next()}
-                </a>
-              )}
-            </nav>
-          ) : null}
+          <VisitedPageNavigation
+            current={navigation?.cursor}
+            offered={result.next}
+            section={m.public_account_realms()}
+            locale={locale}
+            trail={navigation?.trail}
+            href={continuationHref}
+            onMove={({ trigger }, target, move) => {
+              if (!navigation) return false;
+              navigation.move(move, target, trigger);
+            }}
+          />
         </>
       )}
     </article>

@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { suppliedReference } from '../../resource-picker';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { realmHomePath } from '../../community/realm-destination';
@@ -73,6 +75,8 @@ function BookRealmPublicationVisit({
 }: BookRealmPublicationProps & { session: ReturnType<typeof useSession> }) {
   const formId = useId();
   const [text, setText] = useState('');
+  const [supplied, setSupplied] = useState<{ text: string; reader: string; csrf: string }>();
+  const resolving = useRef<AbortController | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [intent, setIntent] = useState<ReviewedDestination | null>(null);
   const [recent, setRecent] = useState<ReviewedDestination[]>([]);
@@ -120,6 +124,7 @@ function BookRealmPublicationVisit({
       return;
     }
     const abort = new AbortController();
+    resolving.current = abort;
     void resolveBookPublicationRealmAddress({ data: { address: lookup.address }, signal: abort.signal })
       .then((result) => {
         if (abort.signal.aborted) return;
@@ -153,6 +158,7 @@ function BookRealmPublicationVisit({
   const reopen = (previous: ReviewedDestination) => {
     if (!signedIn || uncertain || lookup) return;
     reviewOrigin.current = document.activeElement;
+    setSupplied(undefined);
     setText(previous.realm);
     setInvalid(false);
     setLookupFailure(null);
@@ -160,8 +166,9 @@ function BookRealmPublicationVisit({
     setIntent({ ...previous });
   };
 
-  const select = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const select = (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    setSupplied(undefined);
     if (!signedIn || !session.subject || !csrf || uncertain || lookup) return;
     const destination = bookPublicationDestination(text, window.location.origin);
     setLookupFailure(null);
@@ -170,7 +177,7 @@ function BookRealmPublicationVisit({
       return;
     }
     setInvalid(false);
-    reviewOrigin.current = document.activeElement;
+    reviewOrigin.current = event ? document.activeElement : null;
     if (destination.kind === 'realm') setIntent({ realm: destination.realm, address: destination.realm });
     else {
       // Retire the previous review before starting the new lookup.
@@ -179,6 +186,20 @@ function BookRealmPublicationVisit({
     }
   };
 
+  useVisibleRead(
+    supplied,
+    supplied &&
+      supplied.text === text &&
+      supplied.reader === session.subject &&
+      supplied.csrf === csrf &&
+      signedIn &&
+      !uncertain &&
+      !lookup &&
+      !intent
+      ? 240
+      : null,
+    () => select(),
+  );
   const locale = getLocale();
   const shelf =
     intent && control.outcome?.kind === 'saved'
@@ -211,6 +232,18 @@ function BookRealmPublicationVisit({
             onChange={(event) => {
               // A newly typed destination must not leave the old Realm actionable.
               reviewOrigin.current = null;
+              resolving.current?.abort();
+              const text = event.currentTarget.value;
+              const pasted = (event.nativeEvent as InputEvent).inputType === 'insertFromPaste';
+              setSupplied(
+                signedIn &&
+                  csrf &&
+                  session.subject &&
+                  (pasted || uuid.test(text.trim())) &&
+                  suppliedReference(event, bookPublicationDestination)
+                  ? { text, reader: session.subject, csrf }
+                  : undefined,
+              );
               setIntent(null);
               setLookup(null);
               setLookupFailure(null);
@@ -265,7 +298,6 @@ function BookRealmPublicationVisit({
                   className="ui-control"
                   disabled={!signedIn || uncertain || !!lookup}
                   title={previous.address}
-                  aria-label={previous.address}
                   onClick={() => reopen(previous)}
                 >
                   <bdi dir="ltr">

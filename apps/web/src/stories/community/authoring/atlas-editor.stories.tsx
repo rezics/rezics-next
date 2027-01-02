@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { author, prepareManuscript } from '../../content/studio/studio-manuscript-fixture';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import type { AtlasDetail, AtlasReference } from '@rezics/document/atlas';
+import type { AtlasCommand, AtlasDetail, AtlasReference } from '@rezics/document/atlas';
 import type { StudioSelection } from '../../../atlas/studio-events';
 import { AtlasReleasePreview } from '../../../atlas/release';
 import { StudioFrame, StudioEditor } from '../../../atlas/studio';
@@ -97,7 +97,7 @@ function Editor({
     ownerId: author.accountId,
   };
   const drawings = compare ? comparisonDrawings : transfer ? routes : originals;
-  const [error, report] = useState<string | null>(null);
+  const [error, report] = useState<AtlasCommand>();
   const [saved, save] = useState<AtlasDetail | null>(null);
   const [destination, arrive] = useState<AtlasReference>();
   const [resume, continueEditing] = useState<StudioSelection>();
@@ -128,7 +128,9 @@ function Editor({
         <AtlasReleasePreview
           value={
             !saved
-              ? [atlas]
+              ? mode === 'conflict'
+                ? [{ ...atlas, title: 'Lantern routes · update', editable: true, latest: 5, revision: 5, version: 5 }]
+                : [atlas]
               : saved.published === null
                 ? []
                 : [
@@ -197,11 +199,12 @@ function Editor({
                       }}
                       write={{
                         busy: false,
-                        error,
+                        error: error ? m.atlas_core_conflict() : null,
+                        ...(error ? { compare: error } : {}),
                         submit: async (command) => {
                           if (command.action === 'edit') {
                             if (mode === 'conflict') {
-                              report(m.atlas_core_conflict());
+                              report(command);
                               return null;
                             }
                             if (!origin || command.version !== origin.version || command.id !== origin.id) return null;

@@ -33,14 +33,50 @@ once the transaction has started. A changed plan requires a fresh review. The
 [distribution owner](distribution.md#mods-and-overlay-panels) describes revalidation, transfers, recovery
 and corresponding CLI operations.
 
+## Workshop on Fabric
+
+Open **Versions** on a compatible REZICS mod and choose **Subscribe**. This records a release
+for this installation on this device. Open **Workshop** to review that release or check
+subscriptions for compatible updates. Following a different version changes the reference.
+**Unsubscribe** drops the reference and keeps the installed JAR, its dependencies, worlds
+and your creations. No check runs in the background. Each install still verifies the exact
+requirements, incompatibilities and installed revision. Review licences and changes from
+the publication in the list and the dependency preview. If a required release was withdrawn,
+the review identifies the missing release. Retain the last known working combination.
+
+Before changing a working installation, close the game and choose **Pin current setup**. Check
+the installed mods and required releases. The operation makes a [duplicate](minecraft.md)
+including worlds, the installed ledger and game configuration. It verifies the loader, enabled
+state, dependency references and file digests in the duplicate. Use up to 512 Library-managed
+mods. Resolve damaged files, duplicate IDs and unmanaged or pack-owned JARs before pinning.
+Leave the named copy unchanged. Pinning a later setup keeps previous installations in Library.
+
+**Recover pinned setup** verifies that combination again and creates a separate installation.
+The current installation and its newer progress remain available. No catalogue or mod download
+is needed. Restore archived copies locally first. A game or loader may still need preparation.
+The subscription list (up to 128 projects) and pin reference live in the local Library UI profile.
+Clearing those preferences leaves all installation files in place.
+
+### Prepare a release
+
+Import a Fabric JAR you can distribute. In **Workshop**, open **Prepare a Fabric publication**.
+Choose the JAR, declare its public HTTPS URL, package and release IDs, publisher, licence and
+changes. Include up to 16 exact REZICS dependencies. Check the generated package and release,
+size and SHA-256 against your build. The document stays local until you give it to a curator.
+[Curator publication](../../../services/kernel/src/launcher/README.md) checks authority, game
+compatibility and dependency availability before accepting the release. Use the
+[extension workflow](workbench.md) for a new game integration or loader.
+
 ## Check for updates
 
-**Check for updates** queries up to 20 visible provider mods per request, one at a time. Use the installed
+**Check for updates** reads up to 20 provider release pages per batch, one at a time. Use the installed
 filters to narrow the selection. **Continue checking** advances to the next batch. **Stop checking**
 prevents further requests after the current one. The check downloads no JARs.
 
 Modrinth suggestions consider all stable releases in the compatible version response. REZICS suggestions
-use the first returned page and require an exact Fabric game match. Launcher compares one to five
+require an exact Fabric game match across the project's release pages. A partially checked project
+keeps its cursor and best match until you continue or change the installed selection. The checked count
+and suggestions include only completed projects. Launcher compares one to five
 numeric components with up to nine digits each, treating missing trailing components as zeros. It suggests
 a different release only when its version compares higher than the installed version. For qualifiers,
 custom labels or other builds, inspect **Versions** directly. An empty suggestion list does not guarantee

@@ -1,4 +1,5 @@
-import { nativePageMessage } from './page-read-state';
+import { SearchProgress, preparationDelay } from '../../search/search-window/progress';
+import { nativePageMessage, preparingPage } from './page-read-state';
 import { useContext, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../../session/query';
@@ -187,7 +188,13 @@ export function ConfiguredList({ list, page, cursor, locale, initialData }: Conf
     queryResult?.kind === 'unavailable' && isCurrentRequest(queryResult.admission.request)
       ? queryResult.retryAt
       : undefined;
-  const retryWaiting = useRetryWait(retryAt);
+  const preparing =
+    !query.isError &&
+    queryResult?.kind === 'unavailable' &&
+    isCurrentRequest(queryResult.admission.request) &&
+    preparingPage(queryResult) &&
+    (!selectedRealm || (state !== 'unknown' && state !== 'unavailable' && reader.canRead));
+  const retryWaiting = useRetryWait(preparing ? undefined : retryAt);
 
   async function retry() {
     if (retryingRef.current || configuredListRetryWaiting(retryAt)) return;
@@ -291,7 +298,19 @@ export function ConfiguredList({ list, page, cursor, locale, initialData }: Conf
             : m.configured_list_recovery_unavailable({}, messages)
           : m.configured_list_recovery_pending({}, messages)}
       </p>
-      {unavailable ? (
+      {unavailable && preparing ? (
+        <SearchProgress
+          key={queryIdentity}
+          receipt={query.dataUpdatedAt}
+          locale={locale}
+          retryAt={retryAt}
+          limit={8}
+          suspended={query.isFetching || retrying}
+          delay={preparationDelay}
+          canRead={() => !selectedRealm || reader.current(incarnation)}
+          read={() => void query.refetch({ cancelRefetch: false })}
+        />
+      ) : unavailable ? (
         <Button
           className="ui-control"
           ref={focus.retryRef}
@@ -315,6 +334,8 @@ export function ConfiguredList({ list, page, cursor, locale, initialData }: Conf
   if (result.kind !== 'ready' || !isCurrentResult) return recovery(true);
   return (
     <TypeListPage
+      key={incarnation}
+      cacheReader={result.admission.reader}
       page={result.page}
       target={result.target}
       node={result.node}
@@ -332,7 +353,9 @@ export function TypeListPage({
   cursor,
   locale,
   focusRef,
+  cacheReader,
 }: {
+  cacheReader?: string | null;
   page: SubjectPageData;
   target: TypeListTarget;
   node: string;
@@ -354,6 +377,7 @@ export function TypeListPage({
         continuation={page.continuation}
         {...(page.account ? { account: page.account } : {})}
         listTarget={target}
+        cacheReader={cacheReader}
         fullList={node}
         {...(cursor !== undefined ? { listCursor: cursor } : {})}
         messages={subjectPageMessages(listMessageOptions(locale).locale)}

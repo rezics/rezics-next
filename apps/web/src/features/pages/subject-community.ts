@@ -23,6 +23,7 @@ import { readQuestionPoint, type HomeQuestion } from './home-feed-questions';
 import { pageContext, type SubjectPageData } from './page-model';
 import { subjectRead } from './subject-read';
 import type { SubjectPageLoad } from './subject-page-load';
+import { readSparseWindows } from '../../search/read-sparse-windows';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { isRecord } from './shared';
 import { discussionOpening, documentExcerpt } from './document-excerpt';
@@ -109,6 +110,8 @@ export type CommunityRegion = (
   | {
       state: 'ready';
       threads: CommunityThread[];
+      /** Exact native continuation that supplied these rows for the requested page. */
+      contentCursor?: string;
       next: string | null;
       context: CommunityDisplayContext;
       reactionsAsOf: CommunityReactionFreshness;
@@ -762,21 +765,21 @@ type ReviewVisit = {
 };
 
 /** A choice of review place never selects a factual Context. Only Content can admit this window. */
-async function readPlacedReviews(
+async function readCommunityThreads(
   client: KernelClient,
   request: CommunityRequest,
-  visit: ReviewVisit,
+  visit: Pick<ReviewVisit, 'editionId' | 'authorization'>,
   signal?: AbortSignal,
 ) {
   try {
     const result = await client.subjects({ id: request.id }).threads.get({
       query: {
-        place: visit.place,
-        kind: 'review',
+        place: request.place,
+        kind: request.threadKind,
         limit: String(request.limit),
-        ...(visit.sort ? { sort: visit.sort } : {}),
-        ...(visit.cursor ? { cursor: visit.cursor } : { reviewTotal: '1' as const }),
-        ...visit.reviewQuery,
+        ...(request.sort ? { sort: request.sort } : {}),
+        ...(request.cursor ? { cursor: request.cursor } : { reviewTotal: '1' as const }),
+        ...request.reviewQuery,
       },
       ...(visit.authorization ? { headers: { authorization: visit.authorization } } : {}),
       fetch: { cache: 'no-store', ...(signal ? { signal } : {}) },
@@ -787,7 +790,7 @@ async function readPlacedReviews(
       request,
       !!visit.authorization,
     );
-    const id = visit.reviewQuery?.ratingQuestionId;
+    const id = request.reviewQuery?.ratingQuestionId;
     if (region.state === 'ready' && id && visit.authorization && visit.editionId === request.id) {
       // Only the admitted window can request its selected meaning. No question directory or vote read.
       const result = await readQuestionPoint(client, id, visit.authorization, signal);
@@ -808,12 +811,53 @@ async function readPlacedReviews(
   }
 }
 
+// Keep the address, summary and filters of the requested page. Only the last admitted
+// response supplies cards, place, command advice and activity. No read for a partial page.
+async function fillCommunityPage(
+  client: KernelClient,
+  initial: Extract<CommunityRegion, { state: 'ready' }>,
+  request: CommunityRequest,
+  authorization: string | undefined,
+  signal: AbortSignal,
+): Promise<CommunityRegion> {
+  const { value, reason } = await readSparseWindows<CommunityRegion>({
+    cursor: request.cursor ?? null,
+    signal,
+    read: async (cursor) =>
+      !cursor || cursor === request.cursor
+        ? initial
+        : readCommunityThreads(client, { ...request, cursor }, { authorization }, signal),
+    next: (page) => (page.state === 'ready' && !page.threads.length ? page.next : null),
+  });
+  if (value.state !== 'ready') return value;
+  if (reason === 'cycle') return { state: 'expired', request };
+  if (!value.request?.cursor) return value;
+  const first = initial.context;
+  const last = value.context;
+  if (
+    first.source?.partition !== last.source?.partition ||
+    first.source?.epoch !== last.source?.epoch ||
+    (first.place.kind === 'realm' &&
+      (last.place.kind !== 'realm' || first.place.headRevisionId !== last.place.headRevisionId))
+  )
+    return { state: 'expired', request };
+  return {
+    ...value,
+    request,
+    contentCursor: value.request.cursor,
+    ...(initial.reviewTags ? { reviewTags: initial.reviewTags } : {}),
+    ...(initial.reviewTotal ? { reviewTotal: initial.reviewTotal } : {}),
+    ...(initial.editionQuestion !== undefined ? { editionQuestion: initial.editionQuestion } : {}),
+  };
+}
+
 /** Use the guarded composition leaves and their exact cursor, with one shared public identity batch. */
 export async function withComposedCommunity(
   client: KernelClient,
   loaded: SubjectPageLoad,
   signal?: SubjectPageReadLifetime,
   reviewVisit?: ReviewVisit,
+  selected?: { kind: CommunityKind; node: string | undefined; authorization: string | undefined },
 ): Promise<SubjectPageLoad> {
   assertSubjectPageReadActive(signal);
   if (loaded.kind !== 'page' || !loaded.page.subject || loaded.page.account) return loaded;
@@ -843,9 +887,22 @@ export async function withComposedCommunity(
       region =
         reviewVisit.node && node !== reviewVisit.node
           ? { state: 'unavailable', request }
-          : (placedReviews ??= await readPlacedReviews(client, request, reviewVisit, signal));
+          : (placedReviews ??= await readCommunityThreads(client, request, reviewVisit, signal));
     } else {
       region = composedCommunityRegion(reads[key], descriptor, reader !== null);
+    }
+    if (
+      selected &&
+      signal &&
+      selected.kind === descriptor.threadKind &&
+      (selected.node ? node === selected.node : !regions[selected.kind]) &&
+      (reader === null) === (selected.authorization === undefined) &&
+      region.state === 'ready' &&
+      !region.threads.length &&
+      region.next &&
+      region.request
+    ) {
+      region = await fillCommunityPage(client, region, region.request, selected.authorization, signal);
     }
     nodes[node] = region;
     regions[descriptor.threadKind] ??= region;

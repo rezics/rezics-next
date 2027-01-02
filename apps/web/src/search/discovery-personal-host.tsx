@@ -1,3 +1,4 @@
+import { isBookShelf } from '../features/feed/home-work-library/catalogue';
 import { FollowSignIn } from '../library/follow-sign-in';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createRealmEntryCommands, type RealmEntryCommands } from './realm-entry/commands';
@@ -510,6 +511,16 @@ export function useDiscoveryPersonalResults(input: {
     source?.status === 'ready' && (!value || value.suppressed) ? { ...source, page: publicDisplayPage! } : source;
   const renderPersonal = (hit: DiscoveryHit, title: string) => {
     if (value?.suppressed) return null;
+    if (
+      !value &&
+      episode.active &&
+      isBookShelf(hit.key.kind) &&
+      session.state === 'signed-in' &&
+      session.subject &&
+      session.csrfToken &&
+      (exposureResult.isPending || admitted?.subject === session.subject)
+    )
+      return <span hidden data-shelf-pending />;
     if (hit.summary.kind === 'realm') {
       const privatePage =
         value?.state.status === 'ready' && !value.suppressed ? value.state.page.realmEntries : undefined;
@@ -621,7 +632,8 @@ export function useDiscoveryPersonalResults(input: {
       target.entry.state !== 'unavailable' &&
       ((entry.save && entry.states.length > 0) || (entry.remove && target.entry.state === 'present'));
     const canRate = vote.state === 'ready' && target.vote.state !== 'unavailable';
-    if (!canEditEntry && !canRate) return null;
+    // The header opens the exact Book or Edition. Keep the full editor when rating is available.
+    if (!canRate && (!canEditEntry || isBookShelf(hit.key.kind))) return null;
     return (
       <PersonalDisclosure
         label={canEditEntry ? m.collection_viewer_heading({}, options) : m.subject_rating_control_label({}, options)}

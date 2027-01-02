@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { readWithin } from '../../kernel/read-deadline';
 import { validGroup } from './group-id';
 
 export type Action = 'open' | 'close';
@@ -212,7 +213,10 @@ export async function loadExposure(
   query: ExposureQuery = {},
 ): Promise<Page> {
   const [current, discovery] = await Promise.all([
-    readCurrentExposure(client, authorization, query),
+    readWithin((signal) => readCurrentExposure(client, authorization, query, signal), undefined, 10_000).catch(() => ({
+      status: 'unavailable' as const,
+      missing: 'native-current-exposure-management-read' as const,
+    })),
     readDiscovery(client, authorization),
   ]);
   if (current.status === 'available') return { status: 'ready', discovery, current };

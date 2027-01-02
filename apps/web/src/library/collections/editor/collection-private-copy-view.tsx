@@ -1,3 +1,4 @@
+import { firstCursorPage, type CursorPage } from '../../../search/visited-pages';
 import { sameResource } from '@rezics/operations/resource';
 import { CopyReadingChoices, CopyReadingContext, CopyReadingNote, type ReadingDraft } from './collection-copy-reading';
 import { guideWindow, type GuideReview } from './collection-guide-review';
@@ -97,7 +98,7 @@ function PrivateCopyVisit({
   const reviewTrigger = useRef<HTMLButtonElement | null>(null);
   const guideText = guideLabels(locale);
   const [guide, setGuide] = useState<GuideReview>();
-  const [laterPage, setLaterPage] = useState(false);
+  const [guidePages, setGuidePages] = useState(() => firstCursorPage());
   const [guideFailed, setGuideFailed] = useState(false);
   const revision = planId ? (guide?.currentRevision ?? 0) : listRevision;
   const members = useMemo(
@@ -219,7 +220,8 @@ function PrivateCopyVisit({
   }, [listRevision, planId, guide, episode]);
 
   const onRefresh = planId ? loadGuide : refreshList;
-  async function loadGuide(cursor?: string, checkId?: string) {
+  async function loadGuide(pages: CursorPage[] = firstCursorPage(), checkId?: string) {
+    const cursor = pages.at(-1)?.cursor;
     const viewer = owner.subject;
     const csrfToken = owner.credential();
     if (!planId || !viewer || !csrfToken || !canWrite() || !sourceCurrent(sourceWindow)) return false;
@@ -238,16 +240,16 @@ function PrivateCopyVisit({
     }
     if (checkId) return true;
     setGuideFailed(false);
-    setLaterPage(!!cursor);
+    setGuidePages(pages);
     setGuide(guideWindow(result.page, guideFailed || issue === 'changed' ? undefined : guide, drafts));
     return true;
   }
-  async function browseGuide(cursor?: string) {
+  async function browseGuide(pages: CursorPage[] = firstCursorPage()) {
     if (busy.current || retainedCommand.current || !planId) return;
     busy.current = true;
     setRefreshing(true);
     try {
-      if (await loadGuide(cursor)) setIssue(undefined);
+      if (await loadGuide(pages)) setIssue(undefined);
     } finally {
       busy.current = false;
       if (active.current) setRefreshing(false);
@@ -630,8 +632,8 @@ function PrivateCopyVisit({
                       }}
                       pending={previewing || refreshing}
                       preview={(trigger) => void preview(trigger)}
-                      advance={() => void browseGuide(guide.next ?? undefined)}
-                      restart={laterPage ? () => void browseGuide() : undefined}
+                      pages={guidePages}
+                      browse={(pages) => void browseGuide(pages)}
                     />
                   ) : refreshing ? (
                     <p role="status">{m.library_filtered_add_working()}</p>

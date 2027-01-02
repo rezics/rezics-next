@@ -75,6 +75,25 @@ function makeSection(
   } as ConnectionSection;
 }
 
+test('an opaque direct visit has no inferred page number until restart', async () => {
+  const stream = streams[0]!;
+  const window = createConnectionWindow(
+    { ...address, selection: { relations: { stream: stream.key, cursor: stream.key + '-page-3' } } },
+    async (request) => ({
+      ok: true,
+      id,
+      release: 'release',
+      streams,
+      sections: { relations: makeSection(stream, request.selection?.relations?.cursor ? 3 : 1, 1) },
+    }),
+  );
+  await window.load();
+  expect(window.snapshot().pages?.relations?.page).toBeUndefined();
+  await window.restartGroup('relations');
+  expect(window.snapshot().pages?.relations?.page).toBe(1);
+  window.retire();
+});
+
 test('Previous refetches under the retained reading, retries the failed address, and preserves sibling groups', async () => {
   const calls: ConnectionAddress[] = [];
   let failPrevious = true;
@@ -187,6 +206,12 @@ test('history is capped, stream selection restarts at its first page, and bounda
   });
   while (window.snapshot().pages?.relations?.index) await window.previous('relations');
   expect(window.snapshot().pages?.relations).toMatchObject({ page: 3, index: 0 });
+  // The third native position was empty. Previous must return to its visible replacement.
+  expect(calls.at(-1)?.selection?.relations).toEqual({
+    stream: streams[0]!.key,
+    cursor: streams[0]!.key + '-page-4',
+    reading: hash(4),
+  });
   const beforeBoundary = calls.length;
   await window.previous('relations');
   expect(calls).toHaveLength(beforeBoundary);

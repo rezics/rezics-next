@@ -165,6 +165,7 @@ export type {
   CollectionMemberRow,
   CollectionMember,
   CollectionMemberDraft,
+  CollectionMemberEdit,
   MemberPosition,
   MemberNeighbors,
   MemberPage,

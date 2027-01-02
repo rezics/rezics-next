@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ClassificationAnswer, ClassificationFields, ConfirmClassificationWithdrawal } from '../classification-ballot';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,7 +16,7 @@ import type {
 export type ClassificationReceipt = Exclude<ClassificationCommandResult['kind'], 'uncertain'>;
 export type ClassificationReceipts = {
   previous: ClassificationReceipt | undefined;
-  record: (result: ClassificationReceipt) => void;
+  record: (result: ClassificationReceipt, request: ClassificationIntent['body']) => void;
 };
 
 export type ClassificationCommands = {
@@ -128,9 +129,14 @@ export function ClassificationEditor({
     if (!current()) return;
     pending.current = false;
     setActivity(null);
-    if (result.kind !== 'uncertain') receipts.record(result.kind);
+    if (result.kind !== 'uncertain') receipts.record(result.kind, intent.body);
     setFeedback(result.kind);
   }
+
+  const observing = (feedback === 'acknowledged' || feedback === 'stale') && original.current !== null;
+  useVisibleRead(original.current, observing ? 0 : null, () => {
+    if (current()) void refresh();
+  });
 
   async function inspectCurrent() {
     const intent = original.current;
@@ -209,7 +215,7 @@ export function ClassificationEditor({
             : feedback === 'acknowledged'
               ? m.own_classifications_acknowledged({}, options)
               : feedback === 'stale'
-                ? m.subject_classification_assessment_conflict({}, options)
+                ? m.own_classifications_changed({}, options)
                 : feedback === 'unavailable'
                   ? m.subject_classification_assessment_unavailable({}, options)
                   : m.subject_classification_assessment_denied({}, options)}
@@ -240,7 +246,7 @@ export function ClassificationEditor({
           <p className="text-sm text-muted-foreground">{m.own_classifications_readback_separate({}, options)}</p>
         </div>
       ) : null}
-      {feedback && feedback !== 'uncertain' ? (
+      {feedback && feedback !== 'uncertain' && !observing ? (
         <Button className="ui-control" onClick={() => current() && void refresh()}>
           {m.own_classifications_refresh({}, options)}
         </Button>

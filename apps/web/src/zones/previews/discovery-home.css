@@ -611,22 +611,6 @@
   padding: 0.25rem;
 }
 
-.discovery-grid-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: end;
-  gap: 0.55rem;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.discovery-grid-controls button[aria-disabled='true'] {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .zone-sample [data-discovery-paged] ul.zone-discovery-cards {
   grid-template-columns: repeat(var(--discovery-grid-columns), minmax(0, 1fr));
 }

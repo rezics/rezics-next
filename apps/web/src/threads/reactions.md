@@ -21,8 +21,13 @@ Each queued transport checks its original live visit before starting and after e
 captured CSRF token, never a replacement token. A retired completion cannot start another queued write, invoke a
 refresh callback, or publish a failure into the current view. A refresh already invoked while current cannot be
 undone, but its late completion cannot advance the retired queue. Leaving does not cancel or undo a native command
-already accepted. A lost response keeps its immutable intent and Idempotency-Key for an explicit retry in this visit.
-Other choices are disabled until recovery reads the current server slot and projected totals. Replay receipts and
+already accepted. After a lost response, a mounted control reads the same target once unless the server requests
+a wait. A matching private choice can settle the display only when the point result also meets both the original
+and current projection requirements. This observation makes no claim about who supplied the choice. A different
+choice, interrupted read or stale projection preserves the immutable intent and Idempotency-Key for an explicit retry.
+[Home](../features/feed/README.md) keeps its uncertain commands across card replacements. It can check the
+original batch once within the issuing session. Other choices are disabled until recovery
+reads the current server slot and projected totals. Replay receipts and
 conflicts cannot finalize counts or selection; a failed current read retries only that read. Recovery does not survive
 session/target replacement, unmount or reload. The browser supplies a raw UUIDv4.
 After the reader check, Web encodes the same UUID as a Structured Field String in the Kernel request. Every replay
@@ -63,7 +68,7 @@ Home's generated publication must install its page watermark before that caller 
 The installed post declaration also lacks its point-read watermark; that projection remains unavailable until publication.
 
 Cost is one constant-size identity/revision observer per mounted caller and constant work per relevant cache event
-or queued choice. Recovery retains one intent. Ordinary writes keep their one-request bound; each explicit recovery
+or queued choice. Recovery retains one intent. Ordinary writes keep their one-request bound. Each recovery
 makes at most one write and one thread/post point read, or two Subject point reads. There is no polling, cache
 enumeration or background replay. Single-post reads now carry the same viewer slot and projected counts as thread
 reads, using the existing native readers; this is the minimal seam needed for exact post recovery.

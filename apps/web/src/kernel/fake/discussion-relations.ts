@@ -140,7 +140,17 @@ function lookup(threadId?: string | null) {
 const accepted = originalReport.replies[0]!;
 type Report = typeof originalReport;
 type Link = { from: Report; to: Report; linkId: string; related: boolean };
-type Scenario = 'questions' | 'manager' | 'guest' | 'related' | 'lost' | 'compare' | 'changed' | 'withdrawn';
+type Scenario =
+  | 'unconfirmed-link'
+  | 'competing-link'
+  | 'questions'
+  | 'manager'
+  | 'guest'
+  | 'related'
+  | 'lost'
+  | 'compare'
+  | 'changed'
+  | 'withdrawn';
 type Visit = {
   scenario: Scenario;
   inspections: number;
@@ -293,7 +303,7 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
     const start = after ? page.discussions.findIndex((row) => row.id === after) + 1 : 0;
     if (after && !start) return invalidCursor;
     const rows = page.discussions;
-    const end = start + (compare ? 1 : visit.scenario === 'questions' ? 2 : 4);
+    const end = start + (compare || visit.scenario === 'competing-link' ? 1 : visit.scenario === 'questions' ? 2 : 4);
     page.discussions = rows.slice(start, end);
     if (end < rows.length) page.nextCursor = rows[end - 1]!.id;
   }
@@ -357,6 +367,11 @@ function changeLink(visit: Visit, source: Report, body: DiscussionLinkInput) {
   const from = body.relation === 'duplicate' ? target : source;
   const to = body.relation === 'duplicate' ? source : target;
   const related = body.relation === 'related';
+  if (visit.scenario === 'competing-link' && !body.removeLinkId) {
+    visit.scenario = 'manager';
+    visit.links.unshift({ from: source, to: target, linkId: id(712), related: false });
+    return conflict;
+  }
   const pair = visit.links.find(
     (edge) => (edge.from === from && edge.to === to) || (edge.from === to && edge.to === from),
   );
@@ -467,6 +482,10 @@ export const routes: FakeRoute[] = [
       const saved = visit.receipts.get(receipt);
       if (saved) return saved.intent === intent ? saved.result : { status: 409, code: 'idempotency_conflict' };
       if (linking) {
+        if (visit.scenario === 'unconfirmed-link') {
+          visit.scenario = 'manager';
+          return { status: 503, code: 'dependency_unavailable' };
+        }
         const result = changeLink(visit, item, body as DiscussionLinkInput);
         if (result.status !== 200) return result;
         visit.receipts.set(receipt, { intent, result });

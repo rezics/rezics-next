@@ -52,7 +52,7 @@ BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Original identity inventory requires owner discharge' USING ERRCODE='23514'; END IF;
  IF TG_OP='INSERT' THEN
    SELECT * INTO s FROM access.agent_identity_intent WHERE route=NEW.source_route AND account_id=NEW.source_account_id
-     AND direction=NEW.source_direction AND receipt_id=NEW.source_receipt_id AND xmin::text=pg_current_xact_id()::text FOR SHARE;
+     AND direction=NEW.source_direction AND receipt_id=NEW.source_receipt_id AND xmin=pg_current_xact_id()::xid FOR SHARE;
    IF NOT FOUND OR NEW.state<>'declared' OR NEW.generation<>1 OR
      (NEW.partition_no,NEW.source_digest,NEW.source_epoch,NEW.source_position,NEW.source_transaction_id,
       NEW.native_command_kind,NEW.native_principal_id,NEW.native_receipt_key) IS DISTINCT FROM
@@ -65,7 +65,7 @@ BEGIN
  -- The serializer closes once, in the original creation transaction. Late hooks cannot reopen it.
  PERFORM 1 FROM core.agent_identity_inventory WHERE partition_no=OLD.partition_no AND source_route=OLD.source_route
    AND source_account_id=OLD.source_account_id AND source_direction=OLD.source_direction AND source_receipt_id=OLD.source_receipt_id
-   AND xmin::text=pg_current_xact_id()::text;
+   AND xmin=pg_current_xact_id()::xid;
  IF OLD.state='declared' AND NEW.state='sealed' AND FOUND AND
    (to_jsonb(NEW)-ARRAY['state','expected_locators','expected_event_types'])=
    (to_jsonb(OLD)-ARRAY['state','expected_locators','expected_event_types']) THEN RETURN NEW; END IF;
@@ -117,7 +117,7 @@ BEGIN
    FOR UPDATE;
  IF TG_OP='INSERT' THEN
    SELECT * INTO STRICT s FROM access.agent_identity_intent WHERE route=i.source_route AND account_id=i.source_account_id
-     AND direction=i.source_direction AND receipt_id=i.source_receipt_id AND xmin::text=pg_current_xact_id()::text;
+     AND direction=i.source_direction AND receipt_id=i.source_receipt_id AND xmin=pg_current_xact_id()::xid;
    IF i.state<>'declared' OR NEW.generation<>i.generation OR NEW.workflow_id<>s.workflow_id OR NEW.delivery_key<>s.delivery_key OR
       (NEW.handoff_partition,NEW.handoff_epoch,NEW.handoff_position,NEW.handoff_transaction_id,NEW.handoff_event_type) IS DISTINCT FROM
       (CASE WHEN s.direction='account-agent.verify' THEN s.decision_route ELSE s.source_partition END,
@@ -1209,7 +1209,7 @@ BEGIN
  PERFORM 1 FROM core.receipt r WHERE r.partition_no=i.partition_no AND r.transaction_id=i.source_transaction_id
    AND r.principal_kind=i.native_principal_kind AND r.principal_id=i.native_principal_id AND r.command_kind=i.native_command_kind
    AND r.idempotency_key=i.native_receipt_key AND r.epoch=i.source_epoch AND r.position=i.source_position
-   AND r.xmin::text=pg_current_xact_id()::text;
+   AND r.xmin=pg_current_xact_id()::xid;
  IF NOT FOUND THEN RAISE EXCEPTION 'Identity inventory lacks original physical receipt' USING ERRCODE='23514'; END IF;
  FOR slot IN SELECT locator,ordinal FROM unnest(i.expected_locators) WITH ORDINALITY AS e(locator,ordinal) LOOP
    SELECT * INTO c FROM core.agent_identity_history_copy WHERE partition_no=i.partition_no AND source_route=i.source_route
@@ -1222,7 +1222,7 @@ BEGIN
        substring(int4send((slot.ordinal-2)::integer) from 3 for 2);
      PERFORM 1 FROM core.outbox o WHERE o.partition_no=i.partition_no AND o.epoch=i.source_epoch
        AND o.position=i.source_position AND o.event_seq=slot.ordinal-2 AND o.type=expected_types[(slot.ordinal-1)::integer]
-       AND o.xmin::text=pg_current_xact_id()::text;
+       AND o.xmin=pg_current_xact_id()::xid;
      IF NOT FOUND OR slot.locator IS DISTINCT FROM expected_event THEN
        RAISE EXCEPTION 'Identity inventory lacks actual expected outbox slot' USING ERRCODE='23514'; END IF;
    END IF;
@@ -1248,7 +1248,7 @@ BEGIN
      AND i.source_transaction_id=(NEW.source->>'transactionId')::uuid
      AND i.intent_digest=NEW.source->>'digest' AND i.release=NEW.source->>'release'
      AND i.workflow_id=NEW.source->>'workflowId'
-     AND i.xmin::text=pg_current_xact_id()::text
+     AND i.xmin=pg_current_xact_id()::xid
  ) OR NEW.source_key<>NEW.source->>'key' OR NEW.partition_no<>(NEW.source->>'partition')::integer THEN
    RAISE EXCEPTION 'SDK association lacks actual original Account source command' USING ERRCODE='23514';
  END IF;

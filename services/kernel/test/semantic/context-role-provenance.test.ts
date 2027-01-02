@@ -693,7 +693,7 @@ test('unresolved native Context keys stay pending and caller rollback removes bo
       IF EXISTS (SELECT FROM access.resource_role_provenance p JOIN editorial.write_basis b
                    ON (b.partition_no,b.transaction_id)=(p.route/16,p.source_transaction)
                  WHERE p.route=NEW.route AND p.occurrence=NEW.occurrence AND p.xmin=b.xmin
-                   AND p.source_transaction=NEW.enrollment_transaction AND b.xmin::text=pg_current_xact_id()::text)
+                   AND p.source_transaction=NEW.enrollment_transaction AND b.xmin=pg_current_xact_id()::xid)
         THEN RAISE EXCEPTION 'caller rollback'; END IF;
       RETURN NEW;
     END; $$`);

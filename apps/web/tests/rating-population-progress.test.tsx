@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -99,8 +100,10 @@ async function paint() {
 const boxes = () => [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
 const button = (text: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === text)!;
-const next = () => button(m.rating_population_next());
-const restart = () => button(m.rating_population_restart());
+const next = () => pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')!;
+const restart = () =>
+  button(m.rating_population_restart()) ??
+  pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'first')!;
 const retryDirectory = () => host.querySelector<HTMLButtonElement>('[data-source="directory"] button')!;
 const directories = () => calls.filter((input) => !input.selected);
 const comparisons = () => [...host.querySelectorAll('[data-slot="rating-comparison"]')].map((node) => node.textContent);
@@ -136,10 +139,11 @@ test('a pending or failed next keeps one accepted window, retries the exact curs
   await settle(() => comparisons().length === 2);
   const ordered = comparisons();
   const held = deferred<PopulationEnvelope['result']>();
-  directory = () => held.promise;
+  directory = (input) => (input.cursor === 'opaque +/=' ? ready([], 'after-gap') : held.promise);
   await click(next());
+  await settle(() => directories().at(-1)?.cursor === 'after-gap');
   expect(boxes()).toHaveLength(2);
-  expect(next().disabled).toBe(true);
+  expect(next().getAttribute('aria-disabled')).toBe('true');
   held.resolve({ kind: 'failed' });
   await settle(() => !!retryDirectory());
   expect(boxes().every((box) => box.checked)).toBe(true);
@@ -147,9 +151,9 @@ test('a pending or failed next keeps one accepted window, retries the exact curs
   directory = () => ready(['third'], null);
   await click(retryDirectory());
   await settle(() => boxes().length === 1);
-  expect(directories().map((input) => input.cursor)).toEqual([undefined, 'opaque +/=', 'opaque +/=']);
+  expect(directories().map((input) => input.cursor)).toEqual([undefined, 'opaque +/=', 'after-gap', 'after-gap']);
   expect(comparisons()).toEqual(ordered);
-  expect(next().disabled).toBe(true);
+  expect(next()).toBeUndefined();
   await click(button(m.subject_section_retry()));
   expect(calls.at(-1)?.selected).toEqual([realm('second'), realm('first')]);
   expect(directories()).toHaveLength(3);
@@ -164,7 +168,7 @@ test('an overlong continuation keeps its accepted page and restarts without issu
   directory = () => ready(['first'], 'x'.repeat(4097));
   await paint();
   await settle(() => boxes().length === 1 && host.textContent!.includes(m.rating_population_unavailable()));
-  expect(next().disabled).toBe(true);
+  expect(next()).toBeUndefined();
   expect(restart().disabled).toBe(false);
   expect(directories().map((input) => input.cursor)).toEqual([undefined]);
 
@@ -177,28 +181,20 @@ test('an overlong continuation keeps its accepted page and restarts without issu
   await settle(() => host.textContent!.includes('Realm second'));
 });
 
-test('empty pages require explicit Next; self and longer cycles stop visibly and restart without automatic reads', async () => {
+test('empty pages advance, detect repeating opaque positions and stay stopped until a deliberate restart', async () => {
   for (const loop of [
+    ['', ''],
     ['a', 'a'],
     ['a', 'b', 'a'],
   ]) {
     directory = (input) => ready([], input.cursor === undefined ? loop[0]! : loop[loop.indexOf(input.cursor) + 1]!);
+    const before = directories().length;
     if (calls.length) await click(restart());
     else await paint();
-    await settle(() => !!next() && !next().disabled);
-    const before = directories().length;
-    for (let i = 0; i < loop.length - 1; i++) {
-      await click(next());
-      await settle(() =>
-        i === loop.length - 2 ? host.textContent!.includes(m.relation_window_cycle()) : !next().disabled,
-      );
-    }
-    await settle(() => host.textContent!.includes(m.relation_window_cycle()));
-    expect(next().disabled).toBe(true);
+    await settle(() => directories().length > before && host.textContent!.includes(m.relation_window_cycle()));
+    expect(next()).toBeUndefined();
     expect(restart().disabled).toBe(false);
-    expect(directories()).toHaveLength(before + loop.length - 1);
-    await click(next());
-    expect(directories()).toHaveLength(before + loop.length - 1);
+    expect(directories()).toHaveLength(before + loop.length);
   }
 });
 
@@ -209,7 +205,7 @@ test('a long directory stays reachable after 64 pages, a failure and restart wit
   await settle(() => boxes().length === 20);
   await click(boxes()[0]!);
   const selectedCalls = calls.filter((input) => input.selected).length;
-  for (let page = 1; page < 68; page++) {
+  for (let page = 1; page < 18; page++) {
     if (page === 10) {
       const produce = directory;
       directory = () => ({ kind: 'failed' });
@@ -218,7 +214,7 @@ test('a long directory stays reachable after 64 pages, a failure and restart wit
       directory = produce;
       await click(retryDirectory());
     } else await click(next());
-    await settle(() => !next().disabled);
+    await settle(() => next()?.getAttribute('aria-disabled') === null);
     expect(boxes()).toHaveLength(0);
     expect(
       cache
@@ -227,12 +223,12 @@ test('a long directory stays reachable after 64 pages, a failure and restart wit
         .filter((query) => query.queryKey[6] === 'directory').length,
     ).toBeLessThanOrEqual(2);
   }
-  expect(success).toBe(68);
-  expect(directories()).toHaveLength(69);
+  expect(success).toBe(1 + 17 * 4);
+  expect(directories()).toHaveLength(success + 1);
   expect(next().disabled).toBe(false);
   await click(restart());
-  await settle(() => !next().disabled);
-  expect(directories().at(-1)?.cursor).toBeUndefined();
+  await settle(() => next()?.getAttribute('aria-disabled') === null);
+  expect(directories().at(-4)?.cursor).toBeUndefined();
   expect(comparisons()).toHaveLength(1);
   expect(calls.filter((input) => input.selected)).toHaveLength(selectedCalls);
 });

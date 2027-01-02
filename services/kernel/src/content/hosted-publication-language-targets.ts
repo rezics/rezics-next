@@ -121,6 +121,7 @@ export async function prepareHostedPublicationLanguageTargets(
         if (
           !sameHostedTarget(canonical.target, readStagedTarget(locator.catalogueId, candidate)) ||
           canonical.bodyLanguages?.version !== candidate.body_languages.version ||
+          canonical.bodyLanguages.draftStart !== candidate.body_languages.draftStart ||
           canonical.bodyLanguages.defaultLanguage !== candidate.body_languages.defaultLanguage
         )
           throw new HostedPublicationStagingConflictError('The staged language source changed');
@@ -133,7 +134,7 @@ export async function prepareHostedPublicationLanguageTargets(
           tx,
           locator.catalogueId,
           candidate.occurrence_id,
-          candidate.body_languages.version,
+          canonical.bodyLanguages,
           after,
           21 - processed,
         );

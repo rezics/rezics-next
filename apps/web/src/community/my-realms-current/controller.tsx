@@ -139,8 +139,8 @@ export function MyRealmsCurrentControllerHost({
   }, [caller, owner, owner.visit.id, page, publish, session.csrfToken, session.state, session.subject]);
 
   const readStanding = useCallback(
-    async (candidate: ActiveReview, membershipCaller: RealmMembershipCaller) => {
-      const isCurrent = () => owns(candidate) && membershipCaller.isCurrent();
+    async (candidate: ActiveReview, membershipCaller: RealmMembershipCaller, signal: AbortSignal) => {
+      const isCurrent = () => !signal.aborted && owns(candidate) && membershipCaller.isCurrent();
       if (!isCurrent()) return;
       let observedStanding: MyRealmsStanding = 'loading';
       const result = await refreshRealmMembership(
@@ -157,8 +157,8 @@ export function MyRealmsCurrentControllerHost({
           observedStanding = viewer.state;
           return viewer;
         },
-        'none',
-        { guard: isCurrent },
+        candidate.phase === 'pending' ? 'none' : undefined,
+        { guard: isCurrent, signal },
       );
       if (!isCurrent() || result.kind === 'cancelled') return;
       const standing =
@@ -169,7 +169,7 @@ export function MyRealmsCurrentControllerHost({
             : 'unavailable';
       const next = { ...candidate, standing } as ActiveReview;
       publish(next);
-      if (result.kind === 'settled' && result.viewer.state === 'none') {
+      if (candidate.phase === 'pending' && result.kind === 'settled' && result.viewer.state === 'none') {
         void client.invalidateQueries({ queryKey: ['my-realms'] });
         void router.invalidate();
       }
@@ -177,6 +177,19 @@ export function MyRealmsCurrentControllerHost({
     [client, owns, publish, router],
   );
 
+  // Selection may change the Realm caller. Read only after this exact row is mounted.
+  useEffect(() => {
+    if (
+      !visible ||
+      !ready ||
+      visible.standing !== 'loading' ||
+      (visible.phase !== 'pending' && visible.phase !== 'uncertain')
+    )
+      return;
+    const request = new AbortController();
+    void readStanding(visible, caller, request.signal);
+    return () => request.abort();
+  }, [visible, ready, caller, readStanding]);
   const run = useCallback(
     async (candidate: ActiveReview, membershipCaller: RealmMembershipCaller) => {
       if (!ready || !owns(candidate) || !membershipCaller.isReady()) return;
@@ -200,7 +213,6 @@ export function MyRealmsCurrentControllerHost({
             ownerReason: undefined,
           };
           publish(pending);
-          void readStanding(pending, membershipCaller);
           return;
         }
         if (result.outcome === 'closed') {
@@ -211,14 +223,14 @@ export function MyRealmsCurrentControllerHost({
         publish({
           ...selected,
           phase: recovery.kind,
-          standing: 'member',
+          standing: recovery.kind === 'uncertain' ? 'loading' : 'member',
           ownerReason: recovery.ownerReason,
         });
       } catch {
-        if (isCurrent()) publish({ ...selected, phase: 'uncertain', standing: 'member', ownerReason: 'unavailable' });
+        if (isCurrent()) publish({ ...selected, phase: 'uncertain', standing: 'loading', ownerReason: 'unavailable' });
       }
     },
-    [client, owns, publish, readStanding, ready],
+    [owns, publish, ready],
   );
 
   const select = useCallback(
@@ -246,16 +258,15 @@ export function MyRealmsCurrentControllerHost({
         attempt,
         heldAttempt: held ?? attempt,
         phase: compatible ? (acknowledged ? 'pending' : held ? 'uncertain' : 'review') : 'blocked',
-        standing: acknowledged ? 'loading' : 'member',
+        standing: compatible && (acknowledged || held) ? 'loading' : 'member',
         ...(caller.store.nativeCommandWorkflowId(attempt)
           ? { workflowId: caller.store.nativeCommandWorkflowId(attempt)! }
           : {}),
         ...(compatible ? {} : { ownerReason: 'unavailable' as const }),
       };
       publish(selected);
-      if (acknowledged) void readStanding(selected, caller);
     },
-    [caller, owner.visit.id, page, publish, readStanding, ready, session.csrfToken, visitSubject],
+    [caller, owner.visit.id, page, publish, ready, session.csrfToken, visitSubject],
   );
 
   const cancel = useCallback(() => {
@@ -273,17 +284,16 @@ export function MyRealmsCurrentControllerHost({
 
   const retry = useCallback(() => {
     const current = activeRef.current;
-    if (current?.phase === 'uncertain') void run(current, caller);
+    if (current?.phase === 'uncertain' && current.standing !== 'loading') void run(current, caller);
   }, [caller, run]);
 
   const refresh = useCallback(() => {
     const current = activeRef.current;
-    if (current?.phase === 'pending' && owns(current)) {
+    if (current?.phase === 'pending' && current.standing !== 'loading' && owns(current)) {
       const checking = { ...current, standing: 'loading' as const };
       publish(checking);
-      void readStanding(checking, caller);
     }
-  }, [caller, owns, publish, readStanding]);
+  }, [owns, publish]);
 
   const discard = useCallback(() => {
     const current = activeRef.current;

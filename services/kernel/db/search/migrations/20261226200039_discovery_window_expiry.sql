@@ -11,7 +11,7 @@ BEGIN
   IF encoded IS NOT JSON ARRAY THEN RETURN NULL; END IF;
   RETURN substring(jsonb_path_query_first(encoded::jsonb,
     'strict $[1][*] ? (@[0] == "consumer")[1][1][*] ? (@[0] == "physicalTarget")[1][1]','{}'::jsonb,true)#>>'{}'
-    FROM '^([a-z0-9][a-z0-9-]{0,47})discovery-g[1-9][0-9]*$');
+    FROM '^([a-z0-9][a-z0-9-]{0,47})(subjects|discovery)-g[1-9][0-9]*$');
 END
 $$;
 

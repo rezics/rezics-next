@@ -2,7 +2,7 @@ import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { LocaleProvider } from '@rezics/ui/locale';
 import type { Preview } from '@storybook/react-vite';
 import { configure, sb } from 'storybook/test';
-import { toolbar, viewport } from '../../../scripts/storybook/toolbar';
+import { visitorToolbar, viewport } from '../../../scripts/storybook/toolbar';
 import { initializeDocumentLocale } from '../src/locale-observation';
 import { isLocale } from '../src/paraglide/runtime.js';
 import './preview.css';
@@ -12,7 +12,7 @@ configure({ asyncUtilTimeout: 15_000 });
 
 const preview: Preview = {
   beforeAll: catalogueLinks,
-  ...toolbar,
+  ...visitorToolbar,
   parameters: {
     layout: 'fullscreen',
     backgrounds: { disable: true },

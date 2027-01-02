@@ -3,6 +3,7 @@ import type { DesktopApi, DesktopRpc, RpcResult } from '../shared/desktop';
 import { desktopCommands } from '../shared/desktop-commands';
 import {
   automaticBackupChannel,
+  extensionActivityChannel,
   extensionsChangedChannel,
   footprintRecordingChangedChannel,
   installedChangedChannel,
@@ -13,7 +14,9 @@ import {
   modFolderChangedChannel,
   overlayPreferencesChannel,
   overlayStatusChannel,
+  gameVerificationProgressChannel,
   packageInstallProgressChannel,
+  windowPickerLocaleChannel,
   releaseActivationChannel,
   rezicsDeviceChannel,
   rpcChannel,
@@ -80,6 +83,11 @@ const api: DesktopApi = {
     ipcRenderer.on(minecraftPreparationChannel, receive);
     return () => ipcRenderer.removeListener(minecraftPreparationChannel, receive);
   },
+  onGameVerificationProgress(listener) {
+    const receive = (_event: Electron.IpcRendererEvent, ...value: Parameters<typeof listener>) => listener(...value);
+    ipcRenderer.on(gameVerificationProgressChannel, receive);
+    return () => ipcRenderer.removeListener(gameVerificationProgressChannel, receive);
+  },
   onPackageInstallProgress(listener) {
     const receive = (_event: Electron.IpcRendererEvent, ...value: Parameters<typeof listener>) => listener(...value);
     ipcRenderer.on(packageInstallProgressChannel, receive);
@@ -127,6 +135,11 @@ const api: DesktopApi = {
     ipcRenderer.on(modFolderChangedChannel, receive);
     return () => ipcRenderer.removeListener(modFolderChangedChannel, receive);
   },
+  onExtensionActivityChanged(listener) {
+    const receive = () => listener();
+    ipcRenderer.on(extensionActivityChannel, receive);
+    return () => ipcRenderer.removeListener(extensionActivityChannel, receive);
+  },
   onExtensionsChanged(listener) {
     const receive = () => listener();
     ipcRenderer.on(extensionsChangedChannel, receive);
@@ -139,3 +152,15 @@ const api: DesktopApi = {
   },
 };
 contextBridge.exposeInMainWorld('library', api);
+
+// The isolated renderer owns the active UI language, including temporary overrides.
+window.addEventListener(
+  'DOMContentLoaded',
+  () => {
+    const root = document.documentElement;
+    const changed = () => ipcRenderer.send(windowPickerLocaleChannel, root.lang);
+    new MutationObserver(changed).observe(root, { attributes: true, attributeFilter: ['lang'] });
+    changed();
+  },
+  { once: true },
+);

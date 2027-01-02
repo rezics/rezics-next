@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation } from '../search/visited-pages';
 import { ResourceIdentifier } from '../resource-identifier';
 import { bookIdLabel } from '../books/book-id-label';
 import { RevisionReference } from './version-reference';
@@ -736,17 +738,15 @@ export function StudioPublication({
         ) : (
           <p>{m.studio_release_history_empty({}, options)}</p>
         )}
-        {state.publications.nextCursor ? (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={blocked}
-            onClick={() => void controller.loadPublications()}
-          >
-            {m.studio_release_next({}, options)}
-          </Button>
-        ) : null}
+        <VisitedPageNavigation
+          section={m.studio_release_history({}, options)}
+          locale={locale}
+          busy={blocked}
+          {...cursorPageNavigation(state.publicationPages, state.publications.nextCursor, (pages, trigger) => {
+            trigger.closest('details')?.querySelector('summary')?.focus({ preventScroll: true });
+            void controller.loadPublications(pages);
+          })}
+        />
       </details>
     </section>
   );

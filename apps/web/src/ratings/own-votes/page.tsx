@@ -1,3 +1,7 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { useSparseNavigation, type SparseTurn } from '../../search/use-sparse-navigation';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { LockKeyhole } from 'lucide-react';
 import { useOperation } from '../../session/reader';
 import { PageContent } from '../../shell/page-content';
@@ -7,7 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../../shell/page-heading';
-import { getLocale } from '../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import type { OwnVoteEntry, OwnVotesPage } from './types';
 import { executeOwnVoteIntent, voteReadbackForIntent, type OwnVotesRead } from './actions';
@@ -74,6 +78,7 @@ export function CurrentViewerOwnVotesPage({
   );
   const coordinates = useOwnVotesCoordinates(origin.coordinateAuthority, origin.cursor);
   const confirmMovement = useRef<OwnVotesDepartureControl | null>(null);
+  const sparseTurn = useMemo<SparseTurn>(() => ({}), [origin.coordinateAuthority]);
   const acceptRead = useCallback(
     (candidate: unknown) => {
       const pending = coordinates.pending;
@@ -143,6 +148,7 @@ export function CurrentViewerOwnVotesPage({
       try {
         await router.navigate({
           to: '/library/ratings',
+          replace: !!destination.replaceEmpty,
           search: {
             ...(audience ? { audience } : {}),
             ...(destination.cursor === null ? {} : { cursor: destination.cursor }),
@@ -224,8 +230,8 @@ export function CurrentViewerOwnVotesPage({
       {...(admittedReturn ? { returnIndex: admittedReturn.index } : {})}
       onDeparturePair={returnVisit.inspect}
       {...(origin.isCurrent() ? { onNavigate: (destination: OwnVotesCoordinateMove) => void move(destination) } : {})}
-      hasPrevious={coordinates.hasPrevious}
-      previousCursor={coordinates.previousCursor}
+      trail={coordinates.trail}
+      sparseTurn={sparseTurn}
       firstAvailable={cursor !== null || invalidAddress}
       confirmMovement={confirmMovement}
     />
@@ -258,8 +264,8 @@ export function OwnVotesWorkspace({
   returnIndex,
   onDeparturePair,
   onNavigate,
-  hasPrevious = false,
-  previousCursor = null,
+  sparseTurn,
+  trail = startTrail(cursor ?? undefined),
   firstAvailable = cursor !== null,
   confirmMovement,
 }: {
@@ -284,8 +290,8 @@ export function OwnVotesWorkspace({
   returnIndex?: Map<string, OwnVoteEntry>;
   onDeparturePair?: (pair: VotePair | null) => void;
   onNavigate?: (move: OwnVotesCoordinateMove) => void;
-  hasPrevious?: boolean;
-  previousCursor?: string | null;
+  trail?: PageTrail;
+  sparseTurn?: SparseTurn;
   firstAvailable?: boolean;
   confirmMovement?: OwnVotesDepartureRef | undefined;
 }) {
@@ -444,11 +450,7 @@ export function OwnVotesWorkspace({
     });
   }
 
-  function removeAfterAcknowledgement(
-    active: OwnVoteIntent,
-    beforeRemoval?: Element | null,
-    message?: OwnVoteFeedback,
-  ) {
+  function removeAfterObservation(active: OwnVoteIntent, beforeRemoval?: Element | null, message?: OwnVoteFeedback) {
     const document = workspace.current?.ownerDocument;
     const focused = document?.activeElement;
     // The row and its controls are about to disappear. Leave a different live focus alone.
@@ -491,7 +493,7 @@ export function OwnVotesWorkspace({
             readback.units === active.body.units &&
             readback.audience === active.body.audience;
           if (audience && readback.audience !== audience) {
-            removeAfterAcknowledgement(
+            removeAfterObservation(
               active,
               beforeRemoval,
               matchesChange
@@ -520,14 +522,14 @@ export function OwnVotesWorkspace({
           return;
         }
         if (readback.kind === 'missing' || (readback.kind === 'cleared' && active.method === 'DELETE')) {
-          removeAfterAcknowledgement(active, beforeRemoval);
+          removeAfterObservation(active, beforeRemoval);
           return;
         }
         setFeedback({ kind: 'readback-unavailable' });
         return;
       }
       if (result.kind === 'conflict' && !unresolved) {
-        // Keep the pair for an explicit read, never for replay of a refused clear.
+        // Observe only the exact pair. Saving this draft or clearing the newer answer requires a new decision.
         setFeedback({ kind: 'conflict' });
         return;
       }
@@ -588,16 +590,26 @@ export function OwnVotesWorkspace({
       if (result.kind === 'current' && matchesVoteObservation(activeEntry, result)) {
         // Retain the unresolved intent until its replay settles, even if the current row moved to another tab.
         if (audience && result.audience !== audience) {
+          if (conflict && active.method === 'PUT') {
+            // Keep the unsaved edit visible until dismissed. Do not retarget it across audience tabs.
+            setFeedback({ kind: 'conflict', departed: { units: result.units, audience: result.audience } });
+            return;
+          }
           if (!unresolved) {
-            removeAfterAcknowledgement(active, beforeRemoval, {
+            removeAfterObservation(active, beforeRemoval, {
               kind: 'review-current',
+              refused: conflict,
               value: voteDisplayScale(activeEntry.question).value(result.units),
             });
             return;
           }
         } else replaceFromReadback(result, active);
         if (!unresolved) {
-          setFeedback({ kind: 'review-current', value: voteDisplayScale(activeEntry.question).value(result.units) });
+          setFeedback({
+            kind: 'review-current',
+            refused: conflict,
+            value: voteDisplayScale(activeEntry.question).value(result.units),
+          });
           clearIntent();
         } else {
           setFeedback({ ...feedback, reading: { kind: 'ready', units: result.units, audience: result.audience } });
@@ -606,7 +618,13 @@ export function OwnVotesWorkspace({
       }
       if (result.kind === 'missing' || result.kind === 'cleared') {
         if (unresolved) setFeedback({ ...feedback, reading: { kind: 'ready', units: null } });
-        else removeAfterAcknowledgement(active, beforeRemoval, conflict ? { kind: 'review-missing' } : undefined);
+        else if (conflict && active.method === 'PUT') setFeedback({ kind: 'conflict', departed: null });
+        else
+          removeAfterObservation(
+            active,
+            beforeRemoval,
+            conflict ? { kind: 'review-missing', refused: true } : undefined,
+          );
         return;
       }
       failed();
@@ -616,6 +634,14 @@ export function OwnVotesWorkspace({
       failed();
     }
   }
+
+  useVisibleRead(
+    intent,
+    feedback?.kind === 'conflict' && feedback.departed === undefined && !feedback.failed && !busy ? 75 : null,
+    () => {
+      if (intent && intentRef.current === intent) void reviewOriginal();
+    },
+  );
 
   const removalMessage =
     !selectedPair && feedback?.kind === 'saved'
@@ -627,6 +653,25 @@ export function OwnVotesWorkspace({
           : feedback?.kind === 'review-missing'
             ? m.library_my_ratings_review_missing()
             : null;
+  const sparse = useSparseNavigation({
+    turn: sparseTurn,
+    cursor,
+    next:
+      visibleState === 'ready' &&
+      visiblePage &&
+      !visiblePage.votes.length &&
+      !locked &&
+      !feedback &&
+      !returnOutcome &&
+      !returnPending &&
+      onNavigate
+        ? visiblePage.next
+        : null,
+    prior: trail.prior,
+    replace: (next) => {
+      if (presentationCurrent()) onNavigate?.({ kind: 'continue', cursor: next, replaceEmpty: true });
+    },
+  });
   const message = (() => {
     if (!indexedPageValid) return m.library_my_ratings_unavailable();
     switch (visibleState) {
@@ -653,6 +698,13 @@ export function OwnVotesWorkspace({
   };
 
   const audienceSearch = audience ? { audience } : {};
+  const previousCursor = trail.prior.at(-1) ?? null;
+  const pageHref = (cursor?: string) => {
+    const query = new URLSearchParams();
+    if (audience) query.set('audience', audience);
+    if (cursor !== undefined) query.set('cursor', cursor);
+    return localizeHref('/library/ratings' + (query.size ? '?' + query : ''));
+  };
   const Region = embedded ? 'section' : PageContent;
   return (
     <Region
@@ -741,7 +793,15 @@ export function OwnVotesWorkspace({
           ) : null}
           {visiblePage.votes.length === 0 ? (
             removalMessage ? null : (
-              <p role="status">{visiblePage.next ? m.library_my_ratings_sparse() : m.library_my_ratings_empty()}</p>
+              <p role="status">
+                {sparse.pending
+                  ? m.library_my_ratings_preparing()
+                  : sparse.cycle
+                    ? m.library_my_ratings_invalid_cursor()
+                    : visiblePage.next
+                      ? m.library_my_ratings_sparse()
+                      : m.library_my_ratings_empty()}
+              </p>
             )
           ) : (
             <OwnVotesInspection
@@ -779,6 +839,25 @@ export function OwnVotesWorkspace({
                     onDraft={setDraft}
                     onSave={() => startIntent('PUT', draftUnits)}
                     onCancel={() => {
+                      if (
+                        feedback?.kind === 'conflict' &&
+                        feedback.departed !== undefined &&
+                        intent?.method === 'PUT'
+                      ) {
+                        if (selectedCurrent())
+                          removeAfterObservation(
+                            intent,
+                            selectedFocus(),
+                            feedback.departed
+                              ? {
+                                  kind: 'review-current',
+                                  refused: true,
+                                  value: voteDisplayScale(activeEntry.question).value(feedback.departed.units),
+                                }
+                              : { kind: 'review-missing', refused: true },
+                          );
+                        return;
+                      }
                       setEditing(false);
                       setDraft('');
                       if (feedback?.kind !== 'saved') setFeedback(null);
@@ -796,6 +875,9 @@ export function OwnVotesWorkspace({
           )}
           {removalMessage ? (
             <p ref={removalStatus} role="status" tabIndex={-1}>
+              {(feedback?.kind === 'review-missing' || feedback?.kind === 'review-current') && feedback.refused && (
+                <>{m.rating_conflict_notice()} </>
+              )}
               {removalMessage}
             </p>
           ) : null}
@@ -804,45 +886,68 @@ export function OwnVotesWorkspace({
               {m.library_my_ratings_retry_page()}
             </Button>
           ) : null}
-          <nav
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden"
-            aria-label={m.library_my_ratings_heading()}
-          >
-            {cursor !== null ? (
-              <Link
-                className={windowLink}
-                to="/library/ratings"
-                search={audienceSearch}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) => navigateLink(event, { kind: 'first', cursor: null })}
-              >
-                {m.library_my_ratings_first()}
-              </Link>
-            ) : null}
-            {hasPrevious ? (
-              <Link
-                className={windowLink}
-                to="/library/ratings"
-                search={previousCursor === null ? audienceSearch : { ...audienceSearch, cursor: previousCursor }}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) =>
-                  navigateLink(event, { kind: 'previous', cursor: previousCursor })
-                }
-              >
-                {m.library_my_ratings_previous()}
-              </Link>
-            ) : null}
-            {visiblePage.next ? (
-              <Link
-                className={windowLink}
-                to="/library/ratings"
-                search={{ ...audienceSearch, cursor: visiblePage.next }}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) =>
-                  navigateLink(event, { kind: 'continue', cursor: visiblePage.next! })
-                }
-              >
-                {m.library_my_ratings_continue()}
-              </Link>
-            ) : null}
-          </nav>
+          {sparse.cycle && cursor && trail.page === 1 && (
+            <Button variant="outline" onClick={() => onNavigate?.({ kind: 'first', cursor: null })}>
+              {m.library_my_ratings_first()}
+            </Button>
+          )}
+          {trail.page !== null ? (
+            <VisitedPageNavigation
+              current={cursor ?? undefined}
+              offered={sparse.cycle || sparse.pending ? null : visiblePage.next}
+              section={m.library_my_ratings_heading()}
+              locale={locale}
+              trail={trail}
+              href={pageHref}
+              onMove={(_activation, cursor, move) => {
+                if (!presentationCurrent()) return;
+                if (!onNavigate) return false;
+                onNavigate({ kind: move === 'next' ? 'continue' : move, cursor: cursor ?? null });
+              }}
+            />
+          ) : (
+            <nav
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden"
+              aria-label={m.library_my_ratings_heading()}
+            >
+              {cursor !== null ? (
+                <Link
+                  className={windowLink}
+                  to="/library/ratings"
+                  search={audienceSearch}
+                  onClick={(event: MouseEvent<HTMLAnchorElement>) =>
+                    navigateLink(event, { kind: 'first', cursor: null })
+                  }
+                >
+                  {m.library_my_ratings_first()}
+                </Link>
+              ) : null}
+              {trail.prior.length > 0 ? (
+                <Link
+                  className={windowLink}
+                  to="/library/ratings"
+                  search={previousCursor === null ? audienceSearch : { ...audienceSearch, cursor: previousCursor }}
+                  onClick={(event: MouseEvent<HTMLAnchorElement>) =>
+                    navigateLink(event, { kind: 'previous', cursor: previousCursor })
+                  }
+                >
+                  {m.library_my_ratings_previous()}
+                </Link>
+              ) : null}
+              {visiblePage.next && !sparse.cycle && !sparse.pending ? (
+                <Link
+                  className={windowLink}
+                  to="/library/ratings"
+                  search={{ ...audienceSearch, cursor: visiblePage.next }}
+                  onClick={(event: MouseEvent<HTMLAnchorElement>) =>
+                    navigateLink(event, { kind: 'continue', cursor: visiblePage.next! })
+                  }
+                >
+                  {m.library_my_ratings_continue()}
+                </Link>
+              ) : null}
+            </nav>
+          )}
           {visiblePage.votes.length && (cursor !== null || visiblePage.next) ? (
             <p className="text-xs text-muted-foreground">{m.library_my_ratings_page_order()}</p>
           ) : null}

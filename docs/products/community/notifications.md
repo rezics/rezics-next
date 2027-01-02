@@ -13,7 +13,7 @@ Choose **Unread** and **Reply** to work through replies to your posts. Expand a
 discussion to see who replied and when. Use the current publication place to tell
 discussions apart. For similar replies from the same person, compare the dates or the
 UTC times. Two replies in the same second have different short post references.
-[Compare the two Rae Readers](https://storybook.rezics.com/?path=/story/patterns-account-inbox--similar-senders)
+[Compare the two Rae Readers](https://storybook.rezics.dev/?path=/story/patterns-account-inbox--similar-senders)
 by handle, then use the dates to tell the two library notices apart.
 
 Open the row to read that exact reply in the discussion. **Preview here** shows a
@@ -56,7 +56,8 @@ Open the bell on the discussion and choose **Watch**. Under **About watching**, 
 threads you watch**. Both start off. You can turn off **Replies in threads you watch**
 and keep the other alerts. Posting a reply never starts a watch.
 
-- **Answers** opens the selected reply. If you wrote it, turning on answer changes
+- **Answers** opens the accepted version of a reply. Open Notification details to see the
+  current reply separately. If you wrote it, turning on answer changes
   lets you hear when someone accepts your reply even without a watch. Watch the discussion
   for later replacements and clears. A clear opens the original question.
 - **Status** opens the report. A Realm manager can designate one controlled field

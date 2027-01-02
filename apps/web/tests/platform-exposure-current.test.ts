@@ -116,7 +116,7 @@ test('delivered configuration shows actual open closed and native at with explic
   expect(markup(first)).toContain(actionLabel(m.exposure_open(), m.library_nav_collections()));
   expect(markup(first)).not.toContain(actionLabel(m.exposure_close(), m.library_nav_collections()));
   expect(markup(first)).toContain(at);
-  expect(markup(first)).toContain(m.exposure_next_page());
+  expect(markup(first)).toContain(m.library_window_number({ page: 2 }));
   expect(markup(first)).not.toContain(m.exposure_unavailable());
   expect(native.calls.filter((url) => url.pathname.endsWith('/management'))).toHaveLength(1);
   native.setCurrent(managementPage([closed], null, { open: false, close: true }));
@@ -127,7 +127,7 @@ test('delivered configuration shows actual open closed and native at with explic
   expect(markup(next)).toContain(m.exposure_state_closed());
   expect(markup(next)).toContain(actionLabel(m.exposure_close(), m.nav_search()));
   expect(markup(next)).not.toContain(actionLabel(m.exposure_open(), m.nav_search()));
-  expect(markup(next)).not.toContain(m.exposure_next_page());
+  expect(markup(next)).not.toContain(m.library_window_number({ page: 2 }));
   native.setCurrent(managementPage([closed], null, { open: false, close: false }));
   const readOnly = await loadExposure(native.client, 'Bearer viewer', { limit: 1 });
   expect(markup(readOnly)).toContain(m.exposure_state_closed());

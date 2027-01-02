@@ -1130,7 +1130,7 @@ export function SiltglassEncyclopedia({
   headerMode = zoneConfiguration.headerMode,
   catalogueSearch = false,
   onReady,
-  visitor = 'Signed In',
+  visitor,
   prepareFixture,
   previewNewTabs = false,
 }: {

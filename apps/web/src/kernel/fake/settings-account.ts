@@ -64,7 +64,6 @@ export function settingsAccountExample(
 export function settingsNavigationExample(state: 'ready' | 'closed' | 'preparing' | 'unavailable' = 'ready') {
   return settingsSections({
     notifications: state === 'ready',
-    collections: state === 'ready',
     verification: state === 'ready',
     readingState: state === 'ready' ? undefined : state,
   });

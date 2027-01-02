@@ -118,7 +118,7 @@ test('Published progress log items preserve immutable supplied snapshots and adm
       expect(time.textContent).not.toBe('');
       expect(rows[index]!.querySelector('img, [role="progressbar"], a a, a button')).toBeNull();
     }
-    const more = within(region).getByRole('link', { name: m.library_logs_more() });
+    const more = within(region).getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
     const continuation = new URL(more.getAttribute('href')!, window.location.origin);
     expect(continuation.pathname).toBe(`/en/library/progress/${profileSession.id}`);
     expect(Object.fromEntries(continuation.searchParams)).toEqual({

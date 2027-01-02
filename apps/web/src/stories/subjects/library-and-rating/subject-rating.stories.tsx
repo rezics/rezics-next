@@ -1,3 +1,5 @@
+import { exploreRatings } from '../explore-ratings';
+import { visitedPageName } from '../../support/visited-page-name';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ClassificationReaderContext } from '../../../features/pages/subject-classification-assessment-view';
@@ -457,10 +459,9 @@ export const UncertainSave: Story = {
     await expectComfortableAction(retry);
     await expectComfortableAction(read);
     await expect(view.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
+    await expect(await view.findByText(m.subject_rating_control_read_separate())).toBeVisible();
     read.focus();
     await expectKeyboardFocus(read);
-    await userEvent.keyboard('{Enter}');
-    await expect(view.getByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(retry).toBeEnabled();
     await expect(view.getByText(m.subject_rating_control_uncertain())).toHaveAttribute('role', 'status');
   },
@@ -471,8 +472,7 @@ export const UncertainClear: Story = {
     const view = within(canvasElement);
     await expectComfortableAction(view.getByRole('button', { name: m.subject_rating_control_retry_clear() }));
     await expect(view.queryByRole('button', { name: m.subject_rating_control_clear() })).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: m.subject_rating_control_read_current() }));
-    await expect(view.getByText(m.subject_rating_control_current_clear())).toBeVisible();
+    await expect(await view.findByText(m.subject_rating_control_current_clear())).toBeVisible();
     await expect(view.getByRole('button', { name: m.subject_rating_control_retry_clear() })).toBeEnabled();
   },
 };
@@ -509,8 +509,9 @@ export const StaleReview: Story = {
     await userEvent.keyboard('{End}');
     const other = changeBookRatingElsewhere(standardRatingQuestion.id, 12);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    const refresh = await editor.findByRole('button', { name: m.rating_conflict_reload() });
-    await expect(refresh).toHaveFocus();
+    const keep = await editor.findByRole('button', { name: m.rating_conflict_keep() });
+    await expect(keep).toHaveFocus();
+    await expect(editor.getByText(/6 \/ 10/)).toBeVisible();
     await expect(editor.queryByRole('button', { name: m.subject_rating_control_retry_save() })).toBeNull();
     await expect(other.writes.map((write) => write.revision)).toEqual([1]);
     await expect(other.current()).toMatchObject({ units: 12, revision: 2, audience: 'public' });
@@ -651,18 +652,6 @@ export const SteppedDistribution: Story = {
   ),
 };
 
-async function exploreRatings(context: { canvasElement: HTMLElement }) {
-  await pageReady(context);
-  const details = await waitFor(() => {
-    const summary = context.canvasElement.querySelector<HTMLElement>(
-      '[data-slot="work-ratings"] [data-slot="work-rating-details"] > summary',
-    );
-    if (!summary) throw new Error('Waiting for the member rating sources');
-    return summary;
-  });
-  await userEvent.click(details);
-}
-
 export const PopulationChooser: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} ratingsFixture="subject-ratings-realms" />,
   play: async (context) => {
@@ -689,8 +678,8 @@ export const PopulationChooser: Story = {
     await expect(twins[0]).toBeChecked();
     await expect(twins[1]).not.toBeChecked();
     await expect(view.getByText(m.rating_population_choose())).toHaveFocus();
-    const next = view.getByRole('button', { name: m.rating_population_next() });
-    await expect(next).toBeDisabled();
+    const directory = context.canvasElement.querySelector<HTMLElement>('[data-slot="rating-populations"]')!;
+    await expect(within(directory).queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toBeVisible();
     await expect(context.canvasElement.scrollWidth).toBeLessThanOrEqual(context.canvasElement.clientWidth);
   },
@@ -700,15 +689,11 @@ export const SparsePopulationPage: Story = {
   play: async (context) => {
     await exploreRatings(context);
     const view = within(context.canvasElement);
-    await waitFor(() => expect(view.getByText(m.rating_population_empty_page())).toBeVisible());
-    const next = view.getByRole('button', { name: m.rating_population_next() });
-
-    next.focus();
-    await userEvent.keyboard('{Enter}');
     const first = await view.findByRole('checkbox', { name: 'The Quiet Novel Club' });
-    await expect(first).toHaveFocus();
-    await userEvent.click(view.getByRole('button', { name: m.rating_population_restart() }));
-    await waitFor(() => expect(view.getByText(m.rating_population_empty_page())).toBeVisible());
+    await expect(first).toBeVisible();
+    await expect(view.queryByText(m.rating_population_empty_page())).toBeNull();
+    const directory = context.canvasElement.querySelector<HTMLElement>('[data-slot="rating-populations"]')!;
+    await expect(within(directory).queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
   },
 };
 export const IndependentSources: Story = {

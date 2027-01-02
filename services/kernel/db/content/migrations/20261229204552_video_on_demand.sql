@@ -282,7 +282,7 @@ CREATE TABLE content.file_charge_rule (
 INSERT INTO content.file_charge_rule OVERRIDING SYSTEM VALUE VALUES (0,100,100,0,'owner','owner');
 
 CREATE TABLE content.file_charge_policy (
-  category text NOT NULL CHECK (category IN ('post','book','knowledge','avatar','music','video','save','drive','game','model','package')),
+  category text NOT NULL CHECK (category IN ('post','book','knowledge','blog','avatar','music','video','save','drive','game','model','package')),
   scope text NOT NULL CHECK (scope IN ('default','account','resource')),
   scope_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
   revision bigint GENERATED ALWAYS AS IDENTITY,
@@ -291,7 +291,7 @@ CREATE TABLE content.file_charge_policy (
   CHECK ((scope='default')=(scope_id='00000000-0000-0000-0000-000000000000'))
 );
 INSERT INTO content.file_charge_policy(category,scope)
-  SELECT c,'default' FROM unnest(ARRAY['post','book','knowledge','avatar','music','video','save','drive','game','model','package']) c;
+  SELECT c,'default' FROM unnest(ARRAY['post','book','knowledge','blog','avatar','music','video','save','drive','game','model','package']) c;
 CREATE INDEX file_charge_account ON content.file_charge_policy(scope_id) WHERE scope='account';
 
 CREATE FUNCTION content.file_effective_rule(p_category text,p_owner uuid,p_id uuid)
@@ -423,7 +423,7 @@ END $$;
 -- Byte and file ceilings change immediately, independently of the pinned charge calculation.
 CREATE TABLE content.file_policy_rule (
   account_id uuid, category text NOT NULL CHECK(category IN
-    ('drive','game','model','package','video','music','save','gallery_pending','avatar','book','knowledge','post')),
+    ('drive','game','model','package','video','music','save','gallery_pending','avatar','book','knowledge','blog','post')),
   mode text NOT NULL CHECK(mode IN ('observe','warn','enforce')),
   limit_bytes bigint CHECK(limit_bytes BETWEEN 0 AND 9007199254740991),
   limit_files integer CHECK(limit_files >= 0),
@@ -431,7 +431,7 @@ CREATE TABLE content.file_policy_rule (
   UNIQUE NULLS NOT DISTINCT (category,account_id),
   CHECK (mode='observe' OR limit_bytes IS NOT NULL OR limit_files IS NOT NULL),
   CHECK (category<>'gallery_pending' OR (mode='enforce' AND limit_bytes IS NOT NULL AND limit_files IS NOT NULL)),
-  CHECK (category NOT IN ('avatar','book','knowledge','post') OR mode<>'enforce')
+  CHECK (category NOT IN ('avatar','book','knowledge','blog','post') OR mode<>'enforce')
 );
 CREATE INDEX file_policy_account ON content.file_policy_rule(account_id,category) WHERE account_id IS NOT NULL;
 INSERT INTO content.file_policy_rule(category,mode,limit_bytes,limit_files) VALUES
@@ -440,7 +440,7 @@ INSERT INTO content.file_policy_rule(category,mode,limit_bytes,limit_files) VALU
   ('game','enforce',107374182400,NULL), ('model','enforce',53687091200,NULL),
   ('package','enforce',53687091200,NULL), ('gallery_pending','enforce',4000000000,8),
   ('avatar','observe',NULL,NULL), ('book','observe',NULL,NULL),
-  ('knowledge','observe',NULL,NULL), ('post','observe',NULL,NULL);
+  ('knowledge','observe',NULL,NULL), ('blog','observe',NULL,NULL), ('post','observe',NULL,NULL);
 
 -- Keep the two exact probes separate. A null ceiling on an override is intentionally unlimited.
 CREATE FUNCTION content.file_policy(p_account uuid, p_category text)
@@ -760,7 +760,12 @@ BEGIN
     UPDATE content.file_public_cost SET distribution_bytes=distribution_bytes+d,archive_bytes=archive_bytes+a
       WHERE stripe=r.route%128;
   END IF;
-  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0 THEN
+  -- A measured project keeps its pricing and undo history even when its last
+  -- child moves into private recovery. Detached children have their own IDs.
+  IF r.files=0 AND r.physical_bytes=0 AND r.used_bytes=0 AND r.reserved_bytes=0 AND r.reserved_files=0
+     AND NOT (r.category IN ('game','model','package') AND EXISTS (
+       SELECT FROM content.drive_node n WHERE n.id=r.resource_id AND n.route=r.route AND n.kind='project'
+     )) THEN
     DELETE FROM content.file_resource WHERE route=r.route AND category=r.category AND resource_id=r.resource_id;
     IF r.category NOT IN ('game','model','package','drive') THEN
       DELETE FROM content.file_charge_policy WHERE category=r.category AND scope='resource' AND scope_id=r.resource_id;
@@ -1011,7 +1016,7 @@ CREATE TRIGGER video_playlist_storage AFTER INSERT ON content.video_playlist
   FOR EACH ROW EXECUTE FUNCTION content.track_video_playlist();
 
 CREATE FUNCTION content.project_save_storage() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE complete boolean;
+DECLARE complete boolean; reserved boolean;
 BEGIN
   IF TG_OP='DELETE' THEN
     PERFORM content.set_file_usage(OLD.route,'save',OLD.storage_id,'account',OLD.account_id,'save',OLD.storage_id,NULL,
@@ -1019,12 +1024,13 @@ BEGIN
     RETURN OLD;
   END IF;
   complete := NEW.state='complete' AND NOT NEW.trashed;
+  -- Recovery keeps the full reservation, even for a discounted save. Irreversible
+  -- expiry releases it on the first page while remaining chunks stay measured.
+  reserved := NEW.trashed OR NEW.state='uploading';
   PERFORM content.set_file_usage(NEW.route,'save',NEW.storage_id,'account',NEW.account_id,'save',NEW.storage_id,NULL,
     CASE WHEN complete THEN NEW.size_bytes ELSE 0 END,
     least(NEW.size_bytes,NEW.next_chunk::bigint*524288),
-    -- Private recovery retains the declared reservation. Withdrawing a discounted
-    -- save must still work if this exceeds the current ceiling.
-    CASE WHEN complete THEN 0 ELSE NEW.size_bytes END,complete::int,(NOT complete)::int,
+    CASE WHEN reserved THEN NEW.size_bytes ELSE 0 END,complete::int,reserved::int,
     p_enforce=>NOT NEW.trashed AND NEW.state<>'expiring');
   RETURN NEW;
 END;
@@ -1056,6 +1062,9 @@ ALTER TABLE content.media
   ADD COLUMN wiki_credit_erased boolean NOT NULL DEFAULT false CHECK (NOT wiki_credit_erased OR wiki_adopted),
   ADD COLUMN storage_purged boolean NOT NULL DEFAULT false CHECK (NOT storage_purged OR (NOT trashed AND (erased OR state='rejected')));
 
+CREATE INDEX media_blog_erasure ON content.media(route,container_id,media_id)
+  WHERE purpose='blog-image' AND NOT storage_purged;
+
 -- Only the two current Global selections can have an active Subject use.
 -- Historical custody must never turn a replacement into a history scan.
 CREATE INDEX media_wiki_active ON content.media(route,container_id,media_id) WHERE wiki_active;
@@ -1066,6 +1075,7 @@ DECLARE
     WHEN 'post-image' THEN 'post'
     WHEN 'manuscript-image' THEN 'book'
     WHEN 'knowledge-image' THEN 'knowledge'
+    WHEN 'blog-image' THEN 'blog'
     WHEN 'avatar' THEN 'avatar'
     WHEN 'cover' THEN 'wiki'
     WHEN 'realm-icon' THEN 'realm'
@@ -1108,6 +1118,11 @@ BEGIN
           INTO owner_id,active FROM content.knowledge_document d
           LEFT JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
           WHERE d.route=m.route AND d.document_id=m.container_id;
+        WHEN 'blog' THEN
+          -- Private drafts and recoverable revisions stay in Page custody until permanent erasure.
+          SELECT p.owner_id INTO STRICT owner_id FROM content.blog_article a
+          JOIN content.page p USING(route,page_id)
+          WHERE a.route=m.route AND a.article_id=m.container_id;
         WHEN 'avatar' THEN owner_id := m.container_id;
         WHEN 'realm' THEN kind := 'realm'; owner_id := m.claimed_realm_id;
         WHEN 'zone' THEN kind := 'zone'; owner_id := m.container_id;
@@ -1300,6 +1315,11 @@ CREATE FUNCTION content.sync_drive_inventory() RETURNS trigger LANGUAGE plpgsql 
 BEGIN
   IF TG_OP<>'INSERT' AND OLD.kind='project' AND OLD.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',OLD.workspace,OLD.category,OLD.route,-1);
+  END IF;
+  IF TG_OP='DELETE' AND OLD.kind='project' THEN
+    -- Terminal disposal has drained every attached file and reservation.
+    DELETE FROM content.file_resource WHERE route=OLD.route AND category=OLD.category AND resource_id=OLD.id
+      AND files=0 AND physical_bytes=0 AND used_bytes=0 AND reserved_bytes=0 AND reserved_files=0;
   END IF;
   IF TG_OP<>'DELETE' AND NEW.kind='project' AND NEW.trashed_at IS NULL THEN
     PERFORM content.adjust_file_inventory('account',NEW.workspace,NEW.category,NEW.route,1);

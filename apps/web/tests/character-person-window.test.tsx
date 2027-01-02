@@ -178,75 +178,61 @@ afterAll(() => {
 });
 
 test.each(['people', 'characters'])(
-  'one fresh native read preserves %s operands through Continue, Previous, First and browser return',
+  'preserves %s operands and reopens exactly the clicked batch on Back',
   async (mode) => {
     const parsed = operand(mode);
     await show(characterPersonHref('en', parsed.search));
-    expect(reads).toHaveLength(1);
-    await finish();
+    const native = await readDiscovery(characterPersonRequest(parsed.search), async () => ({
+      status: 200,
+      data: { ...discoveryExample, hits: discoveryExample.hits.slice(0, 1), next: 'next' },
+    }));
+    await finish(native.discovery);
+    const origin = router.state.location;
+    const first = host.querySelector('[data-search-hit]');
     const next = host.querySelector<HTMLAnchorElement>('[data-window-action="next"]')!;
     const target = parseCharacterPersonSearch(parseSearch(new URL(next.href).search), 'en');
     expect(target.search).toEqual({ ...parsed.search, cursor: 'next' });
     await activateWindow('next');
     expect(reads).toHaveLength(2);
     expect(reads.at(-1)!.search).toEqual(target.search);
-    await finish({ ...ready, page: { ...ready.page, next: null } });
-    expect(host.querySelector('[data-search-window-current]')?.textContent).toContain(
-      m.search_window_current({ number: new Intl.NumberFormat('en').format(2) }, { locale: 'en' }),
-    );
-    expect(document.activeElement).toBe(host.querySelector('[data-character-person-results]'));
-    const previous = host.querySelector<HTMLAnchorElement>('[data-window-action="previous"]')!;
-    expect(previous.href).toBe(`https://search.test${characterPersonHref('en', parsed.search)}`);
-    await activateWindow('previous');
-    expect(reads).toHaveLength(3);
-    expect(reads.at(-1)!.search).toEqual(parsed.search);
-    await finish();
-    const continueAgain = host.querySelector<HTMLAnchorElement>('[data-window-action="next"]')!;
-    expect(continueAgain.getAttribute('href')).toBe(characterPersonHref('en', parsed.search, 'next'));
-    await activateWindow('next');
-    expect(reads).toHaveLength(4);
-    await finish({ ...ready, page: { ...ready.page, next: 'third' } });
-    expect(host.querySelector('[data-window-action="first"]')).toBeNull();
-    await activateWindow('next');
-    expect(reads).toHaveLength(5);
-    await finish({ ...ready, page: { ...ready.page, next: null } });
-    await activateWindow('first');
-    expect(reads).toHaveLength(6);
-    expect(reads.at(-1)!.search).toEqual(parsed.search);
-    const native = await readDiscovery(characterPersonRequest(parsed.search), async () => ({
-      status: 200,
-      data: { ...discoveryExample, hits: discoveryExample.hits.slice(0, 1) },
-    }));
-    await finish(native.discovery);
-    await navigate(host.querySelector<HTMLAnchorElement>('a[href*="/subjects/"]')!.getAttribute('href')!);
+    const page = { ...discoveryExample, hits: discoveryExample.hits.slice(-1), next: null };
+    await finish({ status: 'ready', page });
+    expect(host.querySelector('[data-search-hit]')).toBe(first);
+    expect(router.state.location).toBe(origin);
+    const appended = () =>
+      host.querySelector<HTMLAnchorElement>('[data-search-batch="next"] a[data-slot="list-row-link"]')!;
+    expect(document.activeElement).toBe(appended());
+    await act(async () => appended().click());
+    expect(host.textContent).toContain('Native subject');
     await act(async () => {
       router.history.back();
       await window.happyDOM.whenAsyncComplete();
     });
-    expect(reads).toHaveLength(7);
-    expect(host.querySelector('[data-slot="discovery-results"]')).toBeNull();
-    expect(reads.at(-1)!.search).toEqual(parsed.search);
-    await finish();
+    expect(reads).toHaveLength(3);
+    expect(host.querySelector('[data-search-hit]')).toBeNull();
+    expect(reads.at(-1)!.search).toEqual(target.search);
+    await finish({ status: 'ready', page });
+    expect(document.activeElement).toBe(appended());
   },
 );
 
-test('failed forward reads hide old rows and keep the admitted Previous address available', async () => {
+test('failed appends keep the admitted rows and retry exactly one address', async () => {
   await show();
   await finish({ ...ready, page: { ...ready.page, hits: [discoveryExample.hits[0]!], next: 'next' } });
   await activateWindow('next', true);
   expect(reads).toHaveLength(2);
   const results = host.querySelector('[data-character-person-results]')!;
   expect(results.getAttribute('aria-busy')).toBe('true');
-  expect(results.querySelector('[data-slot="discovery-results"]')).toBeNull();
+  const first = results.querySelector('[data-search-hit]');
+  expect(first).not.toBeNull();
   await finish({ status: 'unavailable' });
-  expect(results.querySelector('[data-slot="discovery-results"]')).toBeNull();
-  expect(document.activeElement).toBe(results.querySelector('button'));
-  const previous = host.querySelector<HTMLAnchorElement>('[data-window-action="previous"]')!;
-  expect(previous.href).toBe(`https://search.test${characterPersonHref('en', operand().search)}`);
-  await activateWindow('previous');
+  expect(results.querySelector('[data-search-hit]')).toBe(first);
+  expect(document.activeElement).toBe(results.querySelector('[data-window-action="retry"]'));
+  await activateWindow('retry', true);
   expect(reads).toHaveLength(3);
-  expect(reads.at(-1)!.search).toEqual(operand().search);
-  await finish();
+  expect(reads.at(-1)!.search).toEqual(reads[1]!.search);
+  await finish({ ...ready, page: { ...ready.page, hits: [discoveryExample.hits.at(-1)!], next: null } });
+  expect(results.querySelectorAll('[data-search-hit]')).toHaveLength(2);
 });
 
 test('request A/B/A reads fresh, and a locale replacement retires a pending read', async () => {
@@ -274,7 +260,7 @@ test('request A/B/A reads fresh, and a locale replacement retires a pending read
   expect(oldLocaleRead.signal.aborted).toBe(true);
   await act(async () => oldLocaleRead.finish({ status: 'denied' }));
   expect(host.querySelector('[data-search-recovery="denied"]')).toBeNull();
-  expect(host.querySelector('[data-search-windows]')).toBeNull();
+  expect(host.querySelector('[data-window-action]')).toBeNull();
 });
 
 test('checkpoint changes retire prior Previous history and focus recovery', async () => {

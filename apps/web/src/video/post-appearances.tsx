@@ -1,3 +1,7 @@
+import { readSparseWindows, resolvedCursorPages } from '../search/read-sparse-windows';
+import { seenCursor } from '../search/visited-pages';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { isVideoReference, videoInterval } from '@rezics/document/snapshot';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -11,7 +15,7 @@ import { VideoReaderContext, type VideoReader } from './sources';
 
 type Props = { subjectId: string; locale: string; link?: PageLink | undefined };
 type Page = Awaited<ReturnType<VideoReader['appearances']>>;
-type Request = { cursor?: string };
+type Request = CursorPage[];
 
 /** Mount only for a disclosed Global work. A changed reader must never see the last reader's links. */
 export function VideoPostAppearances({ subjectId, locale, link }: Props) {
@@ -30,6 +34,14 @@ export function VideoPostAppearances({ subjectId, locale, link }: Props) {
   );
 }
 
+function appearanceRows(page: Page, subjectId: string, locale: string) {
+  return page.items.flatMap(({ post, reference, title, createdAt, documentKind }) => {
+    if (!isVideoReference(reference) || reference.subjectId !== subjectId) return [];
+    const href = videoPostHref(locale, post);
+    return href ? [{ post, reference, href, title: title?.trim(), createdAt, documentKind }] : [];
+  });
+}
+
 function Appearances({ subjectId, locale, link }: Props) {
   const Link = link ?? 'a';
   const o = { locale: locale as never };
@@ -41,32 +53,41 @@ function Appearances({ subjectId, locale, link }: Props) {
     title.current?.scrollIntoView({ block: 'nearest' });
     load(next);
   }
-  const [request, load] = useState<Request>({});
-  const [response, show] = useState<{ request: Request; result: Page | 'error' }>();
-  const page = response?.request === request ? response.result : undefined;
+  const [request, load] = useState<Request>(() => firstCursorPage());
+  const cursor = request.at(-1)?.cursor;
+  const [response, show] = useState<{ request: Request; pages: Request; result: Page | 'error'; cycle?: boolean }>();
+  const current = response?.request === request ? response : undefined;
+  const page = current?.result;
+  const pages = current?.pages ?? request;
   useEffect(() => {
     const controller = new AbortController();
-    void client.appearances({ subjectId, ...request }, { signal: controller.signal }).then(
-      (result) => {
-        if (!controller.signal.aborted) show({ request, result });
+    const prior = request.slice(0, -1).map((item) => item.cursor);
+    let attempted = request;
+    void readSparseWindows<Page>({
+      cursor: cursor ?? null,
+      prior,
+      signal: controller.signal,
+      read: async (position, signal) => {
+        attempted = resolvedCursorPages(attempted, position);
+        return client.appearances({ subjectId, ...(position && { cursor: position }) }, { signal });
+      },
+      next: (value) => (appearanceRows(value, subjectId, locale).length ? null : value.nextCursor),
+    }).then(
+      ({ value, history }) => {
+        if (controller.signal.aborted) return;
+        const next = value.nextCursor;
+        const cycle = !!next && (seenCursor(history, next) || prior.includes(next));
+        show({ request, result: value, pages: attempted, cycle });
       },
       () => {
-        if (!controller.signal.aborted) show({ request, result: 'error' });
+        if (!controller.signal.aborted) show({ request, result: 'error', pages: attempted });
       },
     );
     return () => controller.abort();
-  }, [client, subjectId, request]);
-  // Each continued read replaces the page. A filtered page can have no items and a valid next cursor.
-  const rows =
-    page && page !== 'error'
-      ? page.items.flatMap(({ post, reference, title, createdAt, documentKind }) => {
-          if (!isVideoReference(reference) || reference.subjectId !== subjectId) return [];
-          const href = videoPostHref(locale, post);
-          return href ? [{ post, reference, href, title: title?.trim(), createdAt, documentKind }] : [];
-        })
-      : [];
-  const next = page && page !== 'error' && page.nextCursor;
-  if (!request.cursor && page && page !== 'error' && !next && !rows.length) return null;
+  }, [client, subjectId, request, cursor, locale]);
+  const rows = page && page !== 'error' ? appearanceRows(page, subjectId, locale) : [];
+  const next = page && page !== 'error' && !current?.cycle ? page.nextCursor : undefined;
+  if (!cursor && page && page !== 'error' && !next && !rows.length && !current?.cycle) return null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const peers = rows.map(({ post }) => post.postId);
   const encodes = rows.flatMap(({ reference }) => (reference.packageRevisionId ? [reference.packageRevisionId] : []));
@@ -90,11 +111,11 @@ function Appearances({ subjectId, locale, link }: Props) {
         ) : page === 'error' ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span role="alert">{m.document_video_posts_error({}, o)}</span>
-            <Button type="button" variant="outline" className="ui-control" onClick={() => changePage({ ...request })}>
+            <Button type="button" variant="outline" className="ui-control" onClick={() => changePage([...pages])}>
               {m.changes_retry({}, o)}
             </Button>
           </div>
-        ) : !rows.length ? (
+        ) : !rows.length && !current?.cycle ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.document_video_posts_empty({}, o)}
           </p>
@@ -163,26 +184,20 @@ function Appearances({ subjectId, locale, link }: Props) {
           </ol>
         )}
       </div>
-      {(request.cursor || next) && (
-        <div className="flex flex-wrap gap-2">
-          {request.cursor && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!page}
-              className="ui-control"
-              onClick={() => changePage({})}
-            >
-              {m.av_first_page({}, o)}
-            </Button>
-          )}
-          {next && (
-            <Button type="button" variant="outline" className="ui-control" onClick={() => changePage({ cursor: next })}>
-              {m.av_next_page({}, o)}
-            </Button>
-          )}
+      {current?.cycle && (
+        <div className="space-y-2">
+          <p role="status">{m.search_window_repeated({}, o)}</p>
+          <Button type="button" variant="outline" className="ui-control" onClick={() => changePage(firstCursorPage())}>
+            {m.av_first_page({}, o)}
+          </Button>
         </div>
       )}
+      <VisitedPageNavigation
+        locale={locale}
+        section={m.document_video_posts({}, o)}
+        busy={!page}
+        {...cursorPageNavigation(pages, next, changePage)}
+      />
     </section>
   );
 }

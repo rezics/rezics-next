@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import type { RecoveryObservation, RecoveryObserver } from '../application';
 import type { Locale } from '../../paraglide/runtime.js';
 import {
@@ -11,10 +12,11 @@ export type HostedCheckpointWindowSnapshot = {
   busy: boolean;
   cursor: string | null;
   previous: boolean;
+  trail?: PageTrail;
   first: boolean;
 };
 type Movement = { cursor: string | null; direction: 'first' | 'next' | 'previous' | 'refresh' };
-export type CheckpointReturnPage = { cursor: string | null; path: readonly (string | null)[] };
+export type CheckpointReturnPage = { cursor: string | null; path: readonly (string | null)[]; page?: number | null };
 const withdrawn: HostedCheckpointWindowSnapshot = {
   result: { state: 'loading' },
   busy: true,
@@ -28,7 +30,7 @@ const signedOut: HostedCheckpointWindowSnapshot = { ...withdrawn, result: { stat
 export class HostedCheckpointWindow {
   private owner: RecoveryObservation;
   private snapshot: HostedCheckpointWindowSnapshot = withdrawn;
-  private path: (string | null)[] = [];
+  private trail = startTrail(undefined);
   private accepted: string | null = null;
   private movement: Movement = { cursor: null, direction: 'first' };
   private listeners = new Set<() => void>();
@@ -93,7 +95,7 @@ export class HostedCheckpointWindow {
   private withdraw(snapshot: HostedCheckpointWindowSnapshot) {
     this.episode += 1;
     this.snapshot = snapshot;
-    this.path = [];
+    this.trail = startTrail(undefined);
     this.accepted = null;
     this.movement = { cursor: null, direction: 'first' };
     const request = this.request;
@@ -108,7 +110,10 @@ export class HostedCheckpointWindow {
       return;
     }
     if (page?.cursor) {
-      this.path = page.path.slice(-HOSTED_CHECKPOINT_PREDECESSORS);
+      this.trail = {
+        page: page.page ?? (page.path[0] === null ? page.path.length + 1 : null),
+        prior: page.path.slice(-HOSTED_CHECKPOINT_PREDECESSORS).map((cursor) => cursor ?? undefined),
+      };
       this.accepted = page.cursor;
       this.movement = { cursor: page.cursor, direction: 'refresh' };
     }
@@ -153,20 +158,26 @@ export class HostedCheckpointWindow {
     }
     if (!this.current(owner, episode) || request.signal.aborted) return;
     if (result.state === 'loaded') {
-      if (movement.direction === 'first') this.path = [];
-      if (movement.direction === 'next')
-        this.path = [...this.path, this.accepted].slice(-HOSTED_CHECKPOINT_PREDECESSORS);
-      if (movement.direction === 'previous') this.path = this.path.slice(0, -1);
+      if (movement.direction !== 'refresh') {
+        this.trail = advanceTrail(
+          this.trail,
+          this.accepted ?? undefined,
+          movement.cursor ?? undefined,
+          movement.direction,
+          HOSTED_CHECKPOINT_PREDECESSORS,
+        );
+      }
       this.accepted = movement.cursor;
     } else if (result.state === 'signed-out' || result.state === 'denied' || result.state === 'stale') {
-      this.path = [];
+      this.trail = startTrail(undefined);
       this.accepted = null;
     }
     this.snapshot = {
       result,
       busy: false,
       cursor: movement.cursor,
-      previous: result.state === 'loaded' && this.path.length > 0,
+      previous: result.state === 'loaded' && this.trail.prior.length > 0,
+      ...(result.state === 'loaded' ? { trail: this.trail } : {}),
       first: movement.cursor !== null || result.state === 'stale',
     };
     this.emit();
@@ -183,16 +194,16 @@ export class HostedCheckpointWindow {
   }
   returnPage(snapshot: HostedCheckpointWindowSnapshot): CheckpointReturnPage | undefined {
     return this.canUse(snapshot) && snapshot.result.state === 'loaded'
-      ? { cursor: this.accepted, path: [...this.path] }
+      ? { cursor: this.accepted, path: this.trail.prior.map((cursor) => cursor ?? null), page: this.trail.page }
       : undefined;
   }
   next(snapshot: HostedCheckpointWindowSnapshot) {
     if (!this.canUse(snapshot) || snapshot.result.state !== 'loaded' || !snapshot.result.nextCursor) return;
     void this.load({ cursor: snapshot.result.nextCursor, direction: 'next' });
   }
-  previous(snapshot: HostedCheckpointWindowSnapshot) {
-    if (!this.canUse(snapshot) || !snapshot.previous) return;
-    void this.load({ cursor: this.path[this.path.length - 1]!, direction: 'previous' });
+  previous(snapshot: HostedCheckpointWindowSnapshot, target = this.trail.prior.at(-1)) {
+    if (!this.canUse(snapshot) || !snapshot.previous || !this.trail.prior.includes(target)) return;
+    void this.load({ cursor: target ?? null, direction: 'previous' });
   }
   first(snapshot: HostedCheckpointWindowSnapshot) {
     if (!this.canUse(snapshot)) return;

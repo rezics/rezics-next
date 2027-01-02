@@ -1,3 +1,6 @@
+import { BulkResultUpdates } from './bulk-updates';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { CollectionAudience } from './bulk-collection-audience';
 import { OperationReference } from './bulk-operation-presentation';
@@ -150,6 +153,8 @@ export function BulkOccurrenceRemoveJourneyControls({
   const outcomes = read?.state === 'ready' ? read.page.outcomes : [];
   const next = read?.state === 'ready' ? read.page.next : null;
   const readFailure = read && read.state !== 'ready';
+  const cursor = state.request?.cursor;
+  const recheck = cursor ? () => onReadMore(cursor) : onRead;
   return (
     <section className="space-y-3" aria-live="polite" data-bulk-occurrence-remove-operation>
       <CollectionAudience
@@ -212,11 +217,13 @@ export function BulkOccurrenceRemoveJourneyControls({
           </Button>
         </div>
       ) : null}
-      {canRead && state.reading ? <p role="status">{m.library_bulk_occurrence_remove_reading_results()}</p> : null}
+      {canRead && state.reading && !read ? (
+        <p role="status">{m.library_bulk_occurrence_remove_reading_results()}</p>
+      ) : null}
       {readFailure ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_read_error()}</p>
-          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={recheck}>
             {m.library_bulk_occurrence_remove_read_results()}
           </Button>
         </div>
@@ -227,10 +234,11 @@ export function BulkOccurrenceRemoveJourneyControls({
           <OperationReference id={operation.id} />
         </>
       ) : null}
-      {canRead && operation && !read && state.phase !== 'previewed' ? (
-        <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
-          {m.library_bulk_occurrence_remove_read_results()}
-        </Button>
+      {canRead &&
+      operation &&
+      !readFailure &&
+      (state.phase === 'confirmed' || state.phase === 'confirmation_uncertain') ? (
+        <BulkResultUpdates operation={operation} observed={!!read} busy={busy} update={recheck} />
       ) : null}
       {read?.state === 'ready' ? (
         <>
@@ -242,17 +250,15 @@ export function BulkOccurrenceRemoveJourneyControls({
             </ol>
           </PreviewScope>
           {outcomes.length === 0 ? <p>{m.library_bulk_recovery_empty()}</p> : null}
-          {next ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onReadMore(next)}
-            >
-              {m.library_bulk_occurrence_remove_read_more()}
-            </Button>
-          ) : null}
+          <VisitedPageNavigation
+            section={m.library_bulk_occurrence_remove_read_results()}
+            busy={busy}
+            {...cursorPageNavigation(state.pages ?? firstCursorPage(), next, (pages) => {
+              const cursor = pages.at(-1)?.cursor;
+              if (cursor) onReadMore(cursor);
+              else onRead();
+            })}
+          />
           <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
             {m.library_bulk_occurrence_remove_read_results()}
           </Button>

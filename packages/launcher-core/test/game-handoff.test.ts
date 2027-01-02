@@ -84,6 +84,28 @@ fixtureTest('a verified job drains once, holding save locks, session identity an
   expect(await core.readLaunchReport(id)).toMatchObject({ state: 'exited', exitCode: 0 });
 });
 
+fixtureTest('quick and terminal launches inherit the saved policy until the player clears it', async () => {
+  const { core, open, id, waitFor } = await fixture();
+  const first = await core.launch(id, 'confirm');
+  await waitFor('confirm');
+  await core.confirmGameClosed(first.sessionId);
+  await core.waitForGameWork();
+  const reopened = open();
+  expect((await reopened.listInstances())[0]?.tracking).toBe('confirm');
+  const shortcut = await reopened.launch(id);
+  expect(shortcut.lifetime).toBe('manual');
+  const deadline = performance.now() + 3000;
+  while ((await reopened.currentSession())?.lifetime !== 'confirm') {
+    if (performance.now() > deadline) throw new Error('Expected a waiting session.');
+    await delay(10);
+  }
+  await reopened.confirmGameClosed(shortcut.sessionId);
+  await reopened.waitForGameWork();
+  await reopened.launch(id, 'direct');
+  await reopened.waitForGameWork();
+  expect((await reopened.listInstances())[0]?.tracking).toBeUndefined();
+});
+
 fixtureTest('job assignment refusal starts the game once, holds a fast starter exit and requires exact confirmation', async () => {
   const { core, root, id, waitFor, footprints } = await fixture('echo unavailable\n');
   const session = await core.launch(id, 'handoff');

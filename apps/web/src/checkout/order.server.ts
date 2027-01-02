@@ -5,14 +5,14 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import type { CurrentEntitlement, OrderPageData, Settlement } from './order';
+import { orderAccess, type CurrentAccess } from './order-access';
+import type { OrderPageData, Settlement } from './order';
 import { UUID } from './price';
 import { subjectCover } from './subject-cover';
-import { benefitCreatorName, capturedBenefit, sameCapturedBenefit } from './benefit';
+import { benefitCreatorName, capturedBenefit } from './benefit';
 
 type BuyerOrder = { kind: 'order'; order: OrderPageData } | { kind: 'missing' } | { kind: 'unavailable' };
 
-type CurrentAccess = { entitlement: CurrentEntitlement; canUseBenefit: boolean };
 type BuyerReader = {
   credential: string;
   subject: string | undefined;
@@ -56,25 +56,7 @@ async function currentEntitlement(
       headers: { authorization: credential },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
-    const entitlement = result.data?.entitlement;
-    if (
-      result.error ||
-      entitlement?.id !== entitlementId ||
-      entitlement.orderId !== order.id ||
-      entitlement.offerId !== order.offerId ||
-      entitlement.targetSubjectId !== order.subject.subject.id ||
-      typeof entitlement.active !== 'boolean'
-    )
-      return unavailable;
-    const grant = capturedBenefit(entitlement.contentEdition, entitlement.targetSubjectId, entitlement.contentPost);
-    const matches = sameCapturedBenefit(order.benefit, grant);
-    // A grant for different terms cannot establish current access to this purchase.
-    if (order.benefit?.kind === 'mapped' && !matches) return unavailable;
-    const active = entitlement.active && entitlement.revokedAt === null && entitlement.revokeReason === null;
-    return {
-      entitlement: { kind: 'current', active },
-      canUseBenefit: active && matches,
-    };
+    return result.error || result.status !== 200 ? unavailable : orderAccess(order, result.data?.entitlement);
   } catch {
     return unavailable;
   }
@@ -202,10 +184,19 @@ export async function loadOrderPage(id: string, locale: string): Promise<OrderPa
 export async function orderStatusResponse(request: Request, id: string): Promise<Response> {
   if (!UUID.test(id)) return new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } });
   const reader = await prepareReader(request);
-  const outcome = reader ? await buyerOrder(reader, id) : { kind: 'missing' as const };
+  // A mounted browser receipt can request the associated record ID for its original buyer.
+  // Other status consumers get settlement alone. Neither projection reads current access.
+  const buyer = request.headers.get('X-Receipt-Buyer');
+  const outcome =
+    reader && (buyer === null || (buyer && buyer === reader.subject))
+      ? await buyerOrder(reader, id)
+      : { kind: 'missing' as const };
   if (outcome.kind === 'missing')
     return new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } });
   if (outcome.kind === 'unavailable') throw new Error('Kernel order read failed');
-  const { id: orderId, offerId, settlement } = outcome.order;
-  return Response.json({ id: orderId, offerId, settlement }, { headers: { 'cache-control': 'private, no-store' } });
+  const { id: orderId, offerId, settlement, entitlementId } = outcome.order;
+  return Response.json(
+    { id: orderId, offerId, settlement, ...(buyer && settlement === 'paid' && { entitlementId }) },
+    { headers: { 'cache-control': 'private, no-store' } },
+  );
 }

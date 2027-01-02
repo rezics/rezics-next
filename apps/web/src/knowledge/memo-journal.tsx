@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { memoCapturedAt, type MemoPage } from './memo';
 import { firstDate, MemoMonth, monthOf, nextMonth } from './memo-month';
@@ -37,12 +38,13 @@ export function MemoJournal({
   const [jump, setJump] = useState(date);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const request = useRef(0);
+  const request = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     setBusy(false);
     setNotice('');
     return () => {
-      request.current++;
+      request.current?.abort();
+      request.current = null;
     };
   }, [revision, month, position]);
   const end = shiftDay(date, 3) > today ? today : shiftDay(date, 3);
@@ -55,33 +57,47 @@ export function MemoJournal({
       setNotice(m.notes_daily_invalid());
       return;
     }
-    request.current++;
+    request.current?.abort();
+    request.current = null;
     setBusy(false);
     setNotice('');
     setJump(value);
     if (month) setMonth(undefined);
-    choose(value);
+    if (value !== date) choose(value);
   }
 
   // Seek past the entire visible interval, including every page we have not visited.
   async function seek(later: boolean) {
-    if (busy || !operations.current()) return;
-    const visit = ++request.current;
+    if (request.current || !operations.current()) return;
+    const visit = new AbortController();
+    request.current = visit;
     setBusy(true);
     setNotice('');
     const from = month ?? date;
-    const result = await operations.read({
-      kind: 'search',
-      limit: 1,
-      filters: later
-        ? { from: month ? midnight(nextMonth(month)) : midnight(date, true), order: 'oldest' }
-        : { until: midnight(from < firstDate ? firstDate : from) },
-    });
+    const result = await readWithin(
+      (signal) =>
+        operations.read(
+          {
+            kind: 'search',
+            limit: 1,
+            filters: later
+              ? { from: month ? midnight(nextMonth(month)) : midnight(date, true), order: 'oldest' }
+              : { until: midnight(from < firstDate ? firstDate : from) },
+          },
+          signal,
+        ),
+      visit.signal,
+      20_000,
+    ).catch(() => ({ state: 'unavailable' as const }));
     if (visit !== request.current || !operations.current()) return;
+    request.current = null;
     setBusy(false);
     const first = result.state === 'page' && result.page.items[0];
-    if (first && 'memoId' in first) go(day(memoCapturedAt(first)));
-    else if (result.state !== 'page' || result.page.next) setNotice(m.knowledge_private_unavailable());
+    if (first && 'memoId' in first) {
+      const found = day(memoCapturedAt(first));
+      if (month) setMonth(monthOf(found));
+      else go(found);
+    } else if (result.state !== 'page' || result.page.next) setNotice(m.knowledge_private_unavailable());
     else setNotice(later ? m.notes_daily_no_later() : m.notes_daily_no_earlier());
   }
 
@@ -141,16 +157,17 @@ export function MemoJournal({
           value={jump}
           onChange={(event) => setJump(event.target.value)}
         />
-        <Button
-          type="submit"
-          variant={jump === date ? 'ghost' : 'default'}
-          size="icon"
-          className="ui-touch-target"
-          aria-label={m.notes_daily_go()}
-          title={m.notes_daily_go()}
-        >
-          <ArrowRight aria-hidden />
-        </Button>
+        {jump !== date && (
+          <Button
+            type="submit"
+            size="icon"
+            className="ui-touch-target"
+            aria-label={m.notes_daily_go()}
+            title={m.notes_daily_go()}
+          >
+            <ArrowRight aria-hidden />
+          </Button>
+        )}
         <Button
           type="button"
           className={knowledgeControl}

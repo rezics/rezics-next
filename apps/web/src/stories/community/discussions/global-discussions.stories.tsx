@@ -282,12 +282,32 @@ function readingPlaces(interrupted: boolean) {
 }
 
 export const ReadingPlaces: Story = {
+  tags: ['interaction'],
   name: 'Find the translation question on a later page',
   args: {
     visitor: 'Signed In',
     credentialMode: 'session',
     accountId: discussionReaderId,
     prepareFixture: readingPlaces(false),
+  },
+  play: async (context) => {
+    await pageReady(context);
+    await userEvent.click(
+      await within(context.canvasElement).findByRole('button', {
+        name: m.board_directory_discussion() + ' · ' + m.thread_content_more_actions(),
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: m.thread_saved_discussions_title() }));
+    const dialog = within(await screen.findByRole('dialog', { name: m.thread_saved_discussions_title() }));
+    await userEvent.click(await dialog.findByRole('button', { name: m.thread_saved_discussions_resumable() }));
+    const title = dialog.getByRole('searchbox', { name: m.thread_saved_discussions_find() });
+    await userEvent.type(title, 'translation');
+    await expect(await dialog.findByText(questionThread.title!, {}, { timeout: 5_000 })).toBeVisible();
+    await expect(title).toHaveFocus();
+    await userEvent.click(dialog.getByRole('button', { name: m.thread_saved_discussions_resumable() }));
+    await userEvent.clear(title);
+    await userEvent.type(title, m.threads_untitled());
+    await expect(await dialog.findByText(m.threads_untitled(), {}, { timeout: 5_000 })).toBeVisible();
   },
 };
 
@@ -387,6 +407,9 @@ export const ActivityReturnInteraction: Story = {
   },
 };
 
+const nextDiscussionPage = (page: number) =>
+  [m.search_window_next(), m.library_window_number({ page }), m.rw_discussion_pages_after_list()].join(' · ');
+
 export const WithheldActivity: Story = {
   name: 'A guest sees the earlier visible reply on the next page',
   args: { path: '/discussions?sort=active', prepareFixture: directory('activity') },
@@ -394,7 +417,7 @@ export const WithheldActivity: Story = {
     const view = within(canvasElement);
     const nav = await view.findByRole('navigation', { name: m.rw_discussion_pages_after_list() });
     await expect(view.queryByRole('link', { name: questionThread.title! })).toBeNull();
-    await userEvent.click(within(nav).getByRole('link', { name: m.board_directory_next() }));
+    await userEvent.click(within(nav).getByRole('link', { name: nextDiscussionPage(2) }));
     const question = await view.findByRole('link', { name: questionThread.title! });
     const row = question.closest('li')!;
     const origin = discussionWindowHref(getLocale(), { sort: 'active', cursor: activeCursor });
@@ -502,7 +525,31 @@ export const WithdrawnAnswer: Story = {
   args: { path: '/discussions?replyStatus=answered&questionsOnly=yes', prepareFixture: directory('withdrawn') },
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };
-export const Sparse: Story = { args: { prepareFixture: directory('sparse') } };
+export const Sparse: Story = {
+  args: { prepareFixture: directory('sparse'), path: '/discussions?sort=hot' },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const question = await view.findByRole('link', { name: questionThread.title! });
+    const origin = discussionWindowHref(getLocale(), { sort: 'hot', cursor: hotCursor });
+    await expect(question).toHaveAttribute(
+      'href',
+      threadLocation(getLocale(), questionThread, undefined, undefined, undefined, origin),
+    );
+    const pages = () => within(view.getByRole('navigation', { name: m.rw_discussion_pages_after_list() }));
+    await userEvent.click(pages().getByRole('link', { name: nextDiscussionPage(2) }));
+    await waitFor(() =>
+      expect(pages().getByRole('status', { name: m.library_window_number({ page: 2 }) })).toBeVisible(),
+    );
+    const previous = pages().getByRole('link', {
+      name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.rw_discussion_pages_after_list()].join(
+        ' · ',
+      ),
+    });
+    await expect(previous).toHaveAttribute('href', origin);
+    await userEvent.click(previous);
+    await expect(await view.findByRole('link', { name: questionThread.title! })).toBeVisible();
+  },
+};
 export const Expired: Story = {
   args: { path: '/discussions?sort=hot&replyStatus=answered&questionsOnly=yes&cursor=expired' },
   play: async ({ canvasElement }) => {
@@ -655,7 +702,7 @@ export const SortAndReturnInteraction: Story = {
       ),
     );
     const pages = () => within(canvas.getByRole('navigation', { name: m.rw_discussion_pages_after_list() }));
-    const next = pages().getByRole('link', { name: m.board_directory_next() });
+    const next = pages().getByRole('link', { name: nextDiscussionPage(2) });
     next.focus();
     await userEvent.keyboard('{Enter}');
     const question = await canvas.findByRole('link', { name: questionThread.title! });
@@ -676,13 +723,18 @@ export const SortAndReturnInteraction: Story = {
     await userEvent.click(back);
     await waitFor(() => expect(canvas.getByRole('link', { name: questionThread.title! })).toHaveFocus());
     await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();
-    await expect(pages().getByText(m.library_window_number({ page: 2 }))).toBeVisible();
-    await userEvent.click(pages().getByRole('link', { name: m.board_directory_next() }));
-    const choice = await canvas.findByRole('combobox', { name: m.library_shelf_address_cursor() });
-    await expect(choice).toHaveTextContent(m.library_window_number({ page: 3 }));
-    await chooseSelectOptionByName(choice, m.library_window_number({ page: 1 }));
+    await expect(pages().getByRole('status', { name: m.library_window_number({ page: 2 }) })).toBeVisible();
+    await userEvent.click(pages().getByRole('link', { name: nextDiscussionPage(3) }));
+    await waitFor(() =>
+      expect(pages().getByRole('status', { name: m.library_window_number({ page: 3 }) })).toBeVisible(),
+    );
+    await userEvent.click(
+      pages().getByRole('link', {
+        name: [m.library_window_number({ page: 1 }), m.rw_discussion_pages_after_list()].join(' · '),
+      }),
+    );
     await canvas.findByRole('region', { name: m.board_pin_section_heading() });
-    await expect(pages().getByText(m.library_window_number({ page: 1 }))).toBeVisible();
+    await expect(pages().getByRole('status', { name: m.library_window_number({ page: 1 }) })).toBeVisible();
     await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();
   },
 };

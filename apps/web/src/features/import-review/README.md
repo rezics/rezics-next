@@ -124,14 +124,21 @@ A failed comparison or publication read can be retried separately.
 An uncertain command retains its original body, ordered endpoints, idempotency key and reader-bound transport for exact retry. Definite refusal requires a fresh comparison before another decision. Admission is reported separately from publication, and acceptance/adoption remain separate editorial operations. Session replacement retires this surface through the existing mounted reader visit.
 
 Decision: retain the strict asynchronous admission check. The official Client validates the HTTP 202 Location against
-the admitted operation identity; the current visit retains that supplied location for explicit publication reads.
+the admitted operation identity. The active tab follows only that supplied location, up to eight reads with
+backoff and Retry-After. Switching tabs, going offline or hiding the page suspends further checks.
+After publication, independently read the two public originals without credentials and verify both identifiers.
+An unconfirmed result or read failure offers a separate recheck. Never repeat the merge to check publication.
 A missing or mismatched Location is unavailable admission. A synchronous HTTP 200 merge response remains a failure
 and cannot unlock credit publication. Existing Client and Person identity tests pin these external response cases.
 
 ## Bounds and retained verification
 
 One explicit directory action reads at most 20 entries. Queue pages and selections have a limit of 20.
-Continue only with the returned cursor. Read each distinct disclosed subject once per Context in a batch.
+An unfinished queue read follows at most 16 distinct continuations or pages filtered down to no visible rows.
+After explicit preparation, check its accepted receipt up to eight times and back off on the named busy response.
+Pause hidden or offline, honor Retry-After, and keep Stop and Resume on that exact scope. Refusals and ordinary
+failures stop. Never issue preparation from an unsuccessful GET. Read each distinct disclosed subject once per
+Context in a batch.
 
 The mounted route examples in `stories/staff/imports/review-queue.stories.tsx` share a recorded decision
 and independent selection with the actual subject editor through `kernel/fake/provider-review-visit.ts`.

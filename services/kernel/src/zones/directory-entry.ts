@@ -1,21 +1,9 @@
 import { MAX_ZONE_DIRECTORY_SECTIONS, planReads, platformRegistry, UI_LOCALES } from '@rezics/composition';
-import { ProblemError } from '../http/problem-error.ts';
 import type { ZoneDirectoryPage } from './contract.ts';
 import type { ZoneHead } from './resource-head.ts';
-import { publicDocument, zonePageVisible, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
+import { projectZonePages, zoneReadable, zoneWithheld } from './resource-projection.ts';
 
 type DirectoryEntry = ZoneDirectoryPage['zones'][number];
-
-function sourceFreeDocument(row: ZoneHead, index: number) {
-  if (!zonePageVisible(row, index)) return;
-  try {
-    const document = publicDocument(row, index);
-    if (Object.keys(planReads(platformRegistry, document, { subject: null }).reads).length === 0) return document;
-  } catch (error) {
-    // Native page reads conceal documents with a withheld structural value.
-    if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
-  }
-}
 
 function disclosedTitle(value: unknown): string | Record<string, string> | undefined {
   if (typeof value === 'string') return value.trim() ? value : undefined;
@@ -30,13 +18,16 @@ function disclosedTitle(value: unknown): string | Record<string, string> | undef
 export function projectZoneDirectoryEntry(row: ZoneHead): DirectoryEntry | undefined {
   if (row.visibility !== 'public' || !zoneReadable(row) || !row.configuration || !row.mounts) return;
   const { pages, introductions: authored } = row.configuration;
-  const home = sourceFreeDocument(
-    row,
-    pages.findIndex((page) => page.route === ''),
-  );
+  const projected = projectZonePages(row);
+  function sourceFreeDocument(route: string) {
+    const document = projected.document(pages.findIndex((page) => page.route === route));
+    if (document && Object.keys(planReads(platformRegistry, document, { subject: null }).reads).length === 0)
+      return document;
+  }
+  const home = sourceFreeDocument('');
   if (!home) return;
 
-  const { id, labels, primaryLanguage, navigation } = zonePublic(row);
+  const { id, labels, primaryLanguage, navigation } = projected.shell();
   if (!Object.values(labels).some((label) => label?.trim())) return;
   const introductions: NonNullable<DirectoryEntry['introductions']> = {};
   for (const locale of UI_LOCALES) {
@@ -54,13 +45,7 @@ export function projectZoneDirectoryEntry(row: ZoneHead): DirectoryEntry | undef
     const title = disclosedTitle(node.props.title);
     if (title === undefined) continue;
     publicRoutes.delete(route);
-    if (
-      sourceFreeDocument(
-        row,
-        pages.findIndex((page) => page.route === route),
-      )
-    )
-      sections.push({ route, title });
+    if (sourceFreeDocument(route)) sections.push({ route, title });
   }
   return {
     id,

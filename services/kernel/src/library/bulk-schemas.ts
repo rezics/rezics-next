@@ -19,24 +19,23 @@ const action = t.Union([
 ]);
 const visibility = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
 const selectionKind = t.Union([t.Literal('explicit'), t.Literal('query'), t.Literal('occurrences')]);
-const subjectSelection = t.Union([
-  t.Object(
-    {
-      kind: t.Literal('explicit'),
-      targets: t.Array(t.Object({ subjectId: id }, closed), { minItems: 1, maxItems: BULK_MAX_SELECTION_IDS }),
-    },
-    closed,
-  ),
-  t.Object(
-    {
-      kind: t.Literal('query'),
-      sourceId: id,
-      // The existing Members query grammar admits and canonicalizes this document.
-      filter: t.Optional(t.String({ maxLength: BULK_ADMISSION_BODY_BYTES })),
-      sort: t.Optional(t.Literal('id')),
-    },
-    closed,
-  ),
+const explicitSubjects = {
+  kind: t.Literal('explicit'),
+  targets: t.Array(t.Object({ subjectId: id }, closed), { minItems: 1, maxItems: BULK_MAX_SELECTION_IDS }),
+};
+const subjectQuery = t.Object(
+  {
+    kind: t.Literal('query'),
+    sourceId: id,
+    filter: t.Optional(t.String({ maxLength: BULK_ADMISSION_BODY_BYTES })),
+    sort: t.Optional(t.Literal('id')),
+  },
+  closed,
+);
+const subjectSelection = t.Union([t.Object(explicitSubjects, closed), subjectQuery]);
+const removalSelection = t.Union([
+  t.Object({ ...explicitSubjects, expectedEntriesDigest: t.Optional(t.String({ pattern: '^[a-f0-9]{64}$' })) }, closed),
+  subjectQuery,
 ]);
 const occurrenceSelection = t.Object(
   {
@@ -57,13 +56,13 @@ export const bulkAdmissionSchema = t.Union([
     },
     closed,
   ),
-  t.Object({ action: t.Literal('remove_from_library'), selection: subjectSelection }, closed),
+  t.Object({ action: t.Literal('remove_from_library'), selection: removalSelection }, closed),
 ]);
 
 export const bulkPreviewSchema = t.Union([
   t.Object({ action: t.Literal('set_status'), state: entryState, selection: subjectSelection }, closed),
   t.Object({ action: t.Literal('add_to_collection'), collectionId: id, selection: subjectSelection }, closed),
-  t.Object({ action: t.Literal('remove_from_library'), selection: subjectSelection }, closed),
+  t.Object({ action: t.Literal('remove_from_library'), selection: removalSelection }, closed),
   t.Object(
     {
       action: t.Literal('remove_from_collection'),
@@ -197,10 +196,7 @@ export function bulkOutcomePageSchema() {
       },
       closed,
     );
-    return t.Object(
-      { outcomes: t.Array(outcome, { maxItems: 20 }), next: nullableString },
-      closed,
-    );
+    return t.Object({ outcomes: t.Array(outcome, { maxItems: 20 }), next: nullableString }, closed);
   });
 }
 export const bulkOutcomeQuerySchema = t.Object(

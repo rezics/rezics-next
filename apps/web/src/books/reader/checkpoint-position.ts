@@ -146,7 +146,7 @@ export function createCheckpointPosition(
   isCurrent: () => boolean,
   resumeHeading?: RefObject<HTMLHeadingElement | null>,
   scrolledIntoChapter = false,
-): ReaderPassagePosition & { connect: () => () => void } {
+): ReaderPassagePosition & { connect: () => () => void; cancelRestore(): void } {
   let opening: DocumentPosition | null = null;
   let connected = false;
   let attempted = scrolledIntoChapter;
@@ -192,6 +192,9 @@ export function createCheckpointPosition(
     anchor.focus({ preventScroll: true });
   };
   return {
+    cancelRestore() {
+      moved = true;
+    },
     connect() {
       const body = article.current;
       connected = true;

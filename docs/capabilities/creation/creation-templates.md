@@ -25,7 +25,9 @@ text and remains visible with the Post.
 
 The gallery shows each template’s purpose, language, kind, selected revision and visibility. Open a title
 to try that exact version. Saving it to the library is separate. Return to the same gallery selection,
-including the current search and page. If a version no longer opens, offer the current version explicitly.
+including the current search and page. Visibility and owner checks can empty a gallery window after
+the limit. Follow up to three such continuations in place, retaining the last address and the path
+back to the previous visible page. If a version no longer opens, offer the current version explicitly.
 An unavailable selection does not reveal the title or the reason for refusal.
 
 Use a template from its page or at the current selection in the Post editor. Answer the required questions
@@ -37,9 +39,9 @@ as one editor operation. Review and publish the resulting Post separately.
 
 ### When a version disappears
 
-If the composer cannot reopen the requested revision or insertion fails because the selection changed,
-let the writer check the current version. Show its title, visibility and questions only after an admitted
-read. Pin the next read to the chosen revision. A second change between comparison and opening must
+If the composer learns that the requested revision was withdrawn or the selection changed,
+read the current version once. Show its title, visibility and questions only after an admitted
+read. A lost response, access refusal or unavailable service stops for recovery. Pin the next read to the chosen revision. A second change between comparison and opening must
 leave the writer able to recover their text.
 
 The writer can start over or keep one earlier set of answers for reference in the open dialog.
@@ -89,6 +91,11 @@ forked within its own home. Copying a visible template into a Post is an intenti
 author, who controls where the Post will appear.
 
 The head's `version` guards concurrent administrative changes. The immutable `revision` selects content.
+On a confirmed conflict, load the current head once for comparison. Keep the original draft and its fields.
+An editor can explicitly append a draft after that observed head only while home, owner, audience and kind
+still match, the template remains editable and the selected version is current. The command carries the
+displayed head's version. A further conflict needs a new comparison. A changed home or audience requires
+fresh review. Publication, retirement and restoration always need separate choices.
 Saving and using a template leave that version untouched. Retirement hides the resource and stops reuse.
 Restoration returns it to private management. Publication always needs a separate action. Readers never
 receive a future draft number, title or history. Personal participation records store a saved flag and a

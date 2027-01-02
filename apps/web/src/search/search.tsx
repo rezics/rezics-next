@@ -54,7 +54,7 @@ export type {
   SearchParams,
   SearchUrlIntake,
 } from './search-params';
-import { useSearchWindow } from './search-window';
+import { useSearchWindow, type SearchWindowReader } from './search-window';
 import { realmCatalogueWindow } from './realm-catalogue-window';
 import { SearchResultsRegion } from './search-regions/results';
 import { QuerySharePreview } from './query-share-preview';
@@ -84,7 +84,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { deLocalizeUrl, getLocale, locales } from '../paraglide/runtime.js';
+import { getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { kernelClient } from '../kernel/client.ts';
 import { requestLanguages } from '../kernel/languages.ts';
@@ -105,13 +105,15 @@ import {
 import { applicableRefinementProperties, conditionFacets } from './refinement/model';
 import { Refinement } from './refinement/refinement';
 import { readRefinement } from './refinement/server';
-import type { FacetState, RequestedFacet } from './refinement/request';
+import { preparationDelay, SearchProgress } from './search-window/progress';
+import { facetPreparing, type FacetState, type RequestedFacet } from './refinement/request';
 import { createRangeDraftState, rangeFromDraft, updateRangeDraft, type RangeDraft } from './refinement/range-draft';
 import { readDiscoveryKinds, type DiscoveryKindsState } from './discovery';
 import {
   facetSearchInvalidation,
   readSearchOutcome,
   searchPageForRecovery,
+  searchPreparing,
   searchRecoveryFromResponse,
   searchUnavailablePage,
   type SearchRecoveryState,
@@ -458,10 +460,10 @@ export function SearchPage({
   realmDiscovery,
   realmDiscoveryRead,
   onRetry,
-  onCheckSpelling,
   locale: localeProp,
   session = null,
   readerOwner,
+  readWindow,
   searchHref,
   fixedResourceScope,
   hrefForState,
@@ -486,10 +488,10 @@ export function SearchPage({
   realmDiscovery?: RealmDiscoveryState;
   realmDiscoveryRead?: RealmDiscoveryReader;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
-  onCheckSpelling?: (() => void) | undefined;
   locale?: string;
   session?: string | null;
   readerOwner?: string | undefined;
+  readWindow?: SearchWindowReader<SearchPageData> | undefined;
   searchHref?: string | undefined;
   /** Embedded scope owners keep the native resource fixed while sharing Search controls. */
   fixedResourceScope?: SearchResourceScope | undefined;
@@ -538,13 +540,21 @@ export function SearchPage({
   );
   // A native Books result survives session enrollment. Its separate option request does not.
   const facetOwner = useMemo(() => ({}), [sourceData, locale, session, readerOwner, advancedSearch]);
-  const [initialOptions, setInitialOptions] = useState<{ owner: typeof facetOwner; state: FacetState }>();
+  const [initialOptions, setInitialOptions] = useState<{
+    owner: typeof facetOwner;
+    state: FacetState;
+    request: RequestedFacet[];
+  }>();
+  // Desktop and mobile filters can present the same initial read. Keep just one check on its page.
+  const [optionCheck, setOptionCheck] = useState<{ owner: typeof facetOwner; request: RequestedFacet[] }>();
+  const [optionHost, setOptionHost] = useState<HTMLDivElement | null>(null);
+  const checkingRequest = optionCheck?.owner === facetOwner ? optionCheck.request : undefined;
   const [invalidation, setInvalidation] = useState<{ owner: SearchPageData; state: SearchRecoveryState }>();
   useEffect(() => {
     if (!standalone || !sourceData?.queryState || !currentView.current() || !session) return;
     const refinement = presentedData?.refinement;
     if (!refinement) return;
-    let requested = refinement.deferred;
+    let requested = checkingRequest ?? refinement.deferred;
     // The native Books read returns cards only. The visible panel needs a bounded selection
     // across the catalogue, including subjects outside the current result window.
     if (
@@ -565,12 +575,18 @@ export function SearchPage({
         .map((property) => ({ property, size: 10 }));
     }
     if (!requested?.length) return;
+    const request = requested;
+    const queryState = sourceData.queryState;
     const controller = new AbortController();
     const receive = (state: FacetState) => {
       if (controller.signal.aborted || currentData.current !== sourceData || !currentView.current()) return;
-      const refusal = refinement.deferred && facetSearchInvalidation(state, 'checked-book');
+      const refusal = refinement.deferred
+        ? facetSearchInvalidation(state, 'checked-book')
+        : checkingRequest &&
+          searchUsesSession(queryState) &&
+          facetSearchInvalidation(state, searchNeedsAdvanced(queryState) ? 'personal' : 'public-anonymous');
       if (refusal) setInvalidation({ owner: sourceData, state: refusal });
-      else setInitialOptions({ owner: facetOwner, state });
+      else setInitialOptions({ owner: facetOwner, state, request });
     };
     void readPageRefinement(sourceData.queryState, requested, locale, controller.signal, session).then(
       receive,
@@ -578,7 +594,7 @@ export function SearchPage({
         receive({ status: 'unavailable', code: error instanceof Error ? error.name : 'transport_error' }),
     );
     return () => controller.abort();
-  }, [sourceData, presentedData, standalone, locale, advancedSearch, filtersOnly, session, facetOwner]);
+  }, [sourceData, presentedData, standalone, locale, advancedSearch, filtersOnly, session, facetOwner, optionCheck]);
   const initialPage = useMemo(
     () =>
       presentedData && initialOptions && initialOptions.owner === facetOwner
@@ -586,7 +602,7 @@ export function SearchPage({
         : presentedData,
     [presentedData, facetOwner, initialOptions, locale],
   );
-  // Never carry an option label to another page, reader or language, including a return to the same URL.
+  // An option retry can update only the page and viewer that requested it.
   const visit = useMemo(
     () => ({}),
     [initialPage, locale, query, cursor, session, readerOwner, fixedResourceScope?.kind, fixedResourceScope?.id],
@@ -629,25 +645,46 @@ export function SearchPage({
         data?.queryState ?? { query, facets: {}, type: undefined, cursor: undefined, sort: undefined },
       ),
     enabled:
+      !readWindow &&
       !!data?.discovery &&
       !!data.queryState &&
       !data.queryState.geo &&
       !filtersOnly &&
       !(data.discovery.status === 'restart' && searchRequiresCurrentReader(data.queryState)),
   });
-  if (data?.discovery && personal.state) data = { ...data, discovery: personal.state };
-  // The standalone mount fixes the criteria. Retain only rows already revealed under the same reader.
-  const previousWindow = useRef<{ reader: string | undefined; page: SearchPageData } | undefined>(undefined);
-  const pendingWindow =
-    standalone && data?.recovery?.status === 'loading' && previousWindow.current?.reader === readerOwner
-      ? previousWindow.current?.page
+  if (!readWindow && data?.discovery && personal.state) data = { ...data, discovery: personal.state };
+  // SearchVisit fixes the scope. Carry only committed rows and the small, count-free choice
+  // lists across a refinement. The new address owns selection, links, commands and cursors.
+  const previousWindow = useRef<
+    | {
+        reader: string;
+        advanced: boolean;
+        page: SearchPageData;
+        choices: {
+          label: string | undefined;
+          groups: ReturnType<typeof catalogueGroups>;
+          characters: boolean;
+          addTag: boolean;
+          tags: ReadonlyMap<string, string> | undefined;
+        };
+      }
+    | undefined
+  >(undefined);
+  const previous =
+    standalone &&
+    readerOwner &&
+    previousWindow.current?.reader === readerOwner &&
+    previousWindow.current.advanced === advancedSearch
+      ? previousWindow.current
       : undefined;
-  useLayoutEffect(() => {
-    if (standalone && data?.recovery?.status === 'ready' && (data.result || data.discovery?.status === 'ready'))
-      previousWindow.current = { reader: readerOwner, page: data };
-    else if (data?.recovery?.status !== 'loading' || previousWindow.current?.reader !== readerOwner)
-      previousWindow.current = undefined;
-  }, [standalone, data, readerOwner]);
+  const pendingWindow = data?.recovery?.status === 'loading' ? previous?.page : undefined;
+  const pendingChoices =
+    pendingWindow ||
+    (data?.recovery?.status === 'ready' &&
+      initialOptionsPending &&
+      (!data.conditionMetadata || data.conditionMetadata.digest === previous?.page.conditionMetadata?.digest))
+      ? previous?.choices
+      : undefined;
   const options = messageOptions(locale);
   const unitMessages = {
     missing: () => m.search_quantity_unit_missing({}, options),
@@ -687,12 +724,13 @@ export function SearchPage({
       : state;
     return hrefForState?.(fixed) ?? discoverySearchHref(locale, fixed);
   };
-  const preparingCollection = data?.recovery?.status === 'collection-preparing';
+  const preparingResults = searchPreparing(data?.recovery);
   const recoverable =
-    preparingCollection ||
-    ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? '');
+    preparingResults || ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? '');
   // Freshness is sampled for each read. The native cursor and admitted addresses own window continuity.
   const windowNavigation = useSearchWindow({
+    readWindow,
+    readerOwner,
     cursor: committedState.cursor,
     href: (cursor) => hrefFor({ ...committedState, cursor }),
     locale,
@@ -703,7 +741,7 @@ export function SearchPage({
     isCurrent,
     enabled: !filtersOnly && isCurrent(),
     // Allow Previous during preparation without consuming the pending Back-to-row focus.
-    resultReturn: standalone && !preparingCollection,
+    resultReturn: standalone && !preparingResults,
   });
   const filterApplicability =
     data?.refinementApplicability ??
@@ -739,7 +777,9 @@ export function SearchPage({
           data?.refinement?.properties.some((entry) => entry.property === property && entry.mode === 'values'),
     ),
   );
-  const stateKey = JSON.stringify([committedState, locale, session, projectCondition]);
+  // An appended batch has its own evidence and cursor, but the same filter editor.
+  const editorState = readWindow ? { ...committedState, cursor: undefined } : committedState;
+  const stateKey = JSON.stringify([editorState, locale, session, projectCondition]);
   const composition = useConditionComposition(stateKey);
   const latestStateKey = useRef(stateKey);
   latestStateKey.current = stateKey;
@@ -957,7 +997,7 @@ export function SearchPage({
   const customLength = (!!characterRange && !exactBand) || invalidRanges.includes(bookCharacters);
   const canChooseLength =
     draftBookType === 'schema:Book' &&
-    counts.includes(bookCharacters) &&
+    (counts.includes(bookCharacters) || pendingChoices?.characters) &&
     !committedState.filter &&
     !draftBook.advancedLength &&
     !(draftBook.bands && (characterRange || customLength)) &&
@@ -1024,13 +1064,31 @@ export function SearchPage({
           ? { blocked: 'private' as const }
           : {}),
   };
-  const tagNames = useBookTagLabels(
+  const currentTagNames = useBookTagLabels(
     appliedBook.tags,
     conceptLookup.enabled && data?.recovery?.status === 'ready' && statementRefinementAvailable,
   );
+  const tagNames = pendingChoices?.tags
+    ? new Map([
+        ...pendingChoices.tags,
+        ...(pendingChoices.groups.find((group) => group.property === bookKeywords)?.choices ?? []).map(
+          ({ value, name }) => [value, name] as const,
+        ),
+      ])
+    : currentTagNames;
   // A settled empty search has no facet labels. Resolve only the first batch of missing,
   // applied public identities, never the result rows or a private collection's operands.
   const facetState = data?.refinement?.initial;
+  const optionRequest = initialOptions?.owner === facetOwner ? initialOptions.request : data?.refinement?.failedRequest;
+  const checkOptions =
+    standalone &&
+    sourceData?.queryState &&
+    session &&
+    optionRequest?.length &&
+    facetState?.status === 'preparing' &&
+    facetPreparing(facetState, committedState.resourceScope?.kind === 'collection')
+      ? optionRequest
+      : undefined;
   const missingChoices =
     facetState && facetState.status !== 'ready'
       ? []
@@ -1139,6 +1197,12 @@ export function SearchPage({
       add(key, m.search_book_tag_required({ tag: collectionTagName(value) }, options), remaining, { property, value });
       return;
     }
+    const pendingGroup = pendingChoices?.groups.find((group) => group.property === property);
+    const pendingLabel = pendingGroup?.choices.find((choice) => choice.value === value)?.name;
+    if (pendingGroup && pendingLabel) {
+      add(key, pendingGroup.label + ': ' + pendingLabel, remaining, { property, value });
+      return;
+    }
     if (property === 'rezics:assetKind' && standalone && publicCatalogue) {
       const definition = data?.conditionMetadata?.properties[property];
       const choices: readonly string[] =
@@ -1189,7 +1253,7 @@ export function SearchPage({
             : value
         : initialOptionsPending || data?.recovery?.status === 'loading'
           ? m.candidate_loading({}, options)
-          : preparingCollection ||
+          : preparingResults ||
               data?.recovery?.status === 'index-not-ready' ||
               data?.recovery?.status === 'source-not-ready' ||
               (data?.refinement?.initial?.status === 'preparing' && !recoveredLabels?.[property])
@@ -1492,7 +1556,9 @@ export function SearchPage({
   const catalogueLabel = !typedCatalogue
     ? undefined
     : singleType
-      ? label(data?.typeLabels, '') || label(data?.conditionMetadata?.types[singleType]?.labels, '')
+      ? label(data?.typeLabels, '') ||
+        label(data?.conditionMetadata?.types[singleType]?.labels, '') ||
+        pendingChoices?.label
       : modelFamily
         ? m.discover_ai_models({}, options)
         : assetTypes?.length === 2
@@ -1571,7 +1637,7 @@ export function SearchPage({
   const revertStatus = useRef<HTMLParagraphElement>(null);
   const nativeObservation = discovery?.status === 'ready' ? discovery.page : result;
   const checkpoint = nativeObservation?.as_of;
-  const requestOwnerKey = JSON.stringify([stateKey, locale, session]);
+  const requestOwnerKey = JSON.stringify([stateKey, committedState.cursor, locale, session]);
   const recoveryOwnerKey = JSON.stringify([requestOwnerKey, readerOwner, checkpoint]);
   const retryFocus = useSearchRetryFocus(
     {
@@ -1690,37 +1756,7 @@ export function SearchPage({
     });
   }
   function followResult(event: MouseEvent<HTMLElement>) {
-    if (
-      !router ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey ||
-      !(event.target instanceof Element)
-    )
-      return;
-    const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
-    const href = anchor?.getAttribute('href');
-    if (
-      !anchor ||
-      !href ||
-      href.startsWith('#') ||
-      (anchor.target && anchor.target.toLowerCase() !== '_self') ||
-      anchor.hasAttribute('download') ||
-      anchor.relList.contains('external')
-    )
-      return;
-    const url = new URL(anchor.href);
-    if (url.origin !== anchor.ownerDocument.location.origin || !['http:', 'https:'].includes(url.protocol)) return;
-    const [, params, route] = router.getMatchedRoutes(deLocalizeUrl(url).pathname);
-    if ((!route?.options.component && !route?.options.loader && !route?.options.beforeLoad) || params['**']) return;
-    const destination = `${url.pathname}${url.search}${url.hash}`;
-    // Touch activation can leave focus on the previous control. Keyboard activation must own the link.
-    if (event.detail > 0 || anchor.ownerDocument.activeElement === anchor) windowNavigation.captureResult(anchor);
-    event.preventDefault();
-    navigate(destination);
+    windowNavigation.followResult(event, navigate);
   }
   const clearResourceLanguage = () =>
     setDraft((previous) => ({
@@ -2115,12 +2151,14 @@ export function SearchPage({
         : undefined;
     const windowKey = JSON.stringify([refinement.key, session, readerOwner, collectionBook && committedState.cursor]);
     return (
-      <section
+      <div
+        role="group"
         aria-label={m.refinement_property({}, options)}
         className={cn('min-w-0', !reading && 'border-t border-border/60 pt-5')}
       >
         <Refinement
-          key={`${surface}-${featured}-${featuredKeys.join(',')}-${!featured && !!grid}-${windowKey}`}
+          key={`${surface}-${featured}-${featuredKeys.join(',')}-${!featured && !!grid}-${!!checkOptions}-${windowKey}`}
+          initialChecking={!!checkOptions}
           fixedProperties={featured}
           readingChoices={reading}
           readingNames={readingNames}
@@ -2251,7 +2289,7 @@ export function SearchPage({
           }}
           {...(data.sort === 'rating' ? { sort: 'rating' as const } : {})}
         />
-      </section>
+      </div>
     );
   };
   const moreFields = (surface: 'desktop' | 'mobile') => (
@@ -2342,6 +2380,7 @@ export function SearchPage({
           {kindDirectory && data?.queryState && (
             <DiscoveryKinds
               key={kindDirectoryOwner}
+              collection={currentScope?.kind === 'collection'}
               initial={kindDirectory.initial}
               checkpoint={kindDirectory.checkpoint}
               locale={locale}
@@ -2487,7 +2526,7 @@ export function SearchPage({
       {data?.queryState?.filter && <p className="text-sm text-muted-foreground">{m.condition_retained({}, options)}</p>}
     </>
   );
-  // Use the admitted page for all placements. Changing presentation never starts another search.
+  // Project admitted choices once for all placements. A pending list can borrow only names and values.
   const publicChoices =
     typedCatalogue &&
     statementRefinementAvailable &&
@@ -2511,7 +2550,8 @@ export function SearchPage({
         .sort((a, b) => Number(priorityKeys.includes(b.property)) - Number(priorityKeys.includes(a.property)))
     : [];
   const groups =
-    publicChoices && release
+    pendingChoices?.groups ??
+    (publicChoices && release
       ? catalogueGroups({
           metadata: release,
           fields: quickFields,
@@ -2537,7 +2577,7 @@ export function SearchPage({
                 : undefined),
           locale: options.locale,
         })
-      : [];
+      : []);
   const quickTags =
     showBookTags ||
     (supportsTags &&
@@ -2548,8 +2588,35 @@ export function SearchPage({
   const advanced = advancedPanel === stateKey || !!issues.length || editingResource || invalidRanges.length > 0;
   const selectedTags =
     draft.tagNames?.owner === conditionDraftOwner ? new Map([...tagNames, ...draft.tagNames.values]) : tagNames;
-  const panels = cataloguePanels({ groups, lengths, tags: quickTags ? selectedTags : undefined });
+  const panelTags = quickTags ? selectedTags : pendingChoices?.tags;
+  useLayoutEffect(() => {
+    if (
+      standalone &&
+      readerOwner &&
+      data?.recovery?.status === 'ready' &&
+      (data.result || data.discovery?.status === 'ready')
+    ) {
+      previousWindow.current = {
+        reader: readerOwner,
+        advanced: advancedSearch,
+        page: data,
+        choices: pendingChoices ?? {
+          label: catalogueLabel,
+          groups,
+          characters: !!lengths,
+          tags: panelTags,
+          addTag: showBookTags,
+        },
+      };
+    } else if (!pendingWindow) previousWindow.current = undefined;
+  });
+  const panels = cataloguePanels({ groups, lengths, tags: panelTags });
   const panelAvailable = typedCatalogue && !!(panels.side || panels.top);
+  // A quick panel may appear when a deferred read settles. Keep an already open editor in place.
+  useLayoutEffect(() => {
+    if (!editor && filterSurface && !panelAvailable && (compactBooks || assets) && !advanced)
+      setAdvancedPanel(stateKey);
+  }, [editor, filterSurface, panelAvailable, compactBooks, assets, advanced, stateKey]);
   const common = panelAvailable && !advanced;
   const sheetChoices = common && filterSurface === 'mobile' && !editor && !editingBookTag;
   const compactProps = {
@@ -2588,8 +2655,9 @@ export function SearchPage({
           {...panel}
           hrefFor={quickHref}
           moreTags={
-            showBookTags && (
+            (showBookTags || pendingChoices?.addTag) && (
               <Button
+                disabled={!showBookTags}
                 variant="ghost"
                 type="button"
                 size="sm"
@@ -2709,15 +2777,17 @@ export function SearchPage({
   }
   for (const tag of appliedBook.tags) {
     const key = 'book-tag:' + tag.index;
-    if (side && quickTags) represented.add(key);
-    if (quickTags) inSheet.add(key);
+    if (side && panelTags) represented.add(key);
+    if (panelTags) inSheet.add(key);
     if (tag.excluded) negatives.add(key);
     const name = catalogueTagName(tag, appliedBook.tags, tagNames, options.locale, panels.stack.tagChoices);
-    concise.set(key, (tag.excluded ? m.search_book_exclude : m.search_book_include)({}, options) + ' ' + name);
+    const label = tag.excluded ? m.search_book_tag_excluded : m.search_book_tag_required;
+    concise.set(key, label({ tag: name }, options));
   }
   const removals = constraints.flatMap(({ key, text, chip, state, lang, description }, index) => {
     if (represented.has(key)) return [];
     const name = constraintLabel(text, index);
+    const short = labelCounts.get(text) === 1 ? (concise.get(key) ?? chip ?? chipLabel(text, index)) : name;
     return [
       {
         key,
@@ -2730,9 +2800,7 @@ export function SearchPage({
             href={hrefFor(state)}
             excluded={negatives.has(key)}
           >
-            <span lang={lang}>
-              {labelCounts.get(text) === 1 ? (concise.get(key) ?? chip ?? chipLabel(text, index)) : name}
-            </span>
+            <span lang={lang}>{name.includes(short) ? short : name}</span>
           </FilterChip>
         ),
       },
@@ -2797,7 +2865,7 @@ export function SearchPage({
     <SearchResultsRegion
       ratingViewer={advancedSearch && standalone && session ? searchSessionSubject(session) : undefined}
       subjectRestricted={standalone && hasSubjectType}
-      key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
+      key={standalone ? undefined : readWindow ? readerOwner : JSON.stringify([stateKey, locale, session, readerOwner])}
       query={query}
       result={result}
       locale={locale}
@@ -2831,7 +2899,7 @@ export function SearchPage({
                 </details>
               ),
               refinements: (
-                <div className="min-w-0 border-b">
+                <div className={cn('min-w-0 border-b', pendingWindow && 'border-destination/60')}>
                   {top}
                   {filterStatus}
                   {summaryRow}
@@ -2848,7 +2916,29 @@ export function SearchPage({
       data={data}
       pendingWindow={pendingWindow}
       onRetry={onRetry}
-      onCheckSpelling={onCheckSpelling}
+      optionProgress={
+        checkOptions &&
+        facetState?.status === 'preparing' && (
+          <SearchProgress
+            target={optionHost}
+            progress={
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.search_reader_facets_not_ready({}, options)}
+              </p>
+            }
+            key={recoveryOwnerKey}
+            receipt={facetState}
+            locale={locale}
+            limit={12}
+            delay={preparationDelay}
+            retryAt={facetState.retryAt}
+            read={() => {
+              if (currentView.current() && currentData.current === sourceData)
+                setOptionCheck({ owner: facetOwner, request: checkOptions });
+            }}
+          />
+        )
+      }
       retryState={committedState}
       recoveryOwnerKey={recoveryOwnerKey}
       onNavigate={navigate}
@@ -2872,6 +2962,9 @@ export function SearchPage({
         editingBookTag && 'min-h-[calc(85dvh-10rem)]',
       )}
     >
+      {checkOptions && filterSurface === surface && !editingBookTag && (
+        <div className="flex flex-wrap items-center gap-2" ref={setOptionHost} />
+      )}
       <input type="hidden" name="q" value={editor?.query ?? query} />
       {embedded && fixedResourceScope?.kind === 'realm' && <input type="hidden" name="view" value="catalogue" />}
       {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
@@ -3454,7 +3547,7 @@ function LoadedRealmCatalogueSearch({
   enabled: boolean;
   isCurrent: () => boolean;
 }) {
-  const { data, readerOwner, retry } = useSearchQuery(
+  const { data, readerOwner, retry, readWindow } = useSearchQuery(
     locale,
     queryState,
     reader,
@@ -3478,6 +3571,7 @@ function LoadedRealmCatalogueSearch({
       locale={locale}
       session={reader ?? null}
       readerOwner={readerOwner}
+      readWindow={readWindow}
       searchHref={searchHref}
       onRetry={() => {
         if (isCurrent()) retry();

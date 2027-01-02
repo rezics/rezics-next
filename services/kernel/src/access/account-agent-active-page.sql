@@ -1,11 +1,5 @@
-SELECT route,
-       account_id::text AS "accountId",
-       kind,
-       handle,
-       display_name AS "displayName",
-       operator_account_id::text AS "operatorAccountId",
-       authn_fenced AS fenced,
-       state
+SELECT route, account_id::text AS "accountId", discovery_revision::text AS revision,
+       main_source_position::text AS "mainPosition"
 FROM access.account
 WHERE state = 'active'
   AND NOT authn_fenced

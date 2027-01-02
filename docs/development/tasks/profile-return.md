@@ -1,16 +1,15 @@
 # Withdraw a profile listing before browser Back
 
-Profile Web owns the anonymous overview and named Collection view. Follow the
-[Accounts requirements](../../areas/accounts.md). A fresh request tests cold return. To check
-withdrawal from a restored page, use the [native case](../../../apps/web/tests/native/README.md#persisted-back-observation)
-only after confirming the browser can restore a no-store document that made a no-store Fetch or XHR
-and kept ordinary locale cookie renewal. Use the existing prebuilt client and normal session traffic.
-A browser that only restores pages without those reads cannot settle this question.
+Profile Web owns the anonymous overview and named Collection view. Follow
+[Accounts](../../areas/accounts.md) and the [shared return sample](../../../apps/web/tests/native/README.md#shared-return-sample).
 
-Use an anonymous browser and a separate owner. Capture the document identity, listed Collection and Next cursor
-before navigating away. Withdraw the listing, confirm the anonymous read has changed, then use physical Back.
-For each surface, establish actual restoration with the original document and a trusted persisted pageshow.
-Check that neither the withdrawn row nor its cursor is exposed and the independently public Collection still opens.
+Use the [native case](../../../apps/web/tests/native/README.md#persisted-back-observation)
+only with a browser that restores a no-store document with no-store Fetch or XHR
+and normal locale cookie renewal. Keep production reads, disclosure, caching and
+the prebuilt client intact.
 
-If the browser reloads, record the exclusion reason and keep the restoration result inconclusive. Preserve the
-production cache and disclosure rules.
+An owner withdraws a listing after an anonymous visitor leaves the page. Confirm
+a fresh anonymous read excludes it. On physical Back, require the original document
+and a trusted persisted pageshow. The listing and Next cursor must disappear.
+Check the independently public Collection still opens. A reload tests cold return
+only. Record the exclusion reason and leave restoration inconclusive.

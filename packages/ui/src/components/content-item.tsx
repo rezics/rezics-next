@@ -115,6 +115,8 @@ export type ContentItemProps = ContentItemElement & {
   context?: ReactNode | ((heading: ReactElement) => ReactNode);
   /** Facts that describe this item or the reader's relationship to it, such as progress or a personal score. */
   metadata?: ReactNode;
+  /** Align a final line of facts with the foot of a portrait when the preview is short. */
+  metadataPlacement?: 'footer';
   preview?: ReactNode;
   /** A portrait can introduce the title alone, leaving the full row for reading below it. */
   previewPlacement?: 'body' | 'below';
@@ -148,6 +150,7 @@ export function ContentItem({
   visual,
   context,
   metadata,
+  metadataPlacement,
   preview,
   previewPlacement,
   state,
@@ -177,6 +180,7 @@ export function ContentItem({
   );
   const hasRail = hasSlot(state) || hasSlot(actions) || hasSlot(trailing);
   const widePreview = previewPlacement === 'below' && hasSlot(visual);
+  const footer = metadataPlacement === 'footer' && !widePreview;
   const fullWidthRail = (widePreview || (hasRail && railPlacement === 'below')) && hasSlot(visual);
   const previewSlot = hasSlot(preview) && (
     <div
@@ -228,6 +232,7 @@ export function ContentItem({
       <div
         className={cn(
           fullWidthRail ? 'contents' : 'min-w-0 flex-1 wrap-anywhere',
+          footer && !fullWidthRail && 'flex flex-col self-stretch',
           hasRail &&
             railPlacement === 'responsive' &&
             '@min-[40rem]/content-item:grid @min-[40rem]/content-item:grid-cols-[minmax(0,1fr)_fit-content(40%)] @min-[40rem]/content-item:items-start @min-[40rem]/content-item:gap-x-4',
@@ -236,7 +241,13 @@ export function ContentItem({
             'grid grid-cols-[minmax(0,1fr)_fit-content(40%)] items-start gap-x-3 sm:gap-x-4',
         )}
       >
-        <div className={cn('min-w-0 wrap-anywhere', widePreview && 'self-center')}>
+        <div
+          className={cn(
+            'min-w-0 wrap-anywhere',
+            widePreview && 'self-center',
+            footer && 'flex flex-1 flex-col self-stretch',
+          )}
+        >
           {(typeof context === 'function' || hasSlot(context)) && (
             <div
               data-content-item-slot="context"
@@ -249,18 +260,20 @@ export function ContentItem({
             </div>
           )}
           {typeof context !== 'function' && heading}
+          {footer && previewSlot}
           {hasSlot(metadata) && (
             <div
               data-content-item-slot="metadata"
               className={cn(
-                'mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden whitespace-normal text-[13px] leading-snug text-muted-foreground sm:text-sm [&>*]:min-w-0 [&>*]:max-w-full',
+                'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden whitespace-normal text-[13px] leading-snug text-muted-foreground sm:text-sm [&>*]:min-w-0 [&>*]:max-w-full',
+                footer ? 'mt-auto pt-1.5' : 'mt-2',
                 independentControlsClassName,
               )}
             >
               {metadata}
             </div>
           )}
-          {!widePreview && previewSlot}
+          {!widePreview && !footer && previewSlot}
         </div>
         {widePreview && previewSlot}
         {hasRail && (

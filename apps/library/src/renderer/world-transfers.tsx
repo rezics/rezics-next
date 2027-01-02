@@ -7,6 +7,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { DesktopApi, DesktopWorldPreview, WorldImportSource } from '../shared/desktop';
 import { Failure, Pending, useAction } from './actions';
+import { useGameText } from './game-text';
 
 const numbers = new Intl.NumberFormat();
 
@@ -30,6 +31,7 @@ export function MinecraftWorldTransfers({
   locked: boolean;
   imported: (id: string) => void;
 }) {
+  const t = useGameText();
   const id = useId();
   const [preview, setPreview] = useState<DesktopWorldPreview | null>(null);
   const [name, setName] = useState('');
@@ -67,7 +69,7 @@ export function MinecraftWorldTransfers({
     setTransfer({ id, cancelling: true });
     void api.cancelMinecraftWorldTransfer(id).catch(() => {
       setTransfer((current) => (current?.id === id ? { id, cancelling: false } : current));
-      setMessage('Could not request cancellation.');
+      setMessage(t('Could not request cancellation.', '无法请求取消传输。', '無法要求取消傳輸。'));
     });
   }
 
@@ -86,26 +88,26 @@ export function MinecraftWorldTransfers({
     transferWorld(async (attemptId) => {
       const result = await api.importMinecraftWorld(preview.token, name.trim(), confirmed, attemptId);
       if (!result) {
-        setMessage('World import cancelled.');
+        setMessage(t('World import cancelled.', '已取消导入世界。', '已取消匯入世界。'));
         return;
       }
       imported(result.id);
       setPreview(null);
-      setMessage(`Imported ${result.name}.`);
+      setMessage(t(`Imported ${result.name}.`, `已导入世界“${result.name}”。`, `已匯入世界「${result.name}」。`));
     });
   }
 
   return (
     <section className="stack" aria-labelledby={id}>
       <h3 id={id} className="text-sm font-semibold">
-        World transfer
+        {t('World transfer', '世界传输', '世界傳輸')}
       </h3>
       <div className="actions">
         <Button variant="outline" disabled={disabled} onClick={() => choose('folder')}>
-          Preview world folder
+          {t('Preview world folder', '预览世界文件夹', '預覽世界資料夾')}
         </Button>
         <Button variant="outline" disabled={disabled} onClick={() => choose('zip')}>
-          Preview world ZIP
+          {t('Preview world ZIP', '预览世界 ZIP 文件', '預覽世界 ZIP 檔案')}
         </Button>
         <Button
           variant="outline"
@@ -114,31 +116,45 @@ export function MinecraftWorldTransfers({
             if (!worldId) return;
             transferWorld(async (attemptId) => {
               const path = await api.exportMinecraftWorldArchive(instanceId, worldId, attemptId);
-              if (path) setMessage(`World exported to ${path}`);
+              if (path) setMessage(t('World exported to ', '世界已导出至 ', '世界已匯出至 ') + path);
             });
           }}
         >
-          Export selected world
+          {t('Export selected world', '导出所选世界', '匯出所選世界')}
         </Button>
       </div>
-      {!worldId && <p className="muted">Choose a world above to export it.</p>}
+      {!worldId && (
+        <p className="muted">
+          {t('Choose a world above to export it.', '请在上方选择要导出的世界。', '請在上方選取要匯出的世界。')}
+        </p>
+      )}
       {preview && (
         <form className="stack" onSubmit={confirm}>
           <p className="muted">
-            {numbers.format(preview.world.files)} files · {numbers.format(preview.world.bytes)} bytes
+            {numbers.format(preview.world.files)} {t(preview.world.files === 1 ? 'file' : 'files', '个文件', '個檔案')}{' '}
+            · {numbers.format(preview.world.bytes)} {t(preview.world.bytes === 1 ? 'byte' : 'bytes', '字节', '位元組')}
             {!versionRisk && preview.world.minecraftVersion && ` · Minecraft ${preview.world.minecraftVersion}`}
           </p>
           {versionRisk && (
             <Alert>
               <TriangleAlert aria-hidden="true" />
-              <AlertTitle>World saved in Minecraft {versionRisk.worldVersion}</AlertTitle>
+              <AlertTitle>
+                {t('World saved in Minecraft', '世界保存时使用的版本为 Minecraft', '儲存世界時使用的版本為 Minecraft')}{' '}
+                {versionRisk.worldVersion}
+              </AlertTitle>
               <AlertDescription id={id + '-version-risk'}>
-                Opening this copy in Minecraft {versionRisk.targetVersion} can damage it.
+                {t(
+                  `Opening this copy in Minecraft ${versionRisk.targetVersion} can damage it.`,
+                  `用 Minecraft ${versionRisk.targetVersion} 打开此副本可能会损坏它。`,
+                  `用 Minecraft ${versionRisk.targetVersion} 開啟此副本可能會導致副本損壞。`,
+                )}
               </AlertDescription>
             </Alert>
           )}
           <Field>
-            <FieldLabel htmlFor={id + '-folder'}>World folder name</FieldLabel>
+            <FieldLabel htmlFor={id + '-folder'}>
+              {t('World folder name', '世界文件夹名称', '世界資料夾名稱')}
+            </FieldLabel>
             <Input
               id={id + '-folder'}
               value={name}
@@ -157,24 +173,30 @@ export function MinecraftWorldTransfers({
                 disabled={disabled}
                 aria-describedby={id + '-version-risk'}
               />
-              <FieldLabel htmlFor={id + '-confirm-version'}>Import a copy anyway</FieldLabel>
+              <FieldLabel htmlFor={id + '-confirm-version'}>
+                {t('Import a copy anyway', '仍要导入副本', '仍要匯入副本')}
+              </FieldLabel>
             </Field>
           )}
           <div className="actions">
             <Button type="submit" disabled={!canImport}>
-              Import world
+              {t('Import world', '导入世界', '匯入世界')}
             </Button>
             <Button type="button" variant="ghost" disabled={action.pending} onClick={() => setPreview(null)}>
-              Cancel preview
+              {t('Cancel preview', '取消预览', '取消預覽')}
             </Button>
           </div>
         </form>
       )}
       {transfer && (
         <div className="actions">
-          <Pending>{transfer.cancelling ? 'Cancelling the world transfer…' : 'Working on the world transfer…'}</Pending>
+          <Pending>
+            {transfer.cancelling
+              ? t('Cancelling the world transfer…', '正在取消世界传输…', '正在取消世界傳輸…')
+              : t('Working on the world transfer…', '正在传输世界…', '正在傳輸世界…')}
+          </Pending>
           <Button type="button" variant="outline" disabled={transfer.cancelling} onClick={cancelTransfer}>
-            Cancel transfer
+            {t('Cancel transfer', '取消传输', '取消傳輸')}
           </Button>
         </div>
       )}

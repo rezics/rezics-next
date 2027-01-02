@@ -4,7 +4,7 @@ import { matchingSections } from '../src/settings/section-finder';
 import { settingsSections } from '../src/settings/sections-navigation';
 
 const personal = { personal: true, shelf: true };
-const full = settingsSections({ notifications: true, collections: true, verification: true });
+const full = settingsSections({ notifications: true, verification: true });
 
 test('localized labels find the owning settings panel, retaining its ordinary order', () => {
   expect([...matchingSections(full, '   ', personal).keys()]).toEqual(full.map(({ id }) => id));
@@ -47,17 +47,16 @@ test('assistant setup is a personal Account destination only with a usable Auth 
 test('unavailable sections and personal-only actions supply no additional search targets', () => {
   const limited = settingsSections({
     notifications: false,
-    collections: false,
     verification: false,
     readingState: 'closed',
   });
   for (const [section, label] of [
-    ['privacy', m.settings_privacy_heading()],
     ['verification', m.settings_verification_heading()],
     ['notifications', m.settings_notifications_heading()],
     ['reading', m.settings_spoiler_legend()],
   ] as const)
     expect(matchingSections(limited, label, personal).has(section)).toBe(false);
+  expect(matchingSections(limited, m.thread_draft_autosave(), personal).has('privacy')).toBe(true);
   const managed = { personal: false, shelf: false };
   expect(matchingSections(limited, m.account_sign_out(), managed).has('account')).toBe(false);
   expect(matchingSections(limited, m.settings_shelf_book_contents(), managed).has('shelf')).toBe(false);
@@ -65,7 +64,7 @@ test('unavailable sections and personal-only actions supply no additional search
 });
 
 test('presence privacy stays discoverable without reading preferences or a Collection inventory', () => {
-  const sections = settingsSections({ notifications: false, collections: false, verification: false, presence: true });
+  const sections = settingsSections({ notifications: false, verification: false });
   const scope = { personal: true, shelf: false, presence: true };
   expect(matchingSections(sections, m.presence_invisible(), scope).get('privacy')).toBe(m.presence_invisible());
   expect(matchingSections(sections, m.settings_privacy_text(), scope).has('privacy')).toBe(false);

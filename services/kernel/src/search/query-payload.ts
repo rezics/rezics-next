@@ -24,7 +24,7 @@ function uuid(value: unknown): value is string {
   );
 }
 
-type Sort = 'relevance' | 'name' | 'id' | 'collections' | 'rating';
+type Sort = 'relevance' | 'name' | 'id' | 'collections' | 'rating' | 'event-asc' | 'event-desc';
 type SortValue = string | number | null;
 type KeysetPlan = { sort: Sort; after?: readonly SortValue[] };
 
@@ -35,6 +35,10 @@ function nameKey(value: unknown): boolean {
 function sortTuple(value: unknown, sort: Sort): value is SortValue[] {
   if (!Array.isArray(value) || !uuid(value.at(-1))) return false;
   if (sort === 'id') return value.length === 1;
+  if (sort === 'event-asc' || sort === 'event-desc')
+    return (
+      value.length === 2 && (value[0] === null || (typeof value[0] === 'string' && /^[0-9dpz-]{1,32}$/.test(value[0])))
+    );
   if (sort === 'name') return value.length === 2 && nameKey(value[0]);
   if (sort === 'collections') return value.length === 3 && safeCount(value[0]) && nameKey(value[1]);
   if (sort === 'relevance') return value.length === 2 && typeof value[0] === 'number' && Number.isFinite(value[0]);
@@ -59,6 +63,8 @@ function compareValue(left: SortValue, right: SortValue): number {
 export function compareTuple(left: readonly SortValue[], right: readonly SortValue[], sort: Sort): number {
   for (let field = 0; field < left.length; field++) {
     const order = compareValue(left[field]!, right[field]!);
+    if (field === 0 && order !== 0 && sort === 'event-desc')
+      return left[field] === null || right[field] === null ? order : -order;
     if (order !== 0) return field === 0 && (sort === 'relevance' || sort === 'collections') ? -order : order;
   }
   return 0;

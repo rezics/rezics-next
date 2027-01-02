@@ -1471,14 +1471,14 @@ CREATE FUNCTION content.guard_realm_media_claim() RETURNS trigger
 BEGIN
   -- media_erasure_guard validates this exact, one-way owner de-identification.
   IF TG_OP='UPDATE' AND OLD.uploader_id IS NOT NULL AND NEW.uploader_id IS NULL THEN RETURN NEW; END IF;
-  IF OLD.purpose = 'knowledge-image' AND OLD.claimed_at IS NOT NULL THEN
+  IF OLD.purpose IN ('knowledge-image','blog-image') AND OLD.claimed_at IS NOT NULL THEN
     IF TG_OP = 'DELETE' THEN
-      RAISE EXCEPTION 'Knowledge media claims are permanent' USING ERRCODE = '23514';
+      RAISE EXCEPTION 'Document media claims are permanent' USING ERRCODE = '23514';
     END IF;
     IF ROW(NEW.route, NEW.media_id, NEW.container_id, NEW.uploader_id, NEW.purpose, NEW.claimed_at)
       IS DISTINCT FROM
       ROW(OLD.route, OLD.media_id, OLD.container_id, OLD.uploader_id, OLD.purpose, OLD.claimed_at) THEN
-      RAISE EXCEPTION 'Knowledge media claims are permanent' USING ERRCODE = '23514';
+      RAISE EXCEPTION 'Document media claims are permanent' USING ERRCODE = '23514';
     END IF;
   END IF;
   IF OLD.claimed_realm_id IS NOT NULL THEN
@@ -2386,7 +2386,7 @@ CREATE TABLE content.conversation_activity_episode (
     security_revision bigint NOT NULL,
     source_epoch integer NOT NULL,
     source_position bigint NOT NULL,
-    public_eligible boolean DEFAULT false NOT NULL,
+    included_generation bigint,
     source_event_seq integer DEFAULT 0 NOT NULL,
     coverage_state text DEFAULT 'uncovered'::text NOT NULL,
     coverage_generation bigint DEFAULT 1 NOT NULL,
@@ -2403,7 +2403,10 @@ CREATE TABLE content.conversation_activity_episode (
     repair_generation bigint,
     repair_after_created_at timestamp with time zone,
     repair_after_post_id uuid,
-    repair_missing_publication boolean DEFAULT false CONSTRAINT conversation_activity_episo_repair_missing_publication_not_null NOT NULL,
+    repair_through_created_at timestamp with time zone,
+    repair_through_post_id uuid,
+    repair_pending_since timestamp with time zone,
+    repair_restarts bigint,
     repair_source_epoch integer,
     repair_source_position bigint,
     CONSTRAINT conversation_activity_episode_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
@@ -2418,6 +2421,7 @@ CREATE TABLE content.conversation_activity_episode (
     CONSTRAINT conversation_activity_episode_coverage_position_check CHECK ((coverage_position >= 0)),
     CONSTRAINT conversation_activity_episode_coverage_state_check CHECK ((coverage_state = ANY (ARRAY['uncovered'::text, 'repairing'::text, 'current'::text, 'unrecoverable'::text]))),
     CONSTRAINT conversation_activity_episode_repair_cursor_check CHECK (((repair_after_created_at IS NULL) = (repair_after_post_id IS NULL))),
+    CONSTRAINT conversation_activity_episode_repair_end_check CHECK (((repair_through_created_at IS NULL) = (repair_through_post_id IS NULL))),
     CONSTRAINT conversation_activity_episode_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT conversation_activity_episode_security_revision_check CHECK ((security_revision > 0)),
     CONSTRAINT conversation_activity_episode_source_epoch_check CHECK ((source_epoch > 0)),
@@ -2737,6 +2741,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     version bigint NOT NULL,
     title text,
@@ -2745,7 +2750,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
     CONSTRAINT hosted_chapter_language_binding_check CHECK (((target IS NULL) OR (content.valid_hosted_language_target(catalogue_id, target) IS TRUE))),
     CONSTRAINT hosted_chapter_language_binding_check1 CHECK ((((target IS NULL) AND (title IS NULL) AND (NOT title_redacted)) OR ((target IS NOT NULL) AND (((title IS NOT NULL) AND (NOT title_redacted)) OR ((title IS NULL) AND title_redacted))))),
     CONSTRAINT hosted_chapter_language_binding_title_check CHECK ((length(title) BETWEEN 1 AND 256)),
-    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version > 0)),
+    CONSTRAINT hosted_chapter_language_binding_version_check CHECK ((version >= draft_start)),
     CONSTRAINT hosted_chapter_language_binding_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, language, version)
 );
 
@@ -2753,11 +2758,12 @@ CREATE TABLE content.hosted_chapter_language_key (
     route integer NOT NULL,
     catalogue_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
+    draft_start bigint NOT NULL,
     language text NOT NULL COLLATE pg_catalog."C",
     first_version bigint NOT NULL,
-    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK ((first_version > 0)),
+    CONSTRAINT hosted_chapter_language_key_first_version_check CHECK (((draft_start > 0) AND (first_version >= draft_start))),
     CONSTRAINT hosted_chapter_language_key_language_check CHECK ((length(language) BETWEEN 1 AND 63)),
-    CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, language)
+    CONSTRAINT hosted_chapter_language_key_pkey PRIMARY KEY (route, catalogue_id, occurrence_id, draft_start, language)
 );
 
 CREATE TABLE content.hosted_chapter_language_namespace (
@@ -3979,7 +3985,7 @@ CREATE TABLE content.media (
     CONSTRAINT media_declared_measurements_check CHECK (((purpose = 'cover'::text) OR ((byte_count IS NOT NULL) AND (media_type IS NOT NULL)))),
     CONSTRAINT media_declared_sha256_check CHECK ((declared_sha256 ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT media_focal_point_check CHECK ((((focal_x IS NULL) AND (focal_y IS NULL)) OR ((focal_x IS NOT NULL) AND (focal_y IS NOT NULL) AND (focal_x >= (0)::double precision) AND (focal_x <= (1)::double precision) AND (focal_y >= (0)::double precision) AND (focal_y <= (1)::double precision)))),
-    CONSTRAINT media_knowledge_browser_provenance_check CHECK (((purpose <> 'knowledge-image'::text) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL) AND (claimed_realm_id IS NULL)))),
+    CONSTRAINT media_document_browser_provenance_check CHECK (((purpose NOT IN ('knowledge-image','blog-image')) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL) AND (claimed_realm_id IS NULL)))),
     CONSTRAINT media_knowledge_publication_generation_check CHECK (((knowledge_publication_generation IS NULL) OR ((purpose = 'knowledge-image'::text) AND (claimed_at IS NOT NULL) AND (knowledge_publication_generation >= 0)))),
     CONSTRAINT media_manuscript_claim_check CHECK (
 CASE
@@ -3989,7 +3995,7 @@ END),
     CONSTRAINT media_measurements_check CHECK (((((state = 'reserved'::text) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = ANY (ARRAY['uploaded'::text, 'available'::text, 'rejected'::text])) AND (byte_count IS NOT NULL) AND (media_type IS NOT NULL) AND (actual_byte_count IS NOT NULL) AND (actual_byte_count = byte_count) AND (sha256 IS NOT NULL) AND (((state = 'uploaded'::text) AND (decision IS NULL) AND (claimed_at IS NULL)) OR ((state = 'available'::text) AND (decision IS NULL)) OR ((state = 'rejected'::text) AND (decision IS NOT NULL) AND (claimed_at IS NULL)))) OR ((purpose = 'cover'::text) AND (state = 'rejected'::text) AND (byte_count IS NULL) AND (media_type IS NULL) AND (actual_byte_count IS NULL) AND (sha256 IS NULL) AND (declared_sha256 IS NULL) AND (decision IS NOT NULL) AND (claimed_at IS NULL))) IS TRUE)),
     CONSTRAINT media_media_type_check CHECK ((media_type = ANY (ARRAY['image/avif'::text, 'image/gif'::text, 'image/jpeg'::text, 'image/png'::text, 'image/webp'::text]))),
     CONSTRAINT media_publication_binding_check CHECK ((((reservation_place_id IS NULL) AND (reservation_subject_id IS NULL)) OR ((purpose = 'post-image'::text) AND (reservation_place_id IS NOT NULL)))),
-    CONSTRAINT media_purpose_check CHECK ((purpose = ANY (ARRAY['post-image'::text, 'cover'::text, 'avatar'::text, 'realm-icon'::text, 'realm-banner'::text, 'knowledge-image'::text, 'zone-avatar'::text, 'zone-header-artwork'::text, 'manuscript-image'::text]))),
+    CONSTRAINT media_purpose_check CHECK ((purpose = ANY (ARRAY['post-image'::text, 'cover'::text, 'avatar'::text, 'realm-icon'::text, 'realm-banner'::text, 'knowledge-image'::text, 'blog-image'::text, 'zone-avatar'::text, 'zone-header-artwork'::text, 'manuscript-image'::text]))),
     CONSTRAINT media_realm_asset_check CHECK (((purpose <> ALL (ARRAY['realm-icon'::text, 'realm-banner'::text])) OR ((source_url IS NULL) AND (credit IS NULL) AND (provenance IS NULL) AND (claimed_item_id IS NULL)))),
     CONSTRAINT media_realm_claim_check CHECK (((claimed_realm_id IS NULL) OR ((purpose = ANY (ARRAY['realm-icon'::text, 'realm-banner'::text])) AND (claimed_realm_id = container_id) AND (claimed_at IS NOT NULL)))),
     CONSTRAINT media_reservation_request_id_check CHECK ((char_length(reservation_request_id) BETWEEN 1 AND 255)),
@@ -4201,6 +4207,21 @@ CREATE TABLE content.notice_seen (
     CONSTRAINT notice_seen_check1 CHECK ((route = ((get_byte(uuid_send(seen_notice_id), 10) * 256) + get_byte(uuid_send(seen_notice_id), 11)))),
     CONSTRAINT notice_seen_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT notice_seen_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE content.notice_seen_command (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    operation text NOT NULL,
+    receipt_key text NOT NULL,
+    notice_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT notice_seen_command_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT notice_seen_command_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
+    CONSTRAINT notice_seen_command_operation_check CHECK ((operation = ANY (ARRAY['notifications.mark_seen'::text, 'notifications.mark_one_seen'::text]))),
+    CONSTRAINT notice_seen_command_receipt_key_check CHECK ((receipt_key ~ '^rk1[.](0|[1-9][0-9]{0,2})[.][a-zA-Z0-9_-]{43}$'::text)),
+    CONSTRAINT notice_seen_command_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT notice_seen_command_pkey PRIMARY KEY (route, account_id, operation, receipt_key)
 );
 
 CREATE TABLE content.operation (
@@ -5213,7 +5234,11 @@ CREATE TABLE content.report_outcome_work (
     after_at timestamp with time zone NOT NULL,
     after_id uuid NOT NULL,
     done boolean NOT NULL,
+    continuation_id uuid,
+    subject_id uuid,
+    decided_at timestamp with time zone NOT NULL,
     CONSTRAINT report_outcome_work_check CHECK ((route = ((get_byte(uuid_send(decision_id), 10) * 256) + get_byte(uuid_send(decision_id), 11)))),
+    CONSTRAINT report_outcome_work_continuation CHECK ((done = (continuation_id IS NULL))),
     CONSTRAINT report_outcome_work_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT report_outcome_work_pkey PRIMARY KEY (route, decision_id)
 );
@@ -5238,6 +5263,8 @@ CREATE TABLE content.report_target (
     report_route integer NOT NULL,
     report_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
+    revision_id uuid,
+    pending boolean DEFAULT true NOT NULL,
     CONSTRAINT report_target_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT report_target_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_target_report_route_check CHECK ((report_route BETWEEN 0 AND 65535)),
@@ -5814,7 +5841,9 @@ CREATE INDEX conversation_activity_live_prefix_idx ON content.conversation_activ
 
 CREATE UNIQUE INDEX conversation_activity_opening_idx ON content.conversation_activity_episode (route, thread_id) WHERE opening;
 
-CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, contributed_at DESC, post_id DESC) WHERE (native_eligible AND public_eligible AND (contributed_at IS NOT NULL));
+CREATE INDEX conversation_activity_pending_time_idx ON content.conversation_activity_episode (repair_pending_since, route, thread_id) WHERE (opening AND (repair_pending_since IS NOT NULL));
+
+CREATE INDEX conversation_activity_public_latest_idx ON content.conversation_activity_episode (route, thread_id, included_generation, contributed_at DESC, post_id DESC) WHERE (included_generation IS NOT NULL);
 
 CREATE INDEX conversation_activity_public_post_page_idx ON content.post (route, thread_id, created_at, post_id) WHERE ((availability = 'available'::text) AND (visibility = 'published'::text) AND (NOT author_erased));
 
@@ -5854,7 +5883,7 @@ CREATE INDEX feed_inbox_retention_due ON content.feed_inbox (occurred_at, partit
 
 CREATE INDEX hosted_catalogue_subject_page_idx ON content.hosted_catalogue_subject (route, subject_id, catalogue_id) WHERE active;
 
-CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key (route, catalogue_id, occurrence_id, first_version, language);
+CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key (route, catalogue_id, occurrence_id, draft_start, first_version, language);
 
 CREATE INDEX hosted_chapter_language_snapshot_page ON content.hosted_chapter_language_snapshot (route, catalogue_id, namespace_id, occurrence_id, first_version, language);
 
@@ -6018,6 +6047,10 @@ CREATE INDEX notice_route_created_idx ON content.notice (route, created_at, noti
 
 CREATE UNIQUE INDEX notice_route_kind_source_recipient_idx ON content.notice (route, kind, source_id, recipient_id);
 
+CREATE INDEX notice_seen_command_retention_due ON content.notice_seen_command (created_at, route);
+
+CREATE INDEX notice_seen_command_route_created_idx ON content.notice_seen_command (route, created_at, account_id, operation, receipt_key);
+
 CREATE INDEX operation_erasure_actor ON content.operation (actor_account_id, route, operation_id);
 
 CREATE INDEX operation_erasure_author ON content.operation (author_account_id, route, operation_id);
@@ -6128,7 +6161,13 @@ CREATE INDEX report_erasure_resolver ON content.report (resolved_by, route, repo
 
 CREATE INDEX report_erasure_target ON content.report (target_kind, target_id, route, report_id);
 
+CREATE UNIQUE INDEX report_outcome_continuation_idx ON content.report_outcome_work (route, continuation_id) WHERE (continuation_id IS NOT NULL);
+
 CREATE INDEX report_reporter_received_page ON content.report_reporter (route, reporter_account_id, created_at DESC, report_id DESC) WHERE (created_at IS NOT NULL);
+
+CREATE INDEX report_target_open_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) WHERE pending;
+
+CREATE INDEX report_target_open_revision_idx ON content.report_target (route, target_kind, target_id, revision_id, created_at DESC, report_id DESC) WHERE pending;
 
 CREATE INDEX report_target_page_idx ON content.report_target (route, target_kind, target_id, created_at DESC, report_id DESC) INCLUDE (report_route);
 
@@ -6660,8 +6699,8 @@ ALTER TABLE content.hosted_catalogue
 
 ALTER TABLE content.hosted_chapter_language_binding
     ADD CONSTRAINT hosted_chapter_language_bindi_route_catalogue_id_occurrenc_fkey
-    FOREIGN KEY (route, catalogue_id, occurrence_id, language)
-    REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, language) ON DELETE CASCADE;
+    FOREIGN KEY (route, catalogue_id, occurrence_id, draft_start, language)
+    REFERENCES content.hosted_chapter_language_key(route, catalogue_id, occurrence_id, draft_start, language) ON DELETE CASCADE;
 
 ALTER TABLE content.hosted_chapter_language_key
     ADD CONSTRAINT hosted_chapter_language_key_route_catalogue_id_occurrence__fkey
@@ -7292,6 +7331,250 @@ ALTER TABLE content.thread
     ADD CONSTRAINT thread_first_post_fk
     FOREIGN KEY (route, thread_id, first_post_id)
     REFERENCES content.post(route, thread_id, post_id) DEFERRABLE INITIALLY DEFERRED;
+
+CREATE TABLE content.knowledge_document_subject (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    document_id uuid NOT NULL
+);
+
+ALTER TABLE ONLY content.knowledge_document_subject
+    ADD CONSTRAINT knowledge_document_subject_pkey PRIMARY KEY (route, owner_account_id, subject_id, document_id);
+
+CREATE INDEX knowledge_document_subject_source ON content.knowledge_document_subject USING btree (route, document_id);
+
+ALTER TABLE ONLY content.knowledge_document_subject
+    ADD CONSTRAINT knowledge_document_subject_source_fk FOREIGN KEY (route, document_id) REFERENCES content.knowledge_document(route, document_id) ON DELETE CASCADE;
+
+CREATE FUNCTION content.sync_knowledge_subjects() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Creation writes the document first. Later revisions become current on the head update.
+  IF TG_OP='INSERT' THEN
+    IF NOT EXISTS (SELECT 1 FROM content.knowledge_document d
+      WHERE d.route=NEW.route AND d.document_id=NEW.document_id AND d.head_revision_id=NEW.revision_id)
+    THEN RETURN NULL; END IF;
+  ELSE
+    DELETE FROM content.knowledge_document_subject WHERE route=NEW.route AND document_id=NEW.document_id;
+  END IF;
+  INSERT INTO content.knowledge_document_subject(route,owner_account_id,subject_id,document_id)
+    SELECT d.route,n.owner_account_id,link.subject_id,d.document_id
+    FROM content.knowledge_document d
+    JOIN content.knowledge_notebook n ON n.route=d.route AND n.notebook_id=d.notebook_id
+    JOIN content.knowledge_revision r ON r.route=d.route AND r.document_id=d.document_id AND r.revision_id=d.head_revision_id
+    CROSS JOIN LATERAL unnest(r.subject_ids) link(subject_id)
+    WHERE d.route=NEW.route AND d.document_id=NEW.document_id AND NOT d.account_erased AND NOT n.account_erased
+      AND d.purge_started_at IS NULL AND NOT d.purge_completed
+    ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$;
+
+CREATE TRIGGER sync_knowledge_subjects_head AFTER UPDATE OF head_revision_id, account_erased, purge_started_at, purge_completed, notebook_id ON content.knowledge_document FOR EACH ROW EXECUTE FUNCTION content.sync_knowledge_subjects();
+
+CREATE TRIGGER sync_knowledge_subjects_initial AFTER INSERT ON content.knowledge_revision FOR EACH ROW EXECUTE FUNCTION content.sync_knowledge_subjects();
+
+-- Publisher identities and their enabled products share the owner's routed home.
+CREATE TABLE content.page (
+    route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
+    page_id uuid NOT NULL CHECK (route=get_byte(uuid_send(page_id),10)*256+get_byte(uuid_send(page_id),11)),
+    owner_id uuid NOT NULL CHECK (route=get_byte(uuid_send(owner_id),10)*256+get_byte(uuid_send(owner_id),11)),
+    version_id uuid NOT NULL,
+    publication_version_id uuid NOT NULL,
+    settings jsonb NOT NULL CHECK (jsonb_typeof(settings)='object' AND settings->>'visibility' IN ('public','unlisted','private')),
+    theme jsonb NOT NULL CHECK (jsonb_typeof(theme)='object'),
+    classification jsonb NOT NULL DEFAULT '{"revision":0,"fields":[]}' CHECK (jsonb_typeof(classification)='object'),
+    created_at timestamptz(3) NOT NULL,
+    updated_at timestamptz(3) NOT NULL,
+    deleted_at timestamptz(3),
+    PRIMARY KEY (route,page_id)
+);
+CREATE INDEX page_owner ON content.page (route,owner_id,page_id);
+
+-- At most one owner and 32 direct grants. A grant can name an organization account.
+CREATE TABLE content.page_team (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    role text NOT NULL CHECK (role IN ('owner','admin','editor','author','designer','analyst')),
+    deleted boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (route,page_id,account_id),
+    FOREIGN KEY (route,page_id) REFERENCES content.page (route,page_id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX page_single_owner ON content.page_team (route,page_id) WHERE role='owner';
+CREATE INDEX page_team_inventory ON content.page_team (account_id,deleted,page_id DESC) INCLUDE (route);
+CREATE INDEX page_team_member_erasure ON content.page_team (account_id,route,page_id) WHERE role<>'owner';
+
+-- The Page owns the address. A withdrawn or trashed article keeps it for restoration.
+CREATE TABLE content.blog_article (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL CHECK (route = get_byte(uuid_send(article_id),10)*256 + get_byte(uuid_send(article_id),11)),
+    author_id uuid,
+    kind text NOT NULL CHECK (kind IN ('article','page')),
+    language text NOT NULL,
+    slug text NOT NULL,
+    head_revision_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    created_at timestamptz(3) NOT NULL CHECK (isfinite(created_at)),
+    updated_at timestamptz(3) NOT NULL CHECK (isfinite(updated_at)),
+    removed_at timestamptz(3) CHECK (isfinite(removed_at)),
+    removed boolean GENERATED ALWAYS AS (removed_at IS NOT NULL) STORED,
+    PRIMARY KEY (route,page_id,article_id),
+    UNIQUE (route,article_id),
+    UNIQUE (route,page_id,slug),
+    FOREIGN KEY (route,page_id) REFERENCES content.page(route,page_id)
+);
+CREATE INDEX blog_article_desk ON content.blog_article
+    (route,page_id,removed,updated_at DESC,article_id DESC);
+CREATE INDEX blog_article_author_desk ON content.blog_article
+    (author_id,route,page_id,removed,updated_at DESC,article_id DESC);
+
+CREATE TABLE content.blog_revision (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL,
+    revision_id uuid NOT NULL CHECK (route = get_byte(uuid_send(revision_id),10)*256 + get_byte(uuid_send(revision_id),11)),
+    editor_id uuid,
+    created_at timestamptz(3) NOT NULL CHECK (isfinite(created_at)),
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 256),
+    summary text NOT NULL CHECK (char_length(summary) <= 1024),
+    canonical_bytes bytea NOT NULL CHECK (octet_length(canonical_bytes) BETWEEN 1 AND 2097152),
+    body_sha256 bytea NOT NULL CHECK (octet_length(body_sha256) = 32),
+    search_text text NOT NULL,
+    licence text NOT NULL,
+    subject_ids uuid[] NOT NULL CHECK (cardinality(subject_ids) <= 64),
+    media_ids uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(media_ids) <= 32),
+    comments_enabled boolean NOT NULL,
+    cover_url text,
+    byline text,
+    original_date timestamptz(3) CHECK (isfinite(original_date)),
+    filing jsonb NOT NULL,
+    PRIMARY KEY (route,page_id,article_id,revision_id),
+    FOREIGN KEY (route,page_id,article_id) REFERENCES content.blog_article(route,page_id,article_id)
+);
+ALTER TABLE content.blog_article ADD CONSTRAINT blog_article_head
+    FOREIGN KEY (route,page_id,article_id,head_revision_id)
+    REFERENCES content.blog_revision(route,page_id,article_id,revision_id) DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX blog_revision_history ON content.blog_revision
+    (route,page_id,article_id,created_at DESC,revision_id DESC);
+CREATE INDEX blog_revision_editor ON content.blog_revision
+    (editor_id,route,page_id,article_id,revision_id);
+
+-- An open release and at most one predecessor ending at its start. The interval
+-- pins an exact revision even if the team edits it again before it goes live.
+CREATE TABLE content.blog_release (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    starts_at timestamptz(3) NOT NULL CHECK (isfinite(starts_at)),
+    ends_at timestamptz(3) CHECK (isfinite(ends_at) AND ends_at > starts_at),
+    published_at timestamptz(3) NOT NULL CHECK (isfinite(published_at) AND published_at <= starts_at),
+    visibility text NOT NULL CHECK (visibility IN ('public','unlisted')),
+    choices uuid[] NOT NULL,
+    PRIMARY KEY (route,page_id,article_id,starts_at),
+    FOREIGN KEY (route,page_id,article_id,revision_id)
+        REFERENCES content.blog_revision(route,page_id,article_id,revision_id)
+);
+CREATE UNIQUE INDEX blog_release_slots ON content.blog_release
+    (route,page_id,article_id,(ends_at IS NULL));
+CREATE INDEX blog_release_stamp ON content.blog_release
+    (route,page_id,starts_at DESC,article_id DESC);
+CREATE INDEX blog_release_entries ON content.blog_release
+    (route,page_id,published_at DESC,article_id DESC,starts_at DESC) WHERE visibility='public';
+
+-- Only terminal account erasure can change the stored record of a selection.
+CREATE FUNCTION content.guard_blog_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE redacted content.blog_revision%ROWTYPE;
+BEGIN
+  IF TG_OP='DELETE' AND EXISTS (
+    SELECT FROM content.page p JOIN content.erasure_fence f ON f.route=p.route AND f.account_id=p.owner_id
+    WHERE p.route=OLD.route AND p.page_id=OLD.page_id AND f.closed_at IS NOT NULL
+  ) THEN RETURN OLD; END IF;
+  IF TG_OP='UPDATE' AND OLD.editor_id IS NOT NULL AND EXISTS (
+    SELECT FROM content.erasure_fence f
+    WHERE f.route=get_byte(uuid_send(OLD.editor_id),10)*256+get_byte(uuid_send(OLD.editor_id),11)
+      AND f.account_id=OLD.editor_id AND f.closed_at IS NOT NULL
+  ) THEN
+    redacted := OLD;
+    redacted.editor_id := NULL;
+    redacted.byline := NULL;
+    IF NEW IS NOT DISTINCT FROM redacted THEN RETURN NEW; END IF;
+  END IF;
+  RAISE EXCEPTION 'Article revisions are immutable until account erasure' USING ERRCODE='23514';
+END;
+$$;
+CREATE TRIGGER blog_revision_immutable BEFORE DELETE OR UPDATE ON content.blog_revision
+    FOR EACH ROW EXECUTE FUNCTION content.guard_blog_revision();
+
+CREATE TABLE content.blog_comment (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    article_id uuid NOT NULL,
+    comment_id uuid NOT NULL,
+    author_id uuid NOT NULL,
+    parent_id uuid,
+    body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 4000),
+    created_at timestamptz(3) NOT NULL,
+    hidden boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (route, page_id, comment_id),
+    FOREIGN KEY (route, page_id, article_id) REFERENCES content.blog_article (route, page_id, article_id),
+    CHECK (parent_id IS DISTINCT FROM comment_id)
+);
+
+-- A parent ID is a reference only. Parent removal never rewrites or deletes another author's replies.
+CREATE INDEX blog_comment_visible ON content.blog_comment
+    (route, page_id, article_id, created_at DESC, comment_id DESC) WHERE NOT hidden;
+CREATE INDEX blog_comment_moderation ON content.blog_comment
+    (route, page_id, created_at DESC, comment_id DESC);
+CREATE INDEX blog_comment_author ON content.blog_comment (author_id, route, page_id, comment_id);
+CREATE INDEX blog_comment_article ON content.blog_comment (route, page_id, article_id);
+
+-- Share writes across 32 rows per Page. Reads do not count growing comment ranges.
+CREATE TABLE content.page_engagement (
+    route integer NOT NULL,
+    page_id uuid NOT NULL,
+    shard smallint NOT NULL CHECK (shard BETWEEN 0 AND 31),
+    comments bigint NOT NULL DEFAULT 0 CHECK (comments >= 0),
+    PRIMARY KEY (route, page_id, shard),
+    FOREIGN KEY (route, page_id) REFERENCES content.page (route, page_id) ON DELETE CASCADE
+);
+
+-- Normal changes and bounded erasure update the same counters in their source transaction.
+CREATE FUNCTION content.adjust_page_engagement() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    home integer := COALESCE(NEW.route, OLD.route);
+    page_key uuid := COALESCE(NEW.page_id, OLD.page_id);
+    bucket smallint := get_byte(uuid_send(COALESCE(NEW.comment_id, OLD.comment_id)), 15) % 32;
+    visible_delta integer := 0;
+BEGIN
+    IF TG_OP <> 'DELETE' THEN
+        visible_delta := (NOT NEW.hidden)::integer;
+    END IF;
+    IF TG_OP <> 'INSERT' THEN
+        visible_delta := visible_delta - (NOT OLD.hidden)::integer;
+    END IF;
+    IF visible_delta > 0 THEN
+        INSERT INTO content.page_engagement AS counts (route, page_id, shard, comments)
+        VALUES (home, page_key, bucket, 1)
+        ON CONFLICT (route, page_id, shard) DO UPDATE SET comments = counts.comments + 1;
+    ELSIF visible_delta < 0 THEN
+        UPDATE content.page_engagement SET comments = comments - 1
+        WHERE route = home AND page_id = page_key AND shard = bucket;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Missing Page engagement counter';
+        END IF;
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER blog_comment_engagement AFTER INSERT OR DELETE OR UPDATE OF hidden ON content.blog_comment
+    FOR EACH ROW EXECUTE FUNCTION content.adjust_page_engagement();
 
 -- migrate:down
 DO $$ BEGIN

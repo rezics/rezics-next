@@ -36,7 +36,13 @@ const absent = { shown: false, digest: null };
 function listed<T>(rows: T | T[] | null): T[] {
   return rows === null ? [] : Array.isArray(rows) ? rows : [rows];
 }
-import { checkSubjectStructure, type Violation } from '@rezics/definitions/validate';
+import {
+  checkSubjectStructure,
+  MAX_SUBJECT_SOURCE_UNITS,
+  SUBJECT_TERM_FIELDS as fields,
+  subjectTermChanges,
+  type Violation,
+} from '@rezics/definitions/validate';
 import { SubjectInputError, type Item } from './item.ts';
 
 export type Terms = Pick<Item, 'labels' | 'descriptions' | 'aliases'>;
@@ -48,7 +54,16 @@ export type TermsPatch = {
 export type TermsResult = { subject: string; revision: number };
 export type TermChange = { field: keyof Terms; languages: string[] };
 
-const fields = ['labels', 'descriptions', 'aliases'] as const;
+export class TermChangeLimitError extends Error {
+  readonly violations: Violation[];
+  constructor(count: number, violation: Violation) {
+    super(
+      `This revision changes ${count} fields across languages. Save at most ${MAX_SUBJECT_SOURCE_UNITS} at a time. Each alias list counts once.`,
+    );
+    this.violations = [violation];
+  }
+}
+
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const escape = (value: string) => value.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -99,14 +114,8 @@ export function patchTerms(current: Terms, input: unknown): { terms: Terms; chan
   if (errors.length) throw new SubjectInputError(errors.slice(0, 16));
   const checked = checkSubjectStructure({ type: '', ...terms });
   if (checked.violations.length) throw new SubjectInputError(checked.violations);
-  const changes = fields.flatMap((field) => {
-    const before = current[field] as Record<string, unknown>;
-    const after = terms[field] as Record<string, unknown>;
-    const languages = [...new Set([...Object.keys(before), ...Object.keys(after)])]
-      .filter((language) => JSON.stringify(before[language]) !== JSON.stringify(after[language]))
-      .sort();
-    return languages.length ? [{ field, languages }] : [];
-  });
+  const { changes, count, overflow } = subjectTermChanges(current, terms);
+  if (overflow) throw new TermChangeLimitError(count, overflow);
   return { terms, changes };
 }
 

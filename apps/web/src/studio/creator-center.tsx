@@ -8,6 +8,7 @@ import {
   FileCode2,
   FilePenLine,
   Film,
+  Gamepad2,
   HardDrive,
   Music2,
   History,
@@ -33,6 +34,7 @@ import { draftDestination, DraftSaveTime, draftTitle } from '../threads/own-draf
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { browserSessionOwner } from '../session/browser-state';
 import { resumableDrafts } from './creator-drafts';
+import { gameSandboxTitle } from './game-sandbox-title';
 import { creatorEntryCopy } from './creator-entry-copy';
 import { useOperation } from '../kernel/exposure';
 import { videos } from './video/title';
@@ -87,7 +89,7 @@ export function CreatorCenter({
   creatingBook = false,
   children,
 }: {
-  section: StudioSection | 'video' | 'music' | 'interactive';
+  section: StudioSection | 'video' | 'music' | 'interactive' | 'game';
   creatingBook?: boolean;
   children: ReactNode;
 }) {
@@ -146,6 +148,18 @@ export function CreatorCenter({
               </Link>
             </SidebarMenuItem>
           )}
+          <SidebarMenuItem>
+            <Link
+              preload={false}
+              to="/studio"
+              search={{ section: 'game' }}
+              aria-current={section === 'game' ? 'page' : undefined}
+              className={shellNavigationLinkClass}
+            >
+              <Gamepad2 aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{gameSandboxTitle[getLocale()]}</span>
+            </Link>
+          </SidebarMenuItem>
           {interactive && (
             <SidebarMenuItem>
               <Link
@@ -195,10 +209,14 @@ export function CreatorCenter({
 
 export function CreatorDrafts({
   page,
+  cursor,
+  preparation,
   canCreate,
   overview,
 }: {
   page: OwnDraftPageData;
+  cursor: string | null;
+  preparation: ReactNode;
   canCreate: boolean;
   overview: boolean;
 }) {
@@ -244,7 +262,7 @@ export function CreatorDrafts({
           </Link>
         ) : null}
       </ActionBar>
-      {page.state === 'preparing' ? <p role="status">{m.own_drafts_preparing()}</p> : null}
+      {preparation}
       {shown.length ? (
         <ol className="min-w-0 divide-y border-t">
           {shown.map((choice) => (
@@ -254,7 +272,7 @@ export function CreatorDrafts({
                 <Link
                   preload={false}
                   to="/studio"
-                  search={{ postId: choice.row.id }}
+                  search={{ postId: choice.row.id, ...(cursor ? { draftCursor: cursor } : {}) }}
                   aria-label={`${choice.title} · ${choice.detail} · ${m.rw_studio_resume()}`}
                   data-history-return-key={choice.row.id}
                   onClick={(event) => {

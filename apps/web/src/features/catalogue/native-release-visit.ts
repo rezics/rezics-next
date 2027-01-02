@@ -62,15 +62,21 @@ export function useNativeReleaseVisit(scope: string | undefined, reading?: strin
       : undefined;
   useEffect(() => {
     if (!back || visits.get(router) !== back) return;
-    if ('arrival' in back) {
-      visits.delete(router);
-      return;
-    }
-    // Replacing an unchanged first-page URL can retire an intermediate section in the same frame.
-    const frame = requestAnimationFrame(() => {
+    // An anonymous or cached list may remount after the first focus. Keep the scalar
+    // opener until the reader acts or leaves, rechecking scope and membership on every mount.
+    const retire = () => {
       if (visits.get(router) === back) visits.delete(router);
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    const stop = router.history.subscribe(retire);
+    document.addEventListener('pointerdown', retire, true);
+    document.addEventListener('keydown', retire, true);
+    document.addEventListener('wheel', retire, true);
+    return () => {
+      stop();
+      document.removeEventListener('pointerdown', retire, true);
+      document.removeEventListener('keydown', retire, true);
+      document.removeEventListener('wheel', retire, true);
+    };
   }, [back, router]);
 
   function follow(href: string, row: Membership, selection: EditionSelection | undefined) {
@@ -98,20 +104,26 @@ export function useNativeReleaseVisit(scope: string | undefined, reading?: strin
     void router.navigate({ href }).then(() => {
       const destination = router.history.location;
       const key = destination.state.__TSR_key;
-      if (key && destination.href === href) visit.destination = key;
+      // The router can normalize non-ASCII slugs and URL search escaping.
+      const expected = new URL(href, 'https://rezics.invalid');
+      const actual = new URL(destination.href, 'https://rezics.invalid');
+      if (
+        key &&
+        actual.pathname === expected.pathname &&
+        actual.searchParams.get('via') === expected.searchParams.get('via')
+      )
+        visit.destination = key;
     });
     return true;
   }
   return {
     arrival: back && 'arrival' in back ? back.arrival : undefined,
     turn: back && 'turn' in back ? back.turn : undefined,
-    previous(event: MouseEvent<HTMLAnchorElement>, turn: PageTurn) {
-      const href = ordinaryLink(event)?.getAttribute('href');
+    previous(href: string, turn: PageTurn) {
       const origin = router?.history.location.state.__TSR_key;
-      if (!href || !scope || !origin) return;
+      if (!href || !scope || !origin) return false;
       // A first page has no continuation token. Reopen its actual route under the current reader.
       // Pin the private handoff to the replacement entry, never to a shareable address.
-      event.preventDefault();
       const visit: Visit = { scope, origin, revision: browserSessionOwner.getSnapshot().revision, turn };
       visits.set(router, visit);
       if (router.history.location.href === href) visit.destination = origin;
@@ -119,6 +131,7 @@ export function useNativeReleaseVisit(scope: string | undefined, reading?: strin
         if (location.href === href && location.state.__TSR_key) visit.destination = location.state.__TSR_key;
       });
       void router.navigate({ href, replace: true }).finally(unsubscribe);
+      return true;
     },
     open(event: MouseEvent<HTMLAnchorElement>, row: Membership, selection: EditionSelection | undefined) {
       const href = ordinaryLink(event)?.getAttribute('href');
@@ -150,8 +163,8 @@ export function useNativeReleaseReturn() {
 }
 
 /** A returned membership may sit inside both Overview tools and the release disclosure. */
-export function useReleaseRowFocus() {
-  const target = useRef<HTMLAnchorElement>(null);
+export function useReleaseRowFocus<T extends HTMLElement = HTMLAnchorElement>() {
+  const target = useRef<T | null>(null);
   const finished = useRef(false);
   useEffect(() => {
     const link = target.current;

@@ -19,9 +19,11 @@ import {
   bookLong,
   bookShort,
   bookCover,
+  bookSubjectMap,
   bookSubjects,
   bookSummary,
 } from '../fixtures/book-showcase';
+import { BOOK_TAG_LIMIT } from '@rezics/filter';
 import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { classicBook, classicSummary } from '../fixtures/classic-books';
@@ -61,6 +63,8 @@ export type HomeFeedStory =
   | 'votes-unavailable'
   | 'review-omitted'
   | 'review-selected'
+  | 'review-vote-lost'
+  | 'review-vote-interrupted'
   | 'public-owners'
   | 'cards'
   | 'long-cards'
@@ -116,6 +120,8 @@ function readingFixture(story: HomeFeedStory) {
     story === 'votes-unavailable' ||
     story === 'review-omitted' ||
     story === 'review-selected' ||
+    story === 'review-vote-lost' ||
+    story === 'review-vote-interrupted' ||
     story === 'cards' ||
     story === 'long-cards'
   );
@@ -127,7 +133,8 @@ function readerVotes() {
   if (!votes) {
     votes = new Map<string, Vote>();
     if (selected === 'reading-voted') votes.set(littlePrinceWork.id, 'upvote');
-    if (selected === 'review-selected') votes.set(communityThread('review').id, 'upvote');
+    if (selected === 'review-selected' || selected === 'review-vote-lost' || selected === 'review-vote-interrupted')
+      votes.set(communityThread('review').id, 'upvote');
     votesByReader.set(reader, votes);
   }
   return votes;
@@ -266,6 +273,15 @@ function readingPage(
       }),
     );
     const chinese = locale.startsWith('zh');
+    const bookTags = bookSubjectMap
+      .get(id)
+      ?.statements['schema:keywords']?.flatMap(({ value }) => {
+        if (value.type !== 'value' || typeof value.content !== 'string') return [];
+        const topic = bookSubjectMap.get(value.content);
+        if (topic?.type !== 'skos:Concept') return [];
+        return [{ id: topic.id, label: bookSummary(topic.id, locale).label }];
+      })
+      .slice(0, Math.min(BOOK_TAG_LIMIT, 4 - authors.length));
     const about =
       id === book.id
         ? {
@@ -288,6 +304,7 @@ function readingPage(
       summary: {
         ...summary,
         authors,
+        ...(bookTags?.length && { bookTags }),
         about,
         subjectReactions: votes(id),
         cover: cover && { ...cover, credit: v.parse(credit, cover.credit) },
@@ -466,7 +483,10 @@ function readingPage(
                   units: 16,
                   revision: 2,
                 },
-                actions: { state: 'current', allowed: [] },
+                actions: {
+                  state: 'current',
+                  allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+                },
               },
               {
                 rowKey: featured.id,
@@ -481,7 +501,10 @@ function readingPage(
                     }
                   : { state: 'absent' },
                 vote: { state: 'absent', questionId: QUESTION, questionRevision: 1 },
-                actions: { state: 'current', allowed: [] },
+                actions: {
+                  state: 'current',
+                  allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }],
+                },
               },
             ],
           },
@@ -677,7 +700,12 @@ export function homeFeedStoryPage(
   }
   if (reading && !cursor && !kind && !ratingQuestionId && !realmId) {
     const page = readingPage(locale, personal, state, continued);
-    if (state === 'review-omitted' || state === 'review-selected') {
+    if (
+      state === 'review-omitted' ||
+      state === 'review-selected' ||
+      state === 'review-vote-lost' ||
+      state === 'review-vote-interrupted'
+    ) {
       // Guest discovery never includes the followed discussion or its reply.
       const items = personal ? cardReadingItems(page) : page.feedItems;
       return {
@@ -891,6 +919,10 @@ function readingRoutes(): FakeRoute[] {
         if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
         const votes = readerVotes();
         if (method === 'GET') return { status: 200, kind: votes.get(id) ?? null };
+        if (selected === 'review-vote-interrupted' && !interrupted) {
+          interrupted = true;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
         if (method === 'PUT') {
           const parsed = v.safeParse(v.object({ kind: v.string() }), await request.json());
           const kind = parsed.success && parsed.output.kind;
@@ -899,6 +931,10 @@ function readingRoutes(): FakeRoute[] {
           votes.set(id, kind);
         } else votes.delete(id);
         revision++;
+        if (selected === 'review-vote-lost' && !interrupted) {
+          interrupted = true;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
         return { status: 204 };
       },
     })),

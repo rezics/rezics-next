@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
@@ -149,7 +150,7 @@ export const IndependentStreamRetryAndPrevious: Story = {
     await expect(canvasElement.querySelectorAll('[data-slot="music-release-row"]').length).toBe(2);
     await userEvent.click(canvas.getByRole('button', { name: m.album_tracks_retry() }));
     await canvas.findByText(m.album_tracks_complete());
-    await expect(canvas.queryByRole('button', { name: m.album_tracks_previous() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-slot="music-release-row"]')).toHaveLength(1);
     await expect(inverse).toHaveAttribute('aria-pressed', 'true');
   },

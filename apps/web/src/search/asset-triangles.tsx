@@ -1,10 +1,11 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { FilterRange } from '@rezics/filter';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import type { AssetInspection } from './asset-result-inspection';
 
 export type ModelReading = {
-  key: string;
+  version: string | null;
   id: string;
   title: string;
   format: string | null;
@@ -77,7 +78,10 @@ export function ModelTriangles({
           <p className="font-medium text-foreground">{label}</p>
           <dl className="max-w-md space-y-2">
             {[previous, current].map((row) => (
-              <div key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <div
+                key={row.id}
+                className="grid grid-cols-1 items-baseline gap-x-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"
+              >
                 <dt className="min-w-0">
                   <a
                     data-result-subject={row.id}
@@ -88,6 +92,10 @@ export function ModelTriangles({
                     <bdi>{row.title}</bdi>
                   </a>
                   <span className="block">
+                    {row.title === current.title && row.title === previous.title && (
+                      <bdi>{shortenIdentifier(row.id, [current.id, previous.id])} · </bdi>
+                    )}
+                    {row.version && !row.title.includes(row.version) && <bdi>{row.version} · </bdi>}
                     {m.asset_inspect_revision({ revision: row.revision }, options)}
                     {previous.format !== current.format && row.format && (
                       <>

@@ -5,6 +5,7 @@ export type Collection = Values['collection'];
 export type Manifest = Values['mods'];
 export type Journal = Values['journal'];
 export type ProfileIndex = {
+  nativeScope?: string;
   profiles: { id: string; value: Profile }[];
   collections: { id: string; local: string | null; remote: string | null }[];
   links: { instanceId: string; profileId: string }[];

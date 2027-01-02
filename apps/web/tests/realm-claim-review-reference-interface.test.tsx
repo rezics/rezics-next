@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
@@ -243,16 +244,16 @@ test('Realm claim review prioritizes the human request and preserves visible app
         approve: reviewExample('denied').adapter.approve,
       },
     });
-    expect(host.textContent).toContain(m.realm_review_sparse());
+    await act(async () => {
+      await tick();
+    });
     expect(host.textContent).not.toContain(m.realm_review_empty());
-    expect(nextReads).toHaveLength(0);
-    await click(m.realm_review_next());
     expect(nextReads).toEqual([{ realmId: reviewRequest.realmId, cursor }]);
     const rows = [...host.querySelectorAll('li')];
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain(shortenIdentifier(second.claimantAccountId));
     expect(rows[1]!.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
-    expect(host.textContent).not.toContain(m.realm_review_next());
+    expect(pageButton(host, 'next')).toBeUndefined();
 
     for (const kind of ['invalid-cursor', 'stale-cursor'] as const) {
       await mount({ initial: { kind }, adapter: reviewExample('pending').adapter });
@@ -280,7 +281,9 @@ test('Realm claim review prioritizes the human request and preserves visible app
         },
       },
     });
-    await click(m.realm_review_next());
+    await act(async () => {
+      await tick();
+    });
     await click(m.realm_review_retry_page());
     expect(recoveryReads).toEqual([
       { realmId: reviewRequest.realmId, cursor: failedCursor },
@@ -299,7 +302,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount(reviewExample('empty'));
     expect(host.textContent).toContain(m.realm_review_empty());
     expect(host.textContent).not.toContain(m.realm_review_sparse());
-    expect(host.textContent).not.toContain(m.realm_review_next());
+    expect(pageButton(host, 'next')).toBeUndefined();
 
     for (const kind of ['unavailable', 'denied', 'signed-out', 'closed'] as const) {
       await mount({ initial: { kind }, adapter: reviewExample('denied').adapter });
@@ -355,14 +358,11 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount(uncertain);
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
-    expect(window.document.activeElement).toBe(button(m.realm_review_inspect_original()));
-    expect(host.textContent).toContain(m.realm_review_uncertain());
-    noIdentity();
     await act(async () => {
       await tick();
     });
-    expect(uncertain.approvals).toHaveLength(1);
-    await click(m.realm_review_inspect_original());
+    expect(window.document.activeElement).toBe(button(m.realm_review_retry()));
+    expect(host.textContent).toContain(m.realm_review_uncertain());
     expect(uncertain.approvals).toHaveLength(1);
     await click(m.realm_review_retry());
     expect(uncertain.approvals).toEqual([uncertain.approvals[0]!, uncertain.approvals[0]!]);
@@ -376,12 +376,11 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount(conflict);
     await click(m.realm_review_review());
     await click(m.realm_review_confirm());
+    await act(async () => {
+      await tick();
+    });
     expect(host.textContent).toContain(m.realm_review_conflict());
     expect(window.document.activeElement).toBe(host.querySelector('[role="alert"]'));
-    noIdentity();
-    await click(m.realm_review_refresh());
-    expect(button(m.realm_review_review()).disabled).toBe(true);
-    await click(m.realm_review_review_current());
     expect(button(m.realm_review_review()).disabled).toBe(false);
     expect(conflict.approvals).toHaveLength(1);
 

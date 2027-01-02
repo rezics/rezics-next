@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ProgressIndexPage } from '../../../../library/activity/progress/progress-page';
@@ -143,31 +144,24 @@ export const LongPaginationLabels: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const nav = await canvas.findByRole('navigation', { name: m.library_progress_index_reader_pagination() });
-    const first = within(nav).getByRole('link', { name: m.library_collections_first_page() });
-    const more = within(nav).getByRole('link', { name: m.library_progress_more() });
-    expectCompactMiraTarget(first, 28);
-    expectCompactMiraTarget(more, 28);
+    const first = within(nav).getByRole('link', { name: visitedPageName('first') });
+    const more = within(nav).getByRole('link', { name: visitedPageName('next') });
+    expect(nav.querySelector('[aria-current]')).toBeNull();
+    const minimum = window.matchMedia('(width < 48rem), (pointer: coarse)').matches ? 44 : 36;
     for (const [index, link] of [first, more].entries()) {
       const destination = new URL(link.getAttribute('href')!, window.location.origin);
       expect(destination.pathname).toBe(`/${getLocale()}/library/progress`);
       expect(destination.searchParams.get('subjectId')).toBe(source.subjectId);
       expect(destination.searchParams.get('cursor')).toBe(index ? next : null);
-      // Stress the actual anchor using the active locale's label, without a second renderer or destination.
-      link.textContent = Array(64).fill(link.textContent).join(' ');
       const bounds = link.getBoundingClientRect();
-      expect(bounds.height).toBeGreaterThan(28);
-      const range = document.createRange();
-      range.selectNodeContents(link);
-      expect(range.getClientRects().length).toBeGreaterThan(1);
-      const label = range.getBoundingClientRect();
-      expect(label.left).toBeGreaterThanOrEqual(bounds.left);
-      expect(label.right).toBeLessThanOrEqual(bounds.right);
+      expect(bounds.height).toBeGreaterThanOrEqual(minimum);
+      expect(bounds.width).toBeGreaterThanOrEqual(minimum);
     }
     expect(nav.scrollWidth).toBeLessThanOrEqual(nav.clientWidth);
     first.focus();
     await userEvent.tab();
     expect(more).toHaveFocus();
     expect(more.matches(':focus-visible')).toBe(true);
-    expect(getComputedStyle(more).boxShadow).not.toBe('none');
+    expect(getComputedStyle(more).outlineStyle).not.toBe('none');
   },
 };

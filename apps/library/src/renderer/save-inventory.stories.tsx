@@ -10,6 +10,10 @@ function backup(n: number, overrides: Partial<PrivateFileSnapshot> = {}): Privat
     kind: 'local-save',
     worldId: null,
     parentId: null,
+    savedAt: '2026-01-01T00:00:00.000Z',
+    sourceDevice: '123456789abc',
+    nativeScope: null,
+    gameVersion: null,
     bytes: 68972,
     sha256: String(n).repeat(64),
     nextChunk: 1,
@@ -28,6 +32,7 @@ function Recovery({ linked }: { linked: boolean }) {
     backup(3, { state: 'uploading' }),
     backup(4, { kind: 'vn-save' }),
     backup(5),
+    backup(6, { nativeScope: 'b'.repeat(64) }),
   ];
   return (
     <div className="mx-auto grid max-w-xl gap-3 p-4">

@@ -34,7 +34,7 @@ start with `0000001f`, enter the rest of the reference you saw, such as `Item 00
 If your item is missing, check the selected type or folder.
 
 When two vaults also have the same name, check both the vault and the login reference
-before editing. [Try two identical logins](https://storybook.rezics.com/vault/?path=/story/everyday--identical-logins)
+before editing. [Try two identical logins](https://storybook.rezics.dev/vault/?path=/story/everyday--identical-logins)
 in the sample vaults. Use `mina 000001f6` to find the account in that vault again.
 
 To file an item without opening it, choose the tag icon (**Organize for me**) beside the

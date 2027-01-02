@@ -225,6 +225,71 @@ test('rekey moves the actual old and new controller winners across two shards in
   ]);
 });
 
+test('edits and clears on either side of a transfer publish only the retained controller winners', async () => {
+  for (const [units, editFirst, contender] of [
+    [18, true, false],
+    [18, false, false],
+    [null, true, true],
+    [null, false, true],
+  ] as const) {
+    const populationId = newId(populationRoute);
+    const targetId = newId(targetRoute);
+    const target = { populationId, targetId, questionId: STANDARD_QUESTION_ID };
+    const original = { ...target, voterId: newId(0x2180), countingKey: key(1), units: 10, at, revision: 1 };
+    const independent = [3, 4, 5].map((n) => vote(populationId, targetId, { ...target, countingKey: key(n) }));
+    const competitor = (n: number) =>
+      vote(populationId, targetId, {
+        ...target,
+        countingKey: key(n),
+        units: n === 1 ? 2 : 4,
+        at: '2026-11-01T07:00:00Z',
+      });
+    const destination = key(contender ? 17 : 2);
+    await applyRatingChanges(pool, [
+      original,
+      ...independent,
+      ...(contender ? [competitor(1), competitor(17)] : []),
+    ]);
+    const edit = { ...original, countingKey: destination, revision: 2, units, at: '2026-11-01T10:00:00Z' };
+    const transfer = {
+      ...original,
+      countingKey: destination,
+      rekey: true,
+      rekeyAt: '2026-11-01T09:00:00Z',
+      rekeyAllowMissing: true,
+    } as const;
+    // A later transfer page reads the new revision if the voter edited before the page ran.
+    const delayed = { ...transfer, revision: edit.revision, units, at: edit.at };
+    for (const change of editFirst ? [edit, delayed] : [transfer, edit]) await applyRatingChanges(pool, [change]);
+    await applyRatingChanges(pool, [edit, delayed, transfer, original]);
+    await replay(populationId);
+
+    const winners = await database.admin.query<{ units: number }>(
+      `SELECT DISTINCT ON (counting_key) units FROM rating.population_vote
+       WHERE route=$1 AND population_id=$2 AND question_id=$3 AND target_id=$4 AND units IS NOT NULL
+       ORDER BY counting_key, at DESC, voter_id`,
+      [targetRoute, populationId, STANDARD_QUESTION_ID, targetId],
+    );
+    const count = BigInt(winners.rows.length);
+    expect(count).toBe(contender ? 5n : 4n);
+    const sum = winners.rows.reduce((total, winner) => total + BigInt(winner.units), 0n);
+    const histogram = Array<bigint>(21).fill(0n);
+    for (const winner of winners.rows) histogram[winner.units]! += 1n;
+    expect(await readAggregate(database.pool, target)).toMatchObject({ count, sum, histogram });
+    expect(await totals(populationId, STANDARD_QUESTION_ID)).toEqual({ count, sum });
+    const partition = partitionOf(targetRoute);
+    await drainPublicFigures(pool, partition);
+    const [figure] = await readPublicFigures(database.pool, {
+      partition,
+      populationId,
+      questionId: STANDARD_QUESTION_ID,
+      subjectIds: [targetId],
+    });
+    expect(figure).toMatchObject({ count: Number(count), mean: count < 5n ? null : Number(sum) / (2 * Number(count)) });
+    expect(await pending(populationId)).toEqual([]);
+  }
+});
+
 test('source crash, newer-before-older delivery and repeated receipts retain every earlier delta', async () => {
   const first = vote();
   await interruptSource([first]);

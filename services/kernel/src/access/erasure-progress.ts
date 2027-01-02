@@ -279,6 +279,7 @@ export const ERASURE_DISCOVERY_ROLES: readonly (readonly [string, string, Routin
     'route:int,account_id:uuid,reversal_receipt_id:uuid',
     '',
   ],
+  ['launcher_studio_member', 'account_id', 'zero', 'route:int,account_id:uuid,subject_id:uuid', ''],
 ];
 
 export type ErasureDiscoveryPage = {

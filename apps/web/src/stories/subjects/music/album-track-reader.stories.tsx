@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -30,7 +31,7 @@ export const UnavailableContinuation: Story = {
     const canvas = within(canvasElement);
     const membership = (await canvas.findAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) }))[0]!;
     await userEvent.click(membership);
-    const next = await canvas.findByRole('button', { name: m.work_parts_more() });
+    const next = await canvas.findByRole('button', { name: visitedPageName('next') });
     await userEvent.click(next);
     await canvas.findByText(m.album_tracks_next_unavailable());
     await expect(canvas.getAllByRole('link', { name: m.album_tracks_open() }).length).toBe(1);

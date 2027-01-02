@@ -13,6 +13,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/library/progress/$id')({
+  staticData: { readingWindowSearch: /^(changes|units|logs)$/ },
   beforeLoad: async (args) => {
     await requireSignedIn(args);
     await prepareExposure(args.context.queryClient);

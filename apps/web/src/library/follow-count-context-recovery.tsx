@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -74,11 +76,11 @@ function OwnedTarget({
   onEdit: () => void;
 }) {
   const id = useId();
-  const [history, move] = useState<string[]>([]);
+  const [history, move] = useState(() => firstCursorPage());
   const [current, select] = useState('');
   const [pasted, paste] = useState('');
   const [page, show] = useState<Choices | null>();
-  const cursor = history.at(-1);
+  const cursor = history.at(-1)?.cursor;
   useEffect(() => {
     if (!viewer) return;
     const controller = new AbortController();
@@ -98,10 +100,6 @@ function OwnedTarget({
     (item) => [item.name],
   );
   const value = current || suppliedTarget(type, pasted);
-  function changePage(next: string[]) {
-    select('');
-    move(next);
-  }
   return (
     <div className="grid min-w-0 gap-2">
       {page && (
@@ -127,18 +125,14 @@ function OwnedTarget({
               })),
             ]}
           />
-          <div className="flex flex-wrap gap-2">
-            {cursor && (
-              <Button type="button" variant="outline" onClick={() => changePage(history.slice(0, -1))}>
-                {m.buyer_history_previous()}
-              </Button>
-            )}
-            {page.next && (
-              <Button type="button" variant="outline" onClick={() => changePage([...history, page.next!])}>
-                {m.buyer_history_next()}
-              </Button>
-            )}
-          </div>
+          <VisitedPageNavigation
+            section={label}
+            {...cursorPageNavigation(history, page.next, (next) => {
+              select('');
+              show(undefined);
+              move(next);
+            })}
+          />
         </>
       )}
       {page === null && (
@@ -276,7 +270,7 @@ export function FollowCountContextRecovery({ viewer }: { viewer?: string | undef
         <OwnedTarget
           ref={targetTrigger}
           onEdit={() => setIssue(null)}
-          key={kind}
+          key={JSON.stringify([kind, viewer])}
           type={kind}
           label={contextTypeOptions.find((item) => item.value === kind)!.label}
           viewer={viewer}

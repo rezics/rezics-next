@@ -34,6 +34,9 @@ authentication epoch, browser installation policy, product gates and resource au
 Both reserved device registrations use their own fixed scope lists, including on installations
 with a smaller Website catalogue. This does not change the Website limit or mount any operation.
 The human approves a subset of the registered list for each device.
+Startup rejects a reserved registration with a different ceiling. For a pre-release installation
+with an older ceiling, the operator must update that registration through trusted `registerClient`
+before startup. Existing approvals keep their original scopes.
 
 The [trusted host](../../examples/agents/personal.md) must send `device_name` and a nonempty selection of
 personal permissions. Each approval uses a fresh key. The name comes from the requesting host and does
@@ -71,6 +74,13 @@ Split Main retains its progress-only
 route restrictions. Each connection appears under Security → Devices and sessions with its own
 reference, deadlines and permissions, independent of other hosts with the same name.
 
+The Blog CLI uses this same personal client with [Blog permissions](../../examples/agents/personal.md#select-permissions).
+The Page endpoints dispatch several operations. The [scope projection](../../packages/auth-contract/src/personal-agent.ts)
+retains Blog permission markers for the matching Page operation. [Kernel](../kernel/src/content/pages/index.ts)
+checks the requested selector before reads, writes and receipt replay. Draft permission alone can
+save revisions. Publication and Page management each require their own additional permission.
+Other routes using the same account action remain subject to their own operation grants.
+
 ## Registration and exchange
 
 For Library use trusted `registerClient` with display name **REZICS Library**, the first-party flag and the exact
@@ -86,6 +96,11 @@ before accepting requests. Existing approvals retain their reviewed subset. The 
 receives the two actions through the mounted catalogue. Kernel checks
 [`gate:personal_library` and current authority](../kernel/src/library/cost-personal.md#portable-resources)
 on each request, including continuation and replay.
+
+A named device can request `launcher:observe` to submit voluntary game diagnostics for its account.
+Library also requires the player's separate [local choice](../../apps/library/packages.md#optional-game-diagnostics).
+The extension reporting permission `launcher:report` stays independent. Neither permission is
+part of the unnamed CLI request.
 
 A named Library device can separately request `account:read` for on-demand team discovery. This is
 the existing account information permission. Neither resource permission implies it. Library calls

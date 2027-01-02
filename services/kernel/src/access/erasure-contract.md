@@ -332,6 +332,12 @@ Start at route 0 and the zero UUID; release the caller's client between pages an
   at most 49 page steps. Both fit Work's 64 operation outputs per workflow. Charge retries separately.
 - The safety interval allows up to 1,440 successful owner checks per day of continued waiting. An open
   frontier stays on the faster interval. These jobs only follow a tombstone or recovery.
+- For a projected Main barrier, the owner check adds [one keyed observation](main-erasure-delivered.sql)
+  of the current dispatch, root, source, lifecycle delivery and open late-item prefix. Once Platform
+  accepts the positive revision, Main stops posting coordinator turns. No local Auth acknowledgement or
+  global completion is written. New work changes the revision and wakes the delivery queue directly.
+  The [local Access proof](native-erasure-proof.sql) shared with restore reads the matching barrier,
+  original receipt and floor, native progress, blocked-page prefix and Access acknowledgement.
 - [`test/access/erasure-maintenance.test.ts`](../../test/access/erasure-maintenance.test.ts) covers an aborted dispatch, a lost response, stale replay,
   paid and charged frontiers and last-owner ordering.
 

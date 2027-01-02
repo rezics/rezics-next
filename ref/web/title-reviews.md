@@ -19,6 +19,6 @@ filter needs a supported mapping to the complete feed. Keep reviews as a separat
 individual authors, disclosure choices and return positions. An optional editorial summary needs its own
 authored Post and revision history. Distinguish explicit themes from inferred sentiment.
 
-Revisit [the game overview](https://storybook.rezics.com/?path=/story/pages-library-games--main&globals=locale:zh-Hant)
+Revisit [the game overview](https://storybook.rezics.dev/?path=/story/pages-library-games--main&globals=locale:zh-Hant)
 alongside a book with a full review list. Compare scope changes, ordering and navigation to the complete
 list. The reference describes the pattern, not the status of its implementation.

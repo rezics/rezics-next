@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { populateContextDirectory } from '../../src/semantic/context-directory.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { createContext } from '../../src/semantic/context.ts';
+import { populateContextDirectory, stepContextDirectory } from '../../src/semantic/context-directory.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 
 const fixture = await createDeletionFixture();
@@ -24,6 +25,42 @@ async function actions(id: string, persona: 'owner' | 'stranger') {
   status(answer, 200);
   return answer.body.resources[0].viewerActions?.map((entry: { action: string }) => entry.action) ?? [];
 }
+
+test('a directory rebuild crosses a decimal width boundary without revisiting a copied Context', async () => {
+  const route = 24000;
+  const home = partitionOf(route);
+  const ids = [newId(route), newId(route)];
+  // Leave room for the other records that share the erasure sequence during each creation.
+  for (const [index, key] of ['9900000000000000', '10000000000000000'].entries()) {
+    await admin.query("SELECT setval('semantic.erasure_record_key',$1::bigint,false)", [key]);
+    const id = ids[index]!;
+    await createContext(pool, {
+      target: { route, id },
+      actor: {
+        kind: 'account',
+        accountId: accounts.owner,
+        clientId: 'web',
+        scopes: ['context:create'],
+        authnEpoch: 1,
+        requestedBy: null,
+      },
+      idempotencyKey: randomUUID(),
+      digest: createHash('sha256').update(id).digest(),
+      input: { labels: { en: `Rebuild ${index}` } },
+      authorize: async () => true,
+      clock,
+    });
+  }
+  for (const id of ids) {
+    expect(await stepContextDirectory(pool, home, clock)).toBe(false);
+    const { rows } = await admin.query(
+      'SELECT directory_pending FROM semantic.context WHERE route=$1 AND context_id=$2',
+      [route, id],
+    );
+    expect(rows).toEqual([{ directory_pending: false }]);
+  }
+  expect(await stepContextDirectory(pool, home, clock)).toBe(true);
+});
 
 test('Current authorized Context discovery and lifecycle metadata support real selection and native owner delete restore without private label leakage or a Global fallback', async () => {
   const label = `Directory selection ${randomUUID()}`;

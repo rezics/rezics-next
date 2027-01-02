@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { ActionDisclosure } from '@rezics/ui/action-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
 import type { ShopSubmission } from '@rezics/client';
@@ -11,7 +13,7 @@ import type { ShopAdmission, ShopFile, ShopRequest, ShopResult } from './asset-s
 import type { ShopCreatorPicker } from './asset-shop-fields';
 import { ProposalForm, SaleTerms, prepareProposal, type Draft } from './asset-shop-proposal';
 import { receivedBytes, uploadAsset, type Progress, type Publish } from './asset-shop-upload';
-import { EconomyNotice } from './frame';
+import { EconomyNotice, EconomyTime } from './frame';
 
 type Entry = { row: ShopSubmission; pin: ShopFile; file: File };
 type Task = (publish: Publish, signal: AbortSignal, progress: Progress) => Promise<void>;
@@ -55,6 +57,7 @@ function Submission({
   subject,
   locale,
   publish,
+  revise,
   run,
 }: {
   row: ShopSubmission;
@@ -62,6 +65,7 @@ function Submission({
   subject: string;
   locale: string;
   publish: boolean;
+  revise: ((row: ShopSubmission) => void) | undefined;
   run: (task: Task) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -71,10 +75,39 @@ function Submission({
     <li className="space-y-3 py-4">
       <SaleTerms value={row} locale={locale} accepted={row.accepted} subject={subject} scale={scale} />
       <p className="text-sm">
-        {row.ready ? m.economy_shop_staged() : m.economy_shop_pending()} ·{' '}
-        <ResourceIdentifier value={submissionId} locale={locale} />
+        {row.review
+          ? row.review.changes
+            ? m.economy_shop_changes()
+            : m.economy_shop_exported()
+          : row.ready
+            ? m.economy_shop_staged()
+            : m.economy_shop_pending()}{' '}
+        · <ResourceIdentifier value={submissionId} locale={locale} />
       </p>
+      {row.replaces && (
+        <p className="text-sm">
+          {m.economy_shop_revises()} <ResourceIdentifier value={row.replaces} locale={locale} />
+        </p>
+      )}
+      {row.review && (
+        <div className="space-y-2 text-sm">
+          <EconomyTime time={row.review.at} locale={locale} />
+          {row.review.changes && (
+            <>
+              <p className="wrap-anywhere">
+                <bdi>{row.review.changes}</bdi>
+              </p>
+              {owner && revise && (
+                <Button size="sm" className="ui-control-sm" onClick={() => revise(row)}>
+                  {m.economy_shop_revise()}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {publish &&
+        !row.review &&
         owner &&
         row.proposal.files.map((pin) => (
           <ResumeFile
@@ -148,12 +181,18 @@ export function ShopSubmissions({
   admission: ShopAdmission;
 }) {
   const visit = useId();
-  const [before, setBefore] = useState<string>();
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const before = pages.at(-1)?.cursor;
   const [draft, setDraft] = useState<Draft>();
   const [composing, setComposing] = useState(false);
+  const [revision, setRevision] = useState<ShopSubmission>();
+  const revisionHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (revision) revisionHeading.current?.focus();
+  }, [revision]);
   const sales = useQuery({
     queryKey: ['economy-asset-proposal-terms', visit, subject],
-    enabled: composing && admission.sales && admission.publish,
+    enabled: (composing || !!revision) && admission.sales && admission.publish,
     queryFn: ({ signal }) => request({ kind: 'page', seller: true }, signal),
     retry: false,
     gcTime: 0,
@@ -162,6 +201,7 @@ export function ShopSubmissions({
   const [formRevision, setFormRevision] = useState(0);
   const [featured, setFeatured] = useState<ShopSubmission>();
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [status, setStatus] = useState('');
   const task = useRef<AbortController | null>(null);
   const statusMessage = useRef<HTMLDivElement>(null);
@@ -174,7 +214,11 @@ export function ShopSubmissions({
   );
   const { data, isError, isPending, refetch } = useQuery({
     queryKey: ['economy-asset-submissions', visit, subject, before],
-    queryFn: ({ signal }) => request({ kind: 'submissions', ...(before ? { before } : {}) }, signal),
+    queryFn: ({ signal }) =>
+      request(
+        { kind: 'submissions', ...(before ? { before } : {}) },
+        AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      ),
     retry: false,
     gcTime: 0,
     staleTime: 0,
@@ -192,13 +236,14 @@ export function ShopSubmissions({
     return () => window.removeEventListener('pageshow', refresh);
   }, [refetch]);
   const page = !isError && data?.kind === 'submissions' ? data.page : null;
-  function navigate(next?: string) {
-    setBefore(next);
+  function navigate(next: typeof pages) {
+    if (task.current) return;
+    setPages(next);
     setFeatured(undefined);
     setStatus('');
   }
   async function run(work: Task) {
-    if (task.current || !admission.publish) return;
+    if (task.current || checking || !admission.publish) return;
     const controller = new AbortController();
     task.current = controller;
     const { signal } = controller;
@@ -230,12 +275,17 @@ export function ShopSubmissions({
       if (task.current === controller) setStatus(sent ? m.economy_command_accepted() : '');
     } catch {
       if (task.current === controller)
-        setStatus(sent || signal.aborted ? m.economy_shop_resume_help() : m.economy_shop_draft_invalid());
+        setStatus(
+          sent ? m.economy_shop_resume_help() : signal.aborted ? m.economy_cancelled() : m.economy_shop_draft_invalid(),
+        );
     } finally {
       if (task.current === controller) {
         task.current = null;
         if (latest) setFeatured(latest.withdrawn ? undefined : latest);
-        if (sent) void refetch();
+        if (sent) {
+          setChecking(true);
+          void refetch().finally(() => setChecking(false));
+        }
         setBusy(false);
         statusMessage.current?.focus();
       }
@@ -256,6 +306,7 @@ export function ShopSubmissions({
       const { submissionId, proposal, assetId, feeBps } = review;
       let row = await send({
         kind: 'submit',
+        ...(revision ? { replaces: revision.submissionId } : {}),
         submissionId,
         proposal,
         expectedAssetId: assetId,
@@ -263,6 +314,7 @@ export function ShopSubmissions({
       });
       setDraft(undefined);
       setComposing(false);
+      setRevision(undefined);
       setFormRevision((current) => current + 1);
       for (const [index, pin] of proposal.files.entries()) {
         row = await uploadAsset(row, pin, review.selected[index]!, send, signal, progress);
@@ -270,7 +322,49 @@ export function ShopSubmissions({
     });
   }
   if (isPending) return <p role="status">{m.economy_loading()}</p>;
-  if (!page) return <EconomyNotice kind="unavailable" retry={() => void refetch()} />;
+  if (!page)
+    return (
+      <>
+        {status && !busy && <p role="status">{status}</p>}
+        <EconomyNotice kind="unavailable" retry={() => void refetch()} />
+      </>
+    );
+  const proposal = (
+    <div className="space-y-3">
+      <div hidden={!!draft}>
+        {currency ? (
+          <ProposalForm
+            key={JSON.stringify([subject, currency.assetId])}
+            initial={revision?.proposal}
+            AccountPicker={AccountPicker}
+            subject={subject}
+            review={start}
+            currency={currency}
+            locale={locale}
+          />
+        ) : sales.isPending ? (
+          m.economy_loading()
+        ) : (
+          <EconomyNotice kind="unavailable" retry={() => void sales.refetch()} />
+        )}
+      </div>
+      {draft && (
+        <div className="space-y-3">
+          <SaleTerms value={draft} locale={locale} subject={subject} scale={draft.scale} />
+          <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: draft.assetId })}</p>
+          <p className="text-sm">{m.economy_shop_submit_terms()}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" className="ui-control-sm" onClick={() => submit(draft)}>
+              {m.economy_shop_send_files()}
+            </Button>
+            <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setDraft(undefined)}>
+              {m.economy_back()}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
   const pinned =
     featured && !page.submissions.some((row) => row.submissionId === featured.submissionId) ? [featured] : [];
   return (
@@ -279,7 +373,9 @@ export function ShopSubmissions({
         <div ref={statusMessage} tabIndex={-1} role="status" className="text-sm">
           {status}
         </div>
-        {busy ? (
+        {checking ? (
+          <p role="status">{m.economy_loading()}</p>
+        ) : busy ? (
           <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => task.current?.abort()}>
             {m.action_cancel()}
           </Button>
@@ -297,44 +393,35 @@ export function ShopSubmissions({
           </Button>
         )}
       </div>
-      <div className="space-y-4" inert={busy}>
-        {admission.sales && admission.publish && (
-          <ActionDisclosure label={m.creator_new_offer()} key={formRevision} onOpenChange={setComposing}>
+      <div className="space-y-4" inert={busy || checking}>
+        {admission.sales &&
+          admission.publish &&
+          (revision ? (
             <div className="space-y-3">
-              <div hidden={!!draft}>
-                {currency ? (
-                  <ProposalForm
-                    key={JSON.stringify([subject, currency.assetId])}
-                    AccountPicker={AccountPicker}
-                    subject={subject}
-                    review={start}
-                    currency={currency}
-                    locale={locale}
-                  />
-                ) : sales.isPending ? (
-                  m.economy_loading()
-                ) : (
-                  <EconomyNotice kind="unavailable" retry={() => void sales.refetch()} />
-                )}
-              </div>
-              {draft && (
-                <div className="space-y-3">
-                  <SaleTerms value={draft} locale={locale} subject={subject} scale={draft.scale} />
-                  <p className="text-sm text-muted-foreground">{m.economy_shop_test({ asset: draft.assetId })}</p>
-                  <p className="text-sm">{m.economy_shop_submit_terms()}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" className="ui-control-sm" onClick={() => submit(draft)}>
-                      {m.economy_shop_send_files()}
-                    </Button>
-                    <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => setDraft(undefined)}>
-                      {m.economy_back()}
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <h3 tabIndex={-1} ref={revisionHeading} className="font-semibold">
+                {m.economy_shop_revise()} · {revision.proposal.title}
+              </h3>
+              <p className="text-sm wrap-anywhere">
+                <bdi>{revision.review?.changes}</bdi>
+              </p>
+              {proposal}
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setRevision(undefined);
+                  setDraft(undefined);
+                }}
+              >
+                {m.action_cancel()}
+              </Button>
             </div>
-          </ActionDisclosure>
-        )}
+          ) : (
+            <ActionDisclosure label={m.creator_new_offer()} key={formRevision} onOpenChange={setComposing}>
+              {proposal}
+            </ActionDisclosure>
+          ))}
         {!pinned.length && !page.submissions.length && <p>{m.economy_shop_no_submissions()}</p>}
         <ul className="divide-y">
           {[...pinned, ...page.submissions].map((row) => (
@@ -345,22 +432,26 @@ export function ShopSubmissions({
               subject={subject}
               locale={locale}
               publish={admission.publish}
+              revise={
+                !composing &&
+                !revision &&
+                !draft &&
+                admission.sales &&
+                admission.publish &&
+                ![...pinned, ...page.submissions].some((current) => current.replaces === row.submissionId)
+                  ? setRevision
+                  : undefined
+              }
               run={run}
             />
           ))}
         </ul>
-        <div className="flex flex-wrap gap-2">
-          {before && (
-            <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate()}>
-              {m.economy_first_page()}
-            </Button>
-          )}
-          {page.next && (
-            <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => navigate(page.next!)}>
-              {m.economy_next_page()}
-            </Button>
-          )}
-        </div>
+        <VisitedPageNavigation
+          {...cursorPageNavigation(pages, page.next, navigate)}
+          locale={locale}
+          section={m.economy_shop_submissions()}
+          busy={busy || checking}
+        />
       </div>
     </div>
   );

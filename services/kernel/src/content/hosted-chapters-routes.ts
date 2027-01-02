@@ -44,6 +44,7 @@ import {
   readHostedPublicationPartPath,
   listHostedChildren,
   listHostedAuthorOutline,
+  listHostedChapterWindow,
   navigateHostedChapters,
   resolveHostedOccurrence,
   resolveHostedOccurrenceMetadata,
@@ -87,6 +88,8 @@ import {
   HostedSelectionSchema,
   hostedPagingSchemas,
   HostedOutlinePageSchema,
+  HostedChapterWindowSchema,
+  HostedChapterWindowQuerySchema,
   HostedOwnerInventoryQuerySchema,
   HostedOwnerInventorySchema,
   HostedOwnerInventoryReadSchema,
@@ -516,6 +519,37 @@ export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: Hos
           session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
         set.headers['cache-control'] = 'private, no-store';
         return { ...result.value, items: [...result.value.items] };
+      },
+    )
+    .get(
+      '/v1/hostedCatalogues/:id/outline/chapters',
+      {
+        params: params(),
+        query: strictContentSchema(HostedChapterWindowQuerySchema),
+        response: { 200: withHeaders(strictContentSchema(HostedChapterWindowSchema), responseHeaders), ...failures() },
+        detail: { ...authorDetail, operationId: 'hosted_catalogue.chapter_window' },
+      },
+      async ({ actor, params: { id }, query, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const { fromChapter, throughChapter, ...selection } = query;
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            listHostedChapterWindow(
+              deps,
+              id,
+              {
+                ...selection,
+                ...(fromChapter === undefined ? {} : { fromChapter: Number(fromChapter) }),
+                ...(throughChapter === undefined ? {} : { throughChapter: Number(throughChapter) }),
+              },
+              { actor, deadline: job.deadline },
+            ),
+          ),
+        );
+        for (const anchor of result.anchors)
+          session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
       },
     )
     .get(

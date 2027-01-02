@@ -58,6 +58,7 @@ export function inboxNoticeDetailHref(noticeId: string, { selection, kind, curso
 function destinationLabel(notice: NoticeInboxItem) {
   switch (notice.actions.open?.kind) {
     case 'thread_post':
+      if (notice.actions.open.revisionId) return m.exact_revision_heading();
       return notice.kind === 'reply' || notice.kind === 'thread_watch'
         ? m.inbox_notice_open_reply()
         : m.inbox_notice_open_post();
@@ -101,6 +102,10 @@ export function InboxNoticeDetailView({
   onBack?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   const destination = inboxOpenHref(notice, content.threadHref);
+  const open = notice.actions.open;
+  const currentPost = destination && open?.kind === 'thread_post' && open.revisionId
+    ? content.threadHref(getLocale(), { id: open.threadId, title: notice.target.threadTitle, postId: open.postId })
+    : undefined;
   const actor = notice.actor;
   const actorPresentation = inboxNoticeActorPresentation(
     {
@@ -206,6 +211,15 @@ export function InboxNoticeDetailView({
                     {m.inbox_notice_destination_unavailable()}
                   </p>
                 ) : null}
+                {currentPost && (
+                  <a
+                    href={currentPost}
+                    onClick={inboxLinkVisit(currentPost, onOpen)}
+                    className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+                  >
+                    {m.exact_revision_open_post()}
+                  </a>
+                )}
                 {acknowledgement}
               </section>
             ) : null}

@@ -324,7 +324,6 @@ export function createIdentityEpochStore(capabilities: NativeIdentityCapabilitie
         throw new IdentityEpochStoreError('identity_epoch_unavailable', 'Native identity home capacity is occupied');
       const followsHold = await reserveSelectedFollowsIdentity(
         tx,
-        cmd().currentCommandResources(tx).pool,
         admissionInput,
         sources,
         'new',

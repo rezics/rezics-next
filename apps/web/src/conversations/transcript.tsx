@@ -162,7 +162,7 @@ export function Transcript({
     const i = initial ? messages.findIndex((message) => message.id === initial) : 0;
     return Math.floor(Math.max(0, i) / windowSize) * windowSize;
   });
-  const TurnTitle = source ? 'h2' : heading ? 'h4' : 'h3';
+  const TurnTitle = source || author ? 'h2' : heading ? 'h4' : 'h3';
   const TurnBody = source ? PublishedBody : LocalBody;
   const [comparison, compare] = useState<{ id: string; answer: string | undefined; trigger: HTMLButtonElement }>();
   const [target, setTarget] = useState(author?.focus ?? '');

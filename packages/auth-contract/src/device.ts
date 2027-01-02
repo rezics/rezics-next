@@ -32,6 +32,7 @@ export const LIBRARY_DEVICE_SCOPES = Object.freeze([
   'progress_session:update',
   'rating:vote',
   'launcher:report',
+  'launcher:observe',
 ] as const);
 export const DEVICE_NAME_LIMIT = 64;
 export const DEVICE_STATUS_PATH = '/device/status';

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SetupContextPickerField } from '../../../community/setup-context-picker-field';
@@ -127,12 +128,12 @@ const longObservation: NonNullable<Story['play']> = async ({ canvasElement }) =>
   const summary = details.querySelector('summary')!;
   await expect(details.open).toBe(false);
   await layout(canvasElement);
-  const more = canvas.getAllByRole('button', { name: m.disclosure_show_more() });
+  const more = canvas.getAllByRole('button', { name: (label) => label.endsWith(m.disclosure_show_more()) });
   await userEvent.click(more[1]!);
   await expect(canvas.getByText(chosen.label).scrollHeight).toBeLessThanOrEqual(
     canvas.getByText(chosen.label).clientHeight + 1,
   );
-  await userEvent.click(canvas.getByRole('button', { name: m.disclosure_show_less() }));
+  await userEvent.click(canvas.getByRole('button', { name: (label) => label.endsWith(m.disclosure_show_less()) }));
   await userEvent.click(summary);
   await expect(details.open).toBe(true);
   await userEvent.tab();
@@ -140,8 +141,7 @@ const longObservation: NonNullable<Story['play']> = async ({ canvasElement }) =>
   await focusVisible(reference);
   await expect(reference).toHaveValue(chosen.id);
   await layout(canvasElement);
-  await userEvent.tab();
-  await focusVisible(canvas.getByRole('button', { name: m.realm_setup_resolve() }));
+  await expect(canvas.queryByRole('button', { name: m.realm_setup_resolve() })).toBeNull();
 };
 export const LongCurrentAndSelected: Story = { play: longObservation };
 
@@ -173,7 +173,7 @@ const recovery: NonNullable<Story['play']> = async ({ canvasElement, loaded }) =
   await userEvent.keyboard('{Enter}');
   await expect(await canvas.findByText(directory.label)).toBeVisible();
   await expect(observation.resolutions).toEqual([]);
-  await userEvent.click(canvas.getByRole('button', { name: `${directory.label} ${directory.id}` }));
+  await userEvent.click(canvas.getByRole('button', { name: (label) => label.startsWith(directory.label) }));
   await expect(await canvas.findByText(chosen.label)).toBeVisible();
   await expect(observation.resolutions).toEqual([chosen.id]);
 };
@@ -198,7 +198,7 @@ export const EmptyHasNoNext: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.setup_context_empty())).toBeVisible();
     await expect(canvas.queryByRole('alert')).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.setup_context_next() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await layout(canvasElement);
   },
 };
@@ -208,15 +208,11 @@ export const SparseExactNext: Story = {
   play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
     const observation = loaded.observation as Observation;
-    await expect(canvas.getByText(m.setup_context_empty())).toBeVisible();
-    const next = canvas.getByRole('button', { name: m.setup_context_next() });
-    await layout(canvasElement);
-    next.focus();
-    await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(directory.label)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('first') })).toBeNull();
     await expect(observation.searches).toEqual([{ query: '' }, { query: '', cursor: '' }]);
     await expect(observation.resolutions).toEqual([]);
-    await expect(canvas.queryByRole('button', { name: m.setup_context_next() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await layout(canvasElement);
   },
 };
@@ -230,15 +226,13 @@ export const ManualValidReference: Story = {
     await expect(resolve).toBeEnabled();
     await userEvent.clear(reference);
     await userEvent.type(reference, 'invalid');
-    await expect(resolve).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: m.realm_setup_resolve() })).toBeNull();
     await userEvent.clear(reference);
     await userEvent.type(reference, chosen.id);
-    await expect(resolve).toBeEnabled();
-    await layout(canvasElement);
-    await userEvent.tab();
-    await focusVisible(resolve);
-    await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(chosen.label)).toBeVisible();
+    await expect(reference).toHaveFocus();
+    await expect(canvas.queryByRole('button', { name: m.realm_setup_resolve() })).toBeNull();
+    await layout(canvasElement);
     await expect(canvasElement.querySelector('details')!.open).toBe(true);
   },
 };

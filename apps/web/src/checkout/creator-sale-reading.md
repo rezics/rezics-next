@@ -43,7 +43,7 @@ projection state does not imply authorization preparation or completeness.
 
 Explicit refresh uses the existing current-source Query reader at the original cursor, retires selection during
 the request and admits a new observation before reselection. Keep opaque cursors in navigation links.
-Show Back to latest sales when Previous leads elsewhere or the reader entered a later page directly.
+Keep a single way back to the latest sales, including when the reader entered a later page directly.
 A stale cursor offers a restart. Keep empty first and continuation pages distinct. Preparing never asserts zero sales.
 
 ## Destinations and ownership
@@ -100,8 +100,11 @@ Decision: the mounted current reader keeps at most eight admitted predecessor cu
 one staged target outside the address-bound origin workspace. Only intentional same-visit route paging transfers
 these coordinates to the next origin; replacement source, viewer, credential, locale, authority or disposal discards
 them. No page bodies, review state or departure captures enter this path. A direct later URL has no predecessor.
-Each deliberate Previous, Next or cursor-free Restart uses one existing route read. The route result seeds the
-current reader, avoiding a second read. Only exact ready admission commits the staged push, pop or reset; failure
+Use [visited page numbers](../search/visited-page-navigation.tsx) from the first page, including only the
+retained positions and one offered continuation. Clipping an old cursor leaves the current number unchanged.
+After a direct later entry keep the rank unknown until the reader restarts. Keep opaque addresses in native
+links and use one existing route read per selection. The route result seeds the current reader. Only exact
+ready admission commits the selection. Returning to any earlier page drops the later path. Failure
 keeps the exact target for Retry. Stale remains a separate deliberate Restart. Modified clicks keep canonical
 anchors and do not transfer the mounted path. Refresh reads the exact current cursor and retires selection and
 coordinate history on replacement, even for an equal response. Focus follows only an eligible initiating keyboard

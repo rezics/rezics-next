@@ -1,3 +1,5 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { ClockPlus } from 'lucide-react';
 import { CommentTimeLink } from './comment-time-link';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -63,14 +65,15 @@ import type { AuthorEdit } from '../interactive/author/model';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 import type { OpeningClassification, PublicationScope, SubjectPublicationScope } from './publication-scope';
+import { gameReviewType, PlayReview } from './play-review';
 import { ReviewSources } from './review-sources';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-departure';
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import type { ReviewWriting } from './contract/review-writing';
-import { writingScope, type WritingScope } from './local-writing-draft';
-import { LocalWritingDraftControls, useLocalWritingDraft } from './local-writing-draft-controls';
+import { writingScope, type WritingScope, type WritingSource } from './local-writing-draft';
+import { LocalWritingDraftControls, WritingToolsDialog, useLocalWritingDraft } from './local-writing-draft-controls';
 import { PortableWritingControls, PortableWritingToolbar, usePortableWriting } from './portable-writing-controls';
 import {
   WritingInspectionControls,
@@ -137,6 +140,7 @@ function writingActionLabel(action: WritingAction): string {
 function WritingRequestRecovery({
   command,
   request,
+  outcomeRef,
   changed,
   submitting,
   acknowledged,
@@ -150,6 +154,7 @@ function WritingRequestRecovery({
     WritingRequest<unknown, unknown>,
     'action' | 'target' | 'destination' | 'revisionId' | 'publisher' | 'recheckClassification'
   >;
+  outcomeRef?: RefObject<HTMLElement | null>;
   changed: boolean;
   submitting: boolean;
   acknowledged: boolean;
@@ -169,6 +174,8 @@ function WritingRequestRecovery({
   }, [acknowledged]);
   return (
     <section
+      ref={outcomeRef}
+      tabIndex={-1}
       aria-labelledby={heading}
       className="mt-5 min-w-0 space-y-3 rounded-xl bg-muted/30 p-4 [overflow-wrap:anywhere]"
     >
@@ -481,53 +488,111 @@ function useComposerUpload(
     copy,
     removeCopy,
     copySources: () => copies.current.keys(),
-    hasCopy: (source: string) => copies.current.has(source),
   };
 }
 
+function processingImage(item: DraftMediaState) {
+  return item.state === 'reserved' || item.state === 'uploaded';
+}
+
+/** A claim refusal can authorize status reads. Only the author may resume a copy or submit the draft. */
 function useDraftMediaCheck(
   body: RefObject<DocumentSnapshot>,
   target: ReplyUploadTarget | undefined,
   failure: EditFailure | null,
   owned: RefObject<Set<string>>,
+  copies: Iterable<string>,
   update: (media: DraftMediaState[]) => void,
   lifetime: ComposerLifetime,
+  admitted: () => boolean,
 ) {
   const client = useContext(QueryClientContext);
+  const session = client?.getQueryData<BrowserSession>(sessionQueryKey);
   const active = useRef<AbortController | null>(null);
   const [checking, setChecking] = useState(false);
-  const latest = useRef({ target, failure });
-  latest.current = { target, failure };
-  useEffect(() => () => active.current?.abort(), []);
-  const check = async () => {
-    if (!lifetime.current() || failure?.reason !== 'media-unavailable') return;
-    const snapshot = body.current;
-    const ids = mediaIdsFromSources(imageSources(snapshot));
-    if (ids.length > replyImageLimit) return;
-    active.current?.abort();
+  const [checks, setChecks] = useState(0);
+  const media = failure?.reason === 'media-unavailable' ? failure.media : undefined;
+  const copyIds = new Set(media ? mediaIdsFromSources([...copies]) : []);
+  const ids = media ? mediaIdsFromSources(imageSources(body.current)) : [];
+  const allowed =
+    !!media &&
+    !!target &&
+    admitted() &&
+    session?.state === 'signed-in' &&
+    !!session.csrfToken &&
+    ids.length > 0 &&
+    ids.length <= replyImageLimit;
+  const scope = allowed ? JSON.stringify([target, ids]) : null;
+  const latest = useRef({ scope, media, admitted });
+  latest.current = { scope, media, admitted };
+  const processing = media?.filter((item) => processingImage(item) && ids.includes(item.id) && !copyIds.has(item.id));
+  const following = allowed && !!processing?.length && (checking || checks < 8);
+  useLayoutEffect(() => {
+    if (media?.some((entry) => !ids.includes(entry.id))) update(media.filter((entry) => ids.includes(entry.id)));
+  }, [media, scope]);
+  useLayoutEffect(() => {
+    setChecking(false);
+    if (!scope) setChecks(0);
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [scope]);
+
+  async function read(selected: string[], automatic: boolean) {
+    if (!scope || active.current || !media || !selected.length || !lifetime.current() || !admitted()) return;
+    const unchanged = () => scope === JSON.stringify([target, mediaIdsFromSources(imageSources(body.current))]);
+    if (!unchanged()) return;
     const controller = new AbortController();
     const owner = lifetime.controller.signal;
     active.current = controller;
-    const context = JSON.stringify(target);
-    const session = client?.getQueryData<BrowserSession>(sessionQueryKey);
+    setChecks(automatic ? checks + 1 : 0);
     setChecking(true);
-    let media: DraftMediaState[];
+    let result: DraftMediaState[];
     try {
-      media = await checkDraftMediaStates({ data: ids, signal: AbortSignal.any([controller.signal, owner]) });
+      result = await checkDraftMediaStates({ data: selected, signal: AbortSignal.any([controller.signal, owner]) });
     } catch {
-      media = ids.map((id) => ({ id, state: 'unavailable' }));
+      result = [];
     }
     if (controller.signal.aborted || !lifetime.current(owner)) return;
-    if (
-      body.current === snapshot &&
-      latest.current.failure === failure &&
-      JSON.stringify(latest.current.target) === context &&
-      client?.getQueryData<BrowserSession>(sessionQueryKey) === session
-    )
-      update(mediaAfterRefusal(media, snapshot, owned.current));
+    active.current = null;
     setChecking(false);
+    if (
+      !unchanged() ||
+      !latest.current.admitted() ||
+      scope !== latest.current.scope ||
+      latest.current.media !== media ||
+      client?.getQueryData<BrowserSession>(sessionQueryKey) !== session
+    )
+      return;
+    const observed = new Map(result.map((entry) => [entry.id, entry]));
+    const merged = media.map((entry): DraftMediaState =>
+      selected.includes(entry.id) ? (observed.get(entry.id) ?? { id: entry.id, state: 'unavailable' }) : entry,
+    );
+    update(mediaAfterRefusal(merged, body.current, owned.current));
+  }
+
+  useVisibleRead(media, following && !checking ? Math.min(1_500 * 2 ** checks, 8_000) : null, () => {
+    if (processing)
+      void read(
+        processing.map((entry) => entry.id),
+        true,
+      );
+  });
+  return {
+    check: (id: string) => {
+      if (ids.includes(id) && !copyIds.has(id)) void read([id], false);
+    },
+    checking,
+    following,
+    copyIds,
+    allowed,
   };
-  return { check, checking };
+}
+
+function currentMediaFailure<Failure extends EditFailure>(failure: Failure | null, media: DraftMediaState[]) {
+  if (failure?.reason !== 'media-unavailable') return failure;
+  return media.every((entry) => entry.state === 'available') ? null : { ...failure, media };
 }
 
 export function draftFetch(body: DocumentSnapshot): typeof fetch {
@@ -660,10 +725,10 @@ export function draftHasMediaIssues(failure: EditFailure | null, snapshot: Docum
 export function mediaIssueList(
   media: DraftMediaState[] | undefined,
   snapshot: DocumentSnapshot,
-  retry: () => void,
+  check: (id: string) => void,
   uploadAgain: (id: string) => void,
   remove: (id: string) => void,
-  checking = false,
+  status?: ReturnType<typeof useDraftMediaCheck>,
 ) {
   if (!media?.length) return null;
   const issues = media.filter(
@@ -680,49 +745,49 @@ export function mediaIssueList(
   return (
     <ul role="list" className="min-w-0 divide-y divide-border wrap-anywhere" aria-label={m.thread_media_status()}>
       {issues.map((item) => {
-        const processing = item.state === 'reserved' || item.state === 'uploaded';
+        const processing = processingImage(item);
         const alt = imageAlt(snapshot, item.id);
         const used = item.state === 'used';
         const unknown = item.state === 'unavailable';
-        const status = processing
+        const copyFailed = unknown && status?.copyIds.has(item.id);
+        const message = processing
           ? m.thread_media_processing()
-          : used
-            ? m.thread_media_used()
-            : unknown
-              ? m.thread_media_state_unavailable()
-              : item.state === 'rejected'
-                ? m.thread_media_rejected()
-                : item.state === 'erased'
-                  ? m.thread_media_erased()
-                  : m.thread_media_missing();
+          : copyFailed
+            ? m.editor_upload_unavailable()
+            : used
+              ? m.thread_media_used()
+              : unknown
+                ? m.thread_media_state_unavailable()
+                : item.state === 'rejected'
+                  ? m.thread_media_rejected()
+                  : item.state === 'erased'
+                    ? m.thread_media_erased()
+                    : m.thread_media_missing();
         return (
           <li
             key={item.id}
             className="flex min-w-0 max-w-full flex-wrap items-center gap-2 py-3 [overflow-wrap:anywhere]"
           >
             <span className="min-w-0 max-w-full font-medium [overflow-wrap:anywhere]">{alt || m.editor_image()}</span>
-            {!processing && !used && !unknown ? (
-              <span className="min-w-0 max-w-full">{m.thread_media_unusable()}</span>
-            ) : null}
-            <span className="min-w-0 max-w-full">{status}</span>
-            {processing || unknown ? (
+            <span className="min-w-0 max-w-full">{message}</span>
+            {((processing && !status?.following) || (unknown && !copyFailed)) && status?.allowed !== false ? (
               <Button
                 type="button"
                 variant="outline"
                 className={authoringActionClassName}
-                disabled={checking}
-                onClick={retry}
+                disabled={status?.checking}
+                onClick={() => check(item.id)}
               >
                 {m.thread_media_check_again()}
               </Button>
-            ) : used ? (
+            ) : used || copyFailed ? (
               <Button
                 type="button"
                 variant="outline"
                 className={authoringActionClassName}
                 onClick={() => uploadAgain(item.id)}
               >
-                {m.thread_media_upload_again()}
+                {copyFailed ? m.editor_retry_upload() : m.thread_media_upload_again()}
               </Button>
             ) : null}
             <Button
@@ -739,8 +804,6 @@ export function mediaIssueList(
     </ul>
   );
 }
-
-const noWritingSubscription = () => () => {};
 
 type PostComposerProps<T, Context> = {
   initialKey: string;
@@ -772,6 +835,8 @@ type PostComposerProps<T, Context> = {
   publishingRestricted?: boolean;
   opening?: {
     review?: boolean;
+    reviewType?: string | undefined;
+    reviewSubject?: string | undefined;
     reviewReturn?: string | undefined;
     reviewWriting?: RefObject<ReviewWriting | null> | undefined;
     reviewReminder?: ReactNode;
@@ -780,12 +845,12 @@ type PostComposerProps<T, Context> = {
     subjectSuggestion?: ReactNode;
     classificationChanged?: boolean;
     recheckClassification?: () => Promise<boolean>;
-    draftChoice?: ReactNode;
+    privateDraft?: { submissionContext: Context; omitsClassification: boolean } | undefined;
+    publicationReady?: boolean;
     delivery: string;
     context: string;
     recovery: WritingScope | null;
     hasPollDraft: boolean;
-    accountDraft?: boolean;
     retainedDraft?: boolean;
     admitted: boolean;
   };
@@ -867,6 +932,9 @@ function PostComposerContent<T, Context = undefined>({
   const insertLink = useRef<((reviewed: DocumentSnapshot, label: string, href: string) => boolean) | null>(null);
   const formId = useId();
   const deliveryId = useId();
+  const draftNoteId = useId();
+  const flushOnUnmount = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => () => flushOnUnmount.current?.(), []);
   const lifetime = useComposerLifetime();
   const locale = getLocale();
   const labels = useMemo(() => editorLabels(), [locale]);
@@ -887,8 +955,18 @@ function PostComposerContent<T, Context = undefined>({
   const initialSubmissionContext = useRef(workingContext);
   const initialReplyTarget = useRef(replyTargetId ?? null);
   const bodyRef = useRef(body);
-  const latestWorking = useRef({ title, submissionContext, replyTargetId, accountDraft: opening?.accountDraft });
-  latestWorking.current = { title, submissionContext, replyTargetId, accountDraft: opening?.accountDraft };
+  const latestWorking = useRef({
+    title,
+    submissionContext,
+    replyTargetId,
+    privateContext: opening?.privateDraft?.submissionContext,
+  });
+  latestWorking.current = {
+    title,
+    submissionContext,
+    replyTargetId,
+    privateContext: opening?.privateDraft?.submissionContext,
+  };
   const [snapshotPhase, setSnapshotPhase] = useState<'ready' | 'pending' | 'failed'>('ready');
   const snapshotPhaseRef = useRef(snapshotPhase);
   const publishingSnapshot = useRef(false);
@@ -898,6 +976,8 @@ function PostComposerContent<T, Context = undefined>({
   const editorHost = useRef<HTMLDivElement>(null);
   const [editorGeneration, setEditorGeneration] = useState(0);
   const titleHost = useRef<HTMLInputElement>(null);
+  const flushSnapshot = useRef<(() => boolean) | null>(null);
+  const [writingDialog, setWritingDialog] = useState<'clear' | 'export' | null>(null);
   const [editorReady, setEditorReady] = useState(false);
   const [replyMode, setReplyMode] = useState<ReplyEditorMode>('quick');
   const focusCaller = JSON.stringify([initialKey, containerId ?? null, boardId ?? null, submissionContext]);
@@ -928,6 +1008,11 @@ function PostComposerContent<T, Context = undefined>({
   const initialUploadsStarted = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const outcomeFocus = usePageResultFocus(initialKey);
+  const outcome = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!submitting) outcomeFocus.settle(outcome.current);
+  }, [submitting, failure, acknowledged]);
   const sessionClient = useContext(QueryClientContext);
   const session = sessionClient?.getQueryData<BrowserSession>(sessionQueryKey);
   const [interactiveActive, setInteractiveActive] = useState(false);
@@ -998,6 +1083,9 @@ function PostComposerContent<T, Context = undefined>({
     ? { presentation: interactive.presentation, ...(interactive.licence ? { licence: interactive.licence } : {}) }
     : {};
   const commandContext = JSON.stringify([containerId, boardId, session?.subject, session?.csrfToken]);
+  const privateDraft = publishing.author.publishingAs ? undefined : opening?.privateDraft;
+  const workingSubmission =
+    request.current?.action === 'create-draft' ? privateDraft?.submissionContext : submissionContext;
   const uncertainChanged = !replyIntent.current.canPrepare(
     {
       title,
@@ -1005,7 +1093,7 @@ function PostComposerContent<T, Context = undefined>({
       mediaIds: mediaIdsFromSources(imageSources(body)),
       ...attachment,
       ...publishing.author,
-      ...(submissionContext === undefined ? {} : { submissionContext }),
+      ...(workingSubmission === undefined ? {} : { submissionContext: workingSubmission }),
     },
     replyTargetId ?? null,
     commandContext,
@@ -1028,9 +1116,8 @@ function PostComposerContent<T, Context = undefined>({
       ? { kind: 'thread.replying', threadId: containerId, ...(replyTargetId ? { parentId: replyTargetId } : {}) }
       : null,
   );
-  const ready =
+  const writingReady =
     editorReady &&
-    (opening?.accountDraft ? interactive.canSave : interactive.canPublish) &&
     !publishing.blocked &&
     canStart &&
     canSubmit &&
@@ -1040,6 +1127,8 @@ function PostComposerContent<T, Context = undefined>({
     !draftHasMediaIssues(failure, body) &&
     !replyIntent.current.unresolved &&
     !acknowledged;
+  const ready = writingReady && interactive.canPublish && opening?.publicationReady !== false;
+  const privateReady = !!privateDraft && writingReady && interactive.canSave;
   const departureSignature = JSON.stringify([
     title,
     bodyRef.current,
@@ -1053,38 +1142,21 @@ function PostComposerContent<T, Context = undefined>({
     submittingRef.current,
     replyIntent.current.unresolved,
   ]);
-  const departureHeld = lifetime.current() || replyIntent.current.unresolved || submittingRef.current;
-  const departure = useAuthoringDeparture(
-    departureHeld &&
-      (interactive.dirty ||
-        title !== '' ||
-        (opening && (opening.hasPollDraft || snapshotPhase !== 'ready')) ||
-        JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
-        opening?.classificationChanged ||
-        workingContext !== initialSubmissionContext.current ||
-        (replyTargetId ?? null) !== initialReplyTarget.current ||
-        pendingRef.current > 0 ||
-        submittingRef.current ||
-        replyIntent.current.unresolved ||
-        uncertainChanged),
-    replyIntent.current.unresolved || (lifetime.current() && submittingRef.current),
-    departureSignature,
-    () => acknowledged?.complete(),
-    () => lifetime.retire(),
-  );
   const openingDestination = openingScope;
   const uploadTarget =
     containerId ??
     (openingImages && openingDestination ? { newThread: { ...openingDestination, idempotencyKey } } : undefined);
   const mediaUpload = useComposerUpload(uploadTarget, ownedMediaIds, lifetime);
   const upload = uploadTarget && !publishing.author.publishingAs ? mediaUpload.upload : undefined;
-  const { check: checkMedia, checking } = useDraftMediaCheck(
+  const mediaCheck = useDraftMediaCheck(
     bodyRef,
     uploadTarget,
     failure,
     ownedMediaIds,
-    (media) => setFailure((current) => (current?.reason === 'media-unavailable' ? { ...current, media } : current)),
+    mediaUpload.copySources(),
+    (media) => setFailure((current) => (current === failure ? currentMediaFailure(current, media) : current)),
     lifetime,
+    () => writingAdmitted && !suspendedReply && pendingUploads === 0,
   );
 
   const inspection = useWritingInspection({
@@ -1148,6 +1220,7 @@ function PostComposerContent<T, Context = undefined>({
     if (!lifetime.current() || publishingSnapshot.current) return;
     // The editor reports actual document edits here. Restoring a draft uses updateBody directly.
     replying.touch();
+    localWriting.draft?.touch();
     snapshotPhaseRef.current = 'pending';
     rawEditorWork.current = null;
     setSnapshotPhase('pending');
@@ -1161,6 +1234,26 @@ function PostComposerContent<T, Context = undefined>({
     invalidateWriting();
   }
 
+  const recoverySuspended = submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready';
+  const restoreDisabled = pendingUploads > 0 || !!acknowledged;
+  function replaceWriting(source: WritingSource & { attachmentRepair?: boolean }) {
+    if (
+      !lifetime.current() ||
+      submittingRef.current ||
+      pendingRef.current ||
+      replyIntent.current.unresolved ||
+      acknowledged ||
+      interactive.active ||
+      snapshotPhaseRef.current !== 'ready'
+    )
+      return;
+    replaceOpeningKey(crypto.randomUUID());
+    latestWorking.current.title = source.title;
+    setTitle(source.title);
+    updateBody(source.body);
+    setFailure(null);
+    setUploadNotice(source.attachmentRepair ? m.thread_draft_attachments() : null);
+  }
   const localWriting = useLocalWritingDraft({
     actor: localDraft && !interactive.active && session?.state === 'signed-in' ? (session.subject ?? null) : null,
     scope: opening ? opening.recovery : writingScope({ containerId, boardId, replyTargetId, submissionContext }),
@@ -1169,11 +1262,52 @@ function PostComposerContent<T, Context = undefined>({
     admitted: writingAdmitted,
     title,
     body,
-    suspended: submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready',
+    live: () => ({ title: latestWorking.current.title, body: bodyRef.current }),
+    suspended: recoverySuspended,
+    restoreDisabled,
+    onRestore: replaceWriting,
+    flushEditor: () => {
+      if (!lifetime.current() || submittingRef.current || replyIntent.current.unresolved) return false;
+      if (snapshotPhaseRef.current === 'pending') return flushSnapshot.current?.() ?? false;
+      return snapshotPhaseRef.current === 'ready';
+    },
   });
+  flushOnUnmount.current = localWriting.flush;
+  const departure = useAuthoringDeparture(
+    {
+      prepare: localWriting.flush,
+      check: () =>
+        (lifetime.current() || replyIntent.current.unresolved || submittingRef.current) &&
+        Boolean(
+          interactive.dirty ||
+          opening?.hasPollDraft ||
+          snapshotPhaseRef.current !== 'ready' ||
+          opening?.classificationChanged ||
+          workingContext !== initialSubmissionContext.current ||
+          (replyTargetId ?? null) !== initialReplyTarget.current ||
+          pendingRef.current > 0 ||
+          submittingRef.current ||
+          replyIntent.current.unresolved ||
+          uncertainChanged ||
+          acknowledged ||
+          (!localWriting.preserved() &&
+            (latestWorking.current.title !== '' ||
+              (bodyRef.current !== initialBodyRef.current &&
+                (hasDocumentContent(bodyRef.current) || hasDocumentContent(initialBodyRef.current))) ||
+              localWriting.draft?.snapshot().saved)),
+        ),
+    },
+    replyIntent.current.unresolved || (lifetime.current() && submittingRef.current),
+    departureSignature,
+    () => {
+      if (acknowledged && localWriting.draft?.snapshot().saved) localWriting.draft.discard();
+      acknowledged?.complete();
+    },
+    () => lifetime.retire(),
+  );
 
   useImperativeHandle(opening?.reviewWriting, (): ReviewWriting => ({
-    hasWriting: Boolean(title) || hasDocumentContent(body) || snapshotPhase !== 'ready',
+    hasWriting: Boolean(title) || bodyCanSend || snapshotPhase !== 'ready',
     copy(placeId) {
       if (
         !opening?.review ||
@@ -1192,13 +1326,6 @@ function PostComposerContent<T, Context = undefined>({
       return localWriting.draft.copyReview(placeId, localWriting.read);
     },
   }));
-  const previewDraft = opening && localWriting.draft;
-  const hasPreview = useSyncExternalStore(
-    previewDraft?.subscribe ?? noWritingSubscription,
-    () => Boolean(previewDraft?.snapshot().preview),
-    () => false,
-  );
-
   useEffect(() => {
     if (!containerId) return;
     document.cookie = 'rezics_draft_key=; Path=/; Max-Age=0; SameSite=Lax';
@@ -1389,6 +1516,7 @@ function PostComposerContent<T, Context = undefined>({
     if (sources.length > replyImageLimit) setUploadNotice(m.thread_image_limit());
     for (const source of sources.slice(0, replyImageLimit)) {
       const id = siteMediaId(source);
+      if (explicitId && id !== explicitId) continue;
       if (id !== explicitId && failure?.media?.some((item) => item.id === id || item.id === source)) continue;
       if (!id || ownedMediaIds.current.has(source) || ownedMediaIds.current.has(id) || reuploading.current.has(source))
         continue;
@@ -1429,7 +1557,7 @@ function PostComposerContent<T, Context = undefined>({
               ? (failure.media ?? []).filter((item) => item.id !== source && item.id !== id)
               : []),
             {
-              id: source,
+              id,
               state: error instanceof UploadRefusal && error.reason === 'rejected' ? 'rejected' : 'unavailable',
             },
           ],
@@ -1454,16 +1582,10 @@ function PostComposerContent<T, Context = undefined>({
     updatePending();
   }
 
-  function retryMedia() {
-    const sources = imageSources(bodyRef.current).filter((source) => mediaUpload.hasCopy(source));
-    if (sources.length) for (const source of sources) queueForeignImages(bodyRef.current, siteMediaId(source));
-    else void checkMedia();
-  }
-
   function uploadAgain(id: string) {
     if (!lifetime.current()) return;
     const source = imageSources(bodyRef.current).find((item) => item === id || siteMediaId(item) === id);
-    if (source) queueForeignImages(bodyRef.current, id);
+    if (source) queueForeignImages(bodyRef.current, siteMediaId(source));
   }
 
   function removeIssueImage(id: string) {
@@ -1475,7 +1597,9 @@ function PostComposerContent<T, Context = undefined>({
     setBody(next);
     setBodyCanSend(hasDocumentContent(next) || imageSources(next).length > 0);
     setFailure((current) =>
-      current && 'media' in current ? { ...current, media: current.media?.filter((item) => item.id !== id) } : current,
+      current?.reason === 'media-unavailable'
+        ? currentMediaFailure(current, current.media?.filter((item) => item.id !== id) ?? [])
+        : current,
     );
   }
 
@@ -1488,7 +1612,9 @@ function PostComposerContent<T, Context = undefined>({
     updatePending();
   }
 
-  async function submit(event?: FormEvent, retryOriginal = false) {
+  async function submit(event?: FormEvent, action: 'send' | 'save' | 'retry' = 'send') {
+    const retryOriginal = action === 'retry';
+    const save = action === 'save';
     if (event && event.target !== event.currentTarget) return;
     event?.preventDefault();
     if (!lifetime.current() || !canSubmit || existingReview || submittingRef.current || request.current?.acknowledged)
@@ -1500,12 +1626,12 @@ function PostComposerContent<T, Context = undefined>({
     } else {
       if (
         (interactive.active && (bodyRef.current !== body || latestWorking.current.title !== title)) ||
-        opening?.accountDraft !== latestWorking.current.accountDraft ||
+        (save && privateDraft?.submissionContext !== latestWorking.current.privateContext) ||
         replyIntent.current.unresolved ||
         pendingRef.current > 0 ||
         snapshotPhaseRef.current !== 'ready' ||
         (!hasDocumentContent(bodyRef.current) && !allowEmptyBody) ||
-        !ready
+        !(save ? privateReady : ready)
       )
         return;
       const sources = imageSources(bodyRef.current);
@@ -1513,33 +1639,36 @@ function PostComposerContent<T, Context = undefined>({
         setUploadNotice(m.thread_image_limit());
         return;
       }
+      const context = save ? privateDraft?.submissionContext : submissionContext;
+      if (save && !context) return;
       const draft = {
         title,
         body: bodyRef.current,
         mediaIds: mediaIdsFromSources(sources),
         ...attachment,
         ...publishing.author,
-        ...(submissionContext === undefined ? {} : { submissionContext }),
+        ...(context === undefined ? {} : { submissionContext: context }),
       };
       if (!replyIntent.current.canPrepare(draft, replyTargetId ?? null, commandContext)) return;
+      localWriting.flush();
       if (localWriting.draft && !localWriting.draft.beginSubmission()) return;
       // After a definite refusal the same prospective opening still owns its staged package and images.
       if (openingScope && interactive.presentation) replyIntent.current.reset(idempotencyKey);
       const command = replyIntent.current.prepare(draft, replyTargetId ?? null, commandContext);
       delivery = {
         send: () => onSubmit(command),
-        recheckClassification: opening?.recheckClassification ?? recheckClassification,
+        recheckClassification: save ? undefined : (opening?.recheckClassification ?? recheckClassification),
         finish: onSuccess,
         settleWriting: (outcome) => localWriting.draft?.settle(outcome),
         workingRevision: writingRevision.current,
         credential: sessionCsrfToken(),
         locale,
-        action: opening?.accountDraft ? 'create-draft' : titleRequired ? 'create' : 'reply',
+        action: save ? 'create-draft' : titleRequired ? 'create' : 'reply',
         ...(publishing.name ? { publisher: publishing.name } : {}),
         target: command.parentId ?? containerId ?? boardId ?? openingScope?.placeId ?? '',
         destination: opening?.context ?? destination,
       };
-      lastAccountDraft.current = !!opening?.accountDraft;
+      lastAccountDraft.current = save;
       request.current = delivery;
       setIdempotencyKey(command.idempotencyKey);
     }
@@ -1549,7 +1678,7 @@ function PostComposerContent<T, Context = undefined>({
     submittingRef.current = true;
     replying.stop();
     replyIntent.current.settle(false);
-    writing?.cancel();
+    writing?.endPreview();
     setSubmitting(true);
     const owner = lifetime.controller.signal;
     const current = () =>
@@ -1590,6 +1719,10 @@ function PostComposerContent<T, Context = undefined>({
         });
         return;
       }
+      const workingContext =
+        original.action === 'create-draft'
+          ? latestWorking.current.privateContext
+          : latestWorking.current.submissionContext;
       const workingChanged = !replyIntent.current.canPrepare(
         {
           title: latestWorking.current.title,
@@ -1597,9 +1730,7 @@ function PostComposerContent<T, Context = undefined>({
           mediaIds: mediaIdsFromSources(imageSources(bodyRef.current)),
           ...attachment,
           ...publishing.author,
-          ...(latestWorking.current.submissionContext === undefined
-            ? {}
-            : { submissionContext: latestWorking.current.submissionContext }),
+          ...(workingContext === undefined ? {} : { submissionContext: workingContext }),
         },
         latestWorking.current.replyTargetId ?? null,
         commandContext,
@@ -1625,6 +1756,7 @@ function PostComposerContent<T, Context = undefined>({
         ownedMediaIds.current.clear();
         editorPendingRef.current = 0;
         updatePending();
+        latestWorking.current.title = '';
         setTitle('');
         invalidateWriting();
         initialBodyRef.current = empty;
@@ -1697,48 +1829,42 @@ function PostComposerContent<T, Context = undefined>({
   const editorSize = isReply ? 'thread-reply-editor' : 'thread-opening-editor';
   const fallbackSize = isReply ? 'thread-reply-fallback' : 'thread-opening-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
-  const storageChanged = Boolean(opening && localWriting.draft?.signal.aborted);
-  const recovery = storageChanged ? (
-    <div className="mt-4 space-y-2 text-sm" role="alert">
-      <p>{m.thread_draft_storage_error()}</p>
-      <Button
-        type="button"
-        variant="outline"
-        className={authoringActionClassName}
-        disabled={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
-        onClick={localWriting.retryRead}
-      >
-        {m.thread_write_retry()}
-      </Button>
-    </div>
-  ) : localWriting.draft ? (
-    <LocalWritingDraftControls
-      key={JSON.stringify(localWriting.draft.scope)}
-      draft={localWriting.draft}
-      publication={Boolean(opening)}
-      quickReply={quickReply}
-      read={localWriting.read}
-      live={() => ({ title, body: bodyRef.current })}
-      suspended={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
-      restoreDisabled={pendingUploads > 0}
-      hasLiveWriting={Boolean(title) || hasDocumentContent(body)}
-      onRestore={(payload) => {
-        if (!lifetime.current() || submittingRef.current || pendingRef.current > 0) return;
-        if (!replyIntent.current.unresolved && !acknowledged && !interactive.active) {
-          const nextKey = crypto.randomUUID();
-          replyIntent.current.reset(nextKey);
-          setIdempotencyKey(nextKey);
-        }
-        invalidateWriting();
-        setTitle(payload.title);
-        updateBody(payload.body);
-        setFailure(null);
-        setUploadNotice(payload.attachmentRepair ? m.thread_draft_attachments() : null);
-        requestComposerFocus(focusRequest);
-      }}
-    />
-  ) : null;
-  const retryPosting = failure?.reason === 'rate-limited' && lastAccountDraft.current === !!opening?.accountDraft;
+  const storageChanged = localWriting.state?.issue === 'changed';
+  const hasWriting = Boolean(title) || bodyCanSend;
+  const exportText = hasWriting && snapshotPhase === 'ready' ? () => setWritingDialog('export') : undefined;
+  const canClear =
+    hasWriting &&
+    !recoverySuspended &&
+    !restoreDisabled &&
+    !localWriting.state?.preview &&
+    !localWriting.state?.issue &&
+    !localWriting.state?.pending;
+  const recovery =
+    localWriting.draft &&
+    (localWriting.state?.issue || localWriting.state?.preview || localWriting.state?.replacement) ? (
+      <LocalWritingDraftControls
+        key={JSON.stringify(localWriting.draft.scope)}
+        draft={localWriting.draft}
+        read={localWriting.read}
+        exportText={exportText}
+        suspended={recoverySuspended}
+        restoreDisabled={restoreDisabled}
+        onRestore={(payload) => {
+          replaceWriting(payload);
+          requestComposerFocus(focusRequest);
+        }}
+      />
+    ) : null;
+  const retryPosting = failure?.reason === 'rate-limited';
+  const saving = request.current?.action === 'create-draft';
+  const draftNote = privateDraft
+    ? [
+        interactive.active && !interactive.canSave && m.interactive_author_draft_hint(),
+        privateDraft.omitsClassification && m.thread_new_private_classification(),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
   const showWait = retryPosting && !!(openingScope?.placeId || boardId);
   const hasReplyDraft = interactive.dirty || bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
   const deliveryContext = replyDelivery && (
@@ -1765,14 +1891,13 @@ function PostComposerContent<T, Context = undefined>({
       type="submit"
       form={formId}
       aria-describedby={deliveryContext ? deliveryId : undefined}
-      className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : opening?.draftChoice ? 'min-w-24 max-w-[46%] shrink-0' : 'min-w-24 flex-1 sm:flex-none'}`}
+      onClick={opening ? (event) => outcomeFocus.capture(event.currentTarget) : undefined}
+      className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : privateDraft ? 'min-w-0 max-w-[45%]' : 'min-w-24 flex-1 sm:flex-none'}`}
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
-      {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
-      {retryPosting
-        ? opening?.accountDraft
-          ? m.own_drafts_retry_save()
-          : m.thread_write_retry()
+      {submitting && !saving ? <Spinner aria-hidden="true" role="presentation" /> : null}
+      {retryPosting && !lastAccountDraft.current
+        ? m.thread_write_retry()
         : (opening?.delivery ?? submitLabel ?? m.thread_write_send())}
     </Button>
   );
@@ -1833,92 +1958,162 @@ function PostComposerContent<T, Context = undefined>({
       {isReply ? <h2 className="sr-only">{m.thread_reply_placeholder()}</h2> : null}
       {replyContext}
       {isReply && publishing.control}
-      {hasPreview && <div className="mb-4">{recovery}</div>}
+      {!opening?.review && recovery}
       {!publishing.author.publishingAs && opening?.subjectSuggestion}
-      {opening?.review && <div className="mb-3 min-w-0 border-b border-border pb-2">{opening.options}</div>}
-      <form
-        id={formId}
-        className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
-        onSubmit={submit}
+      <div
+        className={
+          opening?.review
+            ? 'review-writing-frame min-w-0 rounded-xl border border-input bg-background focus-within:border-ring'
+            : 'contents'
+        }
       >
-        {titleRequired ? (
-          <div className="mb-3 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-            <Label htmlFor="thread-title" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
-              {m.thread_title_label()}
-            </Label>
-            <Input
-              ref={titleHost}
-              id="thread-title"
-              className="h-12 min-w-0 max-w-full text-lg font-medium md:text-xl"
-              aria-invalid={title.length > threadTitleCodeUnitLimit}
-              value={title}
-              onChange={(event) => {
-                invalidateWriting();
-                setTitle(event.currentTarget.value);
-              }}
-              autoComplete="off"
-            />
-            {title.length > threadTitleCodeUnitLimit ? <p role="alert">{m.thread_inspection_title_size()}</p> : null}
-          </div>
-        ) : null}
-        <input type="hidden" name="idempotency_key" value={idempotencyKey} />
-      </form>
-      <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-        <p className={titleRequired ? 'text-sm font-medium' : 'sr-only'}>{bodyLabel}</p>
-        {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
-        <div ref={editorHost} className="min-w-0">
-          {/* A temporary contentEditable loses its caret and any in-progress composition on handoff. */}
-          {!editorReady ? (
-            <div
-              role="status"
-              className={`${fallbackSize} flex min-w-0 items-center justify-center gap-2 rounded-2xl border border-border/60 text-sm text-muted-foreground`}
-            >
-              <Spinner aria-hidden="true" role="presentation" />
-              {m.curation_loading_editor()}
+        <form
+          id={formId}
+          className={cn(
+            'min-w-0 wrap-anywhere',
+            opening?.review ? 'mx-4 border-b border-border/70 sm:mx-5' : titleRequired && 'mb-3',
+          )}
+          onSubmit={submit}
+        >
+          {titleRequired ? (
+            <div className={opening?.review ? 'min-w-0' : 'mb-3 min-w-0 space-y-2 [overflow-wrap:anywhere]'}>
+              <Label
+                htmlFor="thread-title"
+                className={opening?.review ? 'sr-only' : 'min-w-0 whitespace-normal [overflow-wrap:anywhere]'}
+              >
+                {m.thread_title_label()}
+              </Label>
+              <Input
+                ref={titleHost}
+                id="thread-title"
+                placeholder={opening?.review ? m.thread_review_title() : undefined}
+                className={
+                  opening?.review
+                    ? 'h-[3.75rem] min-w-0 max-w-full rounded-none border-0 bg-transparent px-0 font-semibold shadow-none focus-visible:ring-0 sm:h-[4.25rem] dark:bg-transparent'
+                    : 'h-12 min-w-0 max-w-full text-lg font-medium focus-visible:border-input focus-visible:ring-0 md:text-xl'
+                }
+                aria-invalid={title.length > threadTitleCodeUnitLimit}
+                value={title}
+                onChange={(event) => {
+                  invalidateWriting();
+                  localWriting.draft?.touch();
+                  latestWorking.current.title = event.currentTarget.value;
+                  setTitle(event.currentTarget.value);
+                }}
+                onKeyDown={(event) => {
+                  if (!opening || opening.review || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  editorHost.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+                }}
+                autoComplete="off"
+              />
+              {title.length > threadTitleCodeUnitLimit ? <p role="alert">{m.thread_inspection_title_size()}</p> : null}
             </div>
           ) : null}
-          <RichTextEditor
-            groupInserts={!!opening}
-            allowVideo={!publishing.author.publishingAs}
-            accountPreferencesActive={accountPreferencesActive}
-            key={editorGeneration}
-            insertLinkRef={insertLink}
-            appendBlocksRef={appendBlocks}
-            editPositionRef={revealCaret}
-            value={body}
-            onChange={updateBody}
-            onSnapshotPending={snapshotPending}
-            onSnapshotError={snapshotFailed}
-            label={bodyLabel}
-            preset="writing"
-            toolbar="always"
-            {...(isReply
-              ? {
-                  placeholder: customBodyLabel ?? m.thread_reply_placeholder(),
-                  replyControls: {
-                    docked,
-                    deliveryContext,
-                    mode: replyMode,
-                    onModeChange: setReplyMode,
-                    fullEditor: m.thread_reply_full_editor(),
-                    quickReply: m.thread_reply_quick(),
-                  },
-                }
-              : {})}
-            labels={labels}
-            lookupMention={lookupPostMention}
-            className={`thread-post-editor ${editorSize}${!editorReady ? ' thread-editor-pending' : ''}`}
-            actions={interactive.active ? null : replyActions}
-            {...(upload ? { upload, renderUpload: mediaUpload.renderUpload, onUploadState: handleUploadState } : {})}
-          />
+          <input type="hidden" name="idempotency_key" value={idempotencyKey} />
+        </form>
+        <div className={cn('min-w-0 [overflow-wrap:anywhere]', !opening?.review && 'space-y-2')}>
+          <p className={titleRequired && !opening?.review ? 'text-sm font-medium' : 'sr-only'}>{bodyLabel}</p>
+          {snapshotPhase !== 'failed' && renderBodyPreview?.(body)}
+          <div ref={editorHost} className="min-w-0">
+            {/* A temporary contentEditable loses its caret and any in-progress composition on handoff. */}
+            {!editorReady ? (
+              <div
+                role="status"
+                className={cn(
+                  fallbackSize,
+                  'flex min-w-0 items-center justify-center gap-2 text-sm text-muted-foreground',
+                  !opening?.review && 'rounded-2xl border border-border/60',
+                )}
+              >
+                <Spinner aria-hidden="true" role="presentation" />
+                {m.curation_loading_editor()}
+              </div>
+            ) : null}
+            <RichTextEditor
+              allowVideo={!publishing.author.publishingAs}
+              accountPreferencesActive={accountPreferencesActive}
+              key={editorGeneration}
+              insertLinkRef={insertLink}
+              flushSnapshotRef={flushSnapshot}
+              writingTools={
+                localDraft && !interactive.active && writingAdmitted && session?.state === 'signed-in'
+                  ? {
+                      exportText,
+                      clear: canClear ? () => setWritingDialog('clear') : undefined,
+                      files: opening?.review ? writing?.toggle : undefined,
+                    }
+                  : undefined
+              }
+              {...(opening?.review
+                ? {
+                    toolbarPlacement: 'bottom' as const,
+                    placeholder: opening.reviewSubject
+                      ? m.thread_review_placeholder({ subject: opening.reviewSubject })
+                      : m.thread_review_body(),
+                  }
+                : {})}
+              appendBlocksRef={appendBlocks}
+              editPositionRef={revealCaret}
+              value={body}
+              onChange={updateBody}
+              onSnapshotPending={snapshotPending}
+              onSnapshotError={snapshotFailed}
+              label={bodyLabel}
+              preset="writing"
+              toolbar="always"
+              {...(isReply
+                ? {
+                    placeholder: customBodyLabel ?? m.thread_reply_placeholder(),
+                    replyControls: {
+                      docked,
+                      deliveryContext,
+                      mode: replyMode,
+                      onModeChange: setReplyMode,
+                      fullEditor: m.thread_reply_full_editor(),
+                      quickReply: m.thread_reply_quick(),
+                    },
+                  }
+                : {})}
+              labels={labels}
+              lookupMention={lookupPostMention}
+              className={`thread-post-editor ${editorSize}${!editorReady ? ' thread-editor-pending' : ''}`}
+              actions={interactive.active ? null : replyActions}
+              {...(upload ? { upload, renderUpload: mediaUpload.renderUpload, onUploadState: handleUploadState } : {})}
+            />
+          </div>
+          {interactive.control}
+          {!opening && interactive.active && (
+            <ActionBar label={bodyLabel} className="w-full justify-end">
+              {replyActions}
+            </ActionBar>
+          )}
         </div>
-        {interactive.control}
-        {!opening && interactive.active && (
-          <ActionBar label={bodyLabel} className="w-full justify-end">
-            {replyActions}
-          </ActionBar>
-        )}
       </div>
+      {opening?.review && recovery}
+      {opening?.review &&
+        gameReviewType(opening.reviewType) &&
+        canStart &&
+        editorReady &&
+        !submitting &&
+        !replyIntent.current.unresolved &&
+        !acknowledged &&
+        snapshotPhase === 'ready' &&
+        pendingUploads === 0 && (
+          <PlayReview
+            mode="insert"
+            locale={locale}
+            append={(blocks) =>
+              lifetime.current() &&
+              !submittingRef.current &&
+              !pendingRef.current &&
+              snapshotPhaseRef.current === 'ready' &&
+              body === bodyRef.current &&
+              !!appendBlocks.current?.(body, blocks)
+            }
+          />
+        )}
+      {opening?.review && <div className="mt-3 min-w-0">{opening.options}</div>}
       {opening && !opening.review ? (
         <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
           {(!publishing.author.publishingAs || publishingRestricted) && opening.options}
@@ -1968,8 +2163,8 @@ function PostComposerContent<T, Context = undefined>({
         <div
           data-slot="publication-actions"
           className={cn(
-            'sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 min-w-0 border-t border-border bg-background md:bottom-0',
-            opening.review ? 'py-1.5' : 'py-3',
+            'sticky bottom-[var(--bottom-nav-height,0px)] z-10 min-w-0 border-t border-border bg-background md:bottom-0',
+            opening.review ? 'mt-2 py-1.5' : 'mt-5 py-3',
           )}
         >
           {existingReview ? (
@@ -2001,10 +2196,31 @@ function PostComposerContent<T, Context = undefined>({
             >
               {opening.reviewReminder}
               {publishing.control && <div className="min-w-0 basis-full">{publishing.control}</div>}
-              {(!publishing.author.publishingAs || publishingRestricted) && opening.draftChoice}
+              {draftNote && (
+                <p id={draftNoteId} className="min-w-0 basis-full text-xs text-muted-foreground">
+                  {draftNote}
+                </p>
+              )}
               {inspection ? (
-                <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
+                <WritingInspectionToolbar inspection={inspection} compact={privateDraft ? 'narrow' : false} />
               ) : null}
+              {privateDraft && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn(authoringActionClassName, 'min-w-0 max-w-[56%]')}
+                  aria-describedby={draftNote ? draftNoteId : undefined}
+                  title={m.thread_new_private_help()}
+                  disabled={!privateReady || submitting || pendingUploads > 0 || storageChanged}
+                  onClick={(event) => {
+                    outcomeFocus.capture(event.currentTarget);
+                    void submit(undefined, 'save');
+                  }}
+                >
+                  {submitting && saving ? <Spinner aria-hidden="true" role="presentation" /> : null}
+                  {retryPosting && lastAccountDraft.current ? m.own_drafts_retry_save() : m.thread_new_private_save()}
+                </Button>
+              )}
             </ActionBar>
           )}
         </div>
@@ -2018,57 +2234,92 @@ function PostComposerContent<T, Context = undefined>({
           {m.editor_uploading()}
         </p>
       ) : null}
-      {failure && !existingReview && !showWait ? (
-        <div className="mt-5 min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
+      {failure && !existingReview && !showWait && !(opening && replyIntent.current.unresolved) ? (
+        <section ref={outcome} tabIndex={-1} className="mt-5 min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
           {failure.existingReviewId ? (
             <ExistingReviewNotice reviewId={failure.existingReviewId} />
           ) : (
             <>
-              <p>
-                {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId)
-                  ? m.thread_write_wait()
-                  : publishing.author.publishingAs && ['forbidden', 'not-found', 'invalid'].includes(failure.reason)
-                    ? m.publishing_unavailable()
-                    : lastAccountDraft.current && failure.reason === 'forbidden'
-                      ? m.thread_new_private_denied()
-                      : refusalText(failure)}
-              </p>
+              {!failure.media?.some((image) => image.state !== 'available') && (
+                <p>
+                  {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId)
+                    ? m.thread_write_wait()
+                    : publishing.author.publishingAs && ['forbidden', 'not-found', 'invalid'].includes(failure.reason)
+                      ? m.publishing_unavailable()
+                      : lastAccountDraft.current && failure.reason === 'forbidden'
+                        ? m.thread_new_private_denied()
+                        : refusalText(failure)}
+                </p>
+              )}
               {!retryPosting &&
               !failure.recheckClassification &&
               !failure.idempotencyConflict &&
               failure.reason !== 'media-unavailable' &&
               failure.reason !== 'thread-locked' &&
               !replyIntent.current.unresolved &&
-              lastAccountDraft.current === !!opening?.accountDraft ? (
+              !lastAccountDraft.current ? (
                 <Button
                   type="button"
                   variant="outline"
                   className={authoringActionClassName}
-                  disabled={submitting}
-                  onClick={() => void submit(undefined, replyIntent.current.unresolved)}
+                  disabled={submitting || !ready || storageChanged}
+                  onClick={() => void submit()}
                 >
-                  {opening?.accountDraft ? m.own_drafts_retry_save() : m.thread_write_retry()}
+                  {m.thread_write_retry()}
                 </Button>
               ) : null}
-              {mediaIssueList(failure.media, bodyRef.current, retryMedia, uploadAgain, removeIssueImage, checking)}
+              {mediaIssueList(
+                failure.media,
+                bodyRef.current,
+                mediaCheck.check,
+                uploadAgain,
+                removeIssueImage,
+                mediaCheck,
+              )}
             </>
           )}
-        </div>
+        </section>
       ) : null}
       {uploadNotice ? (
         <p className="mt-5 min-w-0 [overflow-wrap:anywhere]" role="alert">
           {uploadNotice}
         </p>
       ) : null}
-      {!hasPreview && recovery}
+      {writingDialog && writingAdmitted && (
+        <WritingToolsDialog
+          mode={writingDialog === 'clear' && !localWriting.draft ? 'clear-editor' : writingDialog}
+          signal={lifetime.controller.signal}
+          source={localWriting.read()}
+          onClose={() => setWritingDialog(null)}
+          onClear={() => {
+            setWritingDialog(null);
+            if (
+              !canClear ||
+              !lifetime.current() ||
+              snapshotPhaseRef.current !== 'ready' ||
+              submittingRef.current ||
+              pendingRef.current ||
+              interactive.active
+            )
+              return;
+            if (localWriting.draft && !localWriting.draft.discard()) return;
+            replaceWriting({ title: '', body: fromPlainText('', body.profile) });
+            setEditorGeneration((generation) => generation + 1);
+            setEditorReady(false);
+            if (titleRequired) titleHost.current?.focus();
+            else requestComposerFocus(focusRequest);
+          }}
+        />
+      )}
       {request.current && replyIntent.current.original() && (replyIntent.current.unresolved || acknowledged) ? (
         <WritingRequestRecovery
+          outcomeRef={outcome}
           command={replyIntent.current.original()!}
           request={request.current}
           changed={uncertainChanged || writingRevision.current !== request.current.workingRevision}
           submitting={submitting}
           acknowledged={Boolean(acknowledged)}
-          onRetry={() => void submit(undefined, true)}
+          onRetry={() => void submit(undefined, 'retry')}
           retryAllowed={canSubmit}
           onComplete={() => departure.requestDiscard()}
           onKeepEditing={() => {
@@ -2102,10 +2353,11 @@ function PostComposerContent<T, Context = undefined>({
       {writing ? (
         <div
           hidden={quickReply && snapshotPhase !== 'failed'}
-          className="mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]"
+          className={opening?.review ? 'contents' : 'mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]'}
         >
-          <PortableWritingToolbar transfer={writing} />
+          {(!opening?.review || snapshotPhase === 'failed') && <PortableWritingToolbar transfer={writing} />}
           <PortableWritingControls
+            dialog={Boolean(opening?.review)}
             transfer={writing}
             signal={lifetime.controller.signal}
             disabled={submitting || pendingUploads > 0 || snapshotPhase === 'pending'}
@@ -2446,13 +2698,15 @@ function InlinePostEditorContent({
   );
   const mediaUpload = useComposerUpload(containerId, ownedMediaIds, lifetime);
   const upload = mediaUpload.upload;
-  const { check: checkMedia, checking } = useDraftMediaCheck(
+  const mediaCheck = useDraftMediaCheck(
     bodyRef,
     containerId,
     failure,
     ownedMediaIds,
-    (media) => setFailure((current) => (current?.reason === 'media-unavailable' ? { ...current, media } : current)),
+    mediaUpload.copySources(),
+    (media) => setFailure((current) => (current === failure ? currentMediaFailure(current, media) : current)),
     lifetime,
+    () => openingLinks !== 'retired' && (inspectionAdmission?.current() ?? true) && pendingUploads === 0,
   );
 
   const inspection = useWritingInspection({
@@ -2529,6 +2783,7 @@ function InlinePostEditorContent({
     if (sources.length > replyImageLimit) setUploadNotice(m.editor_image_limit());
     for (const source of sources.slice(0, replyImageLimit)) {
       const id = siteMediaId(source);
+      if (explicitId && id !== explicitId) continue;
       if (
         id !== explicitId &&
         failure &&
@@ -2574,7 +2829,7 @@ function InlinePostEditorContent({
               ? (failure.media ?? []).filter((item) => item.id !== source && item.id !== id)
               : []),
             {
-              id: source,
+              id,
               state: error instanceof UploadRefusal && error.reason === 'rejected' ? 'rejected' : 'unavailable',
             },
           ],
@@ -2599,16 +2854,10 @@ function InlinePostEditorContent({
     updatePending();
   }
 
-  function retryMedia() {
-    const sources = imageSources(bodyRef.current).filter((source) => mediaUpload.hasCopy(source));
-    if (sources.length) for (const source of sources) queueForeignImages(bodyRef.current, siteMediaId(source));
-    else void checkMedia();
-  }
-
   function uploadAgain(id: string) {
     if (!lifetime.current()) return;
     const source = imageSources(bodyRef.current).find((item) => item === id || siteMediaId(item) === id);
-    if (source) queueForeignImages(bodyRef.current, id);
+    if (source) queueForeignImages(bodyRef.current, siteMediaId(source));
   }
 
   function removeIssueImage(id: string) {
@@ -2619,7 +2868,9 @@ function InlinePostEditorContent({
     bodyRef.current = next;
     setBody(next);
     setFailure((current) =>
-      current && 'media' in current ? { ...current, media: current.media?.filter((item) => item.id !== id) } : current,
+      current?.reason === 'media-unavailable'
+        ? currentMediaFailure(current, current.media?.filter((item) => item.id !== id) ?? [])
+        : current,
     );
   }
 
@@ -2850,19 +3101,19 @@ function InlinePostEditorContent({
       className={
         ownDraftContext
           ? 'grid w-full grid-cols-2 items-stretch gap-2 wrap-anywhere sm:flex sm:justify-end'
-          : interactive.visible
-            ? 'w-full justify-end gap-2 wrap-anywhere'
-            : 'gap-2 wrap-anywhere'
+          : 'w-full justify-end gap-2 wrap-anywhere'
       }
     >
       {mediaUpload.review}
-      {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
+      {inspection ? (
+        <WritingInspectionToolbar inspection={inspection} compact={ownDraftContext ? false : 'narrow'} />
+      ) : null}
       <Button
         type="submit"
         name="own-draft-action"
         value="save"
         variant={ownDraftContext && allowPublish ? 'outline' : 'default'}
-        className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+        className={cn(authoringActionClassName, 'flex-1 sm:flex-none')}
         disabled={!ready || (!!ownDraftContext && !interactive.canSave) || submitting || pendingUploads > 0}
       >
         {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
@@ -2873,7 +3124,7 @@ function InlinePostEditorContent({
           type="submit"
           name="own-draft-action"
           value="publish"
-          className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+          className={cn(authoringActionClassName, 'flex-1 sm:flex-none')}
           disabled={
             !ready ||
             !interactive.canPublish ||
@@ -2888,7 +3139,7 @@ function InlinePostEditorContent({
       <Button
         type="button"
         variant={ownDraftContext ? 'ghost' : 'outline'}
-        className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+        className={cn(authoringActionClassName, 'flex-1 sm:flex-none')}
         disabled={submitting}
         onClick={() => {
           discardAction.current = onCancel;
@@ -3022,14 +3273,16 @@ function InlinePostEditorContent({
         {interactive.visible && revisionActions}
         {failure ? (
           <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]" role="alert">
-            <p>{postEditFailureText(failure)}</p>
+            {(!('media' in failure) || !failure.media?.some((image) => image.state !== 'available')) && (
+              <p>{postEditFailureText(failure)}</p>
+            )}
             {mediaIssueList(
               'media' in failure ? failure.media : undefined,
               bodyRef.current,
-              retryMedia,
+              mediaCheck.check,
               uploadAgain,
               removeIssueImage,
-              checking,
+              mediaCheck,
             )}
           </div>
         ) : null}

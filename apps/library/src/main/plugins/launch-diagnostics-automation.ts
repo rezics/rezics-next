@@ -17,6 +17,7 @@ export const launchDiagnosticsCommands = {
           exitCode,
           signal,
           issue: issue ? { kind: issue.kind, action: issue.action } : null,
+          ...(report.outputSuppressed && { outputSuppressed: report.outputSuppressed }),
           ...(crashReport && { crashReport: { truncated: crashReport.truncated } }),
           ...(terminalSummaries && { terminalSummaries }),
         },

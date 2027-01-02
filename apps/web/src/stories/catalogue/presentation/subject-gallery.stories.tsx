@@ -4,6 +4,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnonymousSessionContext } from '../../../session/query';
 import { sampleStream } from '../../support/video-stream';
+import { visitedPageName } from '../../support/visited-page-name';
+import { PassageFields } from '../../../video/passage-fields';
+import type { Passage } from '../../../video/passage';
+import { m } from '../../../paraglide/messages.js';
 import { VideoView } from '../../../video/view';
 import { VideoReaderContext, type VideoReader } from '../../../video/sources';
 import type { Release } from '@rezics/definitions';
@@ -80,12 +84,22 @@ const stream = sampleStream(selectedVideo);
 const timelineId = stream.source.timelineId;
 const statementId = '0192f3a0-6c1e-7b2a-9d4e-000000000025';
 const secondStatement = '0192f3a0-6c1e-7b2a-9d4e-000000000026';
-type State = 'external' | 'mixed' | 'failed' | 'withheld' | 'unavailable' | 'empty' | 'retired' | 'replaced' | 'timed';
+type State =
+  | 'external'
+  | 'mixed'
+  | 'paged'
+  | 'failed'
+  | 'withheld'
+  | 'unavailable'
+  | 'empty'
+  | 'retired'
+  | 'replaced'
+  | 'timed';
 function fixture(state: State): VideoReader {
   let reads = 0;
   const hosted = state === 'mixed' || state === 'failed';
   return {
-    async resolve({ reference, occurrence, use, spoilerLevel }) {
+    async resolve({ reference, occurrence, use, spoilerLevel, cursor }) {
       if (state === 'unavailable') throw new Error('Simulated read failure');
       if (
         use !== 'embed' ||
@@ -96,6 +110,22 @@ function fixture(state: State): VideoReader {
       )
         throw new Error('Unexpected selection');
       reads++;
+      if (state === 'paged') {
+        const count = cursor === 'empty' ? 0 : cursor === 'archive' ? 1 : 12;
+        return {
+          blocked: false,
+          watch: Array.from({ length: count }, (_, index) => {
+            const id = cursor === 'archive' ? 213 : 201 + index;
+            return {
+              statementId: `0192f3a0-6c1e-7b2a-9d4e-000000000${id}`,
+              url: `https://studio.example/observatory/${id}`,
+              edition: `Preview ${id}`,
+            };
+          }),
+          sources: cursor ? [] : [stream.source],
+          nextCursor: !cursor ? 'empty' : cursor === 'empty' ? 'archive' : null,
+        };
+      }
       const blocked = state === 'withheld' || (state === 'retired' && reads > 1);
       return {
         blocked,
@@ -249,6 +279,38 @@ export const InaccessibleImageAndVideo: Story = {
 };
 export const SingleVideo: Story = { args: { sparse: true } };
 
+export const SourcePages: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { sparse: true, state: 'paged' },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const open = await canvas.findByRole('button', { name: /Choose a cut or source$/ });
+    await userEvent.click(open);
+    const dialog = await body.findByRole('dialog', { name: 'Choose a cut or source' });
+    const sources = within(dialog);
+    const move = async (page: number) => {
+      const control = await sources.findByRole('button', { name: visitedPageName(page, { locale: 'en' }) });
+      control.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(dialog.querySelector('[aria-current="page"]')).toHaveTextContent(String(page)));
+    };
+    const choices = () => dialog.querySelectorAll('[data-slot="video-choice"]');
+    await waitFor(() => expect(choices()).toHaveLength(12));
+    await move(2);
+    await expect(choices()).toHaveLength(1);
+    await expect(sources.getByText('Preview 212')).toBeVisible();
+    await move(3);
+    await expect(await sources.findByText('Preview 213')).toBeVisible();
+    await move(2);
+    await expect(sources.getByText('Preview 212')).toBeVisible();
+    await move(1);
+    await expect(choices()).toHaveLength(12);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(open).toHaveFocus());
+  },
+};
+
 export const MultipleSources: Story = {
   args: { sparse: true, state: 'mixed' },
   parameters: {
@@ -300,7 +362,6 @@ export const RemovedBeforeOpening: Story = {
   args: { sparse: true, state: 'retired' },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
     await expect(await canvas.findByText('Playback isn’t available here.')).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Watch on YouTube' })).toBeNull();
     await expect(canvasElement.querySelector('input[type=file],iframe')).toBeNull();
@@ -312,7 +373,6 @@ export const ReplacedWatchStatement: Story = {
   args: { sparse: true, state: 'replaced' },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
     await expect(await canvas.findByText('Playback access changed. Check the available sources.')).toBeVisible();
     await expect(canvasElement.querySelector('a[href*="youtube"],iframe')).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
@@ -324,13 +384,49 @@ export const TimedWatchLink: Story = {
   args: { state: 'timed' },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvasElement.querySelector('a[href*="youtube"],iframe')).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: 'Check YouTube link' }));
     await expect(await canvas.findByRole('link', { name: /Watch on YouTube.*00:08/ })).toHaveAttribute(
       'href',
       'https://www.youtube.com/watch?v=M7lc1UVf-VE&t=8s',
     );
     await expect(canvas.getByText('On YouTube, playback continues past the end of this clip.')).toBeVisible();
     await expect(canvasElement.querySelector('iframe')).toBeNull();
+  },
+};
+
+function PassageExample() {
+  const [value, change] = useState<Passage | undefined>({ timelineId, exact: false, start: '00:08', end: '00:09' });
+  const reader = useMemo<VideoReader>(
+    () => ({
+      ...fixture('mixed'),
+      async resolve({ reference, cursor }) {
+        if (reference.subjectId !== selectedVideo || reference.startMs !== undefined || reference.endMs !== undefined)
+          throw new Error('Unexpected passage');
+        if (!cursor) return { sources: [], watch: [], nextCursor: 'later-cut', blocked: false };
+        if (cursor !== 'later-cut') throw new Error('Unexpected cut cursor');
+        return { sources: [stream.source], watch: [], nextCursor: null, blocked: false };
+      },
+    }),
+    [],
+  );
+  return (
+    <VideoReaderContext.Provider value={reader}>
+      <div className="mx-auto max-w-lg p-4">
+        <PassageFields subjectId={selectedVideo} use="embed" value={value} change={change} />
+      </div>
+    </VideoReaderContext.Provider>
+  );
+}
+export const SavedVideoTimes: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PassageExample />,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.document_video_check_time() }));
+    const start = await canvas.findByRole('textbox', { name: m.document_video_start() });
+    expect(start).toHaveValue('00:08');
+    expect(start).toHaveFocus();
+    expect(canvas.getByRole('textbox', { name: m.document_video_end() })).toHaveValue('00:09');
+    await userEvent.click(canvas.getByRole('button', { name: m.document_video_choose() }));
+    expect(await canvas.findByText(stream.source.label)).toBeVisible();
   },
 };

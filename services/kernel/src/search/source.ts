@@ -113,6 +113,15 @@ export type FacetValue =
 /** One adopted statement value. The semantic source fills `facet` and `qualifiers`. */
 export type IndexedStatement = {
   property: string;
+  /** Event chronology keeps the native uncertainty units. The ordinary calendar facet stays exact. */
+  eventTime?: {
+    time: string;
+    precision: number;
+    calendarmodel: string;
+    timezone?: number;
+    before?: number;
+    after?: number;
+  };
   /** Stored statement value. An item value is the target subject id; a code value is the code. */
   value: string;
   /** Original language of an admitted monolingual title or alternate name. */

@@ -5,6 +5,7 @@ import { SortSelector, SortOption } from '@rezics/ui/sort-selector';
 import { cn } from '@rezics/ui/utils';
 import { ChevronRight } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { websiteSignInHref } from '../../session/return-target';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
@@ -377,9 +378,48 @@ export function CommunityFeed({
       : `${m.realm_resource_label({}, options)} · ${currentContext.place.title}`
     : undefined;
   const retryHref = links.retry;
-  const nextHref = links.next;
+  const longPage = rows.length > 6;
+  const pager = (footer: boolean) => {
+    if (region.state !== 'ready' || (!following.active && !paged)) return null;
+    const props = {
+      section: review ? m.subject_reviews({}, options) : m.subject_discussion({}, options),
+      locale,
+      offered: next,
+      busy: updatingReading,
+      footer,
+    };
+    if (following.active)
+      return (
+        <VisitedPageNavigation
+          {...props}
+          current={following.cursor}
+          trail={following.trail}
+          onSelect={(cursor) => {
+            if (!reading.isCurrent()) return;
+            visit.heading.current?.focus();
+            following.load(cursor);
+          }}
+        />
+      );
+    return (
+      <VisitedPageNavigation
+        {...props}
+        current={visit.cursor}
+        trail={visit.trail}
+        href={links.page}
+        {...(footer || !longPage
+          ? { nextLinkProps: { 'data-slot': 'community-next', 'aria-describedby': `${visit.id}-title` } }
+          : {})}
+        onMove={({ href }) => {
+          if (!router) return false;
+          void router.navigate({ href, resetScroll: true });
+        }}
+      />
+    );
+  };
   return (
     <>
+      {longPage && pager(false)}
       {currentContext && currentSubject && currentPlace && (
         <p
           data-slot="community-current-context"
@@ -577,16 +617,7 @@ export function CommunityFeed({
           retryHref={retryHref}
         />
       )}
-      {following.cursor && region.state === 'ready' && (
-        <Button type="button" variant="link" onClick={() => following.load()}>
-          {m.subject_book_review_first({}, options)}
-        </Button>
-      )}
-      {following.active && next && (
-        <Button type="button" variant="link" onClick={() => following.load(next)}>
-          {m.work_reviews_more({}, options)}
-        </Button>
-      )}
+      {pager(longPage)}
       {subjectReviews && !following.active && !paged && (next || rows.length < threads.length) && (
         <a
           className={cn(actionClass, 'ui-touch-target gap-1')}
@@ -597,14 +628,9 @@ export function CommunityFeed({
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
         </a>
       )}
-      {next && !following.active && (paged || (empty && !subjectReviews)) && (
-        <a
-          data-slot="community-next"
-          className={actionClass}
-          href={nextHref}
-          onClick={subjectReviews ? (event) => followReviewLink(router, true, event) : undefined}
-        >
-          {subjectReviews ? m.work_reviews_more({}, options) : m.subject_community_more({}, options)}
+      {next && !following.active && !paged && empty && !subjectReviews && (
+        <a data-slot="community-next" className={actionClass} href={href}>
+          {m.subject_community_more({}, options)}
         </a>
       )}
     </>

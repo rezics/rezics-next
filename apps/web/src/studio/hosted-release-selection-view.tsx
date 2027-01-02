@@ -1,6 +1,7 @@
+import { VersionPages } from './version-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
-import { useRef } from 'react';
+import { type Ref, useRef } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -30,7 +31,11 @@ export function HostedReleaseSelectionView({
   visit,
   state,
   locale,
+  heading,
+  capture,
 }: {
+  heading: Ref<HTMLHeadingElement>;
+  capture: (trigger: HTMLElement) => void;
   visit: HostedReleasePreparationVisit;
   state: Extract<ReleaseState, { kind: 'active' }>;
   locale: Locale;
@@ -38,41 +43,41 @@ export function HostedReleaseSelectionView({
   const copy = releaseSelectionCopy[locale];
   const { progress, selection, pending } = state;
   const issueRow = useRef<HTMLLIElement>(null);
-  if (state.mode !== 'selection' || !progress) return null;
-  const editable = state.phase === 'selecting' && !state.busy;
+  const required = selection?.required ?? [];
+  const requiredPeers = identityPeers(
+    required,
+    (part) => part.occurrenceId,
+    (part) => [part.title],
+  );
+  if (state.mode !== 'selection' || !progress || progress.stage.state !== 'collecting') return null;
+  const editable = state.phase === 'selecting' && !state.busy && !state.running;
   const choices = selection?.occurrenceIds ?? [];
+  const saved = selection?.saved ?? [];
   const outline = selection?.outline;
-  // Each page proves only the placements and pinned destinations disclosed in that page.
   const issue = outline?.kind === 'ready' ? firstDestinationIssue(outline.page.items) : null;
-  const parts = new Map<string, string>();
-  if (outline?.kind === 'ready' && issue?.kind !== 'duplicate') {
-    for (const item of outline.page.items) {
-      if (item.kind === 'part' && item.availability === 'available') parts.set(item.occurrenceId, item.title);
-    }
-  }
   const peers = identityPeers(
     outline?.kind === 'ready' ? outline.page.items : [],
     (item) => item.occurrenceId,
     (item) => [
       item.kind,
       item.availability === 'available' ? item.title : copy.unavailable,
-      item.parentId ? (parts.get(item.parentId) ?? copy.part) : null,
+      item.parentId ? (visit.parentTitle(item.parentId) ?? copy.part) : null,
       item.kind === 'chapter' && item.availability === 'available' ? item.selectedLanguage : null,
     ],
   );
   const format = (count: string | number) => new Intl.NumberFormat(locale).format(BigInt(count));
-  const open = progress.stage.state === 'collecting';
   return (
     <section className="min-w-0 space-y-4" aria-label={copy.heading} aria-busy={state.busy}>
-      <h2>{copy.heading}</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        {copy.heading}
+      </h2>
       <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{copy.inputCount}</dt>
         <dd className="break-all tabular-nums">{format(progress.stage.inputCount)}</dd>
-        <dt>{copy.inputState}</dt>
-        <dd>{open ? copy.collecting : copy.frozen}</dd>
       </dl>
+      {state.changedSelection && outline?.kind === 'ready' ? <p role="alert">{copy.checkSelection}</p> : null}
       <p className="max-w-prose">{copy.languageScope}</p>
-      {pending?.kind === 'append' ? (
+      {state.phase === 'unknown' && pending?.kind === 'append' ? (
         <div className="space-y-2 border-t border-border pt-4">
           <p>{copy.pending}</p>
           <dl>
@@ -86,30 +91,29 @@ export function HostedReleaseSelectionView({
         </div>
       ) : null}
       {outline ? (
-        <section className="min-w-0 space-y-3" aria-label={copy.page} aria-busy={outline.kind === 'loading'}>
+        <section
+          tabIndex={-1}
+          className="min-w-0 space-y-3"
+          aria-label={copy.page}
+          aria-busy={outline.kind === 'loading'}
+        >
           <h3>{copy.page}</h3>
           {outline.kind === 'loading' ? <p role="status">{copy.loading}</p> : null}
           {outline.kind === 'failed' ? (
             <div className="space-y-3">
-              <p role="alert">{copy.pageFailed}</p>
+              <p role="alert">{outline.error.kind === 'stale' ? copy.changed : copy.pageFailed}</p>
               <Button
                 className={control}
                 variant="outline"
                 disabled={!editable}
                 onClick={() => void visit.loadSelectionPage('retry')}
               >
-                {copy.retryPage}
+                {outline.error.kind === 'stale' ? copy.heading : copy.retryPage}
               </Button>
             </div>
           ) : null}
           {outline.kind === 'ready' ? (
             <>
-              <p className="max-w-prose">{copy.help}</p>
-              {progress.stage.inputCount !== '0' ? (
-                <p className="studio-help max-w-prose">
-                  {copy.choices} {copy.duplicates}
-                </p>
-              ) : null}
               {issue ? (
                 <div className="space-y-2 rounded-lg border p-3">
                   <p role="status">
@@ -153,8 +157,14 @@ export function HostedReleaseSelectionView({
                     <label className="flex min-w-0 items-start gap-3">
                       <Checkbox
                         className="mt-0.5"
-                        checked={choices.includes(item.occurrenceId)}
-                        disabled={!editable || item.availability !== 'available'}
+                        checked={choices.includes(item.occurrenceId) || saved.includes(item.occurrenceId)}
+                        disabled={
+                          !editable ||
+                          item.availability !== 'available' ||
+                          saved.includes(item.occurrenceId) ||
+                          (issue?.kind === 'duplicate' && issue.occurrenceId === item.occurrenceId) ||
+                          required.some((part) => part.occurrenceId === item.occurrenceId)
+                        }
                         onCheckedChange={() => visit.choosePlacement(item.occurrenceId)}
                       />
                       <span className="min-w-0 space-y-1">
@@ -168,16 +178,16 @@ export function HostedReleaseSelectionView({
                         </span>
                         <span className="block text-sm text-muted-foreground">
                           {item.kind === 'part' ? copy.part : copy.chapter}
+                          {saved.includes(item.occurrenceId) ? <> · {copy.saved}</> : null}
                         </span>
                         {item.parentId && item.availability === 'available' ? (
                           <span className="block break-words text-sm text-muted-foreground">
-                            {copy.parent} · <bdi>{parts.get(item.parentId) ?? copy.part}</bdi>
+                            {copy.parent} · <bdi>{visit.parentTitle(item.parentId) ?? copy.part}</bdi>
                           </span>
                         ) : null}
                         {item.kind === 'chapter' && item.availability === 'available' ? (
                           <span className="block text-sm text-muted-foreground">
-                            {copy.defaultLanguage} ·{' '}
-                            <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
+                            {copy.defaultLanguage} · <bdi>{item.selectedLanguage ?? copy.unlabelledLanguage}</bdi>
                           </span>
                         ) : null}
                       </span>
@@ -222,51 +232,90 @@ export function HostedReleaseSelectionView({
                   </li>
                 ))}
               </ul>
-              {choices.length && pending?.kind !== 'append' ? (
-                <p className="tabular-nums">
-                  {copy.unsent}: {format(choices.length)} · {copy.resolveChoices}
-                </p>
+              {required.length > 0 ? (
+                <div role="status" aria-label={copy.required} className="space-y-1">
+                  <p className="font-medium">{copy.required}</p>
+                  <ul className="list-disc ps-6">
+                    {required.map((part) => (
+                      <li key={part.occurrenceId} className="wrap-anywhere">
+                        <bdi>{part.title}</bdi>
+                        {requiredPeers.has(part.occurrenceId) ? (
+                          <bdi className="ms-2 font-mono text-xs">
+                            {shortenIdentifier(part.occurrenceId, requiredPeers.get(part.occurrenceId))}
+                          </bdi>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {selection?.missingParent ? <p role="status">{copy.missingParent}</p> : null}
+              {choices.length > 0 && state.phase !== 'unknown' ? (
+                <div className="space-y-3">
+                  <p className="font-medium tabular-nums">
+                    {copy.unsent} · {format(choices.length)}
+                  </p>
+                  <p className="max-w-prose">{copy.freezeHelp}</p>
+                  <div className="flex flex-wrap gap-3">
+                    {!selection?.missingParent ? (
+                      <Button
+                        className={control}
+                        disabled={!editable}
+                        onClick={(event) => {
+                          capture(event.currentTarget);
+                          void visit.appendSelection('prepare');
+                        }}
+                      >
+                        {copy.finish}
+                      </Button>
+                    ) : null}
+                    <Button
+                      className={control}
+                      variant="outline"
+                      disabled={!editable}
+                      onClick={(event) => {
+                        capture(event.currentTarget);
+                        void visit.appendSelection(
+                          outline.page.nextCursor && !selection?.missingParent ? 'next' : null,
+                        );
+                      }}
+                    >
+                      {outline.page.nextCursor && !selection?.missingParent ? copy.next : copy.add}
+                    </Button>
+                  </div>
+                </div>
               ) : null}
               <div className="flex flex-wrap items-start gap-3">
-                <Button
-                  className={control}
-                  disabled={!editable || !choices.length}
-                  onClick={() => void visit.appendSelection()}
-                >
-                  {copy.add}
-                </Button>
-                {outline.page.nextCursor !== null ? (
-                  <Button
-                    className={control}
-                    variant="outline"
-                    disabled={!editable || choices.length > 0}
-                    onClick={() => void visit.loadSelectionPage('next')}
-                  >
-                    {copy.next}
-                  </Button>
-                ) : null}
-                {outline.cursor !== null ? (
-                  <Button
-                    className={control}
-                    variant="outline"
-                    disabled={!editable || choices.length > 0}
-                    onClick={() => void visit.loadSelectionPage('first')}
-                  >
-                    {copy.first}
-                  </Button>
-                ) : null}
+                {visit.selectionNavigation && (
+                  <VersionPages
+                    section={copy.page}
+                    navigation={visit.selectionNavigation}
+                    next={outline.page.nextCursor}
+                    busy={!editable || choices.length > 0}
+                    onMove={(movement, { trigger }) => {
+                      trigger.closest('section')?.focus({ preventScroll: true });
+                      void visit.loadSelectionPage(movement);
+                    }}
+                  />
+                )}
               </div>
             </>
           ) : null}
         </section>
       ) : null}
-      {open ? (
+      {progress.stage.inputCount !== '0' &&
+      outline?.kind === 'ready' &&
+      !choices.length &&
+      state.phase === 'selecting' ? (
         <div className="space-y-3">
-          <p className="max-w-prose">{progress.stage.inputCount === '0' ? copy.empty : copy.freezeHelp}</p>
+          <p className="max-w-prose">{copy.freezeHelp}</p>
           <Button
             className={control}
-            disabled={!editable || progress.stage.inputCount === '0' || choices.length > 0}
-            onClick={() => void visit.freezeSelection()}
+            disabled={!editable}
+            onClick={(event) => {
+              capture(event.currentTarget);
+              void visit.freezeSelection();
+            }}
           >
             {copy.freeze}
           </Button>

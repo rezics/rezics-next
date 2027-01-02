@@ -35,7 +35,9 @@ scheme, read the whole `skos:inScheme` selection and match the scheme ID in the 
 [Current reads](../src/dev-fixtures/showcase/showcase-current-reads.ts) derive selection from live
 candidate ranks, verdicts, adoption mode, head and deletion tombstones. Follow `next` in pages of
 up to 100 until the terminal page. Checkpoint candidate pages and adoption heads in the journal.
-On reopen, verify page one and the head before continuing. Restart at page one when the head changes.
+On reopen, compare the first page's candidates, tombstones, continuation availability and adoption
+state, including absence of adoption. A fresh first-page token alone leaves the saved cursor usable.
+Restart at page one if the evidence or head changes or Kernel rejects the saved cursor.
 An incomplete or unstable list cannot justify a replacement selection.
 
 For a missing receipt, compare the full command independently of the transport-scoped request key.

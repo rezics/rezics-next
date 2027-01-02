@@ -6,10 +6,10 @@ import { startPageService, type WorkContext } from '../work/registry.ts';
 import { WORK_QUEUES } from '../work/queues.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
-import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
+import { authoritativeTimeValue, CommandUnavailableError, noEffect, runCommand } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { deadlineFor } from '../request/deadline.ts';
-import { partitionOf } from '../route/route.ts';
+import { PARTITIONS, partitionOf } from '../route/route.ts';
 import { createFollowActivitySource } from '../library/follow-activity.ts';
 import { librarySemanticObservations } from '../library/semantic-observation.ts';
 import { coordinateContentEffect } from './effect-source.ts';
@@ -18,6 +18,7 @@ import { feedSnapshot } from './feed-snapshot.ts';
 import {
   createFeedActivityStore,
   FEED_RETENTION_MS,
+  feedEventKey,
   validateActivity,
   type ActivityRef,
   type FeedActivityObject,
@@ -28,6 +29,7 @@ import dueFanout from './feed-fanout-due.sql';
 import claimFanout from './feed-fanout-claim.sql';
 import settleFanout from './feed-fanout-settle.sql';
 import nextFeedRetentionHome from './feed-retention-due.sql';
+import feedRetentionWindow from './feed-retention-window.sql';
 import { readRealmCategoryCandidates } from './realm-category-match.ts';
 import { registerContentPage } from './scheduled-page.ts';
 
@@ -151,7 +153,7 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
     occurredAt = event.time;
   }
   return targets.map((target) => ({
-    id: `${source.partition}.${source.epoch}.${source.position}.${source.eventIndex}:${target.type}:${target.id}`,
+    id: `${feedEventKey(source)}:${target.type}:${target.id}`,
     source,
     target,
     object,
@@ -273,44 +275,79 @@ export function createFeedFanoutPage(
   };
 }
 
-type FeedRetentionPosition = { after: number; current?: number };
+const RETENTION_WINDOW = 16;
 
-/** Retained continuations finish their original home. New sweeps elect the oldest due row across both owners. */
-export async function expireFeedPage(
-  pool: Pool,
-  after: number,
-  current?: number,
-): Promise<FeedRetentionPosition | null> {
-  const partition =
-    current ??
-    (await nextFeedRetentionHome.run(pool, { after, retention_ms: BigInt(FEED_RETENTION_MS) }))?.partition_no;
-  if (partition == null) return null;
-  const removed = (
-    await runCommand(pool, { maintenance: true, partition, deadline: deadlineFor(30_000) }, async (tx, attempt) => {
-      const cutoff = new Date(Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS).toISOString();
-      const inventory = await tx.query(
-        `DELETE FROM content.feed_activity WHERE (route,target_type,target_id,activity_id) IN
-        (SELECT route,target_type,target_id,activity_id FROM content.feed_activity WHERE partition_no=$1 AND occurred_at<=$2
-         ORDER BY occurred_at,route,target_type,target_id,activity_id LIMIT 128) RETURNING activity_id`,
-        [partition, cutoff],
+async function expireFeedHome(pool: Pool, partition: number) {
+  try {
+    const removed = (
+      await runCommand(pool, { maintenance: true, partition, deadline: deadlineFor(30_000) }, async (tx, attempt) => {
+        const cutoff = new Date(Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS).toISOString();
+        const inventory = await tx.query(
+          `DELETE FROM content.feed_activity WHERE (route,target_type,target_id,activity_id) IN
+          (SELECT route,target_type,target_id,activity_id FROM content.feed_activity WHERE partition_no=$1 AND occurred_at<=$2
+           ORDER BY occurred_at,route,target_type,target_id,activity_id LIMIT 128) RETURNING activity_id`,
+          [partition, cutoff],
+        );
+        const inbox = await tx.query(
+          `DELETE FROM content.feed_inbox WHERE (route,account_id,activity_id) IN
+          (SELECT route,account_id,activity_id FROM content.feed_inbox WHERE partition_no=$1 AND occurred_at<=$2
+           ORDER BY occurred_at,route,account_id,activity_id LIMIT 128) RETURNING activity_id`,
+          [partition, cutoff],
+        );
+        const count = (inventory.rowCount ?? 0) + (inbox.rowCount ?? 0);
+        return count
+          ? {
+              value: { inventory: inventory.rowCount, inbox: inbox.rowCount },
+              events: [{ type: 'com.rezics.content.feed.expired.v1', data: {} }],
+            }
+          : noEffect({ inventory: 0, inbox: 0 });
+      })
+    ).value;
+    return removed.inventory === 128 || removed.inbox === 128 ? 'full' : 'drained';
+  } catch (error) {
+    // Placement may change between the index probe and the maintenance fence.
+    if (error instanceof CommandUnavailableError && (error.reason === 'fenced' || error.reason === 'moved'))
+      return 'blocked';
+    throw error;
+  }
+}
+
+/** Start with the oldest due references. A blocked head or a larger backlog
+ * switches the sweep to one bounded turn for each writable home. */
+export async function expireFeedPage(pool: Pool, first?: number): Promise<boolean> {
+  const retention = { retention_ms: BigInt(FEED_RETENTION_MS) };
+  if (first === undefined) {
+    for (let page = 0; page < RETENTION_WINDOW; page++) {
+      const due = await withBoundedReadConnection(pool, deadlineFor(5000), (client) =>
+        nextFeedRetentionHome.run(client, retention),
       );
-      const inbox = await tx.query(
-        `DELETE FROM content.feed_inbox WHERE (route,account_id,activity_id) IN
-        (SELECT route,account_id,activity_id FROM content.feed_inbox WHERE partition_no=$1 AND occurred_at<=$2
-         ORDER BY occurred_at,route,account_id,activity_id LIMIT 128) RETURNING activity_id`,
-        [partition, cutoff],
-      );
-      const count = (inventory.rowCount ?? 0) + (inbox.rowCount ?? 0);
-      return count
-        ? {
-            value: { inventory: inventory.rowCount, inbox: inbox.rowCount },
-            events: [{ type: 'com.rezics.content.feed.expired.v1', data: {} }],
-          }
-        : noEffect({ inventory: 0, inbox: 0 });
-    })
-  ).value;
-  if (removed.inventory === 128 || removed.inbox === 128) return { after, current: partition };
-  return { after: after < 0 ? -1 : partition };
+      if (!due) return false;
+      if (due.partition_no === null || !due.writable) return true;
+      if ((await expireFeedHome(pool, due.partition_no)) === 'blocked') return true;
+    }
+    return true;
+  }
+
+  const homes = await withBoundedReadConnection(pool, deadlineFor(5000), (client) =>
+    feedRetentionWindow.run(client, { ...retention, first_home: first, end_home: first + RETENTION_WINDOW }),
+  );
+  let repeat = false;
+  for (const { partition_no } of homes) {
+    if ((await expireFeedHome(pool, partition_no)) === 'full') repeat = true;
+  }
+  return repeat;
+}
+
+/** DBOS replays the recorded booleans to reconstruct each round's remaining
+ * windows. A large home gets another turn only after its peers have progressed. */
+export async function sweepFeedRetention(clean: (first?: number) => Promise<boolean>) {
+  if (!(await clean())) return;
+  let windows = Array.from({ length: Math.ceil(PARTITIONS / RETENTION_WINDOW) }, (_, i) => i * RETENTION_WINDOW);
+  while (windows.length) {
+    const remaining: number[] = [];
+    for (const first of windows) if (await clean(first)) remaining.push(first);
+    windows = remaining;
+  }
 }
 
 /** Shared runtime registration only: no relay, server, SDK launch or second scheduler. */
@@ -353,24 +390,13 @@ export async function registerFeedWork(context: WorkContext): Promise<void> {
     }),
   ]);
 
-  const clean = registerContentPage(
-    async () => {
-      for (let page = 0; page < 16; page++) {
-        if (!(await expireFeedPage(context.pool, -1))) return false;
-      }
-      return true;
-    },
-    { name: 'content.feedRetentionPage', ...COMMAND_STEP_RETRIES },
-  );
-  // Every committed page removes its own due keys. A recovered step elects again.
-  DBOS.registerWorkflow(
-    async (_scheduledAt: Date) => {
-      while (await clean()) {
-        // The next page can belong to another partition.
-      }
-    },
-    { name: 'content.feedRetentionSweep' },
-  );
+  const clean = registerContentPage((first?: number) => expireFeedPage(context.pool, first), {
+    name: 'content.feedRetentionPage',
+    ...COMMAND_STEP_RETRIES,
+  });
+  DBOS.registerWorkflow(async (_scheduledAt: Date) => sweepFeedRetention(clean), {
+    name: 'content.feedRetentionSweep',
+  });
 
   await context.client.applySchedules([
     {

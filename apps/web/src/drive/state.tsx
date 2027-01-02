@@ -1,12 +1,14 @@
 import { DriveError, type DriveCall } from '@rezics/client/drive';
 import type { DriveAction, DriveCategory, DriveOperation, DriveRequest, DriveResponse } from '@rezics/operations/drive';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ShortIdentifier } from '@rezics/ui/short-identifier';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
-import { advanceTrail, startTrail, type PageMove } from '../search/visited-pages';
+import { readSparseWindows } from '../search/read-sparse-windows';
+import { advanceTrail, seenCursor, startTrail, type PageTrail } from '../search/visited-pages';
 
 type Drive = {
   call: DriveCall;
@@ -41,6 +43,7 @@ export function category(value: DriveCategory) {
     post: m.favorites_filter_posts,
     book: m.feeds_books,
     knowledge: m.drive_knowledge,
+    blog: m.blog_admin_blog,
     avatar: m.settings_profile_avatar,
     realm: m.library_following_kind_realm,
     zone: m.drive_zone,
@@ -82,31 +85,35 @@ export function failure(error: unknown, command = false) {
   return m.drive_failed();
 }
 
-type Result<T> = { value?: T; issue?: string; retry: () => void };
+type Result<T> = { value?: T; issue?: string; retry: () => void; current?: boolean };
 
 // A changed reader remounts the whole workspace. A changed selector must drop the previous page immediately.
 export function useRead<K extends DriveOperation>(op: K, input: DriveRequest[K] | null): Result<DriveResponse[K]> {
   const { call, generation } = useDrive();
   const [attempt, retry] = useState(0);
   const key = JSON.stringify([op, input]);
-  const [result, set] = useState<{ key: string; value?: DriveResponse[K]; issue?: string }>();
+  const [result, set] = useState<{ key: string; value?: DriveResponse[K]; issue?: string; generation: number }>();
   useEffect(() => {
     let live = true;
     if (input === null) return;
     set((previous) => (previous?.key === key && previous.value ? previous : undefined));
     void call(op, input).then(
       (value) => {
-        if (live) set({ key, value });
+        if (live) set({ key, value, generation });
       },
       (error) => {
-        if (live) set({ key, issue: failure(error) });
+        if (live) set({ key, issue: failure(error), generation });
       },
     );
     return () => {
       live = false;
     };
   }, [call, key, generation, attempt]);
-  return { ...(result?.key === key ? result : {}), retry: () => retry((n) => n + 1) };
+  return {
+    ...(result?.key === key ? result : {}),
+    current: result?.generation === generation && result.key === key,
+    retry: () => retry((n) => n + 1),
+  };
 }
 
 export function Waiting({ result }: { result: Result<unknown> }) {
@@ -126,73 +133,104 @@ export function Waiting({ result }: { result: Result<unknown> }) {
 
 type Paged = 'list' | 'links' | 'uploads' | 'versions' | 'resources';
 
-export function Pages<K extends Paged>(props: {
+type Position = { cursor: string | undefined; trail: PageTrail };
+type Destination = { at: Position; from?: Position };
+type PageProps<K extends Paged> = {
   operation: K;
   input: DriveRequest[K];
   title: string;
   empty?: string;
   renderEmpty?: boolean;
+  matches?: (page: DriveResponse[K]) => boolean;
   children: (page: DriveResponse[K]) => ReactNode;
-}) {
+};
+const first = (): Position => ({ cursor: undefined, trail: startTrail(undefined) });
+
+export function Pages<K extends Paged>(props: PageProps<K>) {
   return <Window key={JSON.stringify([props.operation, props.input])} {...props} />;
 }
 
-function Window<K extends Paged>({
-  operation,
-  input,
-  title,
-  empty,
-  renderEmpty,
-  children,
-}: {
-  operation: K;
-  input: DriveRequest[K];
-  title: string;
-  empty?: string;
-  renderEmpty?: boolean;
-  children: (page: DriveResponse[K]) => ReactNode;
-}) {
-  const [shown, setShown] = useState({ cursor: undefined as string | undefined, trail: startTrail(undefined) });
-  const [pending, select] = useState<{ cursor: string | undefined; move: PageMove }>();
-  const cursor = pending ? pending.cursor : shown.cursor;
-  const result = useRead(operation, { ...input, ...(cursor ? { cursor } : {}) });
+function Window<K extends Paged>({ operation, input, title, empty, renderEmpty, matches, children }: PageProps<K>) {
+  const { call, generation } = useDrive();
+  const [target, select] = useState<Destination>(() => ({ at: first() }));
+  const [response, show] = useState<{ target: Destination; at: Position; value?: DriveResponse[K]; issue?: string }>();
+  const result = response?.target === target ? response : undefined;
+  const shown = result?.at ?? target.at;
   const start = useRef<HTMLDivElement>(null);
+  const focus = useRef(false);
+  function open(next: Destination) {
+    focus.current = true;
+    select(next);
+  }
+  function hasRows(page: DriveResponse[K]) {
+    return matches ? matches(page) : !!page.items.length;
+  }
+  useEffect(() => {
+    const work = new AbortController();
+    let at = shown;
+    const prior = shown.trail.prior;
+    void readSparseWindows({
+      signal: work.signal,
+      cursor: shown.cursor ?? null,
+      prior,
+      read: (cursor) => {
+        at = { cursor: cursor ?? undefined, trail: shown.trail };
+        return call(operation, { ...input, ...(cursor ? { cursor } : {}) });
+      },
+      next: (page) => (hasRows(page) ? null : page.next),
+    })
+      .then(({ value, history }) => {
+        if (work.signal.aborted) return;
+        if (value.next !== null && (!value.next || seenCursor(history, value.next) || prior.includes(value.next)))
+          throw new Error('Invalid Drive continuation');
+        show({ target, at, value });
+      })
+      .catch((error) => {
+        if (!work.signal.aborted) show({ target, at, issue: failure(error) });
+      });
+    return () => work.abort();
+    // The keyed Window owns its selector. Refresh rechecks the latest visible position.
+  }, [call, generation, target]);
   useLayoutEffect(() => {
-    if (!result.value || !pending) return;
-    setShown({ cursor, trail: advanceTrail(shown.trail, shown.cursor, cursor, pending.move) });
-    select(undefined);
+    if (!result || !focus.current) return;
+    focus.current = false;
     start.current?.focus({ preventScroll: true });
     start.current?.scrollIntoView({ block: 'start' });
-  }, [result.value, pending]);
+  }, [result]);
+  const back = target.from;
   return (
     <div className="min-w-0 scroll-mt-20 focus:outline-none" tabIndex={-1} ref={start}>
-      {!result.value ? (
+      {!result?.value ? (
         <>
-          <Waiting result={result} />
-          {result.issue && cursor && (
-            <Button variant="outline" onClick={() => select({ cursor: undefined, move: 'first' })}>
+          <Waiting result={{ ...result, retry: () => open({ ...target, at: shown }) }} />
+          {result?.issue && shown.cursor && (
+            <Button variant="outline" onClick={() => open({ at: first() })}>
               {m.library_collections_first_page()}
             </Button>
           )}
-          {result.issue && pending && (
-            <Button variant="ghost" onClick={() => select(undefined)}>
+          {result?.issue && back && (
+            <Button variant="ghost" onClick={() => open({ at: back })}>
               {m.atlas_reader_back()}
             </Button>
           )}
         </>
       ) : (
         <>
-          {result.value.items.length || renderEmpty ? (
+          {hasRows(result.value) || (renderEmpty && !result.value.next) ? (
             children(result.value)
           ) : (
-            <p className="py-8 text-sm text-muted-foreground">{empty ?? m.drive_none()}</p>
+            <p role="status" className="py-8 text-sm text-muted-foreground">
+              {result.value.next ? m.search_recovery_sparse() : (empty ?? m.drive_none())}
+            </p>
           )}
           <VisitedPageNavigation
             current={shown.cursor}
             offered={result.value.next}
             section={title}
             trail={shown.trail}
-            onSelect={(cursor, move) => select({ cursor, move })}
+            onSelect={(cursor, move) =>
+              open({ at: { cursor, trail: advanceTrail(shown.trail, shown.cursor, cursor, move) }, from: shown })
+            }
             footer
           />
         </>
@@ -203,8 +241,10 @@ function Window<K extends Paged>({
 
 // Preserve a write's identity across uncertain responses, while a changed payload starts a fresh intent.
 export function useCommand() {
-  const { call, refresh } = useDrive();
-  const [issue, setIssue] = useState<{ message: string; conflict: boolean }>();
+  const { call, refresh, generation } = useDrive();
+  const [issue, setIssue] = useState<{ message: string; conflict: boolean; observedAt?: number }>();
+  const checking = issue?.observedAt === generation;
+  useVisibleRead(issue, checking ? 0 : null, () => refresh());
   function report(message: string | undefined) {
     setIssue(message ? { message, conflict: false } : undefined);
   }
@@ -236,11 +276,15 @@ export function useCommand() {
       if (alive.current) done?.(value);
     } catch (error) {
       if (error instanceof DriveError && error.status > 0 && error.status < 500) attempt.current = null;
-      if (alive.current)
+      if (alive.current) {
+        const status = error instanceof DriveError ? error.status : 0;
+        const conflict = status === 409 || status === 412;
         setIssue({
           message: failure(error, true),
-          conflict: error instanceof DriveError && (error.status === 409 || error.status === 412),
+          conflict,
+          ...(conflict || !status || status >= 500 ? { observedAt: generation } : {}),
         });
+      }
     } finally {
       active.current = false;
       if (alive.current) setBusy(false);
@@ -250,6 +294,7 @@ export function useCommand() {
     run,
     busy,
     report,
+    checking,
     conflict: issue?.conflict ?? false,
     feedback: issue ? (
       <p className="text-destructive text-sm" role="alert">

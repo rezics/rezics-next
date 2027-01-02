@@ -37,7 +37,9 @@ export function WindowControls({
         else search[field] = target;
         return `?${new URLSearchParams(search)}`;
       }}
-      onMove={(event, target, movement) => navigation?.move(event, field, target, movement)}
+      onMove={
+        navigation ? (activation, target, movement) => navigation.move(activation, field, target, movement) : undefined
+      }
     />
   );
 }

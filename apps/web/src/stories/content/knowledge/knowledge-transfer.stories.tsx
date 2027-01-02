@@ -29,8 +29,9 @@ const receipt = {
 type Scenario = 'PublicExport' | 'OwnExport' | 'CopyReview' | 'Copied' | 'StructureChanged' | 'Unavailable';
 function TransferExample({ scenario }: { scenario: Scenario }) {
   const locale = getLocale();
-  const operations = useMemo<KnowledgeTransferOperations>(
-    () => ({
+  const operations = useMemo<KnowledgeTransferOperations>(() => {
+    let revision = id(20);
+    return {
       current: () => true,
       subscribeRetirement: () => () => {},
       export: async () =>
@@ -69,16 +70,19 @@ function TransferExample({ scenario }: { scenario: Scenario }) {
             : {
                 kind: 'outline',
                 notebookId: request.notebookId,
-                structureRevisionId: request.notebookId === id(30) ? id(31) : id(20),
+                structureRevisionId: request.notebookId === id(30) ? id(31) : revision,
                 parentPlacementId: request.parentPlacementId,
                 placements: [],
                 next: null,
               },
       }),
-      copy: async (intent) =>
-        scenario === 'StructureChanged'
-          ? { state: 'conflict' }
-          : { state: 'acknowledged', receipt: { ...receipt, notebookId: intent.notebookId } },
+      copy: async (intent) => {
+        if (scenario === 'StructureChanged' && intent.expectedStructureRevisionId !== id(21)) {
+          revision = id(21);
+          return { state: 'conflict' };
+        }
+        return { state: 'acknowledged', receipt: { ...receipt, notebookId: intent.notebookId } };
+      },
       readback: async (acknowledged) => ({
         state: 'ready',
         head: {
@@ -99,9 +103,8 @@ function TransferExample({ scenario }: { scenario: Scenario }) {
           sourceSha256: knowledgeReadyDocument.sourceSha256,
         },
       }),
-    }),
-    [scenario],
-  );
+    };
+  }, [scenario]);
   const source =
     scenario === 'OwnExport'
       ? {
@@ -148,7 +151,7 @@ async function review(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_transfer_copy() }));
   await userEvent.click(await canvas.findByRole('button', { name: notebook.title }));
-  await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_transfer_review() }));
+  await canvas.findByRole('button', { name: m.knowledge_transfer_confirm() });
   return canvas;
 }
 export const PublicExport: Story = {
@@ -172,7 +175,7 @@ export const OwnExport: Story = {
     await userEvent.click(
       await canvas.findByRole('button', { name: (name) => name.includes(notebook.title) && name.includes(created) }),
     );
-    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_transfer_review() }));
+    await canvas.findByRole('button', { name: m.knowledge_transfer_confirm() });
     await userEvent.click(canvas.getByText(m.knowledge_workspace_notebook_details()));
     await expect(canvas.getByText(shortenIdentifier(notebook.notebookId))).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_transfer_cancel() }));
@@ -200,12 +203,25 @@ export const Copied: Story = {
     );
   },
 };
+export const ChooseDestination: Story = {
+  args: { scenario: 'StructureChanged' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose the private notebook. The first confirmation races an outline change. Check the updated destination and confirm to create just one copy.',
+      },
+    },
+  },
+};
 export const StructureChanged: Story = {
   args: { scenario: 'StructureChanged' },
   play: async ({ canvasElement }) => {
     const canvas = await review(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_transfer_confirm() }));
-    await expect(await canvas.findByRole('button', { name: m.knowledge_transfer_refresh() })).toBeVisible();
+    await expect(await canvas.findByText(m.knowledge_transfer_revised())).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.knowledge_transfer_open() })).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.knowledge_transfer_confirm() })).toBeVisible();
   },
 };
 export const Unavailable: Story = {

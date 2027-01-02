@@ -10,11 +10,23 @@ type ReadyPage = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = ReadyPage['page']['entries'][number];
 type Totals = NonNullable<ReadyPage['totals']>;
 type ProviderPage = NonNullable<ReadyPage['providers']>;
-type Scenario = 'launcher' | 'play' | 'usage' | 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
+type Scenario =
+  | 'launcher'
+  | 'play'
+  | 'usage'
+  | 'partial'
+  | 'timeline'
+  | 'paged-target'
+  | 'stale-total'
+  | 'empty'
+  | 'read-retry'
+  | 'stale-record'
+  | 'correction-retry';
 
 const book = storySubjects[2];
 const game = storySubjects[7];
 export const footprintStoryBookId = book.id;
+export const footprintStoryGameId = game.id;
 const bookEntryId = '019b37c0-182e-7000-8000-000000000401';
 const novel = '019b37c0-182e-7000-8000-000000000410';
 const laptop = '019b37c0-182e-7000-8000-000000000420';
@@ -111,11 +123,30 @@ const initialEntries: Entry[] = [
   },
 ];
 const providers: ProviderPage = { steamLookup: false, observations: [], next: null };
+function providerWindow(earlier: boolean): ProviderPage {
+  return {
+    steamLookup: false,
+    observations: [
+      {
+        id: earlier ? '019b37c0-182e-7000-8000-000000000701' : '019b37c0-182e-7000-8000-000000000702',
+        targetId: game.id,
+        provider: earlier ? 'xbox' : 'steam',
+        sourceAccount: earlier ? 'Old console' : 'Desktop player',
+        externalTitle: game.labels.en,
+        durationSeconds: earlier ? 7200 : 3600,
+        window: 'lifetime',
+        observedAt: earlier ? '2026-10-21T16:00:00Z' : '2026-11-24T16:00:00Z',
+      },
+    ],
+    next: earlier ? null : 'previous-total',
+  };
+}
 
 type Fixture = {
   scenario: Scenario;
   entries: Entry[];
   failedRead: boolean;
+  total?: 'changed' | 'removed';
   inspect: boolean;
   compare: boolean;
   delayed?: string;
@@ -140,7 +171,9 @@ export function prepareFootprints(scenario: Scenario, review?: 'inspect' | 'comp
             ? []
             : scenario === 'usage'
               ? [...usageEntries]
-              : [...initialEntries],
+              : scenario === 'paged-target'
+                ? initialEntries.map((entry) => ({ ...entry, targetId: game.id }))
+                : [...initialEntries],
       failedRead: false,
       imports: new Map(),
     };
@@ -213,6 +246,7 @@ export const routes: FakeRoute[] = [
       const { originId, ...body } = JSON.parse(text) as EntryInput;
       if (!originId || request.headers.get('idempotency-key') !== JSON.stringify(originId)) return conflict;
       const known = fixture.imports.get(originId);
+      if (known && fixture.delayed === known.id) return conflict;
       if (known) return known.body === text ? { status: 201, id: known.id, revision: 1, headers } : conflict;
       const id = '019b37c0-182e-7000-8000-' + String(93000 + fixture.imports.size).padStart(12, '0');
       fixture.imports.set(originId, { body: text, id });
@@ -245,11 +279,11 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/footprints\/([^/]+)$/,
     story: ({ request, match }) => {
       const fixture = storyFixture(request);
-      if (fixture?.scenario !== 'launcher') return;
+      if (!fixture) return;
       const record = fixture.entries.find((row) => row.id === match?.[1]);
       if (record && record.id === fixture.delayed && fixture.delayReads++ < 2) return unavailable;
       return record
-        ? { status: 200, record, titles: playTitles, headers }
+        ? { status: 200, record, titles: { ...titles, ...playTitles }, headers }
         : { status: 404, code: 'not_found', headers };
     },
   },
@@ -311,10 +345,53 @@ export const routes: FakeRoute[] = [
     },
   },
   {
+    method: 'DELETE',
+    path: /^\/v1\/footprintProviderTotals\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const fixture = storyFixture(request);
+      if (fixture?.scenario !== 'stale-total' || match?.[1] !== providerWindow(false).observations[0]!.id) return;
+      const observedAt = new URL(request.url).searchParams.get('observedAt');
+      if (!fixture.total) fixture.total = 'changed';
+      if (fixture.total !== 'changed' || observedAt !== '2026-11-24T17:00:00Z') return conflict;
+      fixture.total = 'removed';
+      return { status: 200, id: match[1], headers };
+    },
+  },
+  {
     method: 'GET',
     path: '/v1/footprintProviderTotals',
     story: ({ request }) => {
-      if (storyFixture(request)) return { status: 200, ...providers, headers };
+      const fixture = storyFixture(request);
+      if (!fixture) return;
+      const query = new URL(request.url).searchParams;
+      if (fixture.scenario === 'launcher' && query.get('targetId') === gameId(1)) {
+        return {
+          status: 200,
+          steamLookup: false,
+          next: null,
+          headers,
+          observations: [
+            {
+              ...providerWindow(false).observations[0]!,
+              targetId: gameId(1),
+              externalTitle: playTitles[gameId(1)]!,
+              durationSeconds: 360000,
+            },
+          ],
+        };
+      }
+      if (fixture.scenario === 'stale-total') {
+        const page = providerWindow(false);
+        const total = page.observations[0]!;
+        total.durationSeconds = fixture.total ? 345600 : 360000;
+        if (fixture.total) total.observedAt = '2026-11-24T17:00:00Z';
+        return { status: 200, ...page, observations: fixture.total === 'removed' ? [] : [total], next: null, headers };
+      }
+      const page =
+        fixture.scenario === 'paged-target' && query.get('targetId') === game.id
+          ? providerWindow(query.get('cursor') === 'previous-total')
+          : providers;
+      return { status: 200, ...page, headers };
     },
   },
   {
@@ -348,6 +425,12 @@ export const routes: FakeRoute[] = [
       const previous = fixture.entries.find((entry) => entry.id === id);
       const { revision, ...change } = JSON.parse(body) as Omit<EntryInput, 'originId'> & { revision: number };
       if (!previous || revision !== previous.revision) return conflict;
+      if (fixture.scenario === 'stale-record' && previous.durationSeconds === 1800) {
+        fixture.entries = fixture.entries.map((row) =>
+          row === previous ? { ...previous, durationSeconds: 2100, revision: revision + 1 } : row,
+        );
+        return conflict;
+      }
       const next: Entry = {
         ...change,
         id: previous.id,

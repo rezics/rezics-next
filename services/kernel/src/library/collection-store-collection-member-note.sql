@@ -1,5 +1,5 @@
 UPDATE library.collection_member
-SET note = :note::nullable(text),
+SET note = CASE WHEN :set_destination::boolean THEN note ELSE :note::nullable(text) END,
     destination = CASE WHEN :set_destination::boolean THEN :destination::nullable(jsonb) ELSE destination END,
     transaction_id = :transaction_id
 WHERE route = :route AND collection_id = :collection_id AND member_id = :member_id AND deletion_id IS NULL

@@ -82,6 +82,7 @@ function fixture() {
         return work(state.proof);
       },
       hasCurrentAuthSession: async () => false,
+      renamePageVisit: () => 'a'.repeat(43),
       accessTokenForProof: async (proof: SessionProof) => {
         expect(proof).toBe(state.proof);
         if (!state.revalidate) throw new Error('session changed');
@@ -185,7 +186,10 @@ test('the default source reads a handleless human and reconciles a lost rename r
   expect(await response.json()).toEqual({ profile: { id: accountId, kind: 'actor', handle: null } });
   if (current.kind !== 'ready') throw new Error('missing review');
   const attempt = createRenameAttempt(current.target, 'AFTER')!;
-  expect(await nativeRenameSource.run(attempt)).toEqual({ kind: 'unknown' });
+  expect(await nativeRenameSource.run(attempt)).toMatchObject({
+    kind: 'unknown',
+    current: { kind: 'ready', target: { handle: 'after' } },
+  });
   expect(f.commands.map(({ body }) => body)).toEqual([
     {
       operationKey: attempt.operationKey,

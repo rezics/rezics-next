@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
@@ -166,8 +167,10 @@ test('composed rating controls label and submit their own question, value and re
           </QueryClientProvider>,
         ),
       );
+    const read = spyOn(client, 'fetchQuery').mockResolvedValue({ reader: 'reader', kind: 'ready', units: null });
     await renderRecovery();
     await act(async () => host.querySelector('form')!.querySelector('button[data-slot=rating-clear]')!.click());
+    await awaitVisibleRead(() => read.mock.calls.length === 1);
     expect(commands).toHaveLength(1);
     expect(commands[0]).toMatchObject({
       units: null,
@@ -202,9 +205,7 @@ test('composed rating controls label and submit their own question, value and re
     await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-retry-original"]')!.click());
     expect(commands).toHaveLength(2);
     expect(commands[1]).toBe(commands[0]);
-    const read = spyOn(client, 'fetchQuery').mockResolvedValue({ reader: 'reader', kind: 'ready', units: null });
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-slot="rating-read-current"]')!.click());
-    expect(read).toHaveBeenCalledTimes(1);
+    await awaitVisibleRead(() => read.mock.calls.length === 2);
     expect(host.querySelector('[data-slot="rating-recovery"]')).not.toBeNull();
     expect(host.textContent).toContain(m.subject_rating_control_read_separate({}, { locale: 'en' }));
     expect(commands).toHaveLength(2);

@@ -18,6 +18,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { CircleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
+import { useGameText, type GameText } from '../../renderer/game-text';
 import { PathField } from '../../renderer/instance-fields';
 import { LaunchPresetNames } from '../launch-diagnostics';
 import type { LaunchSetupProps } from '../builtin-plugins';
@@ -64,18 +65,29 @@ type LaunchState = ReturnType<typeof useVisualNovelLaunch>;
 
 export const LaunchPresetContext = createContext<LaunchState | null>(null);
 
-function identity(preset: Pick<VisualNovelPreset | Save, 'label' | 'language' | 'patch'>) {
-  return [preset.label, preset.language, preset.patch && 'Patch ' + preset.patch].filter(Boolean).join(' · ');
+function identity(preset: Pick<VisualNovelPreset | Save, 'label' | 'language' | 'patch'>, patch = 'Patch') {
+  return [preset.label, preset.language, preset.patch && patch + ' ' + preset.patch].filter(Boolean).join(' · ');
 }
 
-export function sessionSetupName(session: VisualNovelSession) {
-  return session.kind === 'direct' ? 'Direct launch' : identity(session);
+export function sessionSetupName(session: VisualNovelSession, t: GameText) {
+  return session.kind === 'direct'
+    ? t('Direct launch', '直接启动', '直接啟動')
+    : identity(session, t('Patch', '补丁', '修補程式'));
 }
 
 export function RestoreSetup({ session }: { session: VisualNovelSession }) {
+  const t = useGameText();
   const launch = useContext(LaunchPresetContext);
   if (!launch || launch.read.pending || launch.read.error || !launch.read.data || launch.read.data.damaged)
-    return <p>Restoring saves leaves the launch setup unchanged. Review it before playing.</p>;
+    return (
+      <p>
+        {t(
+          'Restoring saves leaves the launch setup unchanged. Review it before playing.',
+          '恢复存档不会更改启动配置。请在游戏前检查配置。',
+          '還原存檔不會變更啟動設定。請在遊玩前檢查設定。',
+        )}
+      </p>
+    );
   const active = launch.active;
   const same =
     session.kind === 'direct'
@@ -84,19 +96,30 @@ export function RestoreSetup({ session }: { session: VisualNovelSession }) {
         active.label === session.label &&
         active.language === session.language &&
         active.patch === session.patch;
-  if (same) return <p className="muted">Restoring saves leaves the launch setup unchanged.</p>;
+  if (same)
+    return (
+      <p className="muted">
+        {t(
+          'Restoring saves leaves the launch setup unchanged.',
+          '恢复存档不会更改启动配置。',
+          '還原存檔不會變更啟動設定。',
+        )}
+      </p>
+    );
   const previous = session.kind === 'preset' && launch.read.data.presets.find((item) => item.id === session.id);
   return (
     <p>
       {session.kind === 'preset' &&
         (!previous
-          ? 'The previous preset is no longer saved. '
+          ? t('The previous preset is no longer saved. ', '之前的预设已不存在。', '先前的預設已不存在。')
           : identity(previous) !== identity(session)
-            ? 'The preset details have changed. '
+            ? t('The preset details have changed. ', '预设内容已变更。', '預設內容已變更。')
             : '')}
-      Restoring saves keeps the current setup ·{' '}
+      {t('Restoring saves keeps the current setup', '恢复存档会保留当前配置', '還原存檔會保留目前的設定')} ·{' '}
       <strong>
-        <bdi>{active ? identity(active) : 'Direct launch'}</bdi>
+        <bdi>
+          {active ? identity(active, t('Patch', '补丁', '修補程式')) : t('Direct launch', '直接启动', '直接啟動')}
+        </bdi>
       </strong>
     </p>
   );

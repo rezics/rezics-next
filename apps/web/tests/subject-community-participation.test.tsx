@@ -289,12 +289,6 @@ test('native watch baseline skips per-card reads and a point read cannot settle 
     { id: threadId, viewerId: 'reader-one', watching: true },
   ]);
   expect(host.textContent).toContain(m.thread_watch_outcome_unknown());
-  const check = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-    (button) => button.textContent === m.thread_watch_check_again(),
-  );
-  expect(check).toBeDefined();
-  await act(async () => check!.click());
-  await act(async () => tick());
   expect(reads).toEqual([`${threadId}/reader-one`]);
   expect(host.textContent).toContain(m.thread_watch_outcome_unknown());
   expect(host.textContent).not.toContain(m.thread_watch_confirm_started());
@@ -338,17 +332,12 @@ test('native card watch can acknowledge, refresh current advice, and deliberatel
   const watch = action(m.thread_watch_watch());
   expect(watch).toBeDefined();
   await act(async () => {
+    watch!.focus();
     watch!.click();
-    await tick();
   });
-  expect(host.textContent).toContain(m.thread_watch_confirm_started());
-  const refresh = action(m.thread_watch_refresh_advice());
-  expect(refresh).toBeDefined();
-  await act(async () => {
-    refresh!.focus();
-    refresh!.click();
-    await tick();
-  });
+  await act(async () => tick());
+  expect(refreshes).toBe(1);
+  expect(action(m.thread_watch_refresh_advice())).toBeUndefined();
   expect(host.textContent).toContain(m.thread_watch_confirm_started());
   expect(host.textContent).toContain(m.thread_watch_refreshing());
   expect(action(m.thread_watch_watch())).toBeUndefined();
@@ -360,14 +349,12 @@ test('native card watch can acknowledge, refresh current advice, and deliberatel
   const stop = action(m.thread_watch_stop());
   expect(stop).toBeDefined();
   expect(window.document.activeElement === stop).toBe(true);
-  await act(async () => {
-    stop!.click();
-    await tick();
-  });
+  await act(async () => stop!.click());
+  await act(async () => tick());
   expect(host.textContent).toContain(m.thread_watch_confirm_stopped());
   expect(commands.map((command) => command.watching)).toEqual([true, false]);
   expect(reads).toEqual([]);
-  expect(refreshes).toBe(1);
+  expect(refreshes).toBe(2);
 });
 
 test('community reaction keeps the exact command through uncertainty and reconciles with one fresh point read', async () => {

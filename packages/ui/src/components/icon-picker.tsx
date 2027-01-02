@@ -2,11 +2,8 @@
 
 import { defaultFilter } from 'cmdk';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
-import { uiCopyLocale } from '../i18n/copy';
-import { Button } from '../shadcn/button';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '../shadcn/command';
-import { useLocale } from './locale';
-import { iconPickerPagination } from './icon-picker-messages';
+import { IndexedPageNavigation } from './page-navigation';
 
 export type IconSelection<Id extends string> = { readonly kind: 'icon'; readonly id: Id };
 
@@ -50,8 +47,6 @@ export function IconPicker<Id extends string>({
   labels: { readonly search: string; readonly empty: string };
   onSelect: (choice: IconSelection<Id>) => void;
 }) {
-  const locale = uiCopyLocale(useLocale().locale);
-  const [previous, next, position] = iconPickerPagination[locale];
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -78,66 +73,47 @@ export function IconPicker<Id extends string>({
     if (list.current) list.current.scrollTop = 0;
   }
   return (
-    <Command data-slot="icon-picker" label={labels.search} className="min-w-0 rounded-md border" shouldFilter={false}>
-      <CommandInput
-        ref={input}
-        aria-label={labels.search}
-        placeholder={labels.search}
-        value={query}
-        onValueChange={(value) => {
-          setQuery(value);
-          setPage(0);
-          if (list.current) list.current.scrollTop = 0;
-        }}
+    <div data-slot="icon-picker" className="min-w-0 rounded-md border">
+      <Command label={labels.search} shouldFilter={false}>
+        <CommandInput
+          ref={input}
+          aria-label={labels.search}
+          placeholder={labels.search}
+          value={query}
+          onValueChange={(value) => {
+            setQuery(value);
+            setPage(0);
+            if (list.current) list.current.scrollTop = 0;
+          }}
+        />
+        <CommandList ref={list} className="max-h-[min(19rem,45dvh)] min-w-0">
+          <CommandEmpty asChild>
+            <div role="option" aria-disabled="true">
+              {labels.empty}
+            </div>
+          </CommandEmpty>
+          {matches.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((option) => (
+            <CommandItem
+              key={option.id}
+              className="ui-touch-target"
+              value={option.id}
+              onSelect={(id) => {
+                const selected = catalogue.resolve(id);
+                if (selected) onSelect({ kind: 'icon', id: selected.id });
+              }}
+            >
+              <span aria-hidden="true">{option.glyph}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
+            </CommandItem>
+          ))}
+        </CommandList>
+      </Command>
+      <IndexedPageNavigation
+        labels={{ navigation: labels.search }}
+        page={currentPage + 1}
+        pages={pageCount}
+        onPageChange={(target) => move(target - 1)}
       />
-      <CommandList ref={list} className="max-h-[min(19rem,45dvh)] min-w-0">
-        <CommandEmpty asChild>
-          <div role="option" aria-disabled="true">
-            {labels.empty}
-          </div>
-        </CommandEmpty>
-        {matches.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((option) => (
-          <CommandItem
-            key={option.id}
-            className="ui-touch-target"
-            value={option.id}
-            onSelect={(id) => {
-              const selected = catalogue.resolve(id);
-              if (selected) onSelect({ kind: 'icon', id: selected.id });
-            }}
-          >
-            <span aria-hidden="true">{option.glyph}</span>
-            <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
-          </CommandItem>
-        ))}
-      </CommandList>
-      {pageCount > 1 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 p-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={currentPage === 0}
-            onClick={() => move(currentPage - 1)}
-          >
-            {previous}
-          </Button>
-          <span aria-live="polite" className="text-xs text-muted-foreground">
-            {position.replace('{page}', String(currentPage + 1)).replace('{pages}', String(pageCount))}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={currentPage + 1 === pageCount}
-            onClick={() => move(currentPage + 1)}
-          >
-            {next}
-          </Button>
-        </div>
-      ) : null}
-    </Command>
+    </div>
   );
 }

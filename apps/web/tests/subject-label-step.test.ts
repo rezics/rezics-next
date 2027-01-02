@@ -104,7 +104,7 @@ test('lost create replays its command, and known create advances only to its exa
   const originalAssign = calls.at(-1);
   expect(originalAssign).toMatchObject({
     path: `/v1/libraryLabels/${labelId}:assign`,
-    body: { subjectId },
+    body: { subjectId, expectedLabelRevision: 1 },
     authorization: 'Bearer original-token',
   });
   expect(await run(assign)).toMatchObject({ ok: true, assignment: { revision: 1 } });
@@ -215,7 +215,7 @@ test('a website JWT with a mounted scope catalogue fits both ordinary label cont
     });
     expect(calls.slice(1)).toMatchObject([
       { method: 'POST', path: '/v1/libraryLabels', authorization: original },
-      { method: 'POST', path: `/v1/libraryLabels/${labelId}:assign`, authorization: original, body: { subjectId } },
+      { method: 'POST', path: `/v1/libraryLabels/${labelId}:assign`, authorization: original, body: { subjectId, expectedLabelRevision: 1 } },
     ]);
     expect(calls[1]?.key).not.toBe(calls[2]?.key);
   } finally {

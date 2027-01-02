@@ -1,3 +1,6 @@
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
@@ -22,7 +25,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Scenario = 'visit' | 'sparse' | 'interrupted' | 'withdrawn' | 'unverified' | 'empty';
+type Scenario = 'visit' | 'sparse' | 'returned' | 'interrupted' | 'withdrawn' | 'unverified' | 'empty';
 
 function prepare(scenario: Scenario) {
   const release = prepareBookShowcase();
@@ -108,6 +111,22 @@ function prepare(scenario: Scenario) {
         failed = true;
         return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
       }
+      if (scenario === 'returned') {
+        const source = new URL(request.url);
+        const cursor = source.searchParams.get('cursor');
+        source.searchParams.delete('cursor');
+        const data = await (await original(new Request(source, request))).json();
+        if (!cursor) return Response.json({ ...data, links: [], partial: true, next: 'books-visible' });
+        if (cursor === 'books-visible')
+          return Response.json({
+            ...data,
+            links: visited ? [] : data.links.slice(0, 1),
+            partial: visited,
+            next: 'books-later',
+          });
+        visited = true;
+        return Response.json({ ...data, links: data.links.slice(1, 2), next: null });
+      }
       const response = await original(request);
       const data = await response.json();
       if (scenario === 'sparse' && !searchParams.has('cursor'))
@@ -144,6 +163,23 @@ function visit(mode: Scenario) {
 }
 export const FromBook: Story = { render: visit('visit') };
 export const Sparse: Story = { render: visit('sparse') };
+export const ChangedPrevious: Story = {
+  tags: ['interaction', '!dev'],
+  render: visit('returned'),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const next = await view.findByRole('link', { name: visitedPageName('next') });
+    await userEvent.click(next);
+    const back = await view.findByRole('link', { name: visitedPageName('previous') });
+    await expect(back).toHaveAttribute('href', expect.stringContaining('bookCursor=books-visible'));
+    await userEvent.click(back);
+    await expect(await view.findByText(m.public_read_sparse())).toBeVisible();
+    await expect(view.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
+      'href',
+      next.getAttribute('href')!,
+    );
+  },
+};
 export const Interrupted: Story = { render: visit('interrupted') };
 export const Withdrawn: Story = { render: visit('withdrawn') };
 export const Unverified: Story = { render: visit('unverified') };

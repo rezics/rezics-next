@@ -227,10 +227,12 @@ async function invoke(dataDir: string, command: string, input: string, revokeDev
     const cancel = new AbortController();
     const interrupt = () => cancel.abort(new Error('The Library command was interrupted.'));
     process.on('SIGINT', interrupt);
+    process.once('SIGTERM', interrupt);
     try {
       print(await localAutomation(dataDir, await createRequest(command, input, cancel.signal), cancel.signal));
     } finally {
       process.off('SIGINT', interrupt);
+      process.off('SIGTERM', interrupt);
     }
     return;
   }

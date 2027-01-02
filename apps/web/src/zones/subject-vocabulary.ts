@@ -10,7 +10,12 @@ export function corroborateZoneSubject(page: SubjectPageData, overview: SubjectP
     return page;
   const { catalogue } = overview;
   if (!catalogue || catalogue.state !== 'released') return page;
-  if (!isAssetShelf(catalogue.type) && !gameTypes.some((type) => type === catalogue.type)) return page;
+  if (
+    catalogue.type !== 'schema:Event' &&
+    !isAssetShelf(catalogue.type) &&
+    !gameTypes.some((type) => type === catalogue.type)
+  )
+    return page;
   const local = subjectBody(page);
   const native = subjectBody(overview);
   if (!local || !native || local.account || native.account) return page;

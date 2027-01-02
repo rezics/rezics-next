@@ -19,7 +19,7 @@ wording and scale, then save your answer. Changing the 6 leaves the 8 beside the
 cover intact. To rate a translation, open the exact edition and choose
 **Rate this edition** if a suitable question is available.
 
-In the sample book, [rate the narration](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--answer-narration).
+In the sample book, [rate the narration](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--answer-narration).
 Check the overall rating again after saving.
 
 ## Change a saved rating
@@ -33,8 +33,13 @@ Choose **Edit score and visibility**. Your saved score and audience stay above t
 draft. Check both before you save. Public ratings can appear on your profile.
 Changing either setting leaves the scores quoted in published reviews alone.
 
-Try [switching questions with an unsaved edit](https://storybook.rezics.com/?path=/story/pages-library-my-ratings--unsaved-selection-decision).
+Try [switching questions with an unsaved edit](https://storybook.rezics.dev/?path=/story/pages-library-my-ratings--unsaved-selection-decision).
 The [rating walkthrough](../../journeys/ratings.md#try-edit-one-saved-rating) shows which answer to check on return.
+
+If another tab changed the rating first, compare the latest score and visibility
+with your edit. Keep the newer answer or confirm your choice. When a response
+goes missing, the editor checks your current answer once. Even a matching score
+cannot confirm what happened to that request. Only **Retry original save** or **Retry original clear** sends it again.
 
 If you change your mind after a confirmed save, look for **Before this edit** on
 the same row. **Use previous answer** puts the earlier score and visibility back
@@ -57,9 +62,11 @@ audience filter on shared questions. Unsaved edits stay in the editor.
 Use **Your reviews** to look across works and places, including reviews without
 a rating. The rating filter does not limit your reviews.
 
-Type part of a title, question, reference or visible paragraph. This narrows the
-page. **Find next matches** looks ahead up to four pages at a time. Keep going
-when an empty page offers another search.
+Type part of a title, question, reference or visible paragraph. If nothing
+matches on this page, the picker searches up to four more pages. A different
+search can find entries on earlier pages. You can pause or change the text
+while it looks. Choose **Find next matches** for another page of results,
+or **Continue searching** if there are more pages to check.
 
 Choose **Preview file** and remove anything you want to keep out. Your current
 answer and a score quoted in a review may differ. Check for private ratings,
@@ -92,8 +99,9 @@ it from **Retired questions**. To remove a score, clear the answer. Zero counts 
 
 In **My ratings**, open **My questions · Only you**. Search by the start of the name
 and choose a question to see your scores from highest to lowest. Each page shows its
-own count. Keep going if a page is empty and offers **Next page**. After a merge, clearing
-an original answer leaves any answer on the destination intact.
+own count. The list checks up to four pages to find scores. If they’re all empty,
+**Next page** can continue the search. After a merge, clearing an original answer
+leaves any answer on the destination intact.
 
 Only you can see these questions and scores. They stay out of group averages and review
 quotes. The **Private** filter under **Shared questions** refers to a different choice,
@@ -108,7 +116,7 @@ recount. You keep your answer, though you may lose access to a protected questio
 If two Realms have the same name, match their short references before removing one
 from a comparison.
 
-Try [two Pacing questions from one community](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--similar-rating-questions).
+Try [two Pacing questions from one community](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--similar-rating-questions).
 Which asks about interludes? Then [find a later question](../../journeys/ratings.md#try-find-a-rating-question-across-communities).
 
 For a shared question, private and public answers both count anonymously in eligible averages. Clear an
@@ -120,14 +128,20 @@ needs five eligible votes for that question and group.
 1. Open **Reviews** on the work and start a review. Choose Global or a Realm you have joined.
    You can review the same work in different places. An existing review in that place
    opens for you to revisit.
-2. Write the review. **Show in review** makes the selected score visible to the review's
-   readers, even if your saved rating is private. Leave it unchecked to keep the score out
-   of the text.
+2. Add a title and write your review. On a phone, use **Aa** for formatting and **+** to insert
+   content. Choose themes and ratings below the editor. **Show in review** makes the selected
+   score visible to readers, even if your saved rating is private. Leave it unchecked to omit the score.
 3. Publish and follow replies in the thread. **Your reviews** finds your writing across
    places. If your opinion changes, edit the review and use **Check current answer** to
-   update the quoted score. Changing a rating alone keeps the published quotation intact.
+   compare that quotation with your current answer, even when the answer is private. If the
+   comparison fails, retry it in place. Choose whether to replace the score in this draft.
+   Changing a rating alone keeps the published quotation intact.
 
-In the sample review, [compare the published 7/10 with the new 8.5/10](https://storybook.rezics.com/?path=/story/pages-community-review-rating-citations--compare-saved-answer).
+To continue later, reopen the same work and destination in this browser with the same account.
+The title and text return automatically. Choose your themes and rating again. **More tools** offers
+**Export text** and **Clear draft**. On a shared device, check [local draft privacy](posts.md#start-a-thread).
+
+In the sample review, [compare the published 7/10 with the new 8.5/10](https://storybook.rezics.dev/?path=/story/pages-community-review-rating-citations--compare-saved-answer).
 Decide which score readers should see.
 
 Ratings and reviews are planned for the first public release. Sorting by Realm ratings

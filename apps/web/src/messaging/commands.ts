@@ -98,10 +98,10 @@ export function useMessagingOutbox(
     pending,
     retire,
     retry: send,
-    send(body: string) {
+    send(body: string, preserveDraft = false) {
       const clientMessageId = crypto.randomUUID();
       attempts.set(clientMessageId, body);
-      setDraft('');
+      if (!preserveDraft) setDraft('');
       setPending((previous) => [...previous, { clientMessageId, body, status: 'sending' }]);
       return send(clientMessageId);
     },

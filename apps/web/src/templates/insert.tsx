@@ -20,6 +20,7 @@ import { detailHref } from './address';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { readTemplate, TemplateError } from './api';
 import { TemplateInfo } from './common';
+import { useTemplateComparison } from './current-version';
 import { TemplatePicker } from './gallery';
 import { TemplateFill } from './insert-fill';
 import { transferAnswers } from './answer-transfer';
@@ -197,7 +198,10 @@ function FillVersion({
       : detail.editable && previous !== detail.revision
         ? previous
         : null;
-  const stale = command.failure instanceof TemplateError && [404, 409].includes(command.failure.status);
+  const stale =
+    command.failure instanceof TemplateError &&
+    command.failure.code !== 'template_read_only' &&
+    [404, 409].includes(command.failure.status);
   const enabled =
     visit.writable &&
     !detail.retired &&
@@ -346,32 +350,20 @@ function CheckVersion({
   canRetry?: boolean;
 }) {
   const visit = useTemplateVisit();
-  const [checking, check] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  const query = useQuery({
-    queryKey: [...templateReads, visit.key, 'compare', source.id],
-    queryFn: ({ signal }) => readTemplate({ id: source.id }, signal),
-    enabled: checking,
-    retry: false,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-  });
+  const query = useTemplateComparison(source.id, 'insert:' + source.revision);
   const next = query.data;
   useLayoutEffect(() => {
     const node = panel.current;
     if (!node) return;
     if (document.activeElement === document.body) node.focus({ preventScroll: true });
     if (node.contains(document.activeElement)) node.scrollIntoView({ block: 'nearest' });
-  }, [checking, next, query.error]);
+  }, [next, query.error]);
   return (
     <div ref={panel} tabIndex={-1} className="grid min-w-0 gap-2 scroll-my-6 text-sm wrap-anywhere outline-offset-4">
-      {!checking ? (
-        <Button type="button" className={actionClass} onClick={() => check(true)}>
-          {m.tpl_post_latest()}
-        </Button>
-      ) : query.isError ? (
+      {query.isError ? (
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
-      ) : !next ? (
+      ) : !next || query.isFetching ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : next.id !== source.id ||
         next.retired ||
@@ -486,12 +478,16 @@ function Selected({
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
         {reference && <Reference reference={reference} />}
         {hasAnswers && <Reference reference={{ revision, text: answerText(answers) }} />}
-        <CheckVersion
-          source={{ id: source.id, revision }}
-          choose={choose}
-          keep={keep}
-          retry={() => void query.refetch()}
-        />
+        {query.error instanceof TemplateError &&
+          [404, 409].includes(query.error.status) &&
+          query.error.code !== 'template_read_only' && (
+            <CheckVersion
+              source={{ id: source.id, revision }}
+              choose={choose}
+              keep={keep}
+              retry={() => void query.refetch()}
+            />
+          )}
       </>
     );
   const detail = query.data;

@@ -302,7 +302,9 @@ export function AccountIdentity(props: Record<string, unknown>) {
               </p>
             )}
           </div>
-          {!compact && <PublicClaims key={profile.id} scope={{ accountId: profile.id }} locale={value.locale} />}
+          {!compact && (
+            <PublicClaims key={`claims-${profile.id}`} scope={{ accountId: profile.id }} locale={value.locale} />
+          )}
           <div data-slot="agent-actions" className="contents">
             <ActionBar
               label={m.library_entry_actions({ title: name }, options)}
@@ -319,7 +321,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
               {profile.kind === 'actor' && profile.handle && <ProfileMessagingActions accountId={profile.id} />}
             </ActionBar>
           </div>
-          <AccountManagementLinks key={profile.id} id={profile.id} value={value} />
+          <AccountManagementLinks key={`management-${profile.id}`} id={profile.id} value={value} />
           {!compact && profile.bio && (
             <p data-slot="agent-bio" className="max-w-prose leading-7 text-pretty whitespace-pre-line">
               {profile.bio}

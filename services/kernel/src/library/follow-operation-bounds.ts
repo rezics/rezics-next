@@ -205,12 +205,28 @@ const sourceHookSQL = Object.freeze({
     WHERE route = edge.route AND account_id = edge.account_id`,
 });
 
+// Reserve the larger upsert path and a possible last-follower delete. A
+// subscription toggle touches only the same partition's existing count.
+function pageChoiceWork(route: number, targetId: string) {
+  const key = [targetId, route >> 4];
+  const update = `INSERT INTO library.page_follow_count AS counts (target_id, partition_no, followers, subscribers)
+    VALUES (page_key, source_partition, 1, subscribed)
+    ON CONFLICT (target_id, partition_no) DO UPDATE
+    SET followers = counts.followers + 1, subscribers = counts.subscribers + EXCLUDED.subscribers`;
+  const remove = 'DELETE FROM library.page_follow_count WHERE target_id = page_key AND partition_no = source_partition';
+  return sumBounds(
+    sqlWork(update, [...key, -1, -1], { ...point(size(int8)), rows: 3, points: 2 }),
+    sqlWork(remove, key, { ...point(0), rows: 2, points: 2, output: 0 }),
+  );
+}
+
 export function followSourceHookWork(
   input: Pick<Input<typeof apply>, 'route' | 'account_id' | 'target_type' | 'target_id' | 'state' | 'time'>,
 ): Bound {
   const owner = [input.route, input.account_id];
   const source = [...owner, input.target_type, input.target_id];
   return sumBounds(
+    ...(input.target_type === 'page' ? [pageChoiceWork(input.route, input.target_id)] : []),
     sqlWork(sourceHookSQL.account, owner, { ...point(5), output: 0 }),
     // owner heap old/new + PK and bootstrap index. Source heap old/new + PK,
     // owner-pending, original-page and partition-pending indexes.
@@ -235,8 +251,16 @@ export function followMutationPlan(input: Input<typeof apply>) {
     'apply',
     apply,
     input,
-    // Live edges maintain both audience-directory indexes and the optional account-kind index.
-    { keys: 1, rows: 15, points: 7, seeks: 1, output: 1, width: size({ changed: true }) },
+    // The Page-priority and account-kind indexes are mutually exclusive.
+    // Charge old and new index entries where Page ordering may change.
+    {
+      keys: 1,
+      rows: input.target_type === 'page' ? 17 : 15,
+      points: input.target_type === 'page' ? 8 : 7,
+      seeks: 1,
+      output: 1,
+      width: size({ changed: true }),
+    },
     followSourceHookWork(input),
     (row) => row?.changed === true,
   );

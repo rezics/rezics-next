@@ -48,7 +48,7 @@ export function PersonalAniListImportPage({ visit }: { visit?: AniListVisit | nu
 function AniListImportSession({ visit }: { visit: AniListVisit }) {
   const port = useAniListImportPort();
   const journey = useRef<AniListJourney | null>(null);
-  if (!journey.current) journey.current = createAniListJourney({ port, visit });
+  if (!journey.current) journey.current = createAniListJourney({ port, visit, onProgress: (state) => setSnap(state) });
   const [snap, setSnap] = useState<AniListJourneySnapshot>(() => journey.current!.snapshot());
   const questionReadStarted = useRef(false);
   useEffect(() => {
@@ -96,7 +96,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
   useLoadingFeedback(snap.busy);
   const reviewedRows = snap.meta.filter((row) => row.reviewId);
   const reviewedCount = reviewedRows.length;
-  const canRetry = snap.outcomes.some((item) => item.status === 'failed');
+  const canRetry = snap.canRetry;
 
   const primaryAction =
     snap.stage === 'review' ? (
@@ -184,10 +184,10 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
             <ImportAction
               type="button"
               variant="outline"
-              disabled={locked && snap.stage !== 'applying'}
+              disabled={snap.stopping || (locked && snap.stage !== 'applying')}
               onClick={() => void act((current) => current.cancelAdmission())}
             >
-              {snap.busy ? m.library_anilist_cancelling() : m.library_anilist_cancel()}
+              {snap.stopping ? m.library_anilist_cancelling() : m.library_anilist_cancel()}
             </ImportAction>
           ) : null}
           <ImportAction

@@ -36,6 +36,7 @@ and [the cost of a complete visit](../../../../docs/capabilities/search/filtered
 | Search across kinds                        | [Mixed discovery](docs/mixed-discovery.md), [query ordering](discovery-query.md) and [union](discovery-union.md)                       |
 | Refine or autocomplete                     | [Facet pages and questions](docs/facets.md), [retained values](cost-retained-facets.md) and [scoped suggestions](scoped-suggestion.md) |
 | Order by rating                            | [Global phases](docs/rating-order.md) or [native Realm traversal](realm-rating-native.md)                                              |
+| Browse events on a timeline               | [Calendar and story timelines](docs/events.md) |
 | Find a work, edition or name               | [Work context and credits](docs/works-and-credits.md), [releases](release-search.md) and [Characters and People](character-person.md)  |
 | Browse a selected source                   | [Find Collections](collection-discovery.md), [Concepts](concept-browse.md), [Realms](realm-discovery.md) and [Reviews](review-discovery.md) |
 | Find Subjects by public About text         | [Selected About posts](docs/documents.md#search-within-selected-about-posts)                                                           |

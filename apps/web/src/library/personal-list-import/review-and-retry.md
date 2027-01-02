@@ -114,9 +114,11 @@ Review inputs and selected apply commands are copied and frozen before sending, 
 the original operands and key even if the form changes. A new review returns to review before confirmation, and an
 authoritative page without a decision removes the previous local selection.
 
-A VNDB deadline returns receipts for the effects already attempted. Resume sends only the unacknowledged
-remainder of that batch and the later confirmed batches in order. Match a receipt by ordinal, effect kind and
-review ID so a Library state cannot settle a vote. An uncertain cancellation blocks Resume until resolved.
+A VNDB deadline returns receipts for the effects already attempted. An ordered prefix of settled effects
+continues with only the unattempted remainder and later confirmed batches. Yield between commands and stop
+on cancellation, failed admission, changed session or an uncertain result. A deadline with no progress
+offers Resume. Match each receipt by ordinal, effect kind and review ID so a Library state cannot settle
+a vote. An uncertain cancellation blocks Resume until resolved.
 After a refused cancellation, only an explicit Resume can continue the queue. Returning to review retires
 that queue and reads the retained page before a new confirmation. A missing initial upload (404) offers
 a fresh file picker and Library exit without retaining the address for replacement, cancellation or deletion.
@@ -293,8 +295,8 @@ the page shows only the supplied item count when the producer has supplied no up
 Bangumi reviews can be inspected without returning the native controller to an admitting stage.
 
 Stories use the existing routed hosts and actual provider pages with illustrative contract-shaped responses and
-sample exports. ImportDeadline opens a retained review and uses the production confirmation controls to pause
-at the resume decision. ResumeRemaining continues through that choice and checks the requests. DifferentMember
+sample exports. ImportDeadline confirms a retained review once and checks the remaining commands after a partial receipt.
+ResumeRemaining verifies that a later deadline without progress stops for Resume. DifferentMember
 opens the same address under a second account. UnchangedReopen saves two Library states and two votes,
 leaves through the Library link, then uses Back to read the same upload without submitting any effects.
 Locale and viewport follow the toolbar.

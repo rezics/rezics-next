@@ -86,10 +86,11 @@ async function followArchiveMenu(canvasElement: HTMLElement, entry: string, ...b
 export const Home: Story = {};
 
 export const Guest: Story = {
-  args: { visitor: 'Signed Out' },
+  globals: { visitor: 'guest' },
 };
 
 export const FollowFromHero: Story = {
+  globals: { visitor: 'member' },
   tags: ['!dev', 'interaction'],
   name: 'Follow the archive and return from its directory',
   play: async ({ canvasElement }) => {

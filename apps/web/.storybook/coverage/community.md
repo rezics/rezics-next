@@ -129,7 +129,7 @@ with a synthetic mention ID. Its thread and posts fixtures lack a matching readi
 | apps/web/src/routes/threads/$id_.$slug.tsx | read an opening with spoilers and no replies | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReadingSpoilers |
 | apps/web/src/routes/threads/$id_.$slug.tsx | start the first reply to a long opening | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#LongWriting |
 | apps/web/src/routes/threads/$id_.$slug.tsx | return to the beginning from an empty later window | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#SparseContinuation |
-| apps/web/src/routes/threads/$id_.$slug.tsx | navigate sections of a long post in the reading region | anonymous | apps/web/src/stories/community/threads/thread-reading-region.stories.tsx#LongDocument |
+| apps/web/src/routes/threads/$id_.$slug.tsx | navigate sections of a long post in the reading region | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#LongDocument |
 | apps/web/src/routes/threads/$id_.$slug.tsx | read a discussion with 237 replies | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#LargeConversation |
 | apps/web/src/routes/threads/$id_.$slug.tsx | start the long discussion without a saved position | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#LongDiscussionMember |
 | apps/web/src/routes/threads/$id_.$slug.tsx | resume at a saved reply on a later page | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#LaterPage |

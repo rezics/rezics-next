@@ -30,6 +30,7 @@ export type LibraryFollowingStoryMode =
   | 'return-readmission'
   | 'same-cursor-retry'
   | 'native-zone'
+  | 'publisher-pages'
   | 'realm-categories'
   | 'ambiguous'
   | 'namesakes'
@@ -165,6 +166,47 @@ function nativeRows(): FollowEdge[] {
       zoneRow('00000000-0000-4000-8000-000000000085'),
       ...rows.slice(0, 2).map((row) => ({ ...row, target: null })),
     ];
+  }
+  if (mode === 'publisher-pages') {
+    const base = {
+      targetType: 'page',
+      state: 'following',
+      reason: 'explicit',
+      updatedAt: rows[0]!.updatedAt,
+      ownerId: rows[0]!.ownerId,
+    } as const;
+    const publishers = [
+      'Lantern Press',
+      'Lantern Press',
+      null,
+      'Garden Notes',
+      'A Field Guide to the Reading Rooms of the Northern Islands',
+      'Handbound',
+      'The Bookbinder',
+      '森の図書室',
+      'Small Edition',
+      'Winter Almanac',
+      'Copperplate',
+      'Harbor Atlas',
+      'River Street Books',
+      'Les heures de lecture',
+      'New Leaf',
+      'The Cartographers',
+      'Folio',
+      'Open Shelves',
+      '市集週刊',
+      'Quiet Corners',
+      'After Hours Review',
+    ];
+    for (const [index, label] of publishers.entries()) {
+      const targetId = '0192f3a0-6c1e-7b2a-9d4e-' + String(85 + index).padStart(12, '0');
+      rows.push({
+        ...base,
+        targetId,
+        target: label ? { id: targetId, type: 'page', label } : null,
+        destination: label ? { kind: 'page', pageId: targetId } : { kind: 'unavailable' },
+      });
+    }
   }
   if (mode === 'native-zone') rows.unshift(zoneRow());
   if (mode === 'realm-sources') {
@@ -308,6 +350,11 @@ function list(request: Request) {
     };
   }
   if (mode === 'none') return page([], null, targetType);
+  if (mode === 'publisher-pages') {
+    const targets = base.filter((row) => !targetType || row.targetType === targetType);
+    if (query.get('cursor') === followingStoryCursor) return page(targets.slice(20), null, targetType);
+    return page(targets.slice(0, 20), targets.length > 20 ? followingStoryCursor : null, targetType);
+  }
   if (mode === 'kind-windows' && (targetType === 'subject' || targetType === 'zone')) {
     const targets =
       targetType === 'zone'
@@ -372,6 +419,10 @@ function longRows(base: FollowEdge[]) {
   });
 }
 
+function basicFollow({ targetId, targetType, ownerId, reason, state, updatedAt }: FollowEdge) {
+  return { targetId, targetType, ownerId, reason, state, updatedAt };
+}
+
 function findRow(targetId: string) {
   const base = nativeRows();
   return (
@@ -391,14 +442,13 @@ export const routes: FakeRoute[] = [
         return;
       const found = match && findRow(match[1]!);
       if (!found || removed.has(found.targetId)) return;
-      const { target: _target, ...follow } = found;
-      const publicFollow = follow.targetId === followingStoryCollectionId;
+      const publicFollow = found.targetId === followingStoryCollectionId;
       return storyFollowPoint(
         removed,
         request,
         request.method === 'GET' && new URL(request.url).searchParams.get('view') === 'FULL'
           ? fullFollowingProjection(found)
-          : follow,
+          : basicFollow(found),
         publicFollow ? 'public' : 'private',
         mode === 'many' && publicFollow,
       );
@@ -458,7 +508,7 @@ export const routes: FakeRoute[] = [
         interrupted = null;
       }
       removed.delete(targetId);
-      return { status: 200, follow: { ...row, reason: 'explicit', audience: 'private' } };
+      return storyFollowPoint(removed, request, { ...basicFollow(row), reason: 'explicit' });
     },
   },
   {
@@ -471,8 +521,7 @@ export const routes: FakeRoute[] = [
       const found = findRow(targetId);
       if (!found) return;
       removed.add(targetId);
-      const { target: _target, ...follow } = found;
-      return { status: 200, follow: { ...follow, state: 'unfollowed' } };
+      return storyFollowPoint(removed, request, { ...basicFollow(found), state: 'unfollowed' });
     },
   },
 ];

@@ -4,7 +4,7 @@ import {
   type MainAuthClosureReader,
 } from '../access/main-auth-closure-contract.ts';
 import { parseMainErasureEvidence, type MainErasureSender } from '../access/main-erasure-contract.ts';
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { parseBoundedBody } from '../http/body.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { httpRequestDeadline } from '../request/deadline.ts';
@@ -14,9 +14,11 @@ import { ConfigError } from '../database/config-error.ts';
 import {
   fields,
   isMainIdentity,
+  isMainInstallation,
   isMainProposal,
   isMainTicket,
   type MainAuthority,
+  type MainConnection,
   type MainDecision,
 } from '../command/main-protocol.ts';
 import {
@@ -25,7 +27,7 @@ import {
   type MainLifecycleReader,
 } from '../access/main-lifecycle-contract.ts';
 
-const path = '/internal/main/authority/v1';
+const path = '/internal/main/authority/v2';
 const headers = { 'cache-control': 'private, no-store' };
 const empty = (status: number) => new Response(null, { status, headers });
 export const MAIN_REQUEST_BYTES = 512 * 1024;
@@ -34,6 +36,7 @@ const concurrency = 8;
 const timeout = 2000;
 
 export type MainService = MainAuthority & {
+  probe(deadline: number): Promise<string>;
   lifecycle: MainLifecycleReader;
   erasure: MainErasureSender;
   authClosure: MainAuthClosureReader;
@@ -68,6 +71,8 @@ export function mainAuthorityHandler(secret: string | undefined, service: MainSe
       const { nonce, method, input } = body;
       const reply = (result: unknown) => Response.json({ nonce, result }, { headers });
       switch (method) {
+        case 'probe':
+          return input === null ? reply(await service.probe(deadline)) : empty(400);
         case 'current':
           if (
             !fields(input, ['identity', 'progress']) ||
@@ -114,11 +119,18 @@ export function mainAuthorityHandler(secret: string | undefined, service: MainSe
   };
 }
 
-export type MainConfig = Readonly<{ origin: string; secret: string }>;
+export type MainConfig = Readonly<{ origin: string; secret: string; revision: string }>;
 
 export function readMainConfig(env: NodeJS.ProcessEnv): MainConfig | undefined {
-  const { MAIN_AUTHORITY_URL: origin, MAIN_AUTHORITY_SECRET: secret } = env;
-  if (origin === undefined && secret === undefined && env.KERNEL_REQUIRE_MAIN_AUTHORITY === undefined) return;
+  const { MAIN_AUTHORITY_URL: origin, MAIN_AUTHORITY_SECRET: secret, MAIN_AUTHORITY_REVISION: revision } = env;
+  if (
+    origin === undefined &&
+    secret === undefined &&
+    revision === undefined &&
+    env.KERNEL_REQUIRE_MAIN_AUTHORITY === undefined
+  )
+    return;
+  if (!revision || !/^[0-9a-f]{40}$/.test(revision)) throw new ConfigError('MAIN_AUTHORITY_REVISION');
   if (!validMainSecret(secret) || secret === env.VAULT_ACCESS_SECRET) throw new ConfigError('MAIN_AUTHORITY_SECRET');
   const url = origin ? URL.parse(origin) : null;
   if (
@@ -131,7 +143,7 @@ export function readMainConfig(env: NodeJS.ProcessEnv): MainConfig | undefined {
     url.hash
   )
     throw new ConfigError('MAIN_AUTHORITY_URL');
-  return { origin: url.origin, secret };
+  return { origin: url.origin, secret, revision };
 }
 
 function invalid(): never {
@@ -141,7 +153,7 @@ function invalid(): never {
 export function connectMainAuthority(
   config: MainConfig,
   send: (request: Request) => Promise<Response> = (request) => fetch(request),
-): MainService {
+): MainService & MainConnection {
   const url = new URL(path, config.origin);
   async function call(method: keyof MainService, input: unknown, deadline: number): Promise<unknown> {
     const nonce = crypto.randomUUID();
@@ -186,10 +198,19 @@ export function connectMainAuthority(
     return invalid();
   }
   return {
+    recoveryBinding: createHmac('sha256', config.secret)
+      .update(JSON.stringify(['main-recovery:1', url.origin, config.revision]))
+      .digest('base64url'),
+    async probe(deadline) {
+      const installation = await call('probe', null, deadline);
+      return isMainInstallation(installation) ? installation : invalid();
+    },
     async current(identity, progress, deadline) {
       const result = await call('current', { identity, progress }, deadline);
-      if (result === 'allow' || result === 'deny' || result === 'closed') return result;
-      return invalid();
+      if (!fields(result, ['installation', 'vote']) || !isMainInstallation(result.installation)) return invalid();
+      const { installation, vote } = result;
+      if (vote !== 'allow' && vote !== 'deny' && vote !== 'closed') return invalid();
+      return { installation, vote };
     },
     decide: async (proposal, deadline) => decision(await call('decide', proposal, deadline)),
     resolve: async (ticket, deadline) => decision(await call('resolve', ticket, deadline)),

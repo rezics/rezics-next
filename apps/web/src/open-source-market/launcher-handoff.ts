@@ -1,10 +1,17 @@
-import { launcherReleaseActivationHref } from '@rezics/launcher-contract';
+import { isLauncherBuildPin, launcherReleaseActivationHref } from '@rezics/launcher-contract';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import type { SessionEnv } from '../session/client';
 import { launcherReleaseRef } from './project-release-data';
 
-type HandoffInput = { viewer: string; subjectId: string; packageId: string; releaseId: string; version: string };
+type HandoffInput = {
+  viewer: string;
+  subjectId: string;
+  packageId: string;
+  releaseId: string;
+  version: string;
+  build?: string;
+};
 type HandoffResult = { state: 'ready'; href: string } | { state: 'unavailable' };
 const subjectPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\s\S])/u;
 const unavailable = { state: 'unavailable' } as const;
@@ -19,6 +26,7 @@ export const prepareLauncherHandoff = createServerFn({ method: 'POST' })
       typeof input.subjectId !== 'string' ||
       !subjectPattern.test(input.subjectId) ||
       !launcherReleaseRef(input.packageId, input.releaseId) ||
+      ('build' in input && !isLauncherBuildPin(input.build)) ||
       typeof input.version !== 'string' ||
       !input.version.length ||
       input.version.length > 128
@@ -35,7 +43,7 @@ export const prepareLauncherHandoff = createServerFn({ method: 'POST' })
       const { env } = await import('cloudflare:workers');
       const { configuredKernelOrigin } = await import('../kernel/client');
       const { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } = await import('../session/request');
-      const { viewer, subjectId, packageId, releaseId, version } = data;
+      const { viewer, subjectId, packageId, releaseId, version, build } = data;
       if (await prepareSession(request, env as Partial<SessionEnv>)) return unavailable;
       const csrf = requestCsrfToken(request);
       const authorization = viewerCredential(request);
@@ -61,7 +69,7 @@ export const prepareLauncherHandoff = createServerFn({ method: 'POST' })
       }
       const { ticket }: { ticket?: unknown } = await response.json();
       if (typeof ticket !== 'string') return unavailable;
-      const href = launcherReleaseActivationHref({ subjectId, packageId, releaseId, ticket });
+      const href = launcherReleaseActivationHref({ subjectId, packageId, releaseId, ticket, ...(build && { build }) });
       return href ? { state: 'ready', href } : unavailable;
     } catch {
       return unavailable;

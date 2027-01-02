@@ -1,3 +1,20 @@
+import { execFileSync } from 'node:child_process';
+
+// Only indexed regular files are publishable. Exclude submodules and symlinks.
+export function trackedHandbookSources(root: string) {
+  const index = execFileSync('git', ['ls-files', '--stage', '-z'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return new Set(
+    index
+      .split('\0')
+      .filter((entry) => entry.startsWith('100'))
+      .map((entry) => entry.slice(entry.indexOf('\t') + 1)),
+  );
+}
+
 // URL rules shared by the publisher and callers that link to the same repository pages.
 export function handbookRoute(file: string): string | undefined {
   if (!file.endsWith('.md')) return;

@@ -18,7 +18,9 @@ introduction without a follow or authoring action. Private results are excluded 
 The guest picker and Connect preserve the directory cursor while omitting private introductions from
 publication choices. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
 Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
-waiting. A sparse page can continue. Closure removes every row.
+waiting. An empty page with a fresh cursor checks up to 32 more while visible and online. The
+reader may stop and resume the same check. A page with rows still offers the next page.
+Closure removes every row.
 
 Show the public address beside the linked name, for example `Reading group r/fox-west`. When names repeat and
 a row has no address, show a short ID. Expand colliding fragments to the full UUID. Compare only
@@ -32,7 +34,9 @@ The directory keeps the latest continued window or selected row for each ranking
 a sort change or a repeated trip through Forward reads the current rows at the saved cursor. Only the
 same history entry, address, session and reader may reuse the position. Focus the selected Realm if still
 available, otherwise the retry action or results region. Moving away while loading cancels that focus
-attempt without losing the window. Restart and closure discard the position.
+attempt without losing the window. The directory and Search offer the next cursor and a fresh first-page
+read from later results. They keep no predecessor path. A failed first-page read keeps the accepted rows
+and Retry repeats that cursor-free request. A successful restart or closure discards the position.
 
 The directory observes the installed session only for its destinations. Signed-out Create Realm opens the
 account dialog with the localized creation destination. A signed-in reader can open Your Realms or creation

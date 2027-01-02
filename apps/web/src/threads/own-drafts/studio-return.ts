@@ -2,12 +2,13 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../../session/browser-state';
 import { rememberHistoryReturnFocus } from '../../shell/history-return-focus';
-import type { OwnDraftCoordinate, OwnDraftIdentity } from './model';
+import type { OwnDraftCoordinates, OwnDraftIdentity } from './model';
 
 type DraftReturn = {
   accountId: string;
   authnEpoch: number;
-  coordinates: readonly OwnDraftCoordinate[];
+  coordinates: OwnDraftCoordinates;
+  searchOrigin?: OwnDraftCoordinates | undefined;
   postId: string;
   query: string;
 };

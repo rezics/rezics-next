@@ -74,6 +74,20 @@ function evidence(...saves: ReturnType<typeof saved>[]) {
   return json(200, { items: saves.map(({ body: _body, ...selection }) => selection) });
 }
 
+test('a paired Studio reader can resume sparse chapter windows only on the requested structure', async () => {
+  const selected = { catalogueId, revisionId, throughChapter: 212, search: 'Gate' };
+  const page = { catalogueId, revisionId, chapterCount: 521, firstChapter: 133, lastChapter: 212, items: [] };
+  const { sent, fetch } = transport(json(200, page), json(200, { ...page, revisionId: routed() }));
+  const { call } = rezicsAgent({ topics, personalSession: session(fetch, host.accountId, ['agent_studio:read']) });
+  await expect(call('studio_chapter_window', { ...selected, around: routed() })).rejects.toThrow();
+  expect(await call('studio_chapter_window', selected)).toEqual(page);
+  const url = new URL(sent[0]!.url);
+  expect(url.pathname).toBe(`/v1/hostedCatalogues/${catalogueId}/outline/chapters`);
+  expect(Object.fromEntries(url.searchParams)).toEqual({ revisionId, throughChapter: '212', search: 'Gate' });
+  await expect(call('studio_chapter_window', selected)).rejects.toThrow('selection');
+  expect(sent).toHaveLength(2);
+});
+
 test('only a selected author host can follow sparse inventory and read beyond the first window of an exact save', async () => {
   const cursor = 'withheld.20';
   const source = saved(revisionId, 'The last page.');
@@ -651,7 +665,7 @@ test('a retained batch beyond the direct outline limit survives retry and source
   const { sent, agent } = transport(
     new Error('Disconnected'),
     json(200, { ...collecting, batch: { firstInputPosition: '0', inputVersion: '1', itemCount: 513, replayed: true } }),
-    json(200, collecting),
+    json(200, { ...collecting, savedOccurrenceIds: [batch.occurrenceIds[0]!] }),
     json(200, { ...collecting, stage: { ...collecting.stage, state: 'building' } }),
     json(200, partial),
     json(200, { ...retained, candidateReady: false, candidate: { ...retained.candidate, sealed: false } }),
@@ -666,9 +680,13 @@ test('a retained batch beyond the direct outline limit survives retry and source
   expect(await sent[0]!.json()).toEqual(await sent[1]!.json());
   expect(sent[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(batch.key));
   expect(sent[1]!.headers.get('idempotency-key')).toBe(JSON.stringify(batch.key));
+  expect(
+    await call('studio_release_progress', { ...where, checkOccurrenceIds: [duplicate], key: key() }),
+  ).toMatchObject({ savedOccurrenceIds: [duplicate] });
   expect(await call('studio_release_freeze', { ...where, inputCount: '513', key: key() })).toMatchObject({
     next: 'advance',
   });
+  expect(await sent[3]!.json()).toEqual({ expectedInputCount: '513' });
   expect(await call('studio_release_advance', { ...where, key: key() })).toMatchObject({
     selection: null,
     next: 'advance',
@@ -695,10 +713,12 @@ test('a retained batch beyond the direct outline limit survives retry and source
 
 test('a sparse review pins the candidate before activation and the same two keys recover a lost publication', async () => {
   const cursor = 'next-delta';
-  const reviewPage = { ...selection, items: [], nextCursor: cursor };
+  const part = { kind: 'part', title: 'Morning', ordinal: 1, parentId: null, parentTitle: null };
+  const outline = [{ occurrenceId: routed(), unavailable: false, before: part, after: { ...part, ordinal: 0 } }];
+  const reviewPage = { ...selection, outline, items: [], nextCursor: cursor };
   const after = { title: 'Gate', isDefault: true, target: { ...address, revisionId, sha256: 'c'.repeat(64) } };
   const change = { occurrenceId: routed(), language: 'fr', change: 'added', before: null, after };
-  const last = { ...selection, items: [change], nextCursor: null };
+  const last = { ...selection, outline: [], items: [change], nextCursor: null };
   const wrong = { ...retained, candidate: { ...retained.candidate, generationId: routed() } };
   const activated = { ...ready, state: 'activated', publicationId: routed() };
   const { sent, agent } = transport(
@@ -714,7 +734,11 @@ test('a sparse review pins the candidate before activation and the same two keys
     json(200, activated),
   );
   const draft = agent('draft');
-  expect(await draft.call('studio_release_review', selection)).toMatchObject({ review: null, nextCursor: cursor });
+  expect(await draft.call('studio_release_review', selection)).toMatchObject({
+    review: null,
+    outline,
+    nextCursor: cursor,
+  });
   await expect(draft.call('studio_release_review', { ...selection, cursor })).rejects.toThrow('selection');
   const result = (await draft.call('studio_release_review', { ...selection, cursor })) as {
     review: Record<string, unknown>;

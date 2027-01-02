@@ -38,6 +38,7 @@ type Host = ComponentProps<typeof WorkbenchExtensions>['api'];
 
 function localHost(failOnce: boolean, diagnostics = false, initial = original, saved = original): Host {
   let state: WorkbenchState = { safeMode: false, extensions: [initial], favorites: [], issues: [] };
+  const observers = new Set<() => void>();
   let history: ExtensionActivity[] = diagnostics
     ? [
         { at: 1778217300000, target: 'example.fabric-check/check', action: 'command', outcome: 'completed' },
@@ -73,10 +74,15 @@ function localHost(failOnce: boolean, diagnostics = false, initial = original, s
   return {
     listWorkbenchExtensions: async () => state,
     onExtensionsChanged: () => () => {},
+    onExtensionActivityChanged(listener) {
+      observers.add(listener);
+      return () => observers.delete(listener);
+    },
     listExtensionActivity: async () => history,
     copyExtensionDiagnostic: async () => {},
     clearExtensionActivity: async () => {
       history = [];
+      for (const notify of observers) notify();
     },
     previewGitHubExtension: async () => {
       throw new Error('GitHub is unavailable in this local example.');

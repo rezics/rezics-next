@@ -315,7 +315,7 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
         'cursor',
       ),
     ).toBe('cursor-3');
-    const previous = host.querySelector('[data-slot="previous-group"]') as HTMLAnchorElement;
+    const previous = host.querySelector('nav a[rel="prev"]') as HTMLAnchorElement;
     expect(previous).not.toBeNull();
     const previousAddress = new URL(previous.href);
     expect(previousAddress.searchParams.get('cursor')).toBeNull();
@@ -346,7 +346,7 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
     expect(host.querySelector('[data-slot="restart-group"]')).not.toBeNull();
     await router.navigate({ href: previous.getAttribute('href')! });
     await flush();
-    expect(host.querySelector('[data-slot="previous-group"]')).toBeNull();
+    expect(host.querySelector('nav a[rel="prev"]')).toBeNull();
     expect(host.textContent).not.toContain(messages.work_cast_window_changed());
     await click(host.querySelector('[data-slot="continue-group"]') as HTMLAnchorElement);
     expect(held[2]!.request.cursor).toBe('opaque-window-2');

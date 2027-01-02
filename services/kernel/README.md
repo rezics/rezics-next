@@ -98,7 +98,9 @@ daily spending limits, private usage and evidence-based recovery.
 
 ## Durable work
 
-The API can persist work before a worker is running. [Worker operations](docs/worker.md) cover
+The API can persist queued work before a worker is running. Split Main requires
+[active recovery](../platform/README.md#storage-and-recovery-prerequisites) for fresh preparations.
+[Worker operations](docs/worker.md) cover
 registration, pool size, shutdown, rolling deployments and retention. [Membership workflows](docs/worker.md#membership-workflows)
 use sealed approvals and the installed Realm adapter. [Shared-history erasure](docs/worker.md#shared-history-erasure) records which
 artifacts can be retired and which owners still need coverage.
@@ -167,6 +169,8 @@ the availability of the core API independently of Redis. [Hosted setup](../../to
 
 ### Writes, identity and workers
 
+- Leave split Main disabled outside [isolated qualification](../../tools/release/README.md#adding-main).
+  Configure `MAIN_AUTHORITY_URL`, `MAIN_AUTHORITY_SECRET` and `MAIN_AUTHORITY_REVISION` together.
 - [Writes](docs/commands.md) require `KERNEL_WRITE_RATE_SECRET` for rate charging.
   `KERNEL_WRITE_RATE_OVERRIDES` selects budgets. Configure `KERNEL_RATE_TRUSTED_PROXY_PEERS`
   and `KERNEL_RATE_CLIENT_IP_HEADER` only for a trusted proxy.

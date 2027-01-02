@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { realmModerationHome } from '../../support/realm-moderation-story';
+import { realmConcurrentPin, realmModerationHome } from '../../support/realm-moderation-story';
 
 const meta = {
   title: 'Realms/Moderation/Content Cards',
@@ -9,3 +9,5 @@ const meta = {
 export default meta;
 
 export const ReadersAcrossLanguages: StoryObj<typeof meta> = realmModerationHome;
+
+export const ConcurrentPin: StoryObj<typeof meta> = realmConcurrentPin;

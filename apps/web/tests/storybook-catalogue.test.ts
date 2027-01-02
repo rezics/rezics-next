@@ -1,10 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type Page, type Route } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
-import { journeyPath } from '../../../scripts/storybook/journeys.ts';
-import { readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
 import { catalogueSources } from '../.storybook/catalogues.ts';
 import en from '../messages/en.json';
 import { observeStorybook, settle } from '../scripts/screenshots.ts';
@@ -83,6 +81,13 @@ async function openStory(page: Page, id: string, viewport: StoryViewport, global
   return frame;
 }
 
+async function switchVisitor(page: Page, from: 'Signed in' | 'Guest') {
+  const next = from === 'Signed in' ? 'Guest' : 'Signed in';
+  await page.getByRole('button', { name: `Visitor ${from}`, exact: true }).click();
+  await page.getByText(next, { exact: true }).last().click();
+  await page.getByRole('button', { name: `Visitor ${next}`, exact: true }).waitFor();
+}
+
 async function overview(page: Page, globals = '') {
   const url = new URL('index.html?path=/docs/overview--docs', server.url);
   if (globals) url.searchParams.set('globals', globals);
@@ -132,13 +137,8 @@ describe('Storybook catalogue', () => {
     }
   }, 45_000);
 
-  test('resolves review shortcuts, including direct links to hidden outcomes', () => {
-    expect(web['journeys--docs']?.title).toBe('Journeys/All journeys');
-    for (const { id, title } of readJourneyDirectory(root).journeyTopics) {
-      const entry = web[journeyPath(id).slice('/docs/'.length)];
-      expect(entry, id).toMatchObject({ type: 'docs', title: 'Journeys/' + title });
-      expect(entry?.tags, id).toContain('dev');
-    }
+  test('distinguishes visible review examples from hidden regression cases', () => {
+    expect(Object.values(web).some(({ title }) => title === 'Journeys' || title.startsWith('Journeys/'))).toBe(false);
     for (const id of [
       'pages-discovery-home--signed-in',
       'patterns-search-work-context--homonyms',
@@ -167,8 +167,10 @@ describe('Storybook catalogue', () => {
     expect(ui['data-display-list-presentation--docs']?.type).toBe('docs');
 
     const handoff = readFileSync(resolve(root, 'apps/web/README.md'), 'utf8');
-    for (const id of handoff.match(/patterns-collection-(?:editor|preview|row)--[\w-]+/g) ?? [])
+    for (const id of handoff.match(/patterns-collection-(?:editor|preview|row)--[\w-]+/g) ?? []) {
       expect(web[id]?.type, id).toBe('story');
+      expect(web[id]?.tags, id).toContain('dev');
+    }
     for (const id of [
       'pages-community-zones-static-reading-room--directory',
       'patterns-collection-editor--owner-edit',
@@ -192,20 +194,9 @@ describe('Storybook catalogue', () => {
     // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
     const width = /^\d{3,4}(?:px)?$|(?:^|[-\s])\d{3,4}px(?:$|[-\s])/i;
-    // Each of these original release bookmarks is the sole URL for an outcome at both widths.
-    const releaseBookmarks = new Set([
-      'content-studio-private-selected-book-release--two-pages-then-freeze-desktop',
-      'content-studio-private-selected-book-release--lost-batch-then-freeze-phone',
-      'content-studio-private-whole-book-release--interrupted-then-sealed-desktop',
-      'content-studio-private-whole-book-release--expired-stage-phone',
-    ]);
-    for (const id of releaseBookmarks) {
-      expect(web[id]?.type, id).toBe('story');
-      expect(web[id.replace(sizeAlias, '')], id).toBeUndefined();
-    }
     for (const entry of Object.values(indexes).flatMap((index) => Object.values(index))) {
       const outcome = entry.id.split('--').at(-1)!;
-      if (entry !== web[entry.id] || !releaseBookmarks.has(entry.id)) expect(outcome, entry.id).not.toMatch(sizeAlias);
+      expect(outcome, entry.id).not.toMatch(sizeAlias);
       expect(entry.name, entry.id).not.toMatch(sizeAlias);
       for (const label of [outcome, entry.name]) expect(label, entry.id).not.toMatch(width);
     }
@@ -327,9 +318,11 @@ describe('Storybook catalogue', () => {
         expect(entry?.type, path).toBe(type);
         expect(entry?.tags, path).toContain('dev');
       }
+      expect(await docs.getByRole('link', { name: 'Handbook journeys' }).getAttribute('href')).toBe(
+        'https://handbook.rezics.dev/journeys/',
+      );
       const paths = links.map(({ path }) => path);
       for (const path of [
-        '/docs/journeys--docs',
         '/story/zones-books--index',
         '/story/book-works-dream-of-the-red-chamber--signed-out',
         '/story/book-works-dream-of-the-red-chamber--home',
@@ -385,54 +378,114 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('Journeys keeps every step of a matching task and restores a filtered return', async () => {
+  test('the manager offers both Handbook tasks for a shared example and follows the selected story', async () => {
     await withPage(async (page) => {
-      const docs = await overview(page, 'locale:zh-Hant');
-      await docs.getByRole('link', { name: 'Journeys', exact: true }).press('Enter');
-      await docs.getByRole('link', { name: 'Tags and catalogue' }).press('Enter');
-      await docs.getByRole('heading', { name: 'Assess a tag' }).waitFor();
-      const search = docs.getByRole('searchbox', { name: 'Filter journeys' });
-      const id = 'pages-work-tag-reading--time-loop-vote';
-      await search.fill('https://storybook.rezics.com/?path=/story/' + id + '&globals=locale:zh-Hans');
-      const steps = docs.getByRole('navigation', { name: 'Reader tasks' }).getByRole('listitem');
-      expect(await steps.count()).toBe(3);
-      await docs.getByRole('link', { name: 'All journeys' }).press('Enter');
-      await docs.getByRole('heading', { name: 'Reader journeys' }).waitFor();
-      await search.fill('Find a long book');
-      await docs.getByRole('link', { name: 'Check matching books' }).waitFor();
-      expect(await docs.getByRole('link', { name: 'Find a long book', exact: true }).getAttribute('href')).toBe(
-        'https://handbook.rezics.com/products/knowledge/search/#find-a-long-book',
-      );
-      await search.fill('標籤投票');
-      const vote = docs.getByRole('link', { name: 'Vote on Time loop' });
-      await vote.press('Enter');
-      await page.waitForURL((url) => url.searchParams.get('path') === '/story/' + id);
-      expect(new URL(page.url()).searchParams.get('globals')).toContain('locale:zh-Hant');
-      await page.goBack();
-      await vote.waitFor();
-      expect(await search.inputValue()).toBe('標籤投票');
-      expect(await vote.evaluate((link) => link === link.ownerDocument.activeElement)).toBe(true);
-
-      // The public-links example belongs to two tasks. Return to the one that was opened.
-      await search.fill('lists');
-      const saved = docs.locator('[data-journey="Check which saved links are public"]');
-      await saved.locator('summary').press('Enter');
-      const publicLinks = saved.getByRole('link', { name: 'View the public links' });
-      await publicLinks.press('Enter');
-      await page.waitForURL((url) => url.searchParams.get('path') === '/story/pages-library-saved-links--shared-links');
-      await page.goBack();
-      await publicLinks.waitFor();
-      expect(await publicLinks.evaluate((link) => link === link.ownerDocument.activeElement)).toBe(true);
+      await page.goto(new URL('?path=/story/discover-search-book-results--complete-book-list', server.url).href);
+      const button = page.getByRole('button', { name: 'Related guides' });
+      const guides = page.getByRole('dialog', { name: 'Related guides in the Handbook' });
+      await button.press('Enter');
+      const links = guides.getByRole('link');
+      await links.first().waitFor();
+      const discovery = 'https://handbook.rezics.dev/journeys/discovery/#try-';
+      expect(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual([
+        discovery + 'choose-book-lengths',
+        discovery + 'share-a-filtered-book-search',
+      ]);
+      await page.keyboard.press('Escape');
+      await guides.waitFor({ state: 'hidden' });
+      await page.locator('[data-item-id="discover-search-book-results--character-bands"]').click();
+      await button.press('Enter');
+      await links.first().waitFor();
+      expect(await links.count()).toBe(1);
+      expect(await links.first().getAttribute('href')).toBe(discovery + 'choose-book-lengths');
     });
   }, 120_000);
 
-  test('an Account Home bookmark opens the composed preview with the selected language and theme', async () => {
+  test('only a missing selection interrupts a working static preview', async () => {
     await withPage(async (page) => {
-      const home = 'account-site-home--signed-in';
+      const missing = '**/ui/assets/shadcn-button-group.stories-*.js';
+      const first = Promise.withResolvers<{ route: Route; story: string | null }>();
+      await page.route(missing, (route) => route.fulfill({ status: 404 }));
+      await page.route(
+        missing,
+        (route) => first.resolve({ route, story: new URL(route.request().frame().url()).searchParams.get('id') }),
+        { times: 1 },
+      );
+      await page.goto(new URL('ui/index.html?path=/story/actions-button--variants', server.url).href);
+      const preview = page.frameLocator('#storybook-preview-iframe');
+      const notice = preview.locator('body > [role="status"]');
+      const group = page.locator('[data-item-id="actions-button-group--default"]');
+      await preview.getByRole('button', { name: 'outline', exact: true }).waitFor();
+      await page.locator('[data-item-id="actions-button-group"]').click();
+      await group.hover();
+
+      // Leave while the first explicit selection is loading. Its late 404 belongs to the old render.
+      await group.click();
+      const { route, story } = await first.promise;
+      expect(story).toBe('actions-button-group--default');
+      await page.locator('[data-item-id="actions-button--default"]').click();
+      await preview.getByRole('button', { name: 'Add to shelf 1' }).waitFor();
+      await route.fulfill({ status: 404 });
+      await preview.getByRole('button', { name: 'Add to shelf 1' }).click();
+      await preview.getByRole('button', { name: 'Add to shelf 2' }).waitFor();
+      expect(await notice.count()).toBe(0);
+
+      await group.click();
+      await notice.waitFor();
+      await page.locator('[data-item-id="actions-button--variants"]').click();
+      await preview.getByRole('button', { name: 'outline', exact: true }).waitFor();
+      expect(await notice.count()).toBe(0);
+    });
+  }, 60_000);
+
+  test('the visitor toolbar replaces the reader without changing the book results story, locale or width', async () => {
+    await withPage(async (page) => {
+      const id = 'discover-search-book-results--complete-book-list';
+      const frame = await openStory(page, id, webStoryViewports.desktop1280, 'locale:zh-Hans');
+      const inbox = frame.locator('header a[href*="/inbox"]');
+      const signIn = frame.locator('header [data-shell-sign-in]');
+      const book = frame.locator('main [data-search-hit]').first();
+      const shelf = frame.locator('main [data-slot="feed-library-action"]');
+      await inbox.waitFor();
+      await shelf.first().waitFor();
+      expect(await signIn.count()).toBe(0);
+
+      await switchVisitor(page, 'Signed in');
+      await signIn.waitFor();
+      await book.waitFor();
+      expect(await inbox.count()).toBe(0);
+      expect(await shelf.count()).toBe(0);
+      const params = new URL(page.url()).searchParams;
+      expect(params.get('path')).toBe(`/story/${id}`);
+      expect(params.get('globals')).toContain('visitor:guest');
+      expect(await frame.locator('html').getAttribute('lang')).toBe('zh-Hans');
+      expect(await frame.evaluate(() => window.innerWidth)).toBe(1280);
+
+      await switchVisitor(page, 'Guest');
+      await inbox.waitFor();
+      await shelf.first().waitFor();
+      expect(await signIn.count()).toBe(0);
+
+      const guest = await openStory(page, 'pages-discovery-home--signed-out', webStoryViewports.desktop1280);
+      await guest.locator('header [data-shell-sign-in]').waitFor();
+      const pinned = page.getByRole('button', { name: 'Visitor Guest', exact: true });
+      expect(await pinned.getAttribute('aria-disabled')).toBe('true');
+    });
+  }, 120_000);
+
+  test('Account Home keeps language and theme while the composed visitor changes', async () => {
+    await withPage(async (page) => {
+      const home = 'account_account-site-home--signed-in';
       await page.goto(`${server.url}index.html?path=/story/${home}&globals=locale:ja;theme:dark`);
-      await page.waitForURL((url) => url.searchParams.get('path') === `/story/account_${home}`);
       const preview = page.frameLocator('#storybook-ref-account');
-      await preview.locator('html.dark[lang="ja"]').getByText('reader@example.test', { exact: true }).waitFor();
+      const document = preview.locator('html.dark[lang="ja"]');
+      const email = document.getByText('reader@example.test', { exact: true });
+      await email.waitFor();
+      await switchVisitor(page, 'Signed in');
+      await document.locator('a[href="/login"]').first().waitFor();
+      expect(await email.count()).toBe(0);
+      await switchVisitor(page, 'Guest');
+      await email.waitFor();
     });
   }, 120_000);
 
@@ -453,16 +506,15 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('the original Vault trash bookmark selects the moved note and keeps the theme', async () => {
+  test('opens a deleted note in the composed Vault preview with the selected theme', async () => {
     await withPage(async (page) => {
-      await page.goto(`${server.url}index.html?path=/story/vault_everyday--deleted-note&globals=theme:dark`);
-      await page.waitForURL((url) => url.searchParams.get('path') === '/story/vault_items-trash--deleted-note');
+      await page.goto(`${server.url}index.html?path=/story/vault_items-trash--deleted-note&globals=theme:dark`);
       const vaultFrame = page.frameLocator('#storybook-ref-vault');
       await vaultFrame.locator('html.dark').getByRole('button', { name: 'Restore from trash' }).waitFor();
     });
   }, 120_000);
 
-  test('opens REZICS Library from Overview and follows the original installation bookmark', async () => {
+  test('opens REZICS Library from Overview and reviews package changes in the composed preview', async () => {
     await withPage(async (page) => {
       const docs = await overview(page);
       const filter = docs.getByRole('searchbox', { name: 'Filter examples' });
@@ -474,9 +526,8 @@ describe('Storybook catalogue', () => {
       await search.fill('Orchard');
       await libraryFrame.getByRole('button', { name: /^Apricot Orchard Local game/ }).waitFor();
 
-      const review = 'hosts-launcher-package-install-review--changes-ready';
+      const review = 'library_hosts-launcher-package-install-review--changes-ready';
       await page.goto(`${server.url}index.html?path=/story/${review}`);
-      await page.waitForURL((url) => url.searchParams.get('path') === `/story/library_${review}`);
       await libraryFrame.getByRole('list', { name: 'Package changes' }).waitFor();
     });
   }, 120_000);

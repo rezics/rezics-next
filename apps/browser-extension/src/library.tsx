@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useDeviceVersion } from './device-changes';
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionBar } from '@rezics/ui/selection-bar';
-import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -13,7 +14,6 @@ import {
   ClipboardPaste,
   FileUp,
   HardDrive,
-  RefreshCw,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -22,7 +22,7 @@ import { identify, matchesSaved, recordDetails, type Summary, type RecordItem } 
 import { useConversations } from './conversation-services';
 import { formats } from './bundle';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { Check, Pager, Warnings, toggle } from './controls';
+import { Check, Warnings, toggle } from './controls';
 import { Comparison, Review, type ReviewStart } from './review';
 import { WebLinks } from './providers';
 
@@ -165,8 +165,12 @@ function ImportBox({
 }
 
 export function Library({ initialVisit, active = true }: { initialVisit?: Visit; active?: boolean }) {
-  const { listSaved, loadSaved, updateSaved, takeSavedId, readFiles, bundleFiles, download } = useConversations();
+  const { listSaved, observeSaved, loadSaved, updateSaved, takeSavedId, readFiles, bundleFiles, download } =
+    useConversations();
+  const changes = useDeviceVersion('conversations', observeSaved);
+  const checked = useRef(0);
   const [loaded, setLoaded] = useState(false);
+  const [readError, setReadError] = useState(false);
   const [local, setLocal] = useState<Summary[]>([]);
   const [session, setSession] = useState(new Map<string, RecordItem>());
   const [warnings, warn] = useState<string[]>([]);
@@ -199,7 +203,9 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
   useEffect(() => include(false), [selected]);
   const [confirmRemove, confirm] = useState(false);
   const current = useRef<AbortController | null>(null);
-  const saved = new Set(local.map((row) => row.id));
+  // A temporary import can be saved independently in another view. It
+  // stays temporary here until kept or discarded, even during confirmation.
+  const saved = new Set(local.filter((row) => !session.has(row.id)).map((row) => row.id));
   const rows = new Map<string, Summary>([...session, ...local.map((row) => [row.id, row] as const)]);
   const term = query.trim().toLowerCase();
   const match = (row: Summary) => matchesSaved(row, term);
@@ -243,27 +249,57 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
       current.current = null;
     }
   }
-  async function refresh() {
-    const all = await listSaved();
+  function reconcile(all: Summary[]) {
+    const ids = new Set(all.map((row) => row.id));
+    const remaining = new Set([...selected].filter((id) => ids.has(id) || session.has(id)));
+    if (remaining.size !== selected.size) changeSelection(remaining);
     setLocal(all);
-    setLoaded(true);
-    const ids = new Set(all.map((s) => s.id));
-    setSession((old) => new Map([...old].filter(([id]) => !ids.has(id))));
-    changeSelection(new Set());
+    setReadError(false);
+  }
+  const updateInventory = useEffectEvent(reconcile);
+
+  useEffect(() => {
+    if (!active || !loaded || busy || visit || changes === checked.current) return;
+    const controller = new AbortController();
+    void listSaved(controller.signal).then(
+      (all) => {
+        if (controller.signal.aborted) return;
+        checked.current = changes;
+        updateInventory(all);
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        checked.current = changes;
+        setReadError(true);
+      },
+    );
+    return () => controller.abort();
+  }, [active, loaded, busy, visit, changes, listSaved]);
+
+  async function refresh(signal: AbortSignal) {
+    try {
+      const all = await listSaved(signal);
+      checked.current = changes;
+      reconcile(all);
+    } catch {
+      setReadError(true);
+    } finally {
+      setLoaded(true);
+    }
   }
   useEffect(() => () => current.current?.abort(), []);
   useEffect(() => {
     // Only the full library needs the selection inventory. A saved link opens one record.
     if (!active || visit || loaded) return;
-    void act(async () => {
+    void act(async (signal) => {
       const id = await takeSavedId();
-      if (!id) return refresh();
+      if (!id) return refresh(signal);
       try {
         const item = await loadSaved(id);
         setReturnId(id);
         open({ type: 'review', item });
       } catch (error) {
-        await refresh();
+        await refresh(signal);
         throw error;
       }
     });
@@ -296,7 +332,7 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
     for (const id of selected) {
       signal.throwIfAborted();
       const row = rows.get(id);
-      if (!row) throw new Error('Refresh and select again.');
+      if (!row) throw new Error('A selected conversation was removed. Check your selection.');
       bytes += row.size;
       if (bytes > 128 * 1024 * 1024) throw new Error('Select at most 128 MiB at once.');
       items.push(await get(id));
@@ -357,7 +393,7 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
         throw new Error('Couldn’t delete the saved records. Your selection is still here. Try Remove again.');
       }
     }
-    setLocal(local.filter((row) => !selected.has(row.id)));
+    setLocal(local.filter((row) => !selected.has(row.id) || session.has(row.id)));
     setSession(new Map([...session].filter(([id]) => !selected.has(id))));
     changeSelection(new Set());
     say(stored.length ? 'Removed from this device.' : 'Temporary imports discarded.');
@@ -404,6 +440,14 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
           {error}
         </p>
       )}
+      {readError && (
+        <div className="row">
+          <p role="alert">Could not read saved conversations.</p>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void act(refresh)}>
+            Retry reading conversations
+          </Button>
+        </div>
+      )}
       {!managing && (
         <>
           {status && <p role="status">{status}</p>}
@@ -421,25 +465,9 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
         }}
       >
         {!managing && (
-          <ListToolbar
-            label="Conversation library"
-            scope={
-              <h2 ref={listTitle} tabIndex={-1}>
-                Conversations · {matches.length}
-              </h2>
-            }
-            actions={
-              <Button
-                className="ui-touch-target"
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Refresh locally saved items"
-                onClick={() => void act(refresh)}
-              >
-                <RefreshCw />
-              </Button>
-            }
-          />
+          <h2 ref={listTitle} tabIndex={-1}>
+            Conversations · {matches.length}
+          </h2>
         )}
         {!!rows.size && !managing && (
           <Button
@@ -687,13 +715,15 @@ export function Library({ initialVisit, active = true }: { initialVisit?: Visit;
               ))}
               {!filtered.length && <p>No matching titles or sources.</p>}
             </div>
-            <Pager
-              start={start}
-              set={(next) => {
+            <OffsetPageNavigation
+              label="Conversations"
+              size={25}
+              offset={start}
+              onOffsetChange={(next) => {
                 setPosition(next);
                 setReturnId(filtered[next]!.id);
               }}
-              count={filtered.length}
+              total={filtered.length}
             />
           </>
         )}

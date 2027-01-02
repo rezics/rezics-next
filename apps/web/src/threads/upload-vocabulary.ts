@@ -40,6 +40,7 @@ export type UploadReservationBody = Readonly<
     purpose:
       | 'post-image'
       | 'knowledge-image'
+      | 'blog-image'
       | 'manuscript-image'
       | 'avatar'
       | 'realm-icon'

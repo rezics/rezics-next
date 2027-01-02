@@ -1,7 +1,7 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { PassageNavigation } from './passage-navigation.tsx';
 import { pageSize } from './passage-search.ts';
 import type { Proposal } from './replace-pass.ts';
 
@@ -75,14 +75,13 @@ export function ReplacementReview({
       <DialogFooter className="flex-row flex-wrap items-center justify-end">
         {changes.length > pageSize && (
           <div className="me-auto basis-full min-[34rem]:basis-auto">
-            <PassageNavigation
-              previous="Previous changes"
-              next="Next changes"
-              onPrevious={start ? () => setStart(start - pageSize) : undefined}
-              onNext={end < changes.length ? () => setStart(end) : undefined}
-            >
-              {start + 1}–{end} of {changes.length}
-            </PassageNavigation>
+            <OffsetPageNavigation
+              label="Changes"
+              offset={start}
+              size={pageSize}
+              total={changes.length}
+              onOffsetChange={setStart}
+            />
           </div>
         )}
         <Button className="ui-control" variant="outline" onClick={onEdit}>

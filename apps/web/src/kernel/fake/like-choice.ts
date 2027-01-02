@@ -22,7 +22,9 @@ const post: LikeEntry = {
   threadId: thread.id,
   audience: 'public',
 };
-let visit: { owner: string; entries: LikeEntry[]; interrupt: boolean; failRead: boolean } | undefined;
+let visit:
+  | { owner: string; entries: LikeEntry[]; interrupt: boolean; withheld: boolean; failRead: boolean }
+  | undefined;
 
 function discussionLikes(): LikeEntry[] {
   const conversations = [
@@ -60,11 +62,12 @@ function discussionLikes(): LikeEntry[] {
   ];
 }
 
-export function prepareLikes(records: boolean | 'discussions', owner = likeReader, failRead = false) {
+export function prepareLikes(records: boolean | 'discussions' | 'after-hidden', owner = likeReader, failRead = false) {
   const current = {
     owner,
     entries: records === 'discussions' ? discussionLikes() : records ? [subject, post] : [],
-    interrupt: records === true,
+    interrupt: records === true || records === 'after-hidden',
+    withheld: records === 'after-hidden',
     failRead,
   };
   visit = current;
@@ -129,7 +132,9 @@ export const routes: FakeRoute[] = [
       const entries = current.entries.filter(
         (row) => (!target || row.targetId === target) && (!audience || row.audience === audience),
       );
-      const cursor = query.get('cursor');
+      if (!target && current.withheld && !query.has('cursor'))
+        return { status: 200, entries: [], nextCursor: 'after-withheld-likes' };
+      const cursor = query.get('cursor') === 'after-withheld-likes' ? null : query.get('cursor');
       const start = cursor ? entries.findIndex((row) => row.targetId === cursor) + 1 : 0;
       if (cursor && !start) return { status: 400 };
       const page = entries.slice(start, start + 20);

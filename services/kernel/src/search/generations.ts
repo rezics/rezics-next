@@ -588,14 +588,16 @@ const DISCOVERY_LIVE_LIMIT = 4;
 const LIVE_QUOTA_STATES = new Set(['active', 'retiring', 'quarantined']);
 
 /** Descending primary-key seek for the historical high water, independent of retired-row count. */
-export const DISCOVERY_GENERATION_HIGH_WATER_SQL = `SELECT generation::text FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 ORDER BY partition_no DESC, prefix DESC, generation DESC LIMIT 1`;
+export const DISCOVERY_GENERATION_HIGH_WATER_SQL = `SELECT g.generation::text
+    FROM search.discovery_generation g WHERE g.partition_no=0 AND g.prefix=$1
+    ORDER BY g.generation DESC LIMIT 1`;
 
 /** Partial live index plus overflow LIMIT; a fourth live row is corrupt evidence. */
 export const DISCOVERY_LIVE_GENERATIONS_SQL = `SELECT prefix,generation::float8 AS generation,index_uuid AS uuid,
     incarnation::text,state,kinds,capability,
     CASE WHEN state='retiring' THEN search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)
       ELSE false END AS "bookRetained"
-    FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND state <> 'retired' ORDER BY partition_no, prefix, generation LIMIT ${DISCOVERY_LIVE_LIMIT}`;
+    FROM search.discovery_generation g WHERE partition_no=0 AND prefix=$1 AND state <> 'retired' ORDER BY g.generation LIMIT ${DISCOVERY_LIVE_LIMIT}`;
 
 function admitLiveDiscovery(rows: DiscoveryGeneration[]): DiscoveryGeneration[] {
   if (DISCOVERY_LIVE_LIMIT !== MAX_SUBJECT_GENERATIONS + 1)

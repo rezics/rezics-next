@@ -105,7 +105,7 @@ export function ReviewRatingSelection(props: Props) {
       data-slot={props.published ? 'review-citation-edit' : undefined}
       className={props.standard ? 'min-w-0 space-y-1' : 'mb-4 min-w-0 space-y-2'}
     >
-      <legend className="text-sm font-medium">
+      <legend className={props.standard && !props.published ? 'sr-only' : 'text-sm font-medium'}>
         {props.standard ? m.review_rating_optional() : m.review_rating_draft()}
       </legend>
       {props.published && (props.value.length > 0 || props.published.length > 0) ? (
@@ -228,7 +228,13 @@ export function ReviewRatingSelection(props: Props) {
                 </div>
                 {!props.disabled ? (
                   <CitationCheck
-                    key={JSON.stringify([props.subjectId, vote.units, vote.revision])}
+                    key={JSON.stringify([
+                      props.expectedReader,
+                      props.subjectId,
+                      vote.questionId,
+                      vote.units,
+                      vote.revision,
+                    ])}
                     subjectId={props.subjectId}
                     expectedReader={props.expectedReader}
                     selected={vote}
@@ -268,6 +274,7 @@ function CitationCheck({
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ question: ReviewRatingQuestionChoice; vote: VoteCitation | null } | null>();
   const { questionId } = selected;
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
@@ -285,7 +292,7 @@ function CitationCheck({
       },
     );
     return () => abort.abort();
-  }, [open, expectedReader, subjectId, questionId]);
+  }, [open, expectedReader, subjectId, questionId, attempt]);
 
   const vote = result?.vote;
   const score = vote && citationScore(vote, result?.question, getLocale());
@@ -309,13 +316,29 @@ function CitationCheck({
           {result?.question.retired ? <p>{m.subject_community_retired_question()}</p> : null}
           {result === undefined ? (
             <p>{m.subject_rating_control_reading()}</p>
-          ) : !result ? (
-            <p>{m.library_my_ratings_review_failed()}</p>
+          ) : !result ||
+            (vote &&
+              (vote.revision < selected.revision ||
+                (vote.revision === selected.revision && vote.units !== selected.units))) ? (
+            <>
+              <p>{m.library_my_ratings_review_failed()}</p>
+              <Button
+                type="button"
+                className="ui-control h-auto min-h-11 max-w-full whitespace-normal"
+                variant="outline"
+                onClick={(event) => {
+                  const panel = event.currentTarget.closest('details');
+                  if (!panel?.open) return;
+                  if (event.detail === 0) panel.querySelector('summary')?.focus();
+                  setResult(undefined);
+                  retry((value) => value + 1);
+                }}
+              >
+                {m.thread_review_vote_retry()}
+              </Button>
+            </>
           ) : !vote ? (
             <p>{m.library_my_ratings_review_missing()}</p>
-          ) : vote.revision < selected.revision ||
-            (vote.revision === selected.revision && vote.units !== selected.units) ? (
-            <p>{m.library_my_ratings_review_failed()}</p>
           ) : vote.revision === selected.revision ? (
             <>
               <p>{m.review_rating_matches()}</p>
@@ -380,6 +403,7 @@ function QuestionSelection({
 }: SourceProps & { prefix: string }) {
   const options = useReviewQuestions({
     enabled: !disabled,
+    excludeStandard: !!standard,
     locale: getLocale(),
     expectedReader,
     realmId: realm,
@@ -389,8 +413,9 @@ function QuestionSelection({
   const [chosen, setChosen] = useState<RatingQuestion>();
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ id: string; vote: VoteCitation | null; failed: boolean }>();
-  const choices = options.page?.rows.filter((row) => !standard || row.id !== STANDARD_QUESTION_ID) ?? [];
-  const fixed = realm && !options.first && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
+  const choices = [...(options.page?.rows ?? [])];
+  const fixed =
+    realm && !options.navigation.current && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
   const choiceOnPage = choices.find((row) => row.id === chosen?.id);
   const choice = choiceOnPage ?? chosen ?? fixed;
   if (chosen && !choiceOnPage) choices.unshift(chosen);
@@ -434,7 +459,7 @@ function QuestionSelection({
     <div className="space-y-2">
       {!choice && options.page && !choices.length ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.review_rating_page_empty()}
+          {options.next ? m.work_rating_directory_next() : m.review_rating_page_empty()}
         </p>
       ) : fixed && choices.length === 1 ? (
         <div className="text-sm wrap-anywhere">

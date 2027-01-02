@@ -11,7 +11,8 @@ import {
 import { Link } from '@tanstack/react-router';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { PageButton, PageNavigation, PagePosition } from '@rezics/ui/page-navigation';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
   ContentSection,
@@ -36,7 +37,7 @@ const nativeIO: MutedDiscussionsIO = {
 const previousLimit = 8;
 const controlClass = 'ui-control text-start';
 
-type Window = Readonly<{ cursor: string | null; previous: readonly (string | null)[] }>;
+type Window = Readonly<{ cursor: string | null; trail: PageTrail }>;
 type Notice = 'unavailable' | 'cleared' | 'original-cleared';
 type Inventory = { notice?: Notice } & (
   | { kind: 'closed' | 'loading' | 'clearing' | 'denied' | 'invalid-cursor' | 'unavailable' | 'retired' }
@@ -46,7 +47,7 @@ type Inventory = { notice?: Notice } & (
 /** Keep one private page and no cursor or result from a retired Settings observation. */
 class MutedDiscussionsInventory {
   private state: Inventory = { kind: 'closed' };
-  private address: Window = { cursor: null, previous: [] };
+  private address: Window = { cursor: null, trail: startTrail(undefined) };
   private pending: AbortController | undefined;
   // Only the mute episode survives an uncertain clear. This owner already binds the account and credential.
   private original: string | undefined;
@@ -68,7 +69,7 @@ class MutedDiscussionsInventory {
     if (this.state.kind === 'retired') return;
     this.pending?.abort();
     this.original = undefined;
-    this.address = { cursor: null, previous: [] };
+    this.address = { cursor: null, trail: startTrail(undefined) };
     this.update({ kind: 'retired' });
   };
 
@@ -86,24 +87,23 @@ class MutedDiscussionsInventory {
 
   private denied() {
     this.original = undefined;
-    this.address = { cursor: null, previous: [] };
+    this.address = { cursor: null, trail: startTrail(undefined) };
     this.update({ kind: 'denied' });
   }
 
-  first = () => this.load({ cursor: null, previous: [] });
+  first = () => this.load({ cursor: null, trail: startTrail(undefined) });
   canRestart = () => this.state.kind === 'unavailable' && this.address.cursor !== null;
-  refresh = () => this.load(this.state.kind === 'invalid-cursor' ? { cursor: null, previous: [] } : this.address);
+  refresh = () => this.load(this.state.kind === 'invalid-cursor' ? { cursor: null, trail: startTrail(undefined) } : this.address);
 
-  previous = () => {
-    if (this.state.kind !== 'ready') return;
-    const { previous } = this.state.window;
-    if (previous.length) void this.load({ cursor: previous.at(-1) ?? null, previous: previous.slice(0, -1) });
-  };
-
-  next = () => {
-    if (this.state.kind !== 'ready' || this.state.page.next === null) return;
-    const { cursor, previous } = this.state.window;
-    void this.load({ cursor: this.state.page.next, previous: [...previous, cursor].slice(-previousLimit) });
+  select = (source: Inventory, target: string | undefined, movement: PageMove) => {
+    if (source.kind !== 'ready' || !this.ownsPage(source)) return;
+    const { cursor, trail } = source.window;
+    if (movement === 'next' && target !== source.page.next) return;
+    if (movement === 'previous' && !trail.prior.includes(target)) return;
+    void this.load({
+      cursor: target ?? null,
+      trail: advanceTrail(trail, cursor ?? undefined, target, movement, previousLimit),
+    });
   };
 
   private async load(address: Window, notice?: Notice) {
@@ -126,7 +126,7 @@ class MutedDiscussionsInventory {
       if (read.kind === 'denied') this.denied();
       else if (read.kind !== 'page') this.update({ kind: read.kind, ...feedback });
       else if (read.page.accountId !== accountId) this.denied();
-      else if (read.page.next && (read.page.next === address.cursor || address.previous.includes(read.page.next)))
+      else if (read.page.next && (read.page.next === address.cursor || address.trail.prior.includes(read.page.next)))
         this.update({ kind: 'unavailable', ...feedback });
       else
         this.update({
@@ -344,8 +344,6 @@ function OwnedMutedDiscussions({
   if (state.kind === 'retired') return null;
 
   const busy = state.kind === 'loading' || state.kind === 'clearing';
-  const trail = state.kind === 'ready' ? state.window : undefined;
-  const pageNumber = trail?.cursor === null ? 1 : trail?.previous[0] === null ? trail.previous.length + 1 : null;
   const moveFocus = (event: MouseEvent<HTMLButtonElement>) => {
     if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) return;
     if (returnTo.current) heading.current?.focus({ preventScroll: true });
@@ -535,45 +533,18 @@ function OwnedMutedDiscussions({
                 ))}
               </ul>
             )}
-            {state.window.cursor !== null || state.page.next !== null ? (
-              <PageNavigation aria-label={m.settings_muted_discussions_heading()}>
-                {state.window.cursor !== null && state.window.previous.at(-1) !== null && (
-                  <PageButton
-                    onClick={(event) => {
-                      moveFocus(event);
-                      void controller.first();
-                    }}
-                  >
-                    {m.settings_watches_first()}
-                  </PageButton>
-                )}
-                <PageButton
-                  direction="previous"
-                  disabled={!state.window.previous.length}
-                  onClick={(event) => {
-                    moveFocus(event);
-                    controller.previous();
-                  }}
-                >
-                  {m.settings_watches_previous()}
-                </PageButton>
-                <PagePosition>
-                  {pageNumber === null
-                    ? m.subject_connections_current_page()
-                    : m.library_window_number({ page: pageNumber })}
-                </PagePosition>
-                <PageButton
-                  direction="next"
-                  disabled={state.page.next === null}
-                  onClick={(event) => {
-                    moveFocus(event);
-                    controller.next();
-                  }}
-                >
-                  {m.settings_muted_discussions_next()}
-                </PageButton>
-              </PageNavigation>
-            ) : null}
+            <VisitedPageNavigation
+              current={state.window.cursor ?? undefined}
+              trail={state.window.trail}
+              offered={state.page.next}
+              section={m.settings_muted_discussions_heading()}
+              onSelect={(target, movement, trigger) => {
+                if (!controller.ownsPage(state)) return;
+                if (trigger.matches(':focus-visible')) heading.current?.focus();
+                else if (returnTo.current) heading.current?.focus({ preventScroll: true });
+                controller.select(state, target, movement);
+              }}
+            />
           </>
         ) : null}
       </ContentSectionBody>

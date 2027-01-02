@@ -19,9 +19,17 @@ import { admitRatingRetry } from './rating-retry-admission';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { RatingAggregate, RatingSourceStatus } from './subject-ratings-view';
 import { usePopulationPageFocus } from './population-page-focus';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import type { PageMove } from '../../search/visited-pages';
 import {
   acceptPopulationPage,
+  populationHistory,
+  NATIVE_POPULATION_CURSOR_MAX_LENGTH,
+  type PopulationPageRequest,
+  type PopulationPosition,
   nextPopulationPage,
+  previousPopulationPage,
   populationRequestKey,
   restartPopulationProgress,
   startPopulationProgress,
@@ -311,6 +319,8 @@ function PopulationVisit({
   const selectedKey = JSON.stringify([selection.revision, selected]);
   const wanted = useRef({ cursorKey, acceptedKey, selectedKey });
   wanted.current = { cursorKey, acceptedKey, selectedKey };
+  // The same Query owns the whole turn. Only the requested and retained pages keep an address.
+  const reached = useRef(new WeakMap<PopulationPageRequest, PopulationPosition>());
   const progress = useRef(pageState);
   progress.current = pageState;
   const helpId = useId();
@@ -349,31 +359,53 @@ function PopulationVisit({
         const version = registry.version(hash);
         if (!matches()) throw new Error('Rating population visit retired');
         if (kind === 'directory' && progress.current.stopped) throw new Error('Rating population traversal stopped');
-        const input: PopulationInput = {
-          id: subjectId,
-          question: question.id,
-          locale,
-          expectedReader: reader,
-          ...(kind === 'directory'
-            ? pageRequest.cursor !== undefined
-              ? { cursor: pageRequest.cursor }
-              : {}
-            : { selected }),
-        };
-        const value = await read(input, signal);
-        signal.throwIfAborted();
-        if (!matches() || registry.version(hash) !== version) throw new Error('Rating population response retired');
-        const admitted = admitPopulationEnvelope(value, input);
-        if (
-          !admitted ||
-          !matches() ||
-          registry.version(hash) !== version ||
-          admitted.reader !== reader ||
-          admitted.subject !== subjectId ||
-          admitted.question !== question.id
-        )
-          throw new Error('Rating population response retired');
-        return admitted;
+        const scope = { id: subjectId, question: question.id, locale, expectedReader: reader };
+        async function inspect(input: PopulationInput) {
+          const value = await read(input, signal);
+          signal.throwIfAborted();
+          if (!matches() || registry.version(hash) !== version) throw new Error('Rating population response retired');
+          const admitted = admitPopulationEnvelope(value, input);
+          if (
+            !admitted ||
+            !matches() ||
+            registry.version(hash) !== version ||
+            admitted.reader !== reader ||
+            admitted.subject !== subjectId ||
+            admitted.question !== question.id
+          )
+            throw new Error('Rating population response retired');
+          return admitted;
+        }
+        if (kind === 'selected') return inspect({ ...scope, selected });
+        const state = progress.current;
+        const position = reached.current.get(pageRequest);
+        const history = position?.history ?? populationHistory(state, pageRequest);
+        const turn = await readSparseWindows({
+          signal,
+          cursor: position?.cursor ?? pageRequest.cursor ?? null,
+          history,
+          allowEmptyCursor: true,
+          current: () => matches() && !progress.current.stopped && registry.version(hash) === version,
+          read: (cursor) => {
+            reached.current.set(pageRequest, { cursor, history });
+            return inspect({ ...scope, ...(cursor !== null && { cursor }) });
+          },
+          next: ({ result }) => {
+            if (result.kind !== 'ready') return;
+            const { items, next, incomplete, retryAt } = result.value;
+            if (
+              items.length ||
+              incomplete ||
+              !admitRatingRetry(retryAt) ||
+              next === null ||
+              next.length > NATIVE_POPULATION_CURSOR_MAX_LENGTH
+            )
+              return;
+            return next;
+          },
+        });
+        reached.current.set(pageRequest, { cursor: turn.cursor, history: turn.history });
+        return turn.value;
       },
     };
   }
@@ -422,7 +454,8 @@ function PopulationVisit({
     for (const [hash, source] of sources) {
       if (source.version === observed.current.get(hash)) continue;
       const result = source.data?.result;
-      if (result?.kind === 'ready') next = acceptPopulationPage(next, source.request, result.value.next);
+      if (result?.kind === 'ready')
+        next = acceptPopulationPage(next, source.request, result.value.next, reached.current.get(source.request));
       else if (result && result.kind !== 'failed' && result.kind !== 'idle') next = { ...next, accepted: undefined };
     }
     observed.current = new Map([...sources].map(([hash, source]) => [hash, source.version]));
@@ -502,13 +535,18 @@ function PopulationVisit({
     wanted.current = { ...wanted.current, selectedKey: JSON.stringify([revision, next]) };
     setSelection({ ids: next, revision });
   };
-  const move = (restart = false, source?: HTMLElement) => {
-    if (!directoryGuard() || (!restart && (busy || pending))) return;
-    const next = restart ? restartPopulationProgress(pageState) : nextPopulationPage(pageState, page?.next ?? null);
+  const move = (movement: PageMove, source: HTMLElement, cursor?: string) => {
+    if (!directoryGuard() || (movement !== 'first' && (busy || pending))) return;
+    const next =
+      movement === 'first'
+        ? restartPopulationProgress(pageState)
+        : movement === 'previous'
+          ? previousPopulationPage(pageState, cursor)
+          : nextPopulationPage(pageState, page?.next ?? null);
     if (next === pageState) return;
     const nextKey = populationRequestKey(next.request);
     wanted.current = { ...wanted.current, cursorKey: nextKey };
-    if (source) pageFocus.capture(source, nextKey);
+    pageFocus.capture(source, nextKey);
     setPageState(next);
   };
   const retry = (kind: 'directory' | 'selected') => {
@@ -603,38 +641,29 @@ function PopulationVisit({
             {selected.length === POPULATION_LIMIT && (
               <p role="status">{m.rating_population_limit({ limit: String(POPULATION_LIMIT) }, options)}</p>
             )}
-            <div className="flex flex-wrap gap-5">
-              <Button
-                className={actionClass}
-                type="button"
-                variant="outline"
-                disabled={
-                  !pageState.stopped && !pageState.unusableContinuation && request.cursor === undefined && !pending
-                }
-                onClick={(event) => move(true, event.currentTarget)}
-              >
-                {m.rating_population_restart({}, options)}
-              </Button>
-              <Button
-                className={actionClass}
-                type="button"
-                variant="outline"
-                disabled={
-                  busy || pending || !!pageState.stopped || pageState.unusableContinuation || page.next === null
-                }
-                onClick={(event) => move(false, event.currentTarget)}
-              >
-                {m.rating_population_next({}, options)}
-              </Button>
-            </div>
+            {(!pending || busy) && !pageState.stopped && !pageState.unusableContinuation && (
+              <VisitedPageNavigation
+                current={pageState.position}
+                offered={page.next}
+                section={m.rating_population_choose({}, options)}
+                trail={pageState.trail}
+                allowEmptyCursor
+                locale={locale}
+                busy={busy || pending}
+                onSelect={(cursor, movement, control) => move(movement, control, cursor)}
+              />
+            )}
           </>
         )}
-        {!page && (request.cursor !== undefined || pageState.accepted || pageState.stopped) && (
+        {(pageState.stopped ||
+          pageState.unusableContinuation ||
+          ((pending || !page) &&
+            (reached.current.get(request)?.cursor != null || request.cursor !== undefined || pageState.accepted))) && (
           <Button
             className={actionClass}
             type="button"
             variant="outline"
-            onClick={(event) => move(true, event.currentTarget)}
+            onClick={(event) => move('first', event.currentTarget)}
           >
             {m.rating_population_restart({}, options)}
           </Button>

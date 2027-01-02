@@ -22,13 +22,30 @@ Open ordinary review stories directly in their named state. Leave navigation, th
 reviewer on one canonical URL. Put automatic multi-tab, history or size changes in separate interaction
 stories or the verifier.
 
+## Visitor
+
+Web and Account Web default to **Signed in**. Finish any work in the canvas before switching
+to **Guest** in the toolbar. Switching restarts the story at its entry with a fresh session and
+query state, keeping the locale, theme, viewport and args.
+
+Share a guest view with `visitor:guest` in the URL globals, as in
+[Book results in Chinese at 1280 px](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list&globals=locale:zh-Hans;viewport.value:desktop1280;visitor:guest).
+
+- To support both visitors, omit `visitor` on `PageStory`, `PatternStory` and `ZonePreview`.
+  Read `useStoryVisitor()` in React fixtures or `storyVisitor(globals)` in render and play functions.
+- Pin a required visitor with `globals: { visitor: 'guest' }` or `globals: { visitor: 'member' }`.
+  The scenario owns permission gates, named actors, interrupted sessions and authentication steps.
+  Switching visitors cannot grant excluded operations.
+
+Device and standalone component catalogues keep their own state.
+
 ## Agent access
 
-Use Web’s **Journeys** or [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs).
-`bun run guide journeys` searches the same ordered tasks by topic ID, task, Chinese terms, story ID or URL.
-Back restores the filtered task. Each story has its own data, so follow a write and its result in one preview.
+Use [Reader journeys](../../journeys/README.md) or `bun run guide journeys` with a task,
+heading, Chinese term, story ID or URL. **Guides** on the Web toolbar links a story to all
+its walkthroughs. Follow a write and its result in one example.
 
-[Large collections](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs) and
+[Large collections](../../journeys/README.md#large-collections) and
 `bun run guide capacity` show the [first omitted item](../../design/README.md#research-and-capacity)
 and expected outcome.
 
@@ -39,12 +56,12 @@ bun run guide journeys 复杂评分
 bun run guide journeys review 表单
 bun run guide journeys 標籤投票
 bun run guide journeys pages-work-tag-reading--time-loop-vote
-bun run guide journeys 'https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--answer-narration&globals=locale:zh-Hans'
+bun run guide journeys 'https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--answer-narration&globals=locale:zh-Hans'
 bun run guide capacity
 bun run guide capacity ratings --path apps/web/src/features/pages/review-section.tsx
 ```
 
-Find the intended effect in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
+Find the intended effect in [UI Overview](https://storybook.rezics.dev/ui/?path=/docs/overview--docs)
 or search from the repository root.
 
 ```sh

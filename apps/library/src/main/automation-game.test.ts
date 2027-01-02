@@ -51,7 +51,7 @@ test.skipIf(process.platform === 'win32')(
         `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-appendFileSync(${JSON.stringify(sidecarLog)}, 'started\\n');
+appendFileSync(${JSON.stringify(sidecarLog)}, JSON.stringify(process.argv.slice(2)) + '\\n');
 const send = (message) => console.log(JSON.stringify({ v: 1, ...message }));
 send({ type: 'ready', sessionFrameLimit: 32768, shortcut: process.argv[3] ?? 'ctrl-shift-space' });
 createInterface({ input: process.stdin }).on('line', (line) => {
@@ -133,6 +133,13 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       await waitFor(() => host!.overlay.status().state === 'ready');
       await cli('restart-overlay', session.sessionId);
       await waitFor(() => host!.overlay.status().state === 'ready');
+      const controller = { primary: 'east', large: true, overlay: true };
+      await writeFile(preferences, JSON.stringify({ controller }));
+      await cli('set-overlay-preferences', preferences);
+      await waitFor(() => host!.overlay.status().state === 'ready');
+      const starts = (await readFile(sidecarLog, 'utf8')).trimEnd().split('\n');
+      expect(JSON.parse(starts[0]!)).toEqual(['--shortcut', 'ctrl-shift-f10']);
+      expect(JSON.parse(starts.at(-1)!)).toEqual(['--shortcut', 'ctrl-shift-f9', '--controller', 'east-large']);
       expect(await cli('stop-game', session.sessionId)).toEqual({ status: 'stopped', sessionId: session.sessionId });
       await host.core.waitForGameWork();
       expect(await cli('game-status')).toEqual({ work: 'idle', session: null, overlay: { state: 'inactive' } });
@@ -174,7 +181,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       expect(launchReports).toEqual([instance.id, instance.id]);
       await host.close();
       host = undefined;
-      expect(await cli('overlay-preferences')).toEqual({ enabled: true, shortcut: 'ctrl-shift-f9' });
+      expect(await cli('overlay-preferences')).toEqual({ enabled: true, shortcut: 'ctrl-shift-f9', controller });
       expect(await cli('read-automatic-backups', rows, 2)).toMatchObject([
         { status: 'ready', backup: { state: 'idle' } },
         { status: 'error' },

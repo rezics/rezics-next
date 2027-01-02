@@ -38,9 +38,25 @@ and key. Missing identities require their own confirmed creation before use.
 
 ### Add an artist or correct a credit
 
+From a work’s **Credits** directory, open **Edit this relation** beside the exact role.
+The editor checks that public statement in its own slot, including credits past the preview.
+If the public read cannot confirm the selection, reload before adopting. The private review
+rank alone cannot establish public selection. Return to Credits keeps the directory window,
+sort and statement. If the statement disappeared, check the current role before continuing.
+
+For a game port or software release, check the release description, platform, distribution
+service, version, date and short identifier when available. The same release remains the
+holder when comparing or confirming a credit reached from the contributor’s Works page.
+The credited person or studio appears with the proposed role.
+
 For a disputed translation, open the exact Edition’s **Sources → By fact → Translator**. Choose
 **Why this value? → Compare candidates → Open relation editor**. Check the printing before using
 **Edit this relation**. Correcting the credited name of the same person keeps the original citations.
+
+Before proposing any relationship, attach a typed **Citation URL** with **Add citation** or clear it.
+An existing source cannot resolve a second URL. Newly attached URLs remain editable and removable in
+the draft. At sixteen groups, remove an added group before attaching another. Leave the published
+sources intact. Review the ordered groups with the proposed relationship before submitting.
 
 Searching keeps the current target. Choosing another person or clearing a populated target asks before
 discarding the draft. Compare the short identifiers when names match. Cancel to keep the edits and any
@@ -70,7 +86,7 @@ bindings as [provider gaps](import-review.md#cross-media-dump-seed).
 ### Prepare a qualified relationship correction
 
 - Touches: the source Subject, immutable admitted descriptor, at most two addressed participants, one exact candidate
-  slot (20 candidates), current selection, and one native Context/Subject action and disclosure projection.
+  slot (20 candidates per page), current selection, and one native Context/Subject action and disclosure projection per page.
 - Bound: at most four deduplicated native resource references before hydration, 64 action entries and 256 mounted
   operation bindings per resource; only the four applicable operations reach the page. Existing statement admission,
   qualifier/reference and serialized request limits apply. Native execution reauthorizes, including exact-key replay.
@@ -128,8 +144,8 @@ recovery. Target creation, relationship proposal, acceptance, and Context select
 
 For **Add chapter**, choose the exact chapter first. **View existing relations** compares that chapter
 on the current work without requiring a citation. This comparison is optional. Cite the checked table
-of contents with its source location when offered, or attach a URL with **Add citation**. A typed URL
-must be attached or cleared even when another source is present. **Preview proposal** checks the target
+of contents with its source location when offered, or [attach a URL](#add-an-artist-or-correct-a-credit).
+**Preview proposal** checks the target
 and permissions again. Cancel keeps the chapter, position and sources. Only **Submit proposal** sends
 the placement for review.
 
@@ -141,6 +157,14 @@ freshness. Rows retain native stream order; neither a first page nor its array i
 composition. Use the emitted canonical relation for each list, including scenes, game parts, programme entries,
 usages, steps and gallery works. The selected forward stream enters the same position editor. A missing
 relation profile or qualified assertion stays unavailable for editing.
+
+For Work Parts, Producer history and Character Relationships, follow an empty native page
+only within the admitted stream. A turn checks at most four pages of twenty rows including
+the requested page. Pause further reads when hidden or offline. Stop on a readable row,
+exhaustion, a repeated address, changed stream, lost permission or failure. A read limit keeps the
+server's continuation. Back returns to a prior visible page. Keep the actual failed address and
+the session that admitted it for deliberate retry. Never use another window to prove an exact
+correction or to replace a missing saved assertion.
 
 The entry retains the current native Context and Realm address. The Work Parts editor accepts
 only a Global visit without a Realm. Explain an unsupported visit before opening any Global
@@ -192,9 +216,12 @@ metadata before offering membership. The contributor explicitly confirms the adm
 enter an optional native position string; the address never infers membership, season identity, credits or an
 ordinal. Confirmed admitted membership may enter the sealed `POST /v1/subjects` body. Otherwise the existing
 relation proposal, review and selection complete the link after the exact created ID is reread. A failed
-relationship is never reported as linked, and a retry does not create a second episode. Return uses a current
-parts-stream read and highlights the child on this page, or shows its located identity without scanning later
-pages. Standalone Screen creation remains unchanged.
+relationship is never reported as linked, and a retry does not create a second episode.
+On return with a created episode or season, look for the exact ID in current inverse
+`schema:isPartOf` pages, within the same four-page budget. Keep earlier populated pages
+reachable. Highlight the matching entry, or retain its direct link when the admitted page
+does not include it. Do not infer a membership from the return address. A separately selected
+stream takes precedence. Standalone Screen creation remains unchanged.
 
 Confirmed admitted series membership may enter Episode POST; a failed or omitted relationship is completed
 through the existing relation proposal and never reported as linked from the create response.
@@ -294,7 +321,9 @@ Review addresses exactly the property plus target, or an existing unresolved `sa
 qualifier key when present. Target and `sameAs` are mutually exclusive. Twenty candidates and their continuation
 belong to that address. A failed candidate read retries its exact slot, cursor and session token; a separate
 restart opens the first page. Starting a read retires the previous comparison as decision authority, and changing
-slots retires the retry destination and late results. Empty intermediate pages retain deliberate continuation.
+slots retires the retry destination and late results. Follow supplied continuations when a page is empty or the
+requested proposal is absent, up to four pages in one turn. Stop on a repeated address, failed read or lost
+disclosure. At the limit offer the next unread page.
 
 Candidate More, exact failed-page Retry and explicit Restart/Reload orient only the same admitted focused
 keyboard intent; preserve a surviving focused opener, otherwise use the current page, empty or failure
@@ -311,8 +340,9 @@ Accept and reject use the observed candidate decision head. This editor uses the
 head to select one candidate with normal or preferred rank for this slot. Retracted and deprecated
 suggestions are ineligible. Each confirmation has its own idempotency key. Uncertain retries keep
 the exact request and key.
-A 409 retains both draft and comparison, requires a reread and another explicit confirmation, and never silently
-resubmits against a new head. Current denial removes review data from display; missing or hidden remains concealed.
+A definite conflict or invalid request closes the old confirmation, keeps the draft and rereads the affected
+slot. Show the outcome beside the new comparison. Any new request needs a fresh confirmation. Current denial
+removes review data from display. Missing or hidden values remain concealed.
 
 An Edition date's rejected Global proposal can supply a fresh correction draft once its exact contribution
 lifecycle confirms the original author. The draft copies the submitted date and citations beside the current
@@ -320,8 +350,9 @@ selection, and the rejected decision remains in its original review. Sending req
 A newer Subject revision or changed date slot refreshes that comparison and requires another explicit review
 while preserving the author's draft.
 
-Successful commands reread the ordinary public subject with session continuity. Only the exact candidate in that
-slot at an admitted selected rank confirms public selection. A committed adoption with no confirmed public result
+Successful commands reread the ordinary public subject with session continuity. The new comparison keeps the
+same suggestion in view for a separate decision and uses the current permissions and heads. Only the exact
+candidate in that slot at an admitted selected rank confirms public selection. A committed adoption with no confirmed public result
 stays pending. The canonical reader is refreshed and linked after confirmation; private proposal JSON never replaces
 its data. The editor's page stories use the shared shell and locale/theme/viewport globals.
 

@@ -7,6 +7,12 @@ export type Omission = 'invalid' | 'identity' | 'time' | 'duplicate' | 'conflict
 export type Row = { line: number; run: Run };
 export type Review = { groups: Map<string, Row[]>; skipped: { line: number; reason: Omission }[] };
 
+export function runCount(review: Review) {
+  let count = 0;
+  for (const group of review.groups.values()) count += group.length;
+  return count;
+}
+
 function validTime(value: unknown): value is string {
   return (
     typeof value === 'string' &&

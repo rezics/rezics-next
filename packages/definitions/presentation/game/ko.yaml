@@ -4,6 +4,25 @@ types:
   wd:Q20631656: '게임 출시판'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  rezics:gameDistributionOf: "콘텐츠 에디션 또는 묶음"
+  rezics:gameIncludedRelease: "포함 버전"
+  rezics:gameRequiredRelease: "필요한 기본 게임 버전"
+  rezics:gameMarket: "출시 지역"
+  rezics:gameAccessStage: "출시 단계"
+  rezics:gameEligibility: "참가 조건"
+  rezics:gameApplicationsThrough: "신청 마감일"
+  rezics:gameApplicationUrl: "테스트 신청"
+  rezics:gameFeedbackUrl: "의견 제출 페이지"
+  rezics:gameSaveTransfer: "정식판 저장 데이터 이전"
+  rezics:gameDeviceTest: "기기 테스트"
+  rezics:gameDeviceName: "기기"
+  rezics:gameTestSource: "테스트 출처"
+  rezics:gameTestResult: "결과"
+  rezics:gameController: "입력 기기"
+  rezics:gameTextReadability: "텍스트 가독성"
+  rezics:gameAccessibility: "접근성 옵션"
+  rezics:gameInterfaceLanguage: "인터페이스"
+  rezics:gameAudioLanguage: "음성"
   wdt:P1889: 다음과 다름
   wdt:P144: 다음에 기반을 두었음
   schema:game: "지원 게임"
@@ -29,10 +48,13 @@ properties:
   rezics:releaseSupersedes: 대체하는 릴리스
   wdt:P437: 유통 방법
   wdt:P408: 소프트웨어 엔진
+  rezics:gamePlayMode: 플레이 모드
+  rezics:gameSessionMinutes: 일반적인 세션 시간
   schema:numberOfPlayers: 플레이어 수
   schema:minValue: 최솟값
   wdt:P8646: 다음의 확장팩임
 inverseProperties:
+  rezics:gameDistributionOf: "이 에디션 또는 묶음의 출시 버전"
   wdt:P144: '각색 작품'
   schema:game: "이 게임의 서버"
   schema:gamePlatform: '이 플랫폼의 게임'

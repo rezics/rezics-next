@@ -291,6 +291,49 @@ bunTest.serial(
 );
 
 bunTest.serial(
+  'Shelf choices use the current account and disclose only exact Books, Editions and Games',
+  async () => {
+    const book = await fixture.createSubject();
+    const game = await fixture.createSubject({ type: 'schema:VideoGame', labels: { en: 'The same title' } });
+    const edition = await fixture.createSubject({ type: 'bf:Instance', labels: { en: 'The same title' } });
+    const person = await fixture.createSubject({ type: 'schema:Person', labels: { en: 'Author' } });
+    await entry(book, 'planned');
+    const scopes = [...owner.scopes, 'library_entry:update'];
+    await entry(game, 'in_progress');
+    const read = (bearer: string, subjectIds = [book, person, edition, game]) =>
+      fixture.app.handle(
+        new Request('http://kernel.test/v1/libraryEntryStates', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + bearer, 'content-type': 'application/json' },
+          body: JSON.stringify({ subjectIds }),
+        }),
+      );
+    const writer = await fixture.bearerForScopes(scopes);
+    const response = await read(writer);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(await response.json()).toEqual({
+      rows: [
+        { subjectId: book, type: 'schema:Book', entry: { state: 'present', entryState: 'planned' } },
+        { subjectId: edition, type: 'bf:Instance', entry: { state: 'absent' } },
+        { subjectId: game, type: 'schema:VideoGame', entry: { state: 'present', entryState: 'in_progress' } },
+      ],
+    });
+    const other = await fixture.bearerForScopes(scopes, fixture.nativeFigures!.globalVoters[1]!.id);
+    expect(await (await read(other, [book, game])).json()).toEqual({
+      rows: [
+        { subjectId: book, type: 'schema:Book', entry: { state: 'absent' } },
+        { subjectId: game, type: 'schema:VideoGame', entry: { state: 'absent' } },
+      ],
+    });
+    expect((await read(await fixture.bearerForScopes(owner.scopes))).status).toBe(403);
+    const tooMany = Array.from({ length: 51 }, () => Bun.randomUUIDv7());
+    expect((await read(writer, tooMany)).status).toBe(400);
+  },
+  180_000,
+);
+
+bunTest.serial(
   'personal action batches preserve duplicate disclosed rows and derive actions from live bindings',
   async () => {
     const id = await fixture.createSubject();

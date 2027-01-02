@@ -9,7 +9,7 @@ import { Compile } from 'typebox/compile';
 import book from '../../../../packages/definitions/presentation/book/zone.json';
 import { ZoneDirectorySchema } from '../../src/zones/contract.ts';
 import { projectZoneDirectoryEntry } from '../../src/zones/directory-entry.ts';
-import { publicZonePage } from '../../src/zones/resource-projection.ts';
+import { projectZonePages } from '../../src/zones/resource-projection.ts';
 import type { ZoneHead } from '../../src/zones/resource-head.ts';
 
 const text = (value: string): CompositionNode => ({ type: 'Text', props: { id: 'body', text: value } });
@@ -106,9 +106,34 @@ test('section links follow an alias to its primary route and a hidden alias leav
   const row = { ...head, configuration: updated };
   expect(projectZoneDirectoryEntry(row)?.sections.some(({ route }) => route === 'guide/start')).toBe(true);
   const hidden = { ...row, withholding: { '/pages/1/aliases/0': {} } } as ZoneHead;
-  expect(() => publicZonePage(hidden, { path: 'guide' })).toThrow();
+  expect(() => projectZonePages(hidden).page({ path: 'guide' })).toThrow();
   expect(projectZoneDirectoryEntry(hidden)?.sections.some(({ route }) => route === 'guide/start')).toBe(false);
-  expect(publicZonePage(hidden, { path: 'tips' })).toEqual(publicZonePage(hidden, { id: guide.id }));
+  expect(projectZonePages(hidden).page({ path: 'tips' })).toEqual(projectZonePages(hidden).page({ id: guide.id }));
+});
+
+test('a missing section destination leaves Home and sibling pages readable', () => {
+  const hidden = {
+    ...head,
+    withholding: {
+      '/pages/0/document/content/3/props/children/0/props/text': {},
+      '/pages/0/document/content/3/props/title': {},
+      '/pages/0/document/content/2/props/moreRoute': {},
+      '/pages/1/document/content/0/props/id': {},
+    },
+  } as ZoneHead;
+  const projected = projectZonePages(hidden);
+  const home = projected.page({ path: '' }).document;
+  expect(home.content[3]!.props).toMatchObject({
+    title: { en: '', 'zh-Hant': '' },
+    children: [{ props: { text: '' } }],
+  });
+  expect(home.content[3]!.props).not.toHaveProperty('moreRoute');
+  expect(home.content[2]!.props).not.toHaveProperty('moreRoute');
+  expect(projected.shell().navigation).not.toContainEqual({ route: 'guide' });
+  expect(() => projected.page({ id: configuration.pages[1]!.id })).toThrow();
+  expect(projected.page({ path: 'room' }).document).toEqual(configuration.pages[4]!.document);
+  expect(projectZoneDirectoryEntry(hidden)?.sections.map(({ route }) => route)).toEqual(['room', 'index', 'shelf']);
+  expect(projectZonePages(head).page({ path: '' }).document).toEqual(configuration.pages[0]!.document);
 });
 
 test('old configurations and withheld introduction maps still yield usable card metadata', () => {

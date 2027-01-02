@@ -15,6 +15,7 @@ import type { DiscoveryKinds as Kinds, DiscoveryKindsState } from './discovery';
 import { KindContinuationLedger } from './kind-continuation';
 import type { SearchRecoveryState } from './search-recovery';
 import { searchRecoveryMessage } from './search-recovery-view';
+import { preparationDelay, SearchProgress } from './search-window/progress';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { DefinitionMeaning } from '../features/catalogue/definition-meaning';
 
@@ -144,6 +145,7 @@ export function KindSelectionSummary({
 /** Registry pages are explicit bounded reads; rows and initial count evidence remain in place. */
 export function DiscoveryKinds({
   initial,
+  collection = false,
   checkpoint,
   selected,
   locale,
@@ -157,6 +159,7 @@ export function DiscoveryKinds({
   selectionNames,
 }: {
   initial: Kinds;
+  collection?: boolean;
   checkpoint: string;
   selected: string[];
   locale: string;
@@ -186,7 +189,12 @@ export function DiscoveryKinds({
   const [continuations] = useState(() => new KindContinuationLedger(initial.values.map((kind) => kind.id)));
   const [status, setStatus] = useState<DiscoveryKindsState['status']>();
   const [recovery, setRecovery] = useState<SearchRecoveryState>();
-  const waiting = useRetryWait(recovery && 'retryAt' in recovery ? recovery.retryAt : undefined);
+  const retryAt = recovery && 'retryAt' in recovery ? recovery.retryAt : undefined;
+  const checking =
+    !collection &&
+    (status === 'preparing' || status === 'not-ready') &&
+    ((recovery?.status === 'unavailable' && status === 'preparing') || retryAt !== undefined);
+  const waiting = useRetryWait(checking ? undefined : retryAt);
   const pending = useRef<AbortController | undefined>(undefined);
   const moreButton = useRef<HTMLButtonElement>(null);
   const restartButton = useRef<HTMLButtonElement>(null);
@@ -295,14 +303,17 @@ export function DiscoveryKinds({
     onRefresh();
   }
 
-  async function more(source: HTMLButtonElement) {
+  async function more(source?: HTMLButtonElement) {
     if (!next || pending.current || waiting || stopped || refused || needsRefresh) return;
-    const action = beginFocusAction(source);
+    const trigger = source ?? moreButton.current;
+    const action = trigger && beginFocusAction(trigger);
     const controller = new AbortController();
     pending.current = controller;
-    setStatus('loading');
-    setRecovery(undefined);
-    setRetryable(false);
+    if (!checking) {
+      setStatus('loading');
+      setRecovery(undefined);
+      setRetryable(false);
+    }
     try {
       const result = await load(next, controller.signal);
       if (controller.signal.aborted) return;
@@ -349,7 +360,7 @@ export function DiscoveryKinds({
         discardDirectory();
         setRefused(true);
         setStatus(result.status);
-        onRefusalFocus?.(source);
+        if (trigger) onRefusalFocus?.(trigger);
         onRefusal?.(refusalState(result, result.recovery));
       } else {
         setRetryable(result.status === 'unavailable' && result.retryable === true);
@@ -532,16 +543,30 @@ export function DiscoveryKinds({
           {m.result_kind_refresh({}, options)}
         </Button>
       )}
-      {canRetryCursor && (
-        <Button
-          ref={moreButton}
-          type="button"
-          variant="outline"
-          disabled={!hydrated || waiting}
-          onClick={(event) => void more(event.currentTarget)}
-        >
-          {m.result_kind_retry({}, options)}
-        </Button>
+      {canRetryCursor && checking ? (
+        <SearchProgress
+          key={next}
+          buttonRef={moreButton}
+          locale={locale}
+          receipt={recovery}
+          retryAt={retryAt}
+          delay={preparationDelay}
+          limit={12}
+          suspended={!hydrated}
+          read={() => void more()}
+        />
+      ) : (
+        canRetryCursor && (
+          <Button
+            ref={moreButton}
+            type="button"
+            variant="outline"
+            disabled={!hydrated || waiting}
+            onClick={(event) => void more(event.currentTarget)}
+          >
+            {m.result_kind_retry({}, options)}
+          </Button>
+        )
       )}
     </section>
   );

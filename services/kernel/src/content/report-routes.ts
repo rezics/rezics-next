@@ -320,7 +320,10 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
         transform: ({ request }) => {
           if (oversized.delete(request)) throw new ProblemError('content_too_large');
         },
-        headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true }),
+        headers: t.Object(
+          { [IDEMPOTENCY_HEADER]: t.String({ description: 'Anonymous reports require a client-generated UUIDv4.' }) },
+          { additionalProperties: true },
+        ),
         body: strictContentSchema(ReportInputSchema),
         response: {
           201: withHeaders(strictContentSchema(ReportReceiptSchema), { ...privateHeaders(), location: t.String() }),

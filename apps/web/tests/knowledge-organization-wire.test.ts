@@ -1,3 +1,4 @@
+import { nextCursorPage } from '../src/search/visited-pages';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
@@ -210,11 +211,11 @@ test('conflict retains the choice then requires fresh source and destination sel
   expect(f.intents).toHaveLength(1);
 });
 
-test('sparse More replaces one page, Retry repeats its cursor and stale traversal explicitly restarts the parent', async () => {
+test('a sparse continuation replaces one page, Retry repeats its cursor and stale traversal explicitly restarts the parent', async () => {
   const f = fixture();
   await f.reading.open();
   f.fail(true);
-  f.actions().more();
+  f.actions().turnPage(nextCursorPage(f.reading.positions, f.reading.getSnapshot().page!.next!)!);
   await settle();
   f.actions().retry();
   await settle();

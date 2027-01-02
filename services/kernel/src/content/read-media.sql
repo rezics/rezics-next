@@ -8,7 +8,7 @@ SELECT m.media_id, m.route, m.container_id, m.uploader_id, m.reservation_request
        m.claimed_at::text, m.created_at::text, m.transaction_id, m.key,
        m.erased, m.collection_pending, m.decision, m.taken_down,
        m.security_revision::text AS media_security_revision, m.source_url, m.credit, m.provenance,
-       m.xmin::text = pg_current_xact_id_if_assigned()::text AS inserted_here,
+       m.xmin = pg_current_xact_id_if_assigned()::xid AS inserted_here,
        COALESCE((
          SELECT jsonb_agg(jsonb_build_object(
            'format', v.format, 'width', v.width, 'height', v.height, 'mediaType', v.media_type,

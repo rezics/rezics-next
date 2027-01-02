@@ -21,6 +21,7 @@ import {
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
 import { cn } from '@rezics/ui/utils';
+import { developmentSites } from '../../../../scripts/development-sites';
 import { m } from '../paraglide/messages.js';
 import type { SettingsPrompt } from './ports/content';
 import { accountSafetyLinks, accountRenameHref } from './account-safety-links';
@@ -313,7 +314,7 @@ function PersonalAssistantSetup({ devicesHref, identityId }: { devicesHref: stri
         <ol className="list-decimal space-y-3 ps-5 marker:font-semibold">
           <li>
             <a
-              href="https://handbook.rezics.com/engineering/examples/agents/personal/"
+              href={developmentSites.handbook + '/engineering/examples/agents/personal/'}
               referrerPolicy="no-referrer"
               className={accountLinkClass}
             >
@@ -328,7 +329,7 @@ function PersonalAssistantSetup({ devicesHref, identityId }: { devicesHref: stri
           </li>
           <li>
             <a
-              href="https://handbook.rezics.com/engineering/examples/agents/approval/"
+              href={developmentSites.handbook + '/engineering/examples/agents/approval/'}
               referrerPolicy="no-referrer"
               className={accountLinkClass}
             >

@@ -88,7 +88,10 @@ function localScan() {
   );
   let retried = 0;
   const api: LibraryImportDesktopApi = {
-    async scanGameFolder(source) {
+    async continueGameFolderScan() {
+        throw new Error('No more games.');
+      },
+      async scanGameFolder(source) {
       return {
         token: 'review',
         root: '/games',

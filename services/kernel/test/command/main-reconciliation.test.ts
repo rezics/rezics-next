@@ -11,6 +11,7 @@ import { openIsolatedDatabase } from '../support/isolated-database.ts';
 const deadline = () => Date.now() + 5000;
 const ticket = (partition: number): MainTicket => ({
   partition,
+  installation: crypto.randomUUID(),
   attemptId: Bun.randomUUIDv7(),
   binding: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url'),
 });
@@ -23,11 +24,10 @@ test('a failed early delivery retries despite a continuing stream in higher home
   const main = createPool(db.url, { max: 1 });
   async function enqueue(partition: number) {
     const item = ticket(partition);
-    await main.query('INSERT INTO access.main_authority_delivery(partition_no, attempt_id, binding) VALUES($1,$2,$3)', [
-      partition,
-      item.attemptId,
-      item.binding,
-    ]);
+    await main.query(
+      'INSERT INTO access.main_authority_delivery(partition_no, attempt_id, binding, installation) VALUES($1,$2,$3,$4)',
+      [partition, item.attemptId, item.binding, item.installation],
+    );
     return item;
   }
   try {
@@ -85,8 +85,8 @@ test('isolated recovery ignores clock skew and two concurrent resolvers only ack
     try {
       await connection.query('BEGIN');
       await connection.query(
-        'INSERT INTO access.main_authority_delivery(partition_no, attempt_id, binding) VALUES($1,$2,$3)',
-        [item.partition, item.attemptId, item.binding],
+        'INSERT INTO access.main_authority_delivery(partition_no, attempt_id, binding, installation) VALUES($1,$2,$3,$4)',
+        [item.partition, item.attemptId, item.binding, item.installation],
       );
       await connection.query("PREPARE TRANSACTION '" + gid + "'");
     } finally {

@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -403,14 +404,13 @@ export function ProofDialog({ session, onClose }: { session: LocalSession; onClo
             <DialogFooter className="flex-row flex-wrap items-center justify-end">
               <div className="me-auto">
                 {matches.length > pageSize ? (
-                  <PassageNavigation
-                    previous="Previous chapters"
-                    next="Next chapters"
-                    onPrevious={start ? () => move(start - pageSize) : undefined}
-                    onNext={end < matches.length ? () => move(end) : undefined}
-                  >
-                    {start + 1}–{end} of {matches.length}
-                  </PassageNavigation>
+                  <OffsetPageNavigation
+                    label="Chapters"
+                    offset={start}
+                    size={pageSize}
+                    total={matches.length}
+                    onOffsetChange={move}
+                  />
                 ) : (
                   <span role="status" className="text-xs text-muted-foreground">
                     {matches.length} {matches.length === 1 ? 'heading' : 'headings'}

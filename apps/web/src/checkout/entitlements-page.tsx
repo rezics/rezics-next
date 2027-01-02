@@ -64,12 +64,14 @@ export function EntitlementsState({
   kind,
   locale,
   retry,
+  preparing = false,
   history = {},
 }: {
   kind: Exclude<EntitlementsRead<never>['kind'], 'ready'>;
   history?: PurchaseHistoryPosition | undefined;
   locale: string;
   retry?: () => void;
+  preparing?: boolean;
 }) {
   const message =
     kind === 'denied'
@@ -91,7 +93,7 @@ export function EntitlementsState({
             {m.buyer_history_first()}
           </a>
         ) : null}
-        {retry || (kind !== 'denied' && kind !== 'cursor-error') ? (
+        {!preparing && (retry || (kind !== 'denied' && kind !== 'cursor-error')) ? (
           <Button className="ui-control" variant="outline" onClick={retry ?? (() => window.location.reload())}>
             {m.buyer_history_retry()}
           </Button>
@@ -105,12 +107,14 @@ export function EntitlementsPage({
   page,
   locale,
   retry,
+  preparing = false,
   history = {},
   navigation,
 }: {
   page: BuyerEntitlementsPage;
   locale: string;
   retry?: () => void;
+  preparing?: boolean;
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition | undefined;
 }) {
@@ -151,7 +155,13 @@ export function EntitlementsPage({
     <BuyerDirectory list="entitlements" locale={locale} history={history}>
       {controls()}
       {page.kind !== 'ready' ? (
-        <EntitlementsState kind={page.kind} locale={locale} history={history} {...(retry ? { retry } : {})} />
+        <EntitlementsState
+          preparing={preparing}
+          kind={page.kind}
+          locale={locale}
+          history={history}
+          {...(retry ? { retry } : {})}
+        />
       ) : page.data.entitlements.length === 0 ? (
         <EmptyState
           density="compact"

@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { inspectWorkerHealth, publishWorkerHealth } from '../../src/composition/worker-health.ts';
-import { observeRelayHealth, registerRelayObservation } from '../../src/events/relay-health.ts';
+import {
+  observeRelayHealth,
+  registerPageObservation,
+  registerRelayObservation,
+} from '../../src/events/relay-health.ts';
 import { startPageService } from '../../src/work/registry.ts';
 
 test('shutdown waits for the outstanding native page and retires its observation', async () => {
@@ -74,9 +78,11 @@ test('a live polling process cannot cover a stalled relay or a stale peer execut
     expect(primary.snapshot(now + 60_000).at(-1)?.state).toBe('unavailable');
     dynamic.retire();
     expect(primary.snapshot(now)).toHaveLength(3);
+    const lifecycle = registerPageObservation(main, 'main_lifecycle', () => ({ stalledHomes: 1 }))!;
+    lifecycle.observation.settle(now, false);
     local.start();
     remote.start();
-    expect(inspectWorkerHealth(target.file, true).ready).toBe(true);
+    expect(inspectWorkerHealth(target.file, true)).toMatchObject({ ready: true, lagging: ['main_lifecycle'] });
     expect(inspectWorkerHealth(target.file, false).ready).toBe(false);
     expect(inspectWorkerHealth(target.file, true, now + 30_000).stale).toEqual(['main', 'relations']);
     const replacement = publishWorkerHealth({ ...target, run: crypto.randomUUID() }, 'main', primary);

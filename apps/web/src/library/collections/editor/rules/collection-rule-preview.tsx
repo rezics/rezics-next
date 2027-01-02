@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
@@ -12,7 +13,7 @@ import type { LibraryMatchPage, LibraryMatchRequest } from '../../../library-mat
 
 export type ReadRulePreview = (request: LibraryMatchRequest) => Promise<LibraryMatchPage>;
 type Mode = 'matches' | 'added' | 'removed';
-type Address = { mode: Mode; cursor?: string; collectionId?: string };
+type Address = { mode: Mode; rank?: number; cursor?: string; collectionId?: string };
 const start: Address = { mode: 'matches' };
 
 // Ask for the difference itself. Subtracting two pages of results would misclassify unseen works.
@@ -96,7 +97,7 @@ function PreviewPages({
   };
   useLayoutEffect(() => {
     let current = true;
-    const { mode, ...position } = address;
+    const { mode, rank: _rank, ...position } = address;
     async function load() {
       let filter: FilterDocument;
       try {
@@ -127,7 +128,7 @@ function PreviewPages({
     top.current?.scrollTo(0, 0);
   }
   const ready = page?.state === 'ready' ? page : null;
-  const canRestart = address.cursor && !ready?.reset && previous.length === 0;
+  const rank = ready?.reset ? 1 : (address.rank ?? 1);
   const ratio = rowRatio(ready?.subjects ?? []);
   const locale = getLocale();
   return (
@@ -229,40 +230,24 @@ function PreviewPages({
             )}
           </>
         )}
-        {(canRestart || previous.length > 0 || ready?.next) && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {canRestart && (
-              <Button type="button" variant="outline" className="ui-control" onClick={() => changePage({ mode }, [])}>
-                {m.library_collections_first_page()}
-              </Button>
-            )}
-            {previous.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={() => changePage(previous.at(-1)!, previous.slice(0, -1))}
-              >
-                {m.library_collection_move_previous()}
-              </Button>
-            )}
-            {ready?.next && (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control ms-auto"
-                onClick={() =>
-                  changePage(
-                    { mode, collectionId: ready.collectionId, cursor: ready.next! },
-                    [...previous, ready.reset ? { mode } : address].slice(-8),
-                  )
-                }
-              >
-                {m.library_next_page()}
-              </Button>
-            )}
-          </div>
-        )}
+        <VisitedPageNavigation
+          section={labels[mode]}
+          current={ready?.reset ? undefined : address.cursor}
+          trail={{ page: ready ? rank : null, prior: previous.map((visit) => visit.cursor) }}
+          offered={ready?.next}
+          busy={!page}
+          onSelect={(cursor, move) => {
+            if (move === 'first') return changePage({ mode }, []);
+            if (move === 'next' && cursor && ready) {
+              return changePage(
+                { mode, rank: rank + 1, collectionId: ready.collectionId, cursor },
+                [...previous, ready.reset ? { mode } : address].slice(-8),
+              );
+            }
+            const index = previous.findLastIndex((visit) => visit.cursor === cursor);
+            if (index >= 0) changePage(previous[index]!, previous.slice(0, index));
+          }}
+        />
       </div>
     </div>
   );

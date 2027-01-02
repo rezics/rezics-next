@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PlusIcon } from 'lucide-react';
@@ -128,7 +130,8 @@ function Edition({ facts, ...props }: Props & { facts: Facts | undefined }) {
 function Holdings({ peers, origin, edition, isbn, facts, Editor, onSaved }: Props & { facts: NonNullable<Facts> }) {
   const locale = getLocale();
   const { viewer, isCurrent } = origin;
-  const [request, setRequest] = useState<{ cursor?: string }>({});
+  const [pages, setPages] = useState(() => firstCursorPage());
+  const cursor = pages.at(-1)?.cursor;
   const [page, setPage] = useState<CopiesPageData | null>();
   const [editing, setEditing] = useState(false);
   const focusResult = useRef(false);
@@ -146,7 +149,7 @@ function Holdings({ peers, origin, edition, isbn, facts, Editor, onSaved }: Prop
   useEffect(() => {
     if (!viewer || !isCurrent('copy.list')) return;
     const operation = new AbortController();
-    const data = { subjectId: edition.id, kind: 'physical', ...request };
+    const data = { subjectId: edition.id, kind: 'physical', ...(cursor ? { cursor } : {}) };
     const address = copiesAddress(data, locale);
     const finish = (value: CopiesPageData | null) => {
       if (!operation.signal.aborted && isCurrent('copy.list')) setPage(value);
@@ -159,12 +162,12 @@ function Holdings({ peers, origin, edition, isbn, facts, Editor, onSaved }: Prop
         })
         .catch(() => finish(null));
     return () => operation.abort();
-  }, [viewer, isCurrent, edition.id, request, locale]);
-  function read(next: { cursor?: string }) {
+  }, [viewer, isCurrent, edition.id, pages, locale, cursor]);
+  function read(next: CursorPage[]) {
     if (!isCurrent('copy.list') || editing) return;
     focusResult.current = true;
     setPage(undefined);
-    setRequest(next);
+    setPages(next);
   }
   if (page === undefined) return <p role="status">{m.candidate_loading()}</p>;
   if (!page || page.inventoryState)
@@ -176,7 +179,7 @@ function Holdings({ peers, origin, edition, isbn, facts, Editor, onSaved }: Prop
         <p role="status">
           {page?.inventoryState === 'forbidden' ? m.library_copy_inventory_forbidden() : m.library_scan_unavailable()}
         </p>
-        <Button className="ui-control" variant="outline" onClick={() => read({ ...request })}>
+        <Button className="ui-control" variant="outline" onClick={() => read([...pages])}>
           {m.subject_view_retry()}
         </Button>
       </div>
@@ -184,7 +187,7 @@ function Holdings({ peers, origin, edition, isbn, facts, Editor, onSaved }: Prop
   const physical = page.profile?.kinds.find((kind) => kind.id === 'physical');
   const owned = physical?.statuses.find((status) => status.id === 'owned');
   const subject = page.selectedSubject;
-  const later = Boolean(request.cursor && !page.cursorRestarted);
+  const later = Boolean(cursor && !page.cursorRestarted);
   const empty = !later && !page.next && !page.copies.length;
   const ids = page.copies.map((copy) => copy.id);
   const ready = page.copies.every((copy) => loans.forCopy(copy.id) !== undefined);
@@ -232,18 +235,12 @@ function Holdings({ peers, origin, edition, isbn, facts, Editor, onSaved }: Prop
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2">
-        {later && (
-          <Button variant="outline" className="ui-control" onClick={() => read({})}>
-            {m.library_entries_first_page()}
-          </Button>
-        )}
-        {page.next && (
-          <Button variant="outline" className="ui-control" onClick={() => read({ cursor: page.next! })}>
-            {m.library_configured_next_copies()}
-          </Button>
-        )}
-      </div>
+      <VisitedPageNavigation
+        section={m.library_scan_holdings()}
+        locale={locale}
+        busy={editing}
+        {...cursorPageNavigation(page.cursorRestarted ? firstCursorPage() : pages, page.next, read)}
+      />
       {physical && owned && subject?.type === 'bf:Instance' ? (
         <>
           {isCurrent('copy.create') && (
@@ -296,7 +293,7 @@ function Holdings({ peers, origin, edition, isbn, facts, Editor, onSaved }: Prop
       ) : (
         <div role="status">
           <p>{subject ? m.library_copy_unsupported() : m.library_copy_profile_unavailable()}</p>
-          <Button variant="link" className="ui-control px-0" onClick={() => read({ ...request })}>
+          <Button variant="link" className="ui-control px-0" onClick={() => read([...pages])}>
             {m.subject_view_retry()}
           </Button>
         </div>

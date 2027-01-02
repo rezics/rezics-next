@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { BookOpenText } from 'lucide-react';
 import { documentVersion, withDocumentIds } from '@rezics/document';
 import type { AtlasReference } from '@rezics/document/atlas';
-import type { EditorExtensionControls, EditorExtensionTools } from '@rezics/editor';
+import { EditorExtensionAction, type EditorExtensionControls, type EditorExtensionTools } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { atlasInput } from '../threads/subject-boards/editor-input';
@@ -41,18 +41,13 @@ export function AtlasInsert({ tools }: { tools: EditorExtensionTools }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        className="ui-control-sm"
-        variant="ghost"
-        aria-haspopup="dialog"
-        title={m.atlas_embed_title() + ' · /atlas'}
-        onClick={() => setOpen(true)}
-      >
-        <BookOpenText aria-hidden />
-        {m.atlas_embed_title()}
-      </Button>
+      <EditorExtensionAction
+        id="atlas"
+        icon={BookOpenText}
+        label={m.atlas_embed_title()}
+        hint="/atlas"
+        onSelect={() => setOpen(true)}
+      />
       {open || tools.shortcut === '/atlas' ? (
         <InsertAtlas
           tools={tools}

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { CircleCheckIcon } from 'lucide-react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../paraglide/messages.js';
@@ -17,7 +17,9 @@ export function AcceptedAnswerCard({
   opening,
   isCurrent,
   origin,
+  card,
 }: {
+  card: Pick<ComponentProps<'aside'>, 'ref' | 'onFocus'>;
   origin?: { threadId: string; subjectReturn: string } | undefined;
   answer: AcceptedAnswerPreview;
   locale: string;
@@ -33,6 +35,7 @@ export function AcceptedAnswerCard({
   const question = opening && opening.postId !== answer.postId ? exactRevisionHref(opening, locale) : undefined;
   return (
     <aside
+      {...card}
       aria-labelledby={headingId}
       data-slot="thread-accepted-answer"
       className="my-3 min-w-0 space-y-2 border-s-2 border-primary ps-4 [overflow-wrap:anywhere]"

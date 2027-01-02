@@ -1,9 +1,11 @@
+import { VndbLabels } from '../../../library/personal-list-import/labels';
+import { ImportPageContent } from '../../../library/personal-list-import/catalogue-target';
 import { VndbRemoved } from '../../../library/personal-list-import/states';
 import { vndbReceiptRows } from '../../../library/personal-list-import/result-export';
 import { VndbResultList } from '../../../library/personal-list-import/result-list';
 import type { VndbEffect } from '../../../library/personal-list-import/controller';
 import { VNDB_PAGE, type VndbOutcome } from '../../../library/personal-list-import/contract';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PersonalVndbImportPage } from '../../../library/personal-list-import/page';
@@ -95,6 +97,7 @@ function illustrativeLibraryPage(): ImportLibraryPage {
 }
 
 type Scenario =
+  | 'labels'
   | 'catalogue'
   | 'large-library'
   | 'upload'
@@ -234,6 +237,89 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
       retire: () => controller.abort(),
     };
   }, []);
+  useEffect(() => {
+    if (scenario === 'labels')
+      return cataloguePreviews({
+        [VNDB_LIFECYCLE_TARGET]: {
+          id: VNDB_LIFECYCLE_TARGET,
+          type: 'schema:VideoGame',
+          labels: { en: 'The Last Ferry' },
+          description: 'A night crossing with one passenger left to find.',
+          color: '#234a59',
+        },
+      });
+  }, [scenario]);
+  if (scenario === 'labels') {
+    const row = { ...vndbLifecycleReviewedRow(), labels: ['Playing', 'Detective', 'Winter'] };
+    const labelId = reviewId(812);
+    return (
+      <PatternStory path="/library/import-vndb" visitor="Signed In" accountId={viewerId}>
+        <ImportPageContent upload={VNDB_LIFECYCLE_UPLOAD} className="mx-auto min-w-0 max-w-5xl p-4">
+          <VndbLabels
+            uploadId={VNDB_LIFECYCLE_UPLOAD}
+            rows={[row]}
+            visible={[row]}
+            visit={visit}
+            disabled={false}
+            onHold={() => {}}
+            send={async (command) =>
+              command.kind === 'page'
+                ? {
+                    kind: 'page',
+                    names: { [labelId]: 'Mystery' },
+                    page: {
+                      uploadId: VNDB_LIFECYCLE_UPLOAD,
+                      previewId: reviewId(814),
+                      expiresAt: '2027-01-02T00:00:00Z',
+                      state: 'reviewed',
+                      total: 2,
+                      next: null,
+                      limits: {
+                        rows: 8,
+                        mappings: 8,
+                        items: 64,
+                        page: 8,
+                        selectionBytes: 16384,
+                        sourceNameBytes: 1024,
+                        applyMs: 5000,
+                      },
+                      mappings: [
+                        {
+                          source: 'Detective',
+                          target: { labelId, revision: 2 },
+                          admission: 'ready',
+                          label: { id: labelId, revision: 2 },
+                          reason: null,
+                        },
+                        {
+                          source: 'Winter',
+                          target: { name: 'Snow season' },
+                          admission: 'ready',
+                          label: null,
+                          reason: null,
+                        },
+                      ],
+                      items: [0, 1].map((item) => ({
+                        item,
+                        ordinal: 0,
+                        reviewId: VNDB_LIFECYCLE_REVIEW,
+                        sourceDigest: 'source',
+                        subjectId: VNDB_LIFECYCLE_TARGET,
+                        source: 'explicit',
+                        mapping: item,
+                        assignment: null,
+                        status: 'ready' as const,
+                        result: null,
+                      })),
+                    },
+                  }
+                : { kind: 'refused' }
+            }
+          />
+        </ImportPageContent>
+      </PatternStory>
+    );
+  }
   if (scenario === 'catalogue' || scenario === 'large-library')
     return (
       <VndbImportPortContext.Provider value={port}>
@@ -325,7 +411,7 @@ function prepareCatalogue() {
   });
 }
 const retainedAddress = vndbReviewHref({ uploadId: retainedVndbId, offset: 0 });
-function prepareRetainedReview() {
+function prepareRetainedReview(pause = false) {
   const tidebound = vndbLifecycleReviewedRow();
   tidebound.ordinal = 1;
   tidebound.title = 'Tidebound';
@@ -336,10 +422,14 @@ function prepareRetainedReview() {
   orchard.target = { ...orchard.target!, targetId: game.id };
   orchard.match = { status: 'matched', candidates: [game.id] };
   orchard.decision = { ...tidebound.decision!, targetId: game.id, reviewId: reviewId(249) };
-  const releaseUpload = prepareRetainedVndb(viewerId, {
-    ...vndbLifecyclePage([orchard, tidebound]),
-    uploadId: retainedVndbId,
-  });
+  const releaseUpload = prepareRetainedVndb(
+    viewerId,
+    {
+      ...vndbLifecyclePage([orchard, tidebound]),
+      uploadId: retainedVndbId,
+    },
+    pause,
+  );
   const releaseCatalogue = prepareCatalogue();
   return () => {
     releaseCatalogue();
@@ -347,60 +437,62 @@ function prepareRetainedReview() {
   };
 }
 
-function retainedReview(accountId: string) {
+function retainedReview(accountId: string, pause = false) {
   return (
     <PageStory
       visitor="Signed In"
       accountId={accountId}
       prepareSessionOnEntry
-      prepareFixture={prepareRetainedReview}
+      prepareFixture={() => prepareRetainedReview(pause)}
       path={retainedAddress}
     />
   );
 }
 
+async function applyRetainedReview(canvasElement: HTMLElement, pause = false) {
+  const view = within(canvasElement);
+  await userEvent.click(await view.findByRole('button', { name: m.library_vndb_confirm_selection({ count: 3 }) }));
+  await userEvent.click(await view.findByRole('button', { name: m.library_vndb_apply_selection({ count: 3 }) }));
+  const results = () =>
+    [...canvasElement.querySelectorAll('[data-vndb-result]')].map((row) => [
+      row.getAttribute('data-vndb-row'),
+      row.getAttribute('data-vndb-result'),
+    ]);
+  if (pause) {
+    const resume = await view.findByRole('button', { name: m.library_vndb_resume({ count: 2 }) });
+    await expect(results()).toEqual([
+      ['0', 'applied'],
+      ['1', 'unattempted'],
+      ['1', 'unattempted'],
+    ]);
+    await userEvent.click(resume);
+  }
+  await view.findByText(m.library_vndb_effect_progress({ applied: 3, total: 3 }));
+  await expect(results()).toEqual([
+    ['0', 'applied'],
+    ['1', 'applied'],
+    ['1', 'applied'],
+  ]);
+  const second = { ordinal: 1, reviewId: VNDB_LIFECYCLE_REVIEW };
+  await expect(retainedVndbBatches()).toEqual([
+    [{ ordinal: 0, reviewId: reviewId(249) }, second],
+    [second],
+    ...(pause ? [[second]] : []),
+    [{ ordinal: 1, scoreReviewId: VNDB_LIFECYCLE_SCORE_REVIEW }],
+  ]);
+}
+
 export const ImportDeadline: Story = {
-  name: 'Owner can resume after the first saved change',
+  name: 'Owner confirms once and the remaining changes finish after a partial receipt',
   render: () => retainedReview(viewerId),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.library_vndb_confirm_selection({ count: 3 }) }));
-    await userEvent.click(await view.findByRole('button', { name: m.library_vndb_apply_selection({ count: 3 }) }));
-    await expect(await view.findByRole('button', { name: m.library_vndb_resume({ count: 2 }) })).toBeEnabled();
-  },
+  play: ({ canvasElement }) => applyRetainedReview(canvasElement),
 };
 
 export const ResumeRemaining: Story = {
-  ...ImportDeadline,
-  name: 'Resume preserves the saved state and sends the remaining state and vote once',
+  name: 'A deadline without progress pauses for Resume',
+  render: () => retainedReview(viewerId, true),
   tags: ['!dev'],
-  play: async (context) => {
-    await ImportDeadline.play?.(context);
-    const view = within(context.canvasElement);
-    const results = () =>
-      [...context.canvasElement.querySelectorAll('[data-vndb-result]')].map((row) => [
-        row.getAttribute('data-vndb-row'),
-        row.getAttribute('data-vndb-result'),
-      ]);
-    await expect(results()).toEqual([
-      ['0', 'applied'],
-      ['1', 'unattempted'],
-      ['1', 'unattempted'],
-    ]);
-    await userEvent.click(view.getByRole('button', { name: m.library_vndb_resume({ count: 2 }) }));
-    await view.findByText(m.library_vndb_effect_progress({ applied: 3, total: 3 }));
-    await expect(results()).toEqual([
-      ['0', 'applied'],
-      ['1', 'applied'],
-      ['1', 'applied'],
-    ]);
-    const second = { ordinal: 1, reviewId: VNDB_LIFECYCLE_REVIEW };
-    await expect(retainedVndbBatches()).toEqual([
-      [{ ordinal: 0, reviewId: reviewId(249) }, second],
-      [second],
-      [{ ordinal: 1, scoreReviewId: VNDB_LIFECYCLE_SCORE_REVIEW }],
-    ]);
-  },
+  play: ({ canvasElement }) => applyRetainedReview(canvasElement, true),
 };
 
 export const DifferentMember: Story = {
@@ -419,6 +511,7 @@ export const DifferentMember: Story = {
 export const CatalogueReview: Story = {
   args: { scenario: 'catalogue' },
 };
+export const PrivateLabelReview: Story = { args: { scenario: 'labels' } };
 export const Upload: Story = { args: { scenario: 'upload' } };
 export const Review: Story = { args: { scenario: 'review' } };
 export const LargeLibrary: Story = { args: { scenario: 'large-library' } };

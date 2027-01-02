@@ -7,6 +7,7 @@ import { storyAccountCopy } from './account-copy';
 import { useReading } from './browser-session';
 import { narrataReaderCopy } from './reader-copy';
 import { discoveryReturn } from './reading-address';
+import { savesCopy } from './save-copy';
 import type { GamebookSession } from './session';
 
 export function OtherEdition({ session }: { session: GamebookSession }) {
@@ -29,8 +30,16 @@ export function OtherEdition({ session }: { session: GamebookSession }) {
   );
 }
 
-export function Recovery({ session, onSaved }: { session: GamebookSession; onSaved?: () => void }) {
-  const { problem, busy, refresh, reading, unavailableStep, conflict, retrySelection } = useReading(session);
+export function Recovery({
+  session,
+  onSaved,
+  onMarkerVerified,
+}: {
+  session: GamebookSession;
+  onSaved?: () => void;
+  onMarkerVerified?: () => void;
+}) {
+  const { problem, progress, busy, refresh, reading, unavailableStep, conflict, retrySelection } = useReading(session);
   const retryId = useId();
   const copy = narrataReaderCopy(session.scope.locale);
   const account = storyAccountCopy(session.scope.locale);
@@ -41,6 +50,7 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
       </span>
     );
   if (!problem) return null;
+  if (problem === 'conflict' && !refresh) return <p role="status">{account.changed}</p>;
   const retryLabel =
     retrySelection &&
     reading &&
@@ -133,13 +143,27 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
           {copy.retryChoice}
         </Button>
       )}
-      {problem === 'uncertain' && (
+      {progress && (
+        <p role="status" className="basis-full text-muted-foreground">
+          {progress === 'checking'
+            ? copy.loading
+            : progress === 'readOnly'
+              ? copy.readOnly
+              : progress === 'unavailable'
+                ? savesCopy(session.scope.locale).unavailable
+                : account[progress]}
+        </p>
+      )}
+      {problem === 'uncertain' && progress !== 'readOnly' && (
         <Button
           type="button"
           className="ui-control"
           onClick={async () => {
             const kind = session.pendingKind;
-            if ((await session.retry()) && kind !== 'marker') onSaved?.();
+            if (await session.retry()) {
+              if (kind === 'marker') onMarkerVerified?.();
+              else onSaved?.();
+            }
           }}
         >
           {copy.verify}

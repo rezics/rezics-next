@@ -1,3 +1,4 @@
+import { ActivityLog } from './activity';
 import { RecipientPicker } from './recipient-picker';
 import { Reference, choiceLabels, vaultChoices } from './references';
 import { useState } from 'react';
@@ -249,68 +250,55 @@ function Arrangement({ row, state, openVault }: Props & { row: Emergency }) {
   );
 }
 
-function Activity({ profile }: { profile: string }) {
+function Activity({ profile, revision }: { profile: string; revision: string }) {
   const client = useClient();
-  const [events, setEvents] = useState<EmergencyEvent[]>();
-  const [end, setEnd] = useState(false);
-  const { pending, run, error } = useTask();
+  const [open, setOpen] = useState(false);
   return (
-    <NativeDisclosure label={words.log}>
-      <ol className="grid gap-3">
-        {events?.map((event) => (
-          <li key={event.seq}>
-            <strong>
-              #{event.seq} · {event.action} · {date(event.recorded)}
-            </strong>
-            <p>
-              {event.vault ? words.read : words.takeover} · {words.days(event.delay)}
-            </p>
-            <p>
-              {event.owner === profile ? 'Contact' : 'Owner'}{' '}
-              <Reference
-                label={event.owner === profile ? words.recipient : words.owner}
-                value={event.owner === profile ? event.contact : event.owner}
-                full
-              />
-            </p>
-            <p>
-              {words.invitation} <Reference label={words.invitation} value={event.emergency} full />
-            </p>
-            {event.vault && (
+    <NativeDisclosure label={words.log} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      {open && (
+        <ActivityLog<EmergencyEvent>
+          key={revision}
+          limit={50}
+          load={async (cursor) => ({ events: await client.emergencyAudit(cursor) })}
+        >
+          {(event) => (
+            <li key={event.seq}>
+              <strong>
+                #{event.seq} · {event.action} · {date(event.recorded)}
+              </strong>
               <p>
-                {text.vault} <Reference label={text.vault} value={event.vault} full />
+                {event.vault ? words.read : words.takeover} · {words.days(event.delay)}
               </p>
-            )}
-            {event.actor && (
               <p>
-                {access.actor} <Reference label={access.actor} value={event.actor} full />
+                {event.owner === profile ? 'Contact' : 'Owner'}{' '}
+                <Reference
+                  label={event.owner === profile ? words.recipient : words.owner}
+                  value={event.owner === profile ? event.contact : event.owner}
+                  full
+                />
               </p>
-            )}
-            {event.device && (
               <p>
-                {access.device} <Reference label={access.device} value={event.device} full />
+                {words.invitation} <Reference label={words.invitation} value={event.emergency} full />
               </p>
-            )}
-          </li>
-        ))}
-      </ol>
-      {end && <p role="status">{access.end}</p>}
-      <Failure message={error} />
-      <Button
-        className="mt-2"
-        variant="outline"
-        disabled={pending}
-        onClick={() =>
-          run(async () => {
-            const previous = end ? [] : (events ?? []);
-            const next = await client.emergencyAudit(previous.at(-1)?.seq);
-            setEvents([...previous, ...next]);
-            setEnd(next.length < 50);
-          })
-        }
-      >
-        {!events ? words.load : end ? access.reload : access.more}
-      </Button>
+              {event.vault && (
+                <p>
+                  {text.vault} <Reference label={text.vault} value={event.vault} full />
+                </p>
+              )}
+              {event.actor && (
+                <p>
+                  {access.actor} <Reference label={access.actor} value={event.actor} full />
+                </p>
+              )}
+              {event.device && (
+                <p>
+                  {access.device} <Reference label={access.device} value={event.device} full />
+                </p>
+              )}
+            </li>
+          )}
+        </ActivityLog>
+      )}
     </NativeDisclosure>
   );
 }
@@ -345,7 +333,11 @@ export function EmergencySection({ state, openVault }: Props) {
           >
             {words.invite}
           </Button>
-          <Activity profile={state.profileId!} />
+          <Activity
+            key={state.profileId}
+            profile={state.profileId!}
+            revision={JSON.stringify(rows.map(({ id, version }) => [id, version]))}
+          />
           {invite && <Invitation state={state} close={() => setInvite(false)} />}
         </>
       )}

@@ -15,7 +15,9 @@ type ReleaseRow = {
   extension: string | null;
 };
 
-export function releaseView(row: ReleaseRow & { artifact_mirrors: string | null }): LauncherRelease {
+export function releaseView(
+  row: ReleaseRow & { artifact_mirrors: string | null; channel: string | null; changes: string | null },
+): LauncherRelease {
   const identity = { id: row.id, packageId: row.package_id, version: row.version };
   const compatibility = JSON.parse(row.compatibility) as LauncherRelease['compatibility'];
   if (compatibility.kind === 'workbench-extension') return storedExtension(row);
@@ -25,6 +27,10 @@ export function releaseView(row: ReleaseRow & { artifact_mirrors: string | null 
       ...identity,
       compatibility,
       requires: [],
+      ...(row.channel === 'test' || row.channel === 'preview' || row.channel === 'stable'
+        ? { channel: row.channel }
+        : {}),
+      ...(row.changes ? { changes: row.changes } : {}),
       provenance: JSON.parse(row.provenance) as NativeGameRelease['provenance'],
       artifacts: JSON.parse(row.artifacts) as NativeGameRelease['artifacts'],
     };

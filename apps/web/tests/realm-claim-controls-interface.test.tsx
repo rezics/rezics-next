@@ -112,7 +112,9 @@ test('A claimant can submit an eligible claim, see its actual result, and resume
   expect(calls).toHaveLength(1);
   await act(async () => reply.resolve({ kind: 'unavailable' }));
   expect(host.textContent).toContain(m.realm_claim_uncertain());
-  await click(m.realm_claim_refresh());
+  await act(async () => {
+    await Bun.sleep(1);
+  });
   reply = deferred<RealmClaimResult>();
   await click(m.realm_claim_retry());
   expect(calls).toEqual([calls[0]!, calls[0]!]);
@@ -359,11 +361,13 @@ test.each(['submit', 'retry', 'pointer', 'move', 'input', 'realm', 'session', 'r
       });
     await activate(m.realm_claim_request(), scenario === 'pointer' ? 1 : 0);
     if (scenario === 'retry' || scenario === 'recover') {
-      await act(async () => reply.resolve({ kind: 'unavailable' }));
-      expect(host.querySelector('h3')).toBeNull();
-      reply = deferred<RealmClaimResult>();
       recovered = scenario === 'recover';
-      await activate(recovered ? m.realm_claim_refresh() : m.realm_claim_retry());
+      await act(async () => reply.resolve({ kind: 'unavailable' }));
+      await act(async () => {
+        await Bun.sleep(1);
+      });
+      reply = deferred<RealmClaimResult>();
+      if (!recovered) await activate(m.realm_claim_retry());
     }
     await act(async () => {
       if (scenario === 'move') {
@@ -378,11 +382,12 @@ test.each(['submit', 'retry', 'pointer', 'move', 'input', 'realm', 'session', 'r
     if (scenario === 'realm') await paint(adapter, '01a1a000-0000-7000-8000-000000000098');
     if (!recovered) await act(async () => reply.resolve({ kind: 'pending', request: receipt }));
     const heading = host.querySelector('h3');
-    expect(window.document.activeElement === heading).toBe(scenario === 'submit' || scenario === 'retry');
+    expect(window.document.activeElement === heading).toBe(
+      scenario === 'submit' || scenario === 'retry' || scenario === 'recover',
+    );
     expect(host.querySelector('details')?.open ?? false).toBe(false);
     if (recovered) {
       expect(heading?.textContent).toBe(m.realm_claim_status_approved());
-      expect(window.document.activeElement).toBe(button(m.realm_claim_refresh()));
     }
     expect(calls).toHaveLength(scenario === 'retry' ? 2 : 1);
     if (scenario === 'retry') expect(calls[1]).toEqual(calls[0]);

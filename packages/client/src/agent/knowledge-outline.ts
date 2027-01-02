@@ -10,12 +10,27 @@ export function outlineTools(context: AgentContext) {
   return [
     tool(
       'knowledge_notebooks',
-      'List owned notebooks, optionally filtered by Subject. Continue with next as cursor. Check the audience with knowledge_notebook before choosing a destination.',
-      t.Object({ subjectId: t.Optional(id), cursor }, closed),
+      'List owned notebooks, optionally filtered by Subject. To find saved pages linked to this Subject across all owned notebooks and levels, provide subjectId and view documents. Pass each document’s notebookId, documentId and revisionId as expectedHeadRevisionId to knowledge_draft. Continue with the same view, Subject and next as cursor even on empty pages.',
+      t.Object({ subjectId: t.Optional(id), view: t.Optional(t.Literal('documents')), cursor }, closed),
       async (query) => {
+        if (query.view && !query.subjectId) invalid('Choose a Subject for linked pages.');
         const notebooks = context.kernel().accounts({ accountId: context.account() }).knowledge.notebooks;
         const page = result(await notebooks.get({ query: { limit: 20, ...query } }));
         checkNext(page.next, query.cursor);
+        if (
+          query.view === 'documents' &&
+          (page.notebooks.length ||
+            !Array.isArray(page.documents) ||
+            page.documents.length > 20 ||
+            page.documents.some(
+              (row) =>
+                !Value.Check(id, row.notebookId) ||
+                !Value.Check(id, row.documentId) ||
+                !Value.Check(id, row.placementId) ||
+                !Value.Check(id, row.revisionId),
+            ))
+        )
+          changed('Unexpected linked pages. Review the Subject again.');
         return page;
       },
       { access: 'private', operations: ['knowledge_notebook.owned_list'] },

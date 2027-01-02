@@ -40,6 +40,7 @@ const after = t.Union([id, t.Null()], {
 });
 const member = { collectionId: id, memberId: id };
 const edit = { ...targetList, memberId: id, revision, ...reviewed };
+const editSize = Object.keys(edit).length + 1;
 const batch = {
   ...targetList,
   revision,
@@ -223,11 +224,20 @@ export function memberTools(context: AgentContext) {
     ),
     tool(
       'collection_member_update',
-      'Replace the reviewed note of one member, keeping its placement. Omit destination to preserve the chapter locator or send null to clear it. Use the parent revision. Shared lists require publish access.',
-      t.Object({ ...edit, note, destination: t.Optional(t.Union([destination, t.Null()])) }, closed),
+      'Update either the reviewed note or the chapter destination. Send only the field to change. Null clears it. Use the parent revision. Shared lists require publish access.',
+      t.Object(
+        { ...edit, note: t.Optional(note), destination: t.Optional(t.Union([destination, t.Null()])) },
+        { ...closed, minProperties: editSize, maxProperties: editSize },
+      ),
       async ({ collectionId, memberId, key, confirmed: _, revision, expectedVisibility, ...body }) => {
+        const patch =
+          body.destination !== undefined
+            ? { destination: body.destination }
+            : body.note !== undefined
+              ? { note: body.note }
+              : invalid('Choose one note or destination to change.');
         await checkAudience(context, collectionId, expectedVisibility);
-        const response = await occurrence(collectionId, memberId).patch(body, guarded(key, revision));
+        const response = await occurrence(collectionId, memberId).patch(patch, guarded(key, revision));
         return memberReceipt(response, collectionId, {
           memberId,
           ...(body.destination !== undefined && { previous: revision }),

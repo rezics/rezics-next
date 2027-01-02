@@ -10,7 +10,6 @@ import logsRecording from '../../../../kernel/recorded/library-published-logs.js
 import { m } from '../../../../paraglide/messages.js';
 import { PageStory, pagePaths, pageReady } from '../../../page';
 
-// UNRUN: actual-route log-region composition. Native, visual and authority proof remain deferred.
 const meta = {
   title: 'Library/Progress/Progress Log Reader',
   id: 'pages-library-progress-log-reader',
@@ -19,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual `/library/progress/$id` PageStory and readProgressDetail composition for published-log reader states. Bounded `/v1/publishedLogs` pages reuse recorded public snapshot fields for this story account and cursor; they are constructed presentation examples. Viewer logs stay account-scoped, not session-filtered. Restart uses the installed newest-page retry while the URL keeps the stale logs cursor and unrelated changes/units; the list adds no restart banner. See Library → Progress → Progress Log Reader Recovery for additional cases. Canonical capture IDs remain unresolved.',
+          'The Progress route uses recorded public snapshots from the viewer’s account. A stale log cursor restarts at the newest page, preserves change and unit positions and shows a recovery notice. See Progress Log Reader Recovery for additional states.',
       },
     },
     viewport: {
@@ -85,10 +84,12 @@ export const LongUnavailableSummaries: Story = {
     expect(canvasElement.ownerDocument.getElementById(expand.getAttribute('aria-controls')!)!.textContent).toBe(
       progressLogsStoryNote,
     );
-    const more = await view.findByRole('link', { name: m.library_logs_more() });
+    const more = await view.findByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
     expect(sessionOf(more)).toBe(sessionId);
     expect(searchOf(more)).toEqual({ ...retained, logs: cursors.next });
-    expect(view.queryByRole('link', { name: m.library_progress_log_reader_first_page() })).not.toBeInTheDocument();
+    expect(
+      view.queryByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).not.toBeInTheDocument();
   },
 };
 
@@ -107,8 +108,10 @@ export const LaterEmptyWithContinuation: Story = {
     const view = await logsRegion(canvasElement);
     expect(view.getByText(m.library_progress_log_reader_page_empty())).toBeVisible();
     expect(view.queryByText(m.library_logs_empty())).not.toBeInTheDocument();
-    const first = await view.findByRole('link', { name: m.library_progress_log_reader_first_page() });
-    const more = await view.findByRole('link', { name: m.library_logs_more() });
+    const first = await view.findByRole('link', {
+      name: (name) => name.startsWith(m.library_collections_first_page()),
+    });
+    const more = await view.findByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' });
     expect(sessionOf(first)).toBe(sessionId);
     expect(searchOf(first)).toEqual(retained);
     expect(searchOf(more)).toEqual({ ...retained, logs: cursors.next });
@@ -120,9 +123,7 @@ export const StaleCursorRestart: Story = {
   play: async ({ canvasElement }) => {
     const view = await logsRegion(canvasElement);
     expect(view.getByText(logsRecording.publishedLogs[0]!.note!)).toBeVisible();
-    const first = await view.findByRole('link', { name: m.library_progress_log_reader_first_page() });
-    expect(sessionOf(first)).toBe(sessionId);
-    expect(searchOf(first)).toEqual(retained);
-    expect(view.queryByRole('link', { name: m.library_logs_more() })).not.toBeInTheDocument();
+    expect(await view.findByText(m.library_my_logs_restarted())).toBeVisible();
+    expect(view.queryByRole('navigation')).not.toBeInTheDocument();
   },
 };

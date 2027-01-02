@@ -12,7 +12,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory, PageStory, pageReady } from '../../page';
 import { installProfileAccessFixture, profileOwner, profileReviewer } from './profile-access-fixture';
-import { installActivityReturnFixture } from './activity-return-fixture';
+import { activityReturnPost, installActivityReturnFixture } from './activity-return-fixture';
 import { profilePage } from './fixtures';
 import { ArticleVisit, retryAuthor } from './profile-return';
 import {
@@ -140,6 +140,23 @@ export const AuthorSearch: Story = {
   render: () => (
     <PageStory visitor="Signed Out" path="/@mira" prepareFixture={() => installActivityReturnFixture('author')} />
   ),
+};
+
+export const AuthorPostSearch: Story = {
+  parameters: { admitted: ['profile_search', 'collections'] },
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`/@mira/posts?q=${encodeURIComponent(activityReturnPost.title)}`}
+      prepareFixture={() => installActivityReturnFixture('author')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: activityReturnPost.title }, { timeout: 7000 })).toBeVisible();
+    await expect(canvasElement.querySelector('a[rel="prev"]')).toBeNull();
+  },
 };
 
 export const SignedIn: Story = {
@@ -443,16 +460,32 @@ export const LongContent: Story = {
 export const EmptyActivity: Story = { render: () => <Example mode="empty" /> };
 export const DeniedActivity: Story = { render: () => <Example mode="denied" /> };
 export const Preparing: Story = {
+  tags: ['interaction'],
   render: () => (
-    <PatternStory visitor="Signed Out" path="/@mira">
-      <AppShell>
-        <PublicAccountState page state="preparing" retry={() => {}} />
-      </AppShell>
-    </PatternStory>
+    <PageStory visitor="Signed Out" path="/@mira" prepareFixture={() => installActivityReturnFixture('preparing')} />
   ),
   play: async ({ canvasElement }) => {
     const view = await profileShellReady(canvasElement);
     await expect(view.getByRole('status')).toHaveTextContent(m.public_account_preparing());
+    await expect(view.getByRole('button', { name: m.search_collection_check_stop() })).toBeVisible();
+    await expect(
+      await within(canvasElement).findByRole('heading', { name: 'Mira Okabe', level: 1 }, { timeout: 7000 }),
+    ).toBeVisible();
+  },
+};
+export const WaitingLists: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory visitor="Signed Out" path="/@mira" prepareFixture={() => installActivityReturnFixture('lists')} />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = await profileShellReady(canvasElement, 'Mira Okabe');
+    await expect(view.getAllByText(m.public_account_preparing()).length).toBeGreaterThan(1);
+    await expect(view.getAllByRole('button', { name: m.search_collection_check_stop() })).toHaveLength(1);
+    await waitFor(() => expect(within(canvasElement).queryByText(m.public_account_preparing())).toBeNull(), {
+      timeout: 6000,
+    });
+    await expect(canvasElement.querySelector('[data-slot="account-posts-items"] li')).toBeVisible();
   },
 };
 export const Denied: Story = {

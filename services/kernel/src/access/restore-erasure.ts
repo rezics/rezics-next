@@ -5,11 +5,10 @@ import type { MainErasureEvidence } from './main-erasure-contract.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { authErasureTransaction } from './auth-erasure-obligations.ts';
 import { acknowledgeErasure, ERASURE_PARTICIPANTS, readErasureStatus, type ErasureOutcome } from './erasure.ts';
-import { advanceNativeErasure, NATIVE_ERASURE_GROUPS, openNativeErasure } from './erasure-native.ts';
+import { advanceNativeErasure, nativeErasureAcknowledged, openNativeErasure } from './erasure-native.ts';
 import { withErasureStatusReadSnapshot } from './erasure-status-read-connection.ts';
 import { prepareCurrentAuthReceivingClosure, verifyCurrentAuthReceivingClosure } from './shared-history-auth.ts';
 import observe from './restore-erasure.sql';
-import nativeProgress from './restore-native-progress.sql';
 import initialize from './restore-initialize.sql';
 
 /** Initialize one original source page, including an empty exercise home.
@@ -29,21 +28,7 @@ export async function advanceRestoredAccess(pool: Pool, accountId: string) {
 /** Access owns copy inventory on both stores. Its local ACK never substitutes
  * for the receiving store's own progress or the signed image-specific proof. */
 export function verifyRestoredAccess(pool: Pool, obligation: AuthErasureObligation, deadline: number) {
-  const { route, accountId, version, at } = obligation;
-  return withErasureStatusReadSnapshot(
-    pool,
-    deadline,
-    async (client) =>
-      (
-        await nativeSourceQuery(client, nativeProgress, {
-          route,
-          account_id: accountId,
-          version,
-          at,
-          phase: NATIVE_ERASURE_GROUPS().length,
-        })
-      )?.complete === true,
-  );
+  return withErasureStatusReadSnapshot(pool, deadline, (client) => nativeErasureAcknowledged(client, obligation));
 }
 
 /** Only after both the private Auth producer and the current custody installer.

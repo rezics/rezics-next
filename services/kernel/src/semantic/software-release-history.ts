@@ -8,7 +8,7 @@ import type { FactRow, Statement } from './item.ts';
 import { publicationDate } from './publication-date.ts';
 import { effectiveGlobalSlotFactsBatch } from './slots.ts';
 import { applyWorkReleaseCardFieldFences } from './work-release-card-field-fences.ts';
-import { projectWorkReleaseCardFacts, type WorkReleaseCardFactProjection } from './work-release-cards.ts';
+import { projectSelectedCardFacts, type SelectedCardFactProjection } from './selected-card-fields.ts';
 
 const type = 'rezics:SoftwareRelease';
 const membership = 'rezics:releaseOfSoftware';
@@ -17,7 +17,7 @@ const dateProperty = 'schema:datePublished';
 
 export type SoftwareReleaseInfo = { definitions: string; version?: string; date?: string };
 
-function singleton(field: WorkReleaseCardFactProjection | undefined, datatype: string) {
+function singleton(field: SelectedCardFactProjection | undefined, datatype: string) {
   if (!field || field.unavailable) return;
   const rank = field.statements.some((row) => row.rank === 'preferred') ? 'preferred' : 'normal';
   const selected = field.statements.filter((row) => row.rank === rank);
@@ -89,7 +89,7 @@ export async function readSoftwareReleaseHistory(
     for (const { subject, property, field } of fields) {
       if (subject === id) selected.set(property, field.withheld || field.unavailable ? null : field.facts);
     }
-    const facts = projectWorkReleaseCardFacts(id, type, release, GLOBAL_SUBJECT_CONTEXT, selected);
+    const facts = projectSelectedCardFacts(id, type, release, GLOBAL_SUBJECT_CONTEXT, selected);
     const value = singleton(facts.get(versionProperty), 'string')?.value;
     const version =
       value?.type === 'value' &&

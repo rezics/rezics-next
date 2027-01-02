@@ -3,6 +3,7 @@ import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check, Users } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import { useAdmittedWindow } from '../../search/use-admitted-page-trail';
 import { csrfHeaders } from '../../session/browser-state';
 import type { BrowserReader } from '../../reader/lifetime/index';
 import { saveReadingEntry } from '../../shell/reading-history';
@@ -42,6 +43,7 @@ export function useFollowedReviews(
   locale: string,
   address: string | undefined,
   generation: string,
+  current: () => boolean,
   previewLimit?: number,
 ) {
   const router = useRouter({ warn: false });
@@ -91,6 +93,19 @@ export function useFollowedReviews(
     return () => abort.abort();
   }, [identity, page]);
 
+  const { trail, pending, cycle } = useAdmittedWindow(
+    identity,
+    page?.cursor,
+    page?.region?.state === 'ready' ? page.region.next : null,
+    !page ? 'reset' : page.region?.state === 'ready' ? 'ready' : 'pending',
+    undefined,
+    page?.region?.state === 'ready' && !page.region.threads.length
+      ? (cursor) => {
+          if (current()) select({ key, cursor });
+        }
+      : undefined,
+  );
+
   function select(next?: FollowedWindow) {
     try {
       saveReadingEntry(window, 'replace', { ...window.history.state, [historyKey]: next ?? null });
@@ -103,7 +118,14 @@ export function useFollowedReviews(
     available: !!identity,
     active: !!page,
     cursor: page?.cursor,
-    region: page ? (page.region ?? { state: 'loading' as const }) : undefined,
+    trail,
+    region: !page
+      ? undefined
+      : cycle
+        ? { state: 'expired' as const }
+        : pending || !page.region
+          ? { state: 'loading' as const }
+          : page.region,
     authors: page?.authors,
     toggle: () => select(page ? undefined : { key }),
     load: (cursor?: string) => select({ key, ...(cursor ? { cursor } : {}) }),

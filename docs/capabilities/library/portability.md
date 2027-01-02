@@ -48,21 +48,24 @@ unresolved outcomes for recovery. Journal changes require their own review.
 ## Collection exports
 
 The [Web export reader](../../../apps/web/src/library/collections/reader/collection-export-request.ts) captures the
-reader, provenance, address, revision and ordered population. A complete first window must fit one
-native page. Reject malformed or noncanonical addresses before native reads. Larger populations,
-later pages and filtered curated lists stay unavailable without durable preparation. A displayed
-partial page is never a substitute. Expired work needs new admission.
+reader, provenance, address, revision and ordered population. Reject malformed or noncanonical
+addresses before native reads. Start on the first page. Large or filtered curated lists remain
+unavailable. Expired work needs new admission.
 
-Validate the same complete window at admission and delivery. Each FULL read is capped at 100
-members. Together they read at most 200 members, two headers and four viewer actions or follow
-states. A changed, withheld or incomplete population produces no file.
+For immediate exports, validate the same complete window at admission and delivery. Each FULL
+read is capped at 100 members. Together they read at most 200 members, two headers and four
+viewer actions or follow states. A changed, withheld or incomplete population produces no file.
 
 - Curated ItemList keeps the disclosed occurrence IDs, order, duplicates and permitted curator
   notes. For an anonymous public list, check eligibility on both reads and include each
   terminal label as `name` next to its `url`. Names can repeat or change. Only the occurrence
   ID identifies that entry in the list. A session export adds no name.
   [Public search metadata](../search/seo.md#metadata) describes the public occurrences.
-- Dynamic ItemList emits unique Subject URLs in native order without occurrence IDs or notes.
+- The signed-in owner can download or copy ItemList from Everything, Liked and state
+  Collections. Dynamic ItemList emits unique Subject URLs in native order without titles,
+  occurrence IDs or notes. Clipboard copy is limited to one complete page. Larger built-in lists
+  use the paged download below.
+  This action does not change publication, search metadata or Markdown eligibility.
   Revision zero requires native read provenance for the current owner’s matching logical built-in.
 - **Download Markdown** and **Copy Markdown checklist** use the complete anonymous public
   projection at both reads, including for signed-in visitors. If clipboard access fails,
@@ -77,6 +80,25 @@ same admitted bytes for retry only during this mounted capture. Cancel or visit 
 them. Focused Web coverage includes title escaping, repeated Edition links, session-capture refusal
 and loss of public disclosure before delivery. Preparation, native growth and browser acceptance
 remain separate from these cases.
+
+### Paged built-in ItemList download
+
+[Preparation](../../../apps/web/src/library/collections/reader/collection-export-pages.ts) is
+visit-local. Keep the page open. The user can pause and resume or cancel. Each request re-admits
+the signed-in owner, exact Collection, filter and cursor and selects only ordered Subject links.
+The first window must match the displayed selection. A second pass from the beginning compares
+each ordered page of IDs and links, including page boundaries. Recheck the first window once more
+before delivery. Opaque cursor values may change between scans. A restarted or repeated cursor,
+duplicate Subject, lost visibility, changed revision or observed population drift discards the
+preparation. A transient read failure pauses work. Resuming verification starts its scan over.
+Leaving or cancelling drops all prepared data. No partial file is available.
+
+For P native windows with no interruption, budget 2P + 1 sequential owner requests with up to
+100 members per window. A stale cursor may cause one additional first-window read before refusal.
+The browser retains bounded link chunks, IDs and scan cursors, up to 100,000 Subjects, 32 MiB
+of final JSON-LD, 10,000 windows and 4,096 characters per cursor. A limit refusal produces no
+file. These repeated live reads detect observed changes. They do not create a transaction
+snapshot across all windows or a durable server-side export.
 
 ## Provider uploads
 

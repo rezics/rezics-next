@@ -2,8 +2,10 @@
 
 The [VNDB producer](import-vndb.md) owns uploaded XML, retained typed rows, matching, source review,
 state commands and source deletion. This separate consent adds only native private labels and assignments.
-Ordinary upload, review and entry-state apply still create no labels. Web303 integrates these additional methods
-into its existing provider journey; there is no additional importer page or cross-provider adapter.
+Ordinary upload, review and entry-state apply still create no labels. [Web](../../../apps/web/src/library/personal-list-import/labels.tsx) offers a separate label review
+in the existing VNDB review window. Choose a work and save **Keep this row as private source evidence**
+to preserve an explicit match without choosing a state. Playing, Finished, Stalled, Dropped and Wishlist
+remain state evidence. They never appear as private label proposals.
 
 Decision: admit at most eight selected source rows and eight explicit source-name mappings per consent; new names
 must already equal the native normalized spelling, and one upload retains one consent until source removal/expiry.
@@ -12,7 +14,20 @@ Applying or cancelled consent is immutable. Its expiry is
 the producer's 24-hour expiry, with at most four active uploads per owner. The owner can remove the source and
 start another upload; adopted native effects survive source removal. No source privacy flag implies publication.
 
-## Installed methods for Web303
+## Web review
+
+Open the private label section to read any saved review. Select reviewed rows across source pages.
+Choose a current private label by ID and revision or propose a name for each selected custom source label.
+Saving the preview replaces a prior editable mapping. Select individual assignments on each page before
+applying. A page change clears its checkboxes. Existing targets show names from at most eight exact
+one-assignment FULL reads, one for each distinct label on that page. A missing or changed revision blocks
+its checkbox. Keep native results and links to matched works available after cancellation.
+
+Retry an uncertain write with the same consent, item numbers and any original key. If only the following
+read failed, reopen the saved preview. The same upload link resumes a saved preview until expiry.
+Unsaved choices and unacknowledged commands stay in the current visit.
+
+## Installed methods
 
 All responses are private, no-store. The mounted `vndbLabelAdoptionRoutes` and exported
 `createVndbLabelAdoption` return types are the receiving contract. Authentication, current active account,
@@ -101,4 +116,3 @@ before claiming the growth outcome complete.
 Read sources: installed `list-import-vndb.ts`, parser/row and admission types, native label/assignment commands,
 reservation SQL, the Library erasure graph, and `.reference/INDEX.md` (no VNDB adapter entry).
 
-The mounted service return types define the receiving seam. Refreshing generated KernelClient declarations remains pending the base compiler repairs; this increment does not claim generated-client integration or executed growth evidence.

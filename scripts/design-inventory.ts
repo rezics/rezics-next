@@ -1,9 +1,10 @@
 // Discovery leads only. Keep human assignments outside regenerated reports.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { catalogueSources } from '../apps/web/.storybook/catalogues';
 import { loadManifest, moduleIdForFile, packageRoots, resolveSpecifier } from './architecture';
+import { decisionInventory } from './design-decision-inventory';
 import { collectModuleSpecifiers } from './workspace-imports';
 
 const root = dirname(import.meta.dir);
@@ -153,6 +154,8 @@ for (const [file, id] of routes) {
 }
 
 const sourceFile = prefix + '.generated.tsv';
+const decisionFile = prefix + '.decisions.generated.tsv';
+const decisions = decisionInventory(new Set([...files].filter((f) => lstatSync(join(root, f)).isFile())), read, area);
 const report = [
   '# Interface sources',
   git('rev-parse', 'HEAD') + (git('status', '--porcelain') ? ' + local edits' : ''),
@@ -163,6 +166,13 @@ const report = [
     sourceFile +
     ' for all files, imports and callers. Assignment gaps do not establish review status.',
   'Find example — check helpers and composed states before adding a story. Trace examples — open the listed sources and follow another caller in the TSV. For hosts, check native entry and return even when a story exists.',
+  'See ' +
+    decisionFile +
+    ' for ' +
+    decisions.leads +
+    ' decision leads in ' +
+    decisions.checked +
+    ' inspected files. Join by source to find owners, callers and examples. Inspect each journey after the last choice before counting a problem.',
   '## Catalogues',
 ];
 for (const cat of catalogueSources) {
@@ -257,5 +267,6 @@ for (const [title, items] of [...groups].sort(([a], [b]) => a.localeCompare(b)))
   report.push('## ' + title + ' (' + items.length + ')', ...items);
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, sourceFile), rows.join('\n') + '\n');
+writeFileSync(join(out, decisionFile), decisions.tsv);
 writeFileSync(join(out, prefix + '.generated.md'), report.join('\n\n') + '\n');
-console.log(join(out, prefix + '.generated.md'), join(out, sourceFile));
+console.log(join(out, prefix + '.generated.md'), join(out, sourceFile), join(out, decisionFile));

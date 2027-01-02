@@ -166,6 +166,10 @@ export const routes: FakeRoute[] = [
       const retry = receipt === active.receipt;
       if (active.scenario === 'withdrawn' || (active.scenario === 'unconfirmed' && retry)) {
         active.scenario = 'current';
+        if (retry) {
+          active.fields = body.fields;
+          active.policyRevision++;
+        }
         const verified = active.fields.find((field) => field.id === id(10));
         const edition = verified?.options.find((value) => value.id === id(11));
         if (edition) {
@@ -187,11 +191,13 @@ export const routes: FakeRoute[] = [
         )
       )
         return { status: 422 };
-      active.fields = body.fields;
-      active.policyRevision++;
       active.receipt = receipt;
       if (active.scenario === 'unconfirmed') return { status: 503 };
+      active.fields = body.fields;
+      active.policyRevision++;
       if (active.scenario === 'lost') {
+        const added = active.fields.flatMap((field) => field.options).find((option) => option.label === 'Book club');
+        if (added) added.id = id(30);
         active.scenario = 'current';
         return { status: 503 };
       }

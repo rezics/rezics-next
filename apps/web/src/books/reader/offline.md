@@ -28,8 +28,11 @@ binding as a JSON object with the canonical exact chapter `href` and its `author
 for two independently authorized chapters with distinct addresses. The mounted native reader shows Download chapter
 for each configured exact address. An explicit click obtains one manifest after a fresh anonymous Content read verifies
 the exact body, author and CC0 licence. The reader checks the bytes and digest before it calls
-`RezicsOfflineBook.storeExactChapter({ href, manifest })`. An incomplete or failed transfer does not show a
-successful download. Ordinary published reads supply no retention opt-in.
+`RezicsOfflineBook.storeExactChapter({ href, manifest })`. If a dispatched transfer loses its reply,
+check the same device library once. Only a verified copy at the exact address can show as downloaded.
+A removal or change of library supersedes the reply and the check. Never repeat the transfer automatically.
+Opening Downloaded chapters also updates the chapter’s availability from that inventory.
+Ordinary published reads supply no retention opt-in.
 
 The same route supplies the saved document to the existing `HostedBookReader` source. Contents, neighbours, language discovery,
 Discussion and server checkpoint writes require their live owners. An installed offline Reader with a current
@@ -59,8 +62,9 @@ owns its original return to Contents. Keep those coordinates out of the download
 Initial admission, hosted connectivity checks, restored page revalidation and Website
 refusals keep their existing authority.
 
-The Website supplies Atlas rendering and manuscript Subject reads through `HostedBookReader`. Its
-`BookReaderSurface` and the document body in `threads/reading-body.tsx` also run in the packaged reader.
+The Website supplies video citations, Atlas rendering and manuscript Subject reads through
+`HostedBookReader`. Its `BookReaderSurface` and the document body in `threads/reading-body.tsx`
+also run in the packaged reader.
 Keep server functions and interactive thread boards in their online callers. The standalone library reads
 once on entry. Inside a chapter, opening Downloaded chapters requests the list. Each link names both the
 chapter and publication. The exact address remains the sole selection and removal key.

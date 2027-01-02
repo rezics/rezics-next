@@ -1,3 +1,4 @@
+import type { StoryContext } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { AccountHome } from '../../../account-home-view';
 import type { HomeIdentityResult, HomeIdentitySource } from '../../../account-identity';
@@ -65,22 +66,26 @@ export default {
   title: 'Account/Account Site/Account Home',
   id: 'account-site-home',
   component: AccountHome,
-  render: (args: HomeArgs) => <AccountHomeExample key={args.identity} {...args} />,
+  render: (args: { identity: IdentityState | 'visitor' }, { globals }: StoryContext) => {
+    const identity = args.identity === 'visitor' ? (globals.visitor === 'guest' ? 'signed-out' : 'signed-in') : args.identity;
+    return <AccountHomeExample key={identity} identity={identity} />;
+  },
   parameters: {
     docs: {
       story: { inline: false },
       description: {
         component:
-          'Choose an identity state to compare the private details and recovery actions. The task groups link to Security, the developer console and localized website settings. Try Retry in the recoverable example or compare [Account security](./?path=/story/pages-account-account-security--owner).',
+          'Switch visitors in the toolbar. Choose an identity outcome in Controls to inspect a specific recovery. The task groups link to Security, the developer console and localized website settings. Try Retry in the recoverable example or compare [Account security](./?path=/story/pages-account-account-security--owner).',
       },
     },
   },
-  args: { identity: 'signed-in' } satisfies HomeArgs,
+  args: { identity: 'visitor' },
   argTypes: {
     source: { control: false },
     identity: {
       control: { type: 'select' },
       options: [
+        'visitor',
         'signed-in',
         'new-activity',
         'without-email',
@@ -89,16 +94,16 @@ export default {
         'denied',
         'unavailable',
         'recovers-on-retry',
-      ] satisfies IdentityState[],
+      ] satisfies (IdentityState | 'visitor')[],
       description: 'Outcome of the current account identity read.',
     },
   },
 };
 
-export const SignedIn = { tags: ['autodocs'] };
-export const NewActivity = { args: { identity: 'new-activity' } satisfies HomeArgs };
-export const SignedOut = { args: { identity: 'signed-out' } satisfies HomeArgs };
-export const SignedInWithoutEmail = { args: { identity: 'without-email' } satisfies HomeArgs };
+export const SignedIn = { name: 'Account overview', tags: ['autodocs'] };
+export const NewActivity = { globals: { visitor: 'member' }, args: { identity: 'new-activity' } satisfies HomeArgs };
+export const SignedOut = { globals: { visitor: 'guest' } };
+export const SignedInWithoutEmail = { globals: { visitor: 'member' }, args: { identity: 'without-email' } satisfies HomeArgs };
 export const IdentityLoading = { args: { identity: 'loading' } satisfies HomeArgs };
 export const AccessDenied = { args: { identity: 'denied' } satisfies HomeArgs };
 export const IdentityUnavailable = { args: { identity: 'unavailable' } satisfies HomeArgs };

@@ -71,17 +71,20 @@ walk the whole feed to satisfy a jump.
 
 ### Continuous scrolling
 
-Home and Following use one ordered list. Downward travel near its end reads one more response in native
-order. Keep the displayed cards interactive and in place during that read. The same control works by
+Home and Following use one ordered list. Downward travel near its end requests the next cards
+in native order. Keep the displayed cards interactive and in place during that read. The same control works by
 keyboard and touch. A failed continuation leaves the original rows and offers retry at the reading edge.
 An expired or repeated frontier offers Start again with the same filters. An authority refusal retires
 the reading. Selection and reader changes cancel outstanding work and reject late responses.
 
-Use the shared `useContinuousList` hook. After each read require fresh movement toward the next
-edge. Scrolling up to an evicted batch reads only its known input address. Stop automatic movement on
-a sparse or duplicate-only response, partial sources, an open filter panel, active interactions or a
-failed read. Leave the controls available for keyboard and touch at both edges. Offer a restart if
-the earlier address is unknown or expired.
+An empty reading with a next address follows up to three further pages at the same rank. **Stop checking**
+pauses that work. Do not skip a page that the reader's own display rules hid. With cards already visible,
+use `useContinuousList` and require fresh movement for each new group of cards. An append can follow
+up to three empty or duplicate-only responses serially before returning the next choice to the reader.
+Keep only the final address for Back and retry the exact failed request. Scrolling up to an evicted batch
+reads only its known input address. Partial sources, an open filter panel, active interactions and failed
+reads prevent automatic movement. Keep keyboard and touch controls at both edges. Offer a restart if the
+earlier address is unknown or expired.
 
 Keep at most four responses of twenty cards each. Before automatically releasing the opposite
 response, check again that all outgoing cards are outside the viewport and have no focus. Hold the
@@ -109,7 +112,10 @@ retain their own input. A keyboard command appears on focus when there is no rep
 returns to one previous reading at a time, newest first. Show the remaining count when several places are
 available. Dismiss skips one place. Dismissing a new-items notice leaves every saved place intact.
 
-When a source is preparing or unavailable, continue the same head check. If the first page is
+For an empty batch with preparing sources, repeat that batch's read after one second, then two,
+four and at most eight seconds between reads. Stop after eight attempts, on pause, failure or a new
+selection. Never poll an unavailable batch as preparation. Suspend the head check during that work.
+When a populated source is preparing or any source is unavailable, continue the usual head check. If the first page is
 still empty, a complete response can fill it while the reader is at the top with no control focused.
 Keep existing rows in place and offer the notice for additions. A visibility change never starts a
 second catalogue read. An unresolved session can recover the public stream without reading or
@@ -179,7 +185,8 @@ The [native feed contract](../../../../../services/kernel/src/content/feed-publi
 
 ### Cost: selected mixed-feed page
 
-- Each continuation, Retry or Restart sends one request with the exact selection. Detail return reads
+- Each continuation, Retry or Restart starts at the exact selection. An empty continuation can
+  use up to four requests in total. Detail return reads
   the activated source and up to two neighbors when needed to recover the viewport.
 - Hold at most 80 rows. Each request retains the twenty-row and 160-candidate limits, fixed lanes,
   deduplication and consumed frontier. Realm adds no browser population scan.
@@ -208,6 +215,11 @@ introduction for navigation, falling back to the localized open action for a pho
 catalogue label may supply a Subject slug. Keep actions below the reading area. Continue shows
 disclosed progress below the title. A personal book opens through the
 [reader destination](../../books/reader/reading.md#chapter-contents-and-publication-selection).
+For a recommended Book use the same portrait layout and [topic badges](book-card-tags.tsx) as
+[Search](../../search/results.md#distinguish-same-name-results). Use the current summary's
+localized topics only. The native page reserves space for authors first. Keep whole badges in
+the space left after other facts and omit the rest.
+Topic emphasis belongs to an explicit Search filter. Keep reactions and discussion actions in Home.
 Keep the public work address for sharing and item actions. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps

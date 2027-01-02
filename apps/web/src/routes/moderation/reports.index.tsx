@@ -2,7 +2,8 @@ import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router'
 import { useLayoutEffect, useMemo } from 'react';
 import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
 import { browserObservation } from '../../reader/lifetime/index';
-import { routeHistoryCoordinates } from '../../moderation/reporter-history/coordinates';
+import { readWithin } from '../../kernel/read-deadline';
+import { routeHistoryCoordinates, type HistoryContinuation } from '../../moderation/reporter-history/coordinates';
 import { reporterHistoryFocusFor } from '../../moderation/reporter-history/focus';
 import { prepareExposure } from '../../kernel/exposure';
 import { ReporterHistoryCurrent, ReporterHistoryPage } from '../../moderation/reporter-history/view';
@@ -30,7 +31,12 @@ export const Route = createFileRoute('/moderation/reports/')({
       context.queryClient,
       deps,
       getLocale(),
-      (data) => readReporterHistory({ data }),
+      (data, headers) =>
+        readWithin(
+          (signal) => readReporterHistory({ data, signal, ...(headers ? { headers } : {}) }),
+          abortController.signal,
+          10_000,
+        ),
       abortController.signal,
     );
     return { ...visit, readNavigation: privateReaderRouteCoordinates(location) };
@@ -72,13 +78,23 @@ function ReporterHistoryRoute() {
     const matches = bindPrivateReaderRoute(router, initial);
     return {
       coordinates,
-      request: async (query: Parameters<typeof reporterHistoryQuery>[0]) => {
+      request: async (query: Parameters<typeof reporterHistoryQuery>[0], following?: HistoryContinuation) => {
         const operands = reporterHistoryQuery(query);
         focus.request(operands);
-        if (operands.cursor === initial.query.cursor && operands.reportId === initial.query.reportId) {
-          await router.invalidate({ sync: true });
-        } else {
-          await router.navigate({ to: '/moderation/reports', search: operands, resetScroll: false });
+        const finish = following ? coordinates.beginContinuation(operands, following) : undefined;
+        try {
+          if (operands.cursor === initial.query.cursor && operands.reportId === initial.query.reportId) {
+            await router.invalidate({ sync: true });
+          } else {
+            await router.navigate({
+              to: '/moderation/reports',
+              search: operands,
+              resetScroll: false,
+              replace: !!following,
+            });
+          }
+        } finally {
+          finish?.();
         }
       },
       openStatus: async (reportId: string, cursor?: string) => {

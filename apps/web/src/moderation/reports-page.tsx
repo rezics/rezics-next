@@ -42,6 +42,7 @@ type ModerationReportsViewProps = {
   reports: Report[];
   targets: ModerationTarget[];
   revisions?: ReportedRevision[];
+  cursor?: string | undefined;
   next: string | null;
   tab?: 'reports' | 'appeals';
   threadId?: string;
@@ -68,6 +69,7 @@ function ReportsView({
   reports,
   targets,
   revisions = [],
+  cursor,
   next,
   tab = 'reports',
   threadId,
@@ -256,26 +258,25 @@ function ReportsView({
       </section>
       <BoardReportQueue
         bulkEnabled={tab === 'reports'}
-        queueIdentity={
-          queueIdentity ??
-          JSON.stringify([
-            boardId,
-            threadId,
-            postId,
-            tab,
-            selection.status,
-            selection.targetKind,
-            selection.order,
-            viewerId,
-            session.state,
-            session.subject,
-            session.csrfToken,
-          ])
-        }
+        queueIdentity={JSON.stringify([
+          queueIdentity,
+          boardId,
+          threadId,
+          postId,
+          tab,
+          selection.status,
+          selection.targetKind,
+          selection.order,
+          viewerId,
+          session.state,
+          session.subject,
+          session.csrfToken,
+        ])}
         reports={reports}
         targets={targets}
         revisions={revisions}
         onAction={onAction}
+        cursor={cursor}
         next={next}
         {...(onNext ? { onNext } : {})}
         state={retired ? 'loading' : state}

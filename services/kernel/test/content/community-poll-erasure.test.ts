@@ -44,32 +44,32 @@ async function account(route: number) {
   return id;
 }
 
-async function poll(authorId: string) {
-  const threadId = newId(pollRoute);
+async function poll(authorId: string, home = pollRoute) {
+  const threadId = newId(home);
   const boardId = await globalPolicyId(db.pool);
-  const postId = newId(pollRoute);
-  const revisionId = newId(pollRoute);
+  const postId = newId(home);
+  const revisionId = newId(home);
   const body = Buffer.from(serializeDocument(fromPlainText('Choose your favourite character.')));
-  await runCommand(db.pool, { maintenance: true, partition: partitionOf(pollRoute) }, async (tx, command) => {
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(home) }, async (tx, command) => {
     await tx.query(
       `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,
                                   recorded_transaction_id,first_post_id, publication_place_id)
        VALUES ($1,$2,$3,$4,'Favourite character','published',1,$5,$6,$7)`,
-      [pollRoute, threadId, authorId, boardId, command.transactionId, postId, GLOBAL_CONTEXT],
+      [home, threadId, authorId, boardId, command.transactionId, postId, GLOBAL_CONTEXT],
     );
     await tx.query(
       `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,
                                 security_revision,recorded_transaction_id)
        VALUES ($1,$2,$3,$4,$5,'published',1,$6)`,
-      [pollRoute, threadId, postId, authorId, revisionId, command.transactionId],
+      [home, threadId, postId, authorId, revisionId, command.transactionId],
     );
     await tx.query(
       `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,
                                     subject_ids,board_id,availability,recorded_transaction_id)
        VALUES ($1,$2,$3,$4,$5,sha256($5),'Choose your favourite character.','MIT','{}',$6,'available',$7)`,
-      [pollRoute, threadId, postId, revisionId, body, boardId, command.transactionId],
+      [home, threadId, postId, revisionId, body, boardId, command.transactionId],
     );
-    await insertCommunityPoll(tx, pollRoute, threadId, {
+    await insertCommunityPoll(tx, home, threadId, {
       question: 'Who is your favourite?',
       options: [
         { kind: 'text', label: 'Viola' },
@@ -164,7 +164,7 @@ test('account erasure waits for an admitted ballot, then removes only that accou
     [routeOf(voter), voter, threadId],
   );
   expect(expired.rowCount).toBe(1);
-  expect(await eraseCommunityPollBallotsPage(db.pool, voter)).toEqual({ more: false, delayMs: 0 });
+  expect(await eraseCommunityPollBallotsPage(db.pool, voter)).toEqual({ more: true, delayMs: 0 });
   expect((await read(threadId, voter))?.ballot).toEqual({ optionId: null, revision: 0 });
   expect((await read(threadId, other))?.ballot).toEqual({ optionId, revision: 1 });
   expect((await read(threadId, null))?.options[0]?.count).toBe(1);
@@ -176,6 +176,53 @@ test('account erasure waits for an admitted ballot, then removes only that accou
   );
   expect(locators.rowCount).toBe(0);
 });
+
+test('poll recovery drains full local pages and waits for coverage on an empty home', async () => {
+  const route = pollRoute + 15;
+  const voter = await account(route);
+  const author = await account(0x4b68);
+  const foreign = await poll(author, pollRoute - 1);
+  const local = await poll(author);
+  const optionId = (await read(local, null))!.options[0]!.id;
+  await cast(local, voter, optionId, 0, Date.now() + 10_000);
+  // Cleared choices retain their ballot revisions. No actor-home locator was delivered.
+  const cleared: string[] = [];
+  for (let i = 0; i < 50; i++) cleared.push(await poll(author, route));
+  await db.admin.query(
+    `INSERT INTO content.community_poll_ballot(route,thread_id,account_id,revision)
+     SELECT $1::integer,id,$2::uuid,2 FROM unnest($3::uuid[]) AS t(id)
+     UNION ALL SELECT $4::integer,$5::uuid,$2,2`,
+    [route, voter, cleared, pollRoute - 1, foreign],
+  );
+  await fence(voter);
+  await db.admin.query("UPDATE access.account SET state='deleted',authn_fenced=true WHERE route=$1 AND account_id=$2", [
+    route,
+    voter,
+  ]);
+  await db.admin.query(
+    `INSERT INTO content.account_erasure_progress(route,account_id,phase,erased_at)
+     SELECT route,account_id,'poll-ballots',at FROM access.erasure WHERE route=$1 AND account_id=$2`,
+    [route, voter],
+  );
+  const remaining = async () =>
+    (await db.admin.query('SELECT thread_id FROM content.community_poll_ballot WHERE account_id=$1', [voter])).rows;
+  const advance = () => eraseCommunityPollBallotsPage(db.pool, voter);
+  const unrelated = partitionOf(route) + 1;
+  await db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [unrelated]);
+  try {
+    expect(await advance()).toEqual({ more: true, delayMs: 0 });
+    expect(await remaining()).toHaveLength(2);
+    expect((await read(local, null))!.options[0]!.count).toBe(0);
+    expect(await advance()).toEqual({ more: true, delayMs: 60_000 });
+    expect(await remaining()).toEqual([{ thread_id: foreign }]);
+    expect(await advance()).toEqual({ more: true, delayMs: 60_000 });
+    expect(await remaining()).toEqual([{ thread_id: foreign }]);
+  } finally {
+    await db.admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [unrelated]);
+  }
+  expect(await advance()).toEqual({ more: false, delayMs: 0 });
+  expect(await remaining()).toHaveLength(0);
+}, 60_000);
 
 test('a delayed locator event at a closed account fence disposes its poll-home copy before resolving Access late work', async () => {
   const voter = await account(0x6232);

@@ -154,8 +154,7 @@ export function assetWindow(visit: AssetVisit, saved: ReadonlySet<string>) {
   const paging = {
     page: current,
     pages,
-    previous: current > 1 ? visit.list(selection, sort, current - 1) : undefined,
-    next: current < pages ? visit.list(selection, sort, current + 1) : undefined,
+    hrefForPage: (target: number) => visit.list(selection, sort, target),
   };
   return { scope, tile, tiles, rank, paging, authors, latest, updated, listing };
 }

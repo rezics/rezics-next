@@ -58,6 +58,8 @@ import {
   HostedPublicationActivationProgressSchema,
   HostedPublicationPreparationAdvanceSchema,
   HostedPublicationPreparationBatchSchema,
+  HostedPublicationPreparationFreezeSchema,
+  HostedPublicationPreparationReadSchema,
   HostedPublicationPreparationEmptySchema,
   HostedPublicationPreparationProgressSchema,
   HostedPublicationPreparationStartSchema,
@@ -160,6 +162,19 @@ export function hostedPublicationPreparationRoutes(
     t.Null(),
     t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
   ]);
+  const outlinePosition = t.Union([
+    t.Null(),
+    t.Object(
+      {
+        kind: t.Union([t.Literal('part'), t.Literal('chapter')]),
+        ordinal: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER - 1 }),
+        title: t.String(),
+        parentId: t.Union([HostedIdSchema, t.Null()]),
+        parentTitle: t.Union([t.String(), t.Null()]),
+      },
+      closed,
+    ),
+  ]);
   const comparisonResponse = t.Object(
     {
       catalogueId: HostedIdSchema,
@@ -167,6 +182,18 @@ export function hostedPublicationPreparationRoutes(
       candidateGenerationId: HostedIdSchema,
       sourceRevisionId: HostedIdSchema,
       expectedPublicationId: t.Union([HostedIdSchema, t.Null()]),
+      outline: t.Array(
+        t.Object(
+          {
+            occurrenceId: HostedIdSchema,
+            unavailable: t.Boolean(),
+            before: outlinePosition,
+            after: outlinePosition,
+          },
+          closed,
+        ),
+        { maxItems: 20 },
+      ),
       items: t.Array(
         t.Object(
           {
@@ -288,18 +315,25 @@ export function hostedPublicationPreparationRoutes(
       {
         params: stageParams(),
         headers,
-        body: strictContentSchema(HostedPublicationPreparationEmptySchema()),
+        body: strictContentSchema(HostedPublicationPreparationFreezeSchema()),
         response: {
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_freeze_selection' },
       },
-      async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
+      async ({ actor, params: { id, stageId }, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         const result = await operation(() =>
           admission.run('normal', job, () =>
-            freezeHostedPublicationPreparationSelection(deps, actor, id, stageId, context(request, job.deadline)),
+            freezeHostedPublicationPreparationSelection(
+              deps,
+              actor,
+              id,
+              stageId,
+              body.expectedInputCount,
+              context(request, job.deadline),
+            ),
           ),
         );
         record(result, session);
@@ -337,18 +371,25 @@ export function hostedPublicationPreparationRoutes(
       {
         params: stageParams(),
         headers,
-        body: strictContentSchema(HostedPublicationPreparationEmptySchema()),
+        body: strictContentSchema(HostedPublicationPreparationReadSchema()),
         response: {
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
         detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_progress' },
       },
-      async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
+      async ({ actor, params: { id, stageId }, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         const result = await operation(() =>
           admission.run('normal', job, () =>
-            readHostedPublicationPreparationProgress(deps, actor, id, stageId, context(request, job.deadline)),
+            readHostedPublicationPreparationProgress(
+              deps,
+              actor,
+              id,
+              stageId,
+              body.checkOccurrenceIds,
+              context(request, job.deadline),
+            ),
           ),
         );
         record(result, session);

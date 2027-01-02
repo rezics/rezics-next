@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages';
@@ -24,7 +25,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const more: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByRole('button', { name: m.work_parts_more() }));
+  await userEvent.click(await canvas.findByRole('button', { name: visitedPageName('next') }));
   const reader = within(await canvas.findByRole('region', { name: m.arc_reader_works() }));
   const interrupted = args.outcome === 'unavailable';
   await expect(

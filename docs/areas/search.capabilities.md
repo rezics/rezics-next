@@ -95,10 +95,10 @@ where native GET is supported.
 
 ### Choose two lengths
 
-As a guest, start in the [catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list).
+As a guest, start in the [catalogue](https://storybook.rezics.dev/?path=/story/discover-search-book-results--complete-book-list).
 Choose 100K–200K and 500K–1M. Dismiss the panel and reopen it. The list still shows the
 old search until Apply. Compare the result with the
-[reopened selection](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+[reopened selection](https://storybook.rezics.dev/?path=/story/discover-search-book-results--character-bands).
 Expect 168,000, 500,000 and 710,400 characters, including the title from a later page. Remove
 one choice and keep the other. Confirm 200,000 only under 200K–500K. Keep an inclusive manual
 maximum of 200,000 distinct. Check an empty match and a missing amount separately.
@@ -107,7 +107,7 @@ Compare the [public predicate](../capabilities/search/conditions.md#book-charact
 from Web, agent and native requests. Check the [current reader and next page](../../services/kernel/test/search/book-character-pages.test.ts)
 and the [late ranked match](../../services/kernel/test/search/subject-literal-pages.test.ts).
 A completed sample shows only its fixture behavior. A missing permission or unfinished read must
-keep its cause and query. A [Zone selection](https://storybook.rezics.com/?path=/story/zones-examples-light-novels--character-bands)
+keep its cause and query. A [Zone selection](https://storybook.rezics.dev/?path=/story/zones-examples-light-novels--character-bands)
 retains its own sources, fixed terms and sibling lists.
 
 ### From draft to a result
@@ -319,6 +319,12 @@ owner, such as [profile contributions](#profile-contribution-search), has its ow
 These cases require the corresponding grant, route and real owner evidence. Apply the
 [public scope](../products/scope.md#public-systems) before interpreting any passing case as available.
 
+### Follow an event across timelines
+
+Compare [Event Search](../../apps/web/src/stories/discover/search/events.stories.tsx) with
+[the same Events in two Zones](../capabilities/zones/examples.md#compare-the-readers).
+Check date overlap, participant roles, disclosure and return to the selected row.
+
 ### Guest Collection search
 
 Use the full [Subject search POST](../capabilities/search/sources.md#search-within-one-collection) with
@@ -350,7 +356,7 @@ search finds Collections. Members GET lists placements. Neither exercises this o
 
 Use one admitted predicate, one ranked list and one continuation. Keep exact kind plus canonical
 identity. A Person and a verified Account may both appear with the same label. A Review is
-identified by its thread, a Space by its Space ID even when a public Realm enriches the result.
+identified by its thread and a Realm by its Realm ID, including when it has a public address.
 A template retains one identity across editions. A private draft cannot make the public template
 match. Inspect the authorized summaries without a follow-up read for each row.
 

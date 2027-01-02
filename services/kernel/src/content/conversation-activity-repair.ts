@@ -1,12 +1,16 @@
 import type { Pool } from 'pg';
 import { deadlineClient, within } from './access-port.ts';
 import { beginTransaction, discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
-import { readPartition } from '../partition/partition.ts';
+import { lockActivePartition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
-import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { jsonParameter } from '../database/json.ts';
+import { PARTITIONS, partitionOf } from '../route/route.ts';
 import repairThreads from './conversation-activity-repair-threads.sql';
+import repairContext from './conversation-activity-repair-context.sql';
 import repairPosts from './conversation-activity-repair-posts.sql';
 import repairEpisodes from './conversation-activity-repair-upsert.sql';
+import repairSummary from './conversation-activity-repair-summary.sql';
 
 export const CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE = 100;
 
@@ -50,12 +54,7 @@ type OpeningRow = Readonly<{
   post_id: string;
   coverage_state: 'uncovered' | 'repairing';
   coverage_generation: string;
-  coverage_epoch: number;
-  coverage_position: string;
-  coverage_event_seq: number;
   coverage_reply_count: string;
-  coverage_latest_post_id: string | null;
-  coverage_latest_at: string | null;
   coverage_thread_security_revision: string | null;
   coverage_board_id: string | null;
   coverage_board_security_revision: string | null;
@@ -63,9 +62,18 @@ type OpeningRow = Readonly<{
   repair_generation: string | null;
   repair_after_created_at: string | null;
   repair_after_post_id: string | null;
-  repair_missing_publication: boolean;
+  repair_through_created_at: string | null;
+  repair_through_post_id: string | null;
   repair_source_epoch: number | null;
   repair_source_position: string | null;
+}>;
+type RepairContext = Readonly<{
+  thread_security_revision: string;
+  board_id: string;
+  board_security_revision: string;
+  board_generation: string;
+  through_created_at: string | null;
+  through_post_id: string | null;
 }>;
 type RepairPostRow = Readonly<{
   route: number;
@@ -91,6 +99,32 @@ type RepairPostRow = Readonly<{
 }>;
 
 export const CONVERSATION_ACTIVITY_HOME_WINDOW = 128;
+
+class ActivityPlacementUnavailable extends Error {}
+
+/** A scheduled pass leaves blocked pages at their last committed cursor for the next sweep.
+ * Explicit callers still receive placement errors. Other failures retain normal step retries. */
+export async function repairScheduledConversationActivityWindow(
+  pool: Pool,
+  homes: readonly number[],
+  concurrency: number,
+  now: () => number,
+): Promise<void> {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > CONVERSATION_ACTIVITY_HOME_WINDOW)
+    throw new RangeError('Invalid conversation activity repair concurrency');
+  const due = await pendingConversationActivityHomes(pool, homes, now() + 30_000);
+  for (let index = 0; index < due.length; index += concurrency) {
+    await Promise.all(
+      due.slice(index, index + concurrency).map(async (partition) => {
+        try {
+          await repairConversationActivityPage(pool, partition, now() + 30_000);
+        } catch (error) {
+          if (!(error instanceof ActivityPlacementUnavailable)) throw error;
+        }
+      }),
+    );
+  }
+}
 
 /** Scheduler hint only. The page rechecks and locks the live owner before advancing any frontier. */
 export async function pendingConversationActivityHomes(
@@ -120,7 +154,8 @@ async function readPendingHomes(
        FROM unnest($1::integer[]) WITH ORDINALITY AS h(home,n)
        LEFT JOIN core.partition p ON p.partition_no=h.home
        LEFT JOIN content.conversation_activity_repair_frontier f ON f.partition_no=h.home
-      WHERE p.partition_no IS NULL OR p.write_state='moved' OR f.complete=false
+      WHERE CASE WHEN p.write_state IS DISTINCT FROM 'active' THEN $2::boolean
+            ELSE f.complete=false
          OR (f.partition_no IS NULL AND ($2::boolean OR
              (SELECT true FROM content.thread t
                WHERE t.route BETWEEN h.home*16 AND h.home*16+15
@@ -131,7 +166,7 @@ async function readPendingHomes(
          OR (SELECT true FROM content.conversation_activity_episode e
                      WHERE e.opening AND e.coverage_state IN ('uncovered','repairing')
                        AND e.route BETWEEN h.home*16 AND h.home*16+15
-                     ORDER BY e.route,e.thread_id LIMIT 1) IS TRUE
+                     ORDER BY e.route,e.thread_id LIMIT 1) IS TRUE END
       ORDER BY h.n`,
     [homes, intent === 'explicit'],
   );
@@ -167,9 +202,8 @@ export async function repairConversationActivityPage(
       if (!(await readPendingHomes(client, [partitionNo], 'explicit')).length) return idle;
       await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ');
       try {
-        const partition = await readPartition(client, partitionNo);
-        if (!partition || partition.writeState === 'moved')
-          throw new Error('Conversation activity repair partition is unavailable');
+        const partition = await lockActivePartition(client, partitionNo);
+        if (!partition) throw new ActivityPlacementUnavailable('Conversation activity repair partition is unavailable');
         const frontier = await ensureFrontier(client, partitionNo, partition.epoch, partition.position);
         const sourceComplete = frontier.complete;
         const boardPage = await repairBoardPage(client, partitionNo);
@@ -211,6 +245,7 @@ export async function repairConversationActivityPage(
           await connection.query('ROLLBACK');
         } catch (rollbackError) {
           discardConnection(connection, rollbackError as Error);
+          throw new AggregateError([error, rollbackError], 'Conversation activity rollback failed');
         }
         throw error;
       }
@@ -254,10 +289,7 @@ async function repairSourcePage(
     after_thread_id: frontier.after_thread_id,
     limit: CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE + 1,
   };
-  const result = await client.query<ThreadRow>(
-    repairThreads.sql,
-    repairThreads.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
+  const result = await client.query<ThreadRow>(repairThreads.sql, nativeQueryValues(repairThreads, parameters));
   const page = result.rows.slice(0, CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE);
   await seedOpenings(client, page, frontier.cut_epoch, frontier.cut_position);
   const hasMore = result.rows.length > CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE;
@@ -280,10 +312,10 @@ async function seedOpenings(
   if (!threads.length) return;
   await client.query(
     `INSERT INTO content.conversation_activity_episode
-       (route, post_id, thread_id, opening, contributed_at, native_eligible, public_eligible,
+       (route, post_id, thread_id, opening, contributed_at, native_eligible, repair_pending_since,
         security_revision, source_epoch, source_position, source_event_seq,
         coverage_state, coverage_generation, coverage_epoch, coverage_position, coverage_event_seq)
-     SELECT source.route, source.first_post_id, source.thread_id, true, NULL, false, false,
+     SELECT source.route, source.first_post_id, source.thread_id, true, NULL, false, transaction_timestamp(),
             source.thread_security_revision, $2, $3, 0, 'uncovered', 1, $2, $3, 0
        FROM jsonb_to_recordset($1::jsonb) AS source(
          route integer, thread_id uuid, first_post_id uuid, thread_security_revision bigint)
@@ -307,7 +339,7 @@ async function seedOpenings(
   await client.query(
     `UPDATE content.conversation_activity_episode AS opening
         SET coverage_epoch=$3, coverage_position=$4, coverage_event_seq=0,
-            coverage_state='uncovered'
+            coverage_state='uncovered', repair_pending_since=COALESCE(opening.repair_pending_since,transaction_timestamp())
        FROM unnest($1::integer[], $2::uuid[]) AS selected(route, thread_id)
       WHERE opening.route=selected.route AND opening.thread_id=selected.thread_id AND opening.opening
         AND opening.coverage_epoch=0`,
@@ -347,7 +379,8 @@ async function repairBoardPage(
         ORDER BY partition_no FOR SHARE`,
       [homes],
     );
-    if (owners.rowCount !== homes.length) throw new Error('Conversation activity target partition is unavailable');
+    if (owners.rowCount !== homes.length)
+      throw new ActivityPlacementUnavailable('Conversation activity target partition is unavailable');
     await client.query(
       `UPDATE content.conversation_activity_episode AS opening
           SET coverage_state='uncovered', coverage_generation=opening.coverage_generation+1,
@@ -355,7 +388,10 @@ async function repairBoardPage(
               coverage_thread_security_revision=NULL, coverage_board_id=NULL,
               coverage_board_security_revision=NULL, repair_generation=NULL,
               repair_after_created_at=NULL, repair_after_post_id=NULL,
-              repair_missing_publication=false, repair_source_epoch=NULL, repair_source_position=NULL
+              repair_through_created_at=NULL, repair_through_post_id=NULL,
+              repair_pending_since=COALESCE(opening.repair_pending_since, transaction_timestamp()),
+              repair_restarts=COALESCE(opening.repair_restarts,0) + (opening.coverage_state='repairing')::integer,
+              repair_source_epoch=NULL, repair_source_position=NULL
          FROM unnest($1::integer[], $2::uuid[]) AS selected(route, thread_id)
         WHERE opening.route=selected.route AND opening.thread_id=selected.thread_id AND opening.opening
           AND opening.coverage_board_generation::text IS DISTINCT FROM $3`,
@@ -402,14 +438,14 @@ async function dirtyOpening(
 ): Promise<OpeningRow[]> {
   const { rows } = await client.query<OpeningRow>(
     `SELECT route, thread_id, post_id, coverage_state, coverage_generation::text,
-            coverage_epoch, coverage_position::text, coverage_event_seq,
-            coverage_reply_count::text, coverage_latest_post_id,
-            to_char(coverage_latest_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS coverage_latest_at,
+            coverage_reply_count::text,
             coverage_thread_security_revision::text, coverage_board_id,
             coverage_board_security_revision::text, coverage_board_generation::text,
             repair_generation::text,
             to_char(repair_after_created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS repair_after_created_at,
-            repair_after_post_id, repair_missing_publication, repair_source_epoch,
+            repair_after_post_id,
+            to_char(repair_through_created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS repair_through_created_at,
+            repair_through_post_id, repair_source_epoch,
             repair_source_position::text
        FROM content.conversation_activity_episode
       WHERE route BETWEEN $1 AND $2 AND opening
@@ -437,50 +473,62 @@ async function repairThreadPage(
   const sourcePosition =
     resumed && opening.repair_source_position !== null ? opening.repair_source_position : position.toString();
   let replyCount = resumed ? BigInt(opening.coverage_reply_count) : 0n;
-  let latestAt = resumed ? opening.coverage_latest_at : null;
-  let latestPostId = resumed ? opening.coverage_latest_post_id : null;
-  let missingPublication = resumed && opening.repair_missing_publication;
 
-  const parameters = {
-    partition_no: partitionNo,
-    route: opening.route,
-    thread_id: opening.thread_id,
-    after_created_at: afterCreatedAt,
-    after_post_id: afterPostId,
-    limit: CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE + 1,
-  };
-  const result = await client.query<RepairPostRow>(
-    repairPosts.sql,
-    repairPosts.params.map((name) => parameters[name as keyof typeof parameters]),
+  const address = { route: opening.route, thread_id: opening.thread_id };
+  const { rows: contexts } = await client.query<RepairContext>(
+    repairContext.sql,
+    nativeQueryValues(repairContext, {
+      ...address,
+      through_created_at: resumed ? opening.repair_through_created_at : null,
+      through_post_id: resumed ? opening.repair_through_post_id : null,
+    }),
   );
-  const page = result.rows.slice(0, CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE);
-  if (!page.length) {
+  const context = contexts[0];
+  if (!context?.through_created_at || !context.through_post_id) {
     await client.query(
       `UPDATE content.conversation_activity_episode
-          SET coverage_state='unrecoverable', repair_generation=NULL
+          SET coverage_state='unrecoverable', repair_generation=NULL, repair_pending_since=NULL
         WHERE route=$1 AND post_id=$2 AND coverage_generation=$3`,
       [opening.route, opening.post_id, generation.toString()],
     );
     return { repairedPosts: 0, completed: true, more: false };
   }
-
-  const first = page[0]!;
-  const boardGenerationAtCut = await boardGeneration(client, first.board_id);
   if (
     resumed &&
-    (opening.coverage_board_id !== first.board_id ||
-      opening.coverage_board_generation !== boardGenerationAtCut ||
-      opening.coverage_board_security_revision !== first.board_security_revision ||
-      opening.coverage_thread_security_revision !== first.thread_security_revision)
+    (opening.coverage_board_id !== context.board_id ||
+      opening.coverage_board_generation !== context.board_generation ||
+      opening.coverage_board_security_revision !== context.board_security_revision ||
+      opening.coverage_thread_security_revision !== context.thread_security_revision)
   ) {
-    // A later page may observe a different visibility generation from its saved prefix.
+    // A changed container invalidates the whole prefix. A new generation also excludes
+    // any old membership for a post that disappears before the replacement scan.
     await client.query(
-      `UPDATE content.conversation_activity_episode SET coverage_state='uncovered', repair_generation=NULL
+      `UPDATE content.conversation_activity_episode
+          SET coverage_state='uncovered', coverage_generation=coverage_generation+1,
+              repair_generation=NULL, repair_restarts=COALESCE(repair_restarts,0)+1,
+              repair_after_created_at=NULL, repair_after_post_id=NULL,
+              repair_through_created_at=NULL, repair_through_post_id=NULL
         WHERE route=$1 AND post_id=$2 AND coverage_generation=$3`,
       [opening.route, opening.post_id, generation.toString()],
     );
     return { repairedPosts: 0, completed: false, more: true };
   }
+
+  const result = await client.query<RepairPostRow>(
+    repairPosts.sql,
+    nativeQueryValues(repairPosts, {
+      ...address,
+      partition_no: partitionNo,
+      after_created_at: afterCreatedAt,
+      after_post_id: afterPostId,
+      through_created_at: context.through_created_at,
+      through_post_id: context.through_post_id,
+      limit: CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE + 1,
+    }),
+  );
+  // The last unscanned public post may have disappeared between pages.
+  // In that case the retained prefix and admitted tail already form the whole result.
+  const page = result.rows.slice(0, CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE);
   const episodes = page.map((post) => {
     const nativeEligible =
       post.post_availability === 'available' &&
@@ -495,12 +543,7 @@ async function repairThreadPage(
       post.thread_availability === 'available' &&
       post.board_visibility === 'published';
     const contributedAt = post.has_saved_contribution || post.has_publication_source ? post.contributed_at : null;
-    if (publicEligible && !contributedAt) missingPublication = true;
     if (publicEligible && post.post_id !== post.first_post_id) replyCount++;
-    if (publicEligible && contributedAt && isLater(contributedAt, post.post_id, latestAt, latestPostId)) {
-      latestAt = contributedAt;
-      latestPostId = post.post_id;
-    }
     return {
       route: post.route,
       post_id: post.post_id,
@@ -508,84 +551,36 @@ async function repairThreadPage(
       opening: post.post_id === post.first_post_id,
       contributed_at: contributedAt,
       native_eligible: nativeEligible,
-      public_eligible: publicEligible,
+      included_generation: publicEligible ? generation.toString() : null,
       security_revision: post.security_revision,
       source_epoch: sourceEpoch,
       source_position: sourcePosition,
       source_event_seq: 0,
     };
   });
-  await client.query(repairEpisodes.sql, [JSON.stringify(episodes)]);
+  if (episodes.length)
+    await client.query(repairEpisodes.sql, nativeQueryValues(repairEpisodes, { episodes: jsonParameter(episodes) }));
   const hasMore = result.rows.length > CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE;
-  const last = page.at(-1)!;
-  const complete = !hasMore && !missingPublication;
-  const missing = missingPublication;
-  await client.query(
-    `UPDATE content.conversation_activity_episode AS opening
-        SET coverage_state=CASE WHEN $4 THEN 'repairing' WHEN $5 THEN 'unrecoverable' ELSE 'current' END,
-            coverage_epoch=CASE WHEN NOT $4 AND NOT $5
-              AND (opening.coverage_epoch,opening.coverage_position,opening.coverage_event_seq)<($17,$18,1000)
-              THEN $17 ELSE opening.coverage_epoch END,
-            coverage_position=CASE WHEN NOT $4 AND NOT $5
-              AND (opening.coverage_epoch,opening.coverage_position,opening.coverage_event_seq)<($17,$18,1000)
-              THEN $18 ELSE opening.coverage_position END,
-            coverage_event_seq=CASE WHEN NOT $4 AND NOT $5
-              AND (opening.coverage_epoch,opening.coverage_position,opening.coverage_event_seq)<($17,$18,1000)
-              THEN 1000 ELSE opening.coverage_event_seq END,
-            coverage_reply_count=$6,
-            coverage_latest_at=$7::timestamptz,
-            coverage_latest_post_id=$8::uuid,
-            coverage_thread_security_revision=$9::bigint,
-            coverage_board_id=$10::uuid,
-            coverage_board_security_revision=$11::bigint,
-            coverage_board_generation=$12::bigint,
-            repair_generation=CASE WHEN $4 THEN $13::bigint ELSE NULL END,
-            repair_after_created_at=CASE WHEN $4 THEN $14::timestamptz ELSE NULL END,
-            repair_after_post_id=CASE WHEN $4 THEN $15::uuid ELSE NULL END,
-            repair_missing_publication=$16,
-            repair_source_epoch=CASE WHEN $4 THEN $17::integer ELSE NULL END,
-            repair_source_position=CASE WHEN $4 THEN $18::bigint ELSE NULL END
-      WHERE opening.route=$1 AND opening.post_id=$2 AND opening.coverage_generation=$3`,
-    [
-      opening.route,
-      opening.post_id,
-      generation.toString(),
-      hasMore,
-      missing,
-      replyCount.toString(),
-      latestAt,
-      latestPostId,
-      first.thread_security_revision,
-      first.board_id,
-      first.board_security_revision,
-      boardGenerationAtCut,
-      generation.toString(),
-      last.created_at,
-      last.post_id,
-      missing,
-      sourceEpoch,
-      sourcePosition,
-    ],
+  const last = page.at(-1);
+  const { rows } = await client.query<{ coverage_state: string }>(
+    repairSummary.sql,
+    nativeQueryValues(repairSummary, {
+      ...address,
+      opening_id: opening.post_id,
+      generation,
+      more: hasMore,
+      reply_count: replyCount,
+      thread_revision: BigInt(context.thread_security_revision),
+      board_id: context.board_id,
+      board_revision: BigInt(context.board_security_revision),
+      board_generation: BigInt(context.board_generation),
+      after_created_at: last?.created_at ?? null,
+      after_post_id: last?.post_id ?? null,
+      source_epoch: sourceEpoch,
+      source_position: BigInt(sourcePosition),
+      through_created_at: context.through_created_at,
+      through_post_id: context.through_post_id,
+    }),
   );
-  return { repairedPosts: page.length, completed: complete, more: hasMore };
-}
-
-function isLater(
-  candidateAt: string,
-  candidateId: string,
-  currentAt: string | null,
-  currentId: string | null,
-): boolean {
-  return (
-    currentAt === null || candidateAt > currentAt || (candidateAt === currentAt && candidateId > (currentId ?? ''))
-  );
-}
-
-async function boardGeneration(client: AccessClient, boardId: string): Promise<string> {
-  const { rows } = await client.query<{ generation: string }>(
-    `SELECT COALESCE((SELECT generation FROM content.conversation_activity_board_frontier
-                       WHERE route=$1 AND board_id=$2),0)::text AS generation`,
-    [routeOf(boardId), boardId],
-  );
-  return rows[0]!.generation;
+  return { repairedPosts: page.length, completed: rows[0]!.coverage_state === 'current', more: hasMore };
 }

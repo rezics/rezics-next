@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -18,6 +19,10 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { ManuscriptAppeals } from './manuscript-appeals';
 import { accountHref, subjectHref } from '../subject/subject-href';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageTrail } from '../search/visited-pages';
+import { privateReaderSessionSource } from './private-reader-lifetime';
 import {
   actOnCatalogueReport,
   type CatalogueReportActionInput,
@@ -37,6 +42,8 @@ import {
   type CatalogueSubjectReader,
 } from './catalogue-reports-read';
 import {
+  catalogueActionLocked,
+  catalogueOutcomeDelay,
   canRequestRestore,
   createCatalogueReportsJourney,
   type CatalogueReportsPageState,
@@ -72,7 +79,8 @@ export type CatalogueReportsViewProps = {
   isCurrent?: () => boolean;
   queue?: WorkbenchSearch;
   exact?: boolean;
-  hasCursor?: boolean;
+  cursor?: string | undefined;
+  trail?: PageTrail;
   page: CatalogueReportsPageState;
   onSelect: (reportId: string) => void;
   onReason: (reason: string) => void;
@@ -206,7 +214,8 @@ function CatalogueReview({
   isCurrent,
   queue,
   exact,
-  hasCursor,
+  cursor,
+  trail,
   onSelect,
   onReason,
   onAct,
@@ -238,7 +247,10 @@ function CatalogueReview({
   const focusReport = useRef<string | null>(null);
   const commandSource = useRef<HTMLButtonElement | null>(null);
   const receipt = useRef<HTMLDivElement>(null);
-  const locked = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
+  const locked = catalogueActionLocked(page.action, page.command, selected);
+  const receiptVisible = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
+  const checking = page.action.state === 'confirmed' && page.action.check;
+  const observing = checking && (checking.state === 'checking' || catalogueOutcomeDelay(page.action) !== null);
   const [appealDetail, setAppealDetail] = useState(false);
   const [appealUnresolved, setAppealUnresolved] = useState(false);
   const unsettled = page.action.state === 'sending' || page.action.state === 'uncertain';
@@ -304,43 +316,33 @@ function CatalogueReview({
     <Button
       ref={refreshButton}
       type="button"
-      className={locked ? control : 'ui-control max-sm:size-11 max-sm:p-0'}
+      className={checking || page.action.state === 'failed' ? control : 'ui-control max-sm:size-11 max-sm:p-0'}
       variant="outline"
       disabled={dirty || appealUnresolved || appealDetail}
       onClick={onRefresh}
     >
       <RefreshCw className="size-4" aria-hidden />
-      <span className={locked ? undefined : 'max-sm:sr-only'}>{m.moderation_queue_refresh()}</span>
+      <span className={checking || page.action.state === 'failed' ? undefined : 'max-sm:sr-only'}>
+        {checking ? m.reporter_status_refresh() : m.moderation_queue_refresh()}
+      </span>
     </Button>
   );
   const continuation = page.next;
-  const pagination =
-    !exact && (hasCursor || continuation) ? (
-      <div className="flex flex-wrap gap-2">
-        {hasCursor ? (
-          <Button
-            type="button"
-            className={control}
-            variant="outline"
-            disabled={unsettled || appealUnresolved}
-            onClick={onRestart}
-          >
-            {m.moderation_workbench_first()}
-          </Button>
-        ) : null}
-        {continuation ? (
-          <Button
-            type="button"
-            className={control}
-            variant="outline"
-            disabled={unsettled || appealUnresolved}
-            onClick={() => onNext(continuation)}
-          >
-            {m.threads_next_page()}
-          </Button>
-        ) : null}
-      </div>
-    ) : null;
+  const pagination = !exact ? (
+    <VisitedPageNavigation
+      current={cursor}
+      offered={continuation}
+      trail={trail}
+      section={m.moderation_reports_heading()}
+      busy={unsettled || appealUnresolved}
+      onSelect={(target) => {
+        if (isCurrent?.() === false) return;
+        const move = () => (target === undefined ? onRestart() : onNext(target));
+        if (dirty) departure.requestNavigation(move);
+        else move();
+      }}
+    />
+  ) : null;
 
   return (
     <section
@@ -387,7 +389,7 @@ function CatalogueReview({
               </div>
             ) : null
           }
-          actions={!locked ? refresh : null}
+          actions={!receiptVisible || (page.action.state === 'confirmed' && !checking) ? refresh : null}
         />
       </header>
       {page.reports.length === 0 ? (
@@ -480,13 +482,17 @@ function CatalogueReview({
                 commandSource.current = button;
               }}
             >
-              {locked ? (
+              {receiptVisible ? (
                 <div
                   ref={receipt}
                   tabIndex={-1}
                   className="min-w-0 scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <CatalogueReceipt page={page} refresh={refresh} onRetryAction={onRetryAction} />
+                  <CatalogueReceipt
+                    page={page}
+                    refresh={!observing && (checking || page.action.state === 'failed') ? refresh : null}
+                    onRetryAction={onRetryAction}
+                  />
                 </div>
               ) : null}
               <article className="min-w-0 space-y-5" aria-label={m.moderation_queue_submission()}>
@@ -837,6 +843,27 @@ function CatalogueReceipt({
                 })}
         </p>
       ) : null}
+      {page.action.state === 'confirmed' &&
+        page.action.check &&
+        (page.action.check.state === 'unavailable' ? (
+          <p role="alert">{m.report_unavailable()}</p>
+        ) : page.action.check.state === 'checking' ||
+          catalogueOutcomeDelay(page.action) !== null ||
+          page.command?.report.id !== page.selectedId ? (
+          <p className="text-sm" role="status">
+            {page.action.check.state === 'checking' || catalogueOutcomeDelay(page.action) !== null
+              ? m.decision_refreshing()
+              : m.reporter_status_pending()}
+          </p>
+        ) : null)}
+      {page.action.state === 'confirmed' &&
+      page.action.result.kind !== 'dismissed' &&
+      page.command?.report.outcome &&
+      page.command.report.id !== page.selectedId ? (
+        <p className="text-sm" role="status">
+          {m.moderation_queue_submission()} · {outcomeLabel(page.command.report)}
+        </p>
+      ) : null}
       {page.action.state === 'uncertain' ? (
         <p role="alert" className="text-sm text-destructive">
           {m.moderation_queue_uncertain()}
@@ -948,6 +975,10 @@ export function CatalogueReportsCurrent({
   const [original] = useState({ cache, initial, readPage, readSubject, action });
   const journey = useMemo(() => createCatalogueReportsJourney(original), [original]);
   const [page, setPage] = useState(() => journey.snapshot());
+  const receipt = page.state === 'loaded' ? page.action : null;
+  useVisibleRead(receipt, receipt ? catalogueOutcomeDelay(receipt) : null, () => {
+    if (receipt) void journey.checkOutcome(receipt);
+  });
   useEffect(() => {
     const unsubscribe = journey.subscribe(() => setPage(journey.snapshot()));
     setPage(journey.snapshot());
@@ -959,13 +990,32 @@ export function CatalogueReportsCurrent({
     };
   }, [journey]);
   if (cache !== original.cache || initial !== original.initial) journey.retire();
+  const session = privateReaderSessionSource(cache);
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([
+      session.id,
+      session.snapshot(),
+      initial.readerOrigin?.subject,
+      getLocale(),
+      initial.targetKind ?? 'subject',
+    ]),
+    initial.cursor ?? undefined,
+    page.next,
+    page.state === 'loading'
+      ? 'pending'
+      : page.state === 'loaded' && initial.reportId == null && journey.isCurrent()
+        ? 'ready'
+        : 'reset',
+    'catalogue-reports',
+  );
   return (
     <CatalogueReportsView
       page={page}
       readerOrigin={initial.readerOrigin}
       isCurrent={journey.isCurrent}
       exact={initial.reportId != null}
-      hasCursor={initial.cursor != null}
+      cursor={initial.cursor ?? undefined}
+      trail={trail}
       {...(queue ? { queue } : {})}
       onSelect={(id) => void journey.select(id)}
       onReason={journey.changeReason}
@@ -999,7 +1049,11 @@ export function CatalogueReportsVisit({
   onSelectKind: (kind: CatalogueReportKind) => void;
 }) {
   const cache = useQueryClient();
-  const [visit, setVisit] = useState<{ initial: CatalogueReportsRead; readPage: CatalogueReportsReader } | null>(null);
+  const [visit, setVisit] = useState<{
+    initial: CatalogueReportsRead;
+    readPage: CatalogueReportsReader;
+    signal: AbortSignal;
+  } | null>(null);
   const [readError, setReadError] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
   useEffect(() => {
@@ -1007,11 +1061,21 @@ export function CatalogueReportsVisit({
     const controller = new AbortController();
     setVisit(null);
     setReadError(false);
-    const pageReader: CatalogueReportsReader = (input) =>
+    const session = privateReaderSessionSource(cache);
+    const revision = session.snapshot();
+    const stop = session.subscribe(() => {
+      if (session.snapshot() !== revision) controller.abort();
+    });
+    const pageReader: CatalogueReportsReader = (input, check) =>
       prepareCatalogueReportsRead(
         cache,
         input.cursor,
-        async (data) => loadCatalogueReports({ data }),
+        async (data) =>
+          loadCatalogueReports({
+            data,
+            ...check,
+            signal: check ? AbortSignal.any([controller.signal, check.signal]) : controller.signal,
+          }),
         controller.signal,
         input.reportId,
         input.targetKind,
@@ -1019,13 +1083,14 @@ export function CatalogueReportsVisit({
     const selection = reportId === undefined ? (cursor ? { cursor } : {}) : { reportId };
     void pageReader(targetKind ? { ...selection, targetKind } : selection)
       .then((initial) => {
-        if (current) setVisit({ initial, readPage: pageReader });
+        if (current) setVisit({ initial, readPage: pageReader, signal: controller.signal });
       })
       .catch(() => {
         if (current) setReadError(true);
       });
     return () => {
       current = false;
+      stop();
       controller.abort();
     };
   }, [cache, cursor, reportId, targetKind, readAttempt]);
@@ -1060,7 +1125,7 @@ export function CatalogueReportsVisit({
       />
     );
   const readSubject: CatalogueSubjectReader = (subjectId, reportId) =>
-    loadCatalogueSubject({ data: { subjectId, reportId } });
+    loadCatalogueSubject({ data: { subjectId, reportId }, signal: visit.signal });
   return (
     <CatalogueReportsCurrent
       key={visit.initial.readerBinding?.id ?? catalogueReportsReadKey(cursor, reportId, targetKind)}

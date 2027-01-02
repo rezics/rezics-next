@@ -172,14 +172,20 @@ test('many next pages keep one native window per feed and the first duplicate wi
       expect(after[sibling]).toBe(retained);
     }
     expect(sequence).toBe(13);
-    for (let retained = 0; retained < 8; retained++) await inventory.previous(feed);
-    expect(sequence).toBe(21);
+    expect(inventory.snapshot()[feed].position).toEqual({ page: 13, from: 5 });
+    await inventory.previous(feed, 4);
+    expect(sequence).toBe(13); // Forgotten positions cannot dispatch a read.
+    await inventory.previous(feed, 7);
+    expect(inventory.snapshot()[feed].position).toEqual({ page: 7, from: 5 });
     await inventory.previous(feed);
-    expect(sequence).toBe(21); // The first four predecessors have been forgotten.
+    await inventory.previous(feed);
+    expect(sequence).toBe(16);
+    await inventory.previous(feed);
+    expect(sequence).toBe(16);
     await inventory.firstPage(feed);
-    expect(sequence).toBe(22);
+    expect(inventory.snapshot()[feed].position).toEqual({ page: 1, from: 1 });
     await inventory.previous(feed);
-    expect(sequence).toBe(22);
+    expect(sequence).toBe(17);
   }
 });
 
@@ -227,7 +233,7 @@ test('denial clears all private pages and invalidates in-flight siblings; dispos
   expect(changed.snapshot().account).toBeNull();
 });
 
-test('native reads validate the exact bounded schema, preserve literal failures and make only one no-store viewer request', async () => {
+test('native reads validate each viewer response and follow only a filtered directory continuation', async () => {
   const requests: Request[] = [];
   let body: unknown = page();
   let status = 200;
@@ -235,7 +241,8 @@ test('native reads validate the exact bounded schema, preserve literal failures 
     fetch: (async (input, init) => {
       requests.push(new Request(input, init));
       expect(init?.cache).toBe('no-store');
-      return Response.json(body, { status });
+      const address = new URL(requests.at(-1)!.url).searchParams;
+      return Response.json(address.get('organizationsCursor') === 'filtered continuation' ? page() : body, { status });
     }) as typeof fetch,
   });
   const cursors = { organizationsCursor: 'org +/=', operatorsCursor: 'op +/=' };
@@ -247,7 +254,11 @@ test('native reads validate the exact bounded schema, preserve literal failures 
   expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toEqual(cursors);
   body = { ...page(), organizations: { state: 'ready', items: [], next: 'filtered continuation' } };
   const filtered = await loadManagedAccounts(client, 'Bearer viewer', viewer, {});
-  expect(filtered.ok && filtered.page.organizations.next).toBe('filtered continuation');
+  expect(filtered.ok && filtered.page.organizations.items).toHaveLength(1);
+  expect(requests).toHaveLength(3);
+  expect(Object.fromEntries(new URL(requests.at(-1)!.url).searchParams)).toEqual({
+    organizationsCursor: 'filtered continuation',
+  });
   body = {
     ...page(),
     responsibilities: { items: [{ ...page().responsibilities.items[0], state: 'complete' }], next: null },

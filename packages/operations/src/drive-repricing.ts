@@ -5,6 +5,7 @@ export const CHARGE_CATEGORIES = [
   'post',
   'book',
   'knowledge',
+  'blog',
   'avatar',
   'video',
   'music',

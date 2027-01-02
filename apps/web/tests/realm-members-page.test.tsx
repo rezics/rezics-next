@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
@@ -69,8 +70,9 @@ async function render(source: RealmMembersSource, realmId = 'realm', locale = 'e
     await tick();
   });
 }
-async function click(text: string) {
-  const button = [...host.querySelectorAll('button')].find((node) => node.textContent === text)!;
+async function click(text: string | HTMLButtonElement) {
+  const button =
+    typeof text === 'string' ? [...host.querySelectorAll('button')].find((node) => node.textContent === text)! : text;
   expect(button).toBeDefined();
   await act(async () => {
     button.focus();
@@ -244,20 +246,20 @@ test('selected-member Back preserves the current window, row and deferred focus 
     },
   };
   await render(paged);
-  await click(m.realm_members_more());
+  await click(pageButton(host, 'next')!);
   expect(document.activeElement?.textContent).toBe(m.realm_members_heading());
   expect(host.querySelectorAll('button').length).toBeGreaterThan(0);
-  expect(host.textContent).toContain(m.realm_members_previous());
-  expect(host.textContent).toContain(m.realm_members_first());
+  expect(pageButton(host, 'previous')).toBeDefined();
+  expect(pageButton(host, 'first')).toBeDefined();
   await click(m.realm_members_inspect());
-  expect(host.textContent).not.toContain(m.realm_members_previous());
-  expect(host.textContent).not.toContain(m.realm_members_first());
-  expect(host.textContent).not.toContain(m.realm_members_more());
+  expect(pageButton(host, 'previous')).toBeUndefined();
+  expect(pageButton(host, 'first')).toBeUndefined();
+  expect(pageButton(host, 'next')).toBeUndefined();
   await click(m.realm_members_back());
   expect(addresses).toEqual([null, 'window-two']);
   expect(document.activeElement?.textContent).toBe(m.realm_members_inspect());
-  expect(host.textContent).toContain(m.realm_members_previous());
-  expect(host.textContent).toContain(m.realm_members_first());
+  expect(pageButton(host, 'previous')).toBeDefined();
+  expect(pageButton(host, 'first')).toBeDefined();
 });
 
 test('refreshing an empty later page keeps its cursor, earlier page and intervening focus', async () => {
@@ -281,7 +283,7 @@ test('refreshing an empty later page keeps its cursor, earlier page and interven
       };
     },
   });
-  await click(m.realm_members_more());
+  await click(pageButton(host, 'next')!);
   expect(host.textContent).toContain(m.realm_members_empty());
   await click(m.rm_window_refresh_page());
   await click(m.rm_window_refresh_page());
@@ -291,10 +293,10 @@ test('refreshing an empty later page keeps its cursor, earlier page and interven
   await act(async () => pending.resolve(await base.readPage({ realmId: 'realm', cursor })));
   expect(document.activeElement).toBe(lookup);
   expect(host.textContent).toContain('Similar name');
-  expect(host.textContent).toContain(m.realm_members_first());
-  await click(m.realm_members_previous());
+  expect(pageButton(host, 'first')).toBeDefined();
+  await click(pageButton(host, 'previous')!);
   expect(addresses).toEqual([null, cursor, cursor, null]);
-  expect(host.textContent).not.toContain(m.realm_members_previous());
+  expect(pageButton(host, 'previous')).toBeUndefined();
 });
 
 test('Realm and source replacement during a staged read cannot show or focus the stale page', async () => {
@@ -310,7 +312,7 @@ test('Realm and source replacement during a staged read cannot show or focus the
       },
     };
     await render(moving);
-    await click(m.realm_members_more());
+    await click(pageButton(host, 'next')!);
     const replacementRealm = replacement === 'realm' ? 'other-realm' : 'realm';
     const replacementLabel = replacement === 'realm' ? 'Other Realm' : 'Replacement Realm';
     await render(
@@ -405,7 +407,7 @@ test('mounted native source renders producer viewer authority and preserves the 
   expect(native.pageBound).toBe(20);
 });
 
-test('selected addition reviews the entered identity, retries one immutable command and waits for explicit readback', async () => {
+test('selected addition reviews the entered identity, retries one immutable command and distinguishes an independent standing from a receipt', async () => {
   const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000301';
   const addresses: unknown[] = [];
   const intents: MemberAdditionIntent[] = [];
@@ -453,7 +455,7 @@ test('selected addition reviews the entered identity, retries one immutable comm
   await click(m.realm_members_lookup_account());
   expect(addresses).toEqual([{ realmId: 'realm', accountId, authority: 'grant' }]);
   expect(host.textContent).toContain('Exact inspected account');
-  expect(host.textContent).not.toContain(m.realm_members_more());
+  expect(pageButton(host, 'next')).toBeUndefined();
   await click(m.realm_members_add_member());
   const review = host.querySelector('[role="group"]')!;
   expect(review.textContent).toContain(m.realm_members_add_review());
@@ -463,16 +465,24 @@ test('selected addition reviews the entered identity, retries one immutable comm
   expect(host.textContent).not.toContain(accountId);
   expect(host.querySelector('[data-slot="resource-details"] button')).toBeTruthy();
   await click(m.realm_members_add_confirm());
+  await act(async () => {
+    await Bun.sleep(10);
+  });
   expect(host.textContent).toContain(m.realm_members_unknown_command());
+  expect(host.textContent).toContain(m.my_realms_standing_label());
+  expect(host.textContent).toContain(m.realm_members_nonmember());
+  expect(intents).toHaveLength(1);
   await click(m.realm_members_retry_command());
   expect(intents).toHaveLength(2);
   expect(intents[0]).toEqual(intents[1]);
   expect(Object.isFrozen(intents[0])).toBe(true);
-  expect(host.textContent).not.toContain(m.realm_members_more());
+  expect(pageButton(host, 'next')).toBeUndefined();
   expect(host.textContent).toContain(m.realm_members_add_pending());
-  expect(addresses).toHaveLength(2); // Lookup and confirmation. An uncertain retry keeps the same command.
+  expect(addresses).toHaveLength(3); // Lookup, confirmation, then a single independent standing.
   expect(pages).toBe(1);
-  await click(m.realm_members_check_status());
+  await act(async () => {
+    await Bun.sleep(550);
+  });
   expect(host.textContent).not.toContain(m.realm_members_nonmember());
   await click(m.realm_members_back());
   expect(document.activeElement).toBe(host.querySelector('input'));
@@ -487,14 +497,14 @@ test('selected addition reviews the entered identity, retries one immutable comm
   failStatusRead = false;
   memberCurrent = true;
   await click(m.realm_members_check_status());
-  expect(addresses).toEqual(Array(6).fill({ realmId: 'realm', accountId, authority: 'grant' }));
+  expect(addresses).toEqual(Array(7).fill({ realmId: 'realm', accountId, authority: 'grant' }));
   expect(intents).toHaveLength(2);
   expect(host.textContent).not.toContain(m.realm_members_add_pending());
   expect(host.textContent).toContain(m.realm_members_current());
   expect(pages).toBe(1);
   await click(m.realm_members_back());
   expect(host.textContent).toContain('Similar name');
-  expect(host.textContent).toContain(m.realm_members_more());
+  expect(pageButton(host, 'next')).toBeDefined();
   expect(pages).toBe(2);
   expect(document.activeElement).toBe(host.querySelector('input'));
 });
@@ -511,7 +521,7 @@ test('selected removal reviews one episode, replays it and shows the exact recei
       return ended && read.kind === 'ready' ? { ...read, page: { ...read.page, rows: [] } } : read;
     },
     readSelected: async (address) => {
-      if (address.membershipInterval === undefined && ++statusReads === 1) return { kind: 'failed' };
+      if (address.membershipInterval === undefined && ++statusReads === 2) return { kind: 'failed' };
       return {
         kind: 'ready',
         realmId: address.realmId,
@@ -550,7 +560,13 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   expect(document.activeElement?.textContent).toBe(m.realm_members_remove());
   await click(m.realm_members_remove());
   await click(m.realm_members_remove());
+  await act(async () => {
+    await Bun.sleep(10);
+  });
   expect(host.textContent).toContain(m.realm_members_remove_uncertain());
+  expect(host.textContent).toContain(m.my_realms_standing_label());
+  expect(statusReads).toBe(1);
+  expect(commands).toHaveLength(1);
   expect(host.textContent).not.toContain(m.rm_window_refresh_page());
   await click(m.realm_members_retry_command());
   expect(commands).toHaveLength(2);
@@ -560,9 +576,11 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   expect(host.textContent).toContain(m.realm_members_remove_pending());
   expect(host.textContent).toContain('Similar name');
 
-  await click(m.realm_members_check_status());
+  await act(async () => {
+    await Bun.sleep(550);
+  });
   await click(m.rm_window_refresh_page());
-  expect(statusReads).toBe(1);
+  expect(statusReads).toBe(2);
   expect(commands).toHaveLength(2);
   expect(host.textContent).toContain(m.realm_members_remove_status_unavailable());
   expect(host.textContent).toContain('realm-removal-workflow-receipt');
@@ -748,7 +766,7 @@ test('denial and sparse empty are distinct and a failed selected lookup has no r
     }),
   );
   expect(host.textContent).toContain(m.realm_members_sparse());
-  expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.realm_members_more())).toBe(true);
+  expect(pageButton(host, 'next')).toBeDefined();
   const failed = { ...source(), readSelected: async () => ({ kind: 'failed' as const }) };
   await render(failed);
   await click(m.realm_members_inspect());

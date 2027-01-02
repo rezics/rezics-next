@@ -52,6 +52,10 @@ comments, notes, source privacy, `updated_at` and unknown fields stay private ev
 Match states are matched, already_matched, unmatched, unavailable, chosen and ambiguous as delivered. Native provider
 claims are unique, so automatic ambiguous candidates cannot currently arise; the page still renders that state if a
 row returns it. Apply outcomes are applied, skipped, stale, unsupported and failed. Stale rows need a new review.
+Advance the submitted groups only on an ordered, complete, settled response for this upload. A suffix of
+remaining ordinals can also follow cancellation or failed recovery. It identifies missing receipts. Stop
+there and on refusal, failed or uncertain outcomes before later groups or source admission. A requested
+Stop waits for the active receipt and preserves applied rows.
 Exact token, target, state, revision and key survive retry. Cancellation does not roll back admitted rows.
 
 Bounds follow native caps: 256 KiB UTF-8, 1–100 rows, 8 KiB source row, 32 KiB expanded evidence, depth 16, 10-row

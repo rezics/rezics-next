@@ -52,7 +52,7 @@ export async function findQuestionThread(
     .getByRole('link', { name: thread.title, exact: true })
     .and(questions.locator(`a[href*="/threads/${thread.id}/"]`));
   const row = result.locator('xpath=ancestor::li[1]');
-  const next = questions.getByRole('link', { name: 'More questions', exact: true });
+  const next = questions.getByRole('navigation', { name: 'Questions', exact: true }).locator('a[rel="next"]');
   const hydrated = page.locator('html[data-hydrated]');
   const memberStart = options.member
     ? page.getByRole('link', { name: /^Ask a question in /u }).and(page.locator('a[href*="/publish/"]'))

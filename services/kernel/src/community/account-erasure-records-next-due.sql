@@ -1,3 +1,3 @@
-SELECT due_at::text AS due_at FROM community.party_locator
+SELECT due_at::text AS due_at FROM community.party_locator p
 WHERE route = :route::integer AND account_id = :account_id::uuid AND kind = 'ban_actor'
-ORDER BY due_at, owner_route, owner_id, key LIMIT 1;
+ORDER BY p.due_at, p.owner_route, p.owner_id, p.key LIMIT 1;

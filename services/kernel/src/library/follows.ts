@@ -46,6 +46,8 @@ import {
 } from './follow-operation-bounds.ts';
 import { admitPrivateFollowRead, type FollowReadAdmission } from './follow-read-admission.ts';
 
+export { followedPages, pageRelationship, pageFollowCounts } from './adapters/page-follows.ts';
+
 const FOLLOW_EVENT = 'com.rezics.library.follow.updated.v1';
 
 export type FollowTarget = { targetId: string; targetType: FollowTargetType };
@@ -182,7 +184,7 @@ export function createFollowCommands(config: FollowDeps) {
     deadline: number,
     attempt?: CommandAttempt,
   ): Promise<PreparedFollowTarget | null> {
-    if (target.targetType === 'zone' || target.targetType === 'realm_category') {
+    if (target.targetType === 'zone' || target.targetType === 'realm_category' || target.targetType === 'page') {
       const adapter = config.followTargets?.find((entry) => entry.targetType === target.targetType);
       if (!adapter) return null;
       const observation = await adapter.observe(actor, target.targetId, deadline);
@@ -285,7 +287,7 @@ export function createFollowCommands(config: FollowDeps) {
     requestKey: string,
     deadline: number,
     change:
-      | { intent: 'follow'; audience: FollowPoint['audience'] }
+      | { intent: 'follow'; audience: FollowPoint['audience']; pageSubscription: boolean | undefined }
       | { intent: 'unfollow'; expectedAudience: FollowPoint['audience'] | undefined },
   ): Promise<FollowWrite> {
     const { intent } = change;
@@ -293,6 +295,9 @@ export function createFollowCommands(config: FollowDeps) {
     const action = intent === 'follow' ? 'follow:create' : 'follow:delete';
     const kind = intent === 'follow' ? 'library.follow' : 'library.unfollow';
     const requested = typeof input === 'string' ? input : followResource(input);
+    const pageRequest = typeof requested !== 'string' && requested.family === 'page';
+    if (change.intent === 'follow' && change.pageSubscription !== undefined && !pageRequest)
+      throw new LibraryNotFoundError();
     const targetId = typeof requested === 'string' ? requested : requested.id;
     if (routeOf(targetId) === null) throw new LibraryNotFoundError();
     const frame = freezeFollowFrame(actor, targetId, requestKey, deadline);
@@ -318,7 +323,11 @@ export function createFollowCommands(config: FollowDeps) {
             requestKey: frame.requestKey,
             input:
               change.intent === 'follow'
-                ? { ...target, audience: change.audience }
+                ? {
+                    ...target,
+                    audience: change.audience,
+                    ...(change.pageSubscription === undefined ? {} : { pageSubscription: change.pageSubscription }),
+                  }
                 : expectedAudience === undefined
                   ? target
                   : { ...target, expectedAudience },
@@ -327,7 +336,7 @@ export function createFollowCommands(config: FollowDeps) {
             async prepare(attempt) {
               // Business failure is deferred until AFTER current owner admission and
               // exact receipt replay. A stored removal never visits the target home.
-              if (intent === 'unfollow' && existing) return { target, error: null };
+              if (intent === 'unfollow' && (existing || pageRequest)) return { target, error: null };
               try {
                 return { target: await resolveTarget(actor, target, frame.deadline, attempt), error: null };
               } catch (error) {
@@ -349,11 +358,30 @@ export function createFollowCommands(config: FollowDeps) {
             if (expectedAudience !== undefined) {
               const isPublic = stored?.state === 'following' && stored.audience === 'public';
               if (isPublic !== (expectedAudience === 'public')) throw new ProblemError('conflict');
-              if (stored?.state === 'unfollowed') {
-                // Bind this success too. Retrying after a refollow must not delete the new edge.
-                const { audience: _audience, ...edge } = stored;
-                return noEffect(edge);
-              }
+            }
+            if (intent === 'unfollow' && pageRequest && !stored) {
+              // Acknowledge only the supplied ID. The nil transaction marks the absence of
+              // an edge in this private receipt. No target lookup or negative row is needed.
+              const time = new Date(authoritativeTimeValue(command.time)).toISOString();
+              return noEffect<Follow>({
+                accountId: frame.accountId,
+                targetId: frame.targetId,
+                targetType: 'page',
+                state: 'unfollowed',
+                reason: 'explicit',
+                createdAt: time,
+                updatedAt: time,
+                transactionId: '00000000-0000-0000-0000-000000000000',
+              });
+            }
+            if (
+              intent === 'unfollow' &&
+              (expectedAudience !== undefined || pageRequest) &&
+              stored?.state === 'unfollowed'
+            ) {
+              // Bind this success too. Retrying after a refollow must not delete the new edge.
+              const { audience: _audience, ...edge } = stored;
+              return noEffect(edge);
             }
             if (intent === 'unfollow' && existing && !stored) throw new LibraryNotFoundError();
             const changed = await applyFollow(tx, route, {
@@ -362,12 +390,17 @@ export function createFollowCommands(config: FollowDeps) {
               targetType: stored?.targetType ?? prepared.target.targetType,
               accountKind: intent === 'follow' ? (prepared.target.accountKind ?? null) : null,
               audience: change.intent === 'follow' ? change.audience : 'private',
+              pageSubscription: change.intent === 'follow' ? (change.pageSubscription ?? null) : false,
               intent,
               reason: 'explicit',
               transactionId: command.transactionId,
               time: authoritativeTimeValue(command.time),
             });
             if (!changed) {
+              if (pageRequest && stored) {
+                const { audience: _audience, ...edge } = stored;
+                return noEffect(edge);
+              }
               throw new UnchangedFollow();
             }
             const follow = await readStoredFollow(tx, route, frame.accountId, frame.targetId);
@@ -387,6 +420,7 @@ export function createFollowCommands(config: FollowDeps) {
     requestKey: string,
     deadline = workStepDeadline(),
     audience: 'public' | 'private' = 'private',
+    pageSubscription?: boolean,
   ): Promise<FollowWrite> {
     const original = typeof input === 'string' ? input : Object.freeze({ ...input });
     return withFollowWork(deadline, () =>
@@ -394,6 +428,7 @@ export function createFollowCommands(config: FollowDeps) {
         write(await admit(actor, 'follow:create', deadline), original, requestKey, deadline, {
           intent: 'follow',
           audience,
+          pageSubscription,
         }),
       ),
     );

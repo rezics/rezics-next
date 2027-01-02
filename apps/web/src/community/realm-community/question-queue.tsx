@@ -1,13 +1,17 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ChevronDown, CircleHelp } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import { useState, useMemo, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { bylineIdentity, timeText } from '../../threads/byline';
 import { replyLabel } from '../../threads/discussion-activity';
 import { threadLocation } from '../../threads/thread-href';
+import { useSparseNavigation, type SparseTurn } from '../../search/use-sparse-navigation';
+import { startTrail } from '../../search/visited-pages';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { useClassificationVisit } from './classification-visit';
+import { useSubjectTrail } from './linked-subject-trail';
 import { managedAddress, managedHref, sharedManagedHref, type ManagedFilters } from './managed-address';
 import { readManagedClassifications } from './managed-transport';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
@@ -91,6 +95,7 @@ export function OtherQuestions(props: Context) {
   if (!query?.questionsOnly) return null;
   return (
     <details
+      data-slot="other-questions"
       className="group/questions min-w-0 basis-full text-sm"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
@@ -113,20 +118,79 @@ function CurrentQuestions({
   isCurrent,
   query,
 }: Context & { query: ManagedFilters }) {
-  const { result, resultCurrent, locale, loaded, router, settled, enabled, current } = useClassificationVisit(realmId, {
+  const [position, setPosition] = useState<{ owner: string; cursor: string }>();
+  const {
+    positionOwner,
+    result,
+    resultCurrent,
+    locale,
+    loaded,
+    router,
+    settled,
+    enabled,
+    current,
+    client,
+    reader,
+    publicRead,
+    closed,
+    ownerForPath,
+  } = useClassificationVisit(realmId, {
     publicRealm,
     isCurrent,
     target: origin,
+    position,
     operation: 'realm.discussion_classifications',
-    read: ({ subject, locale, signal }) =>
-      readManagedClassifications({ data: { realmId, subject, locale, ...query }, signal }),
-    readPublic: ({ subject, locale, signal }) =>
-      readPublicDiscussionClassifications({ data: { realmId, subject, locale, ...query }, signal }),
+    read: ({ subject, locale, signal }, cursor) =>
+      readManagedClassifications({
+        data: { realmId, subject, locale, ...query, ...(cursor ? { cursor } : {}) },
+        signal,
+      }),
+    readPublic: ({ subject, locale, signal }, cursor) =>
+      readPublicDiscussionClassifications({
+        data: { realmId, subject, locale, ...query, ...(cursor ? { cursor } : {}) },
+        signal,
+      }),
   });
   const [, back, empty] = labels[locale];
   const page = enabled && loaded.isSuccess && result?.kind === 'ready' && resultCurrent() ? result.page : undefined;
   const rows = page?.discussions.filter((row) => row.id !== threadId) ?? [];
   const path = origin.split('?')[0]!;
+  const selected = position?.owner === positionOwner ? { ...query, cursor: position.cursor } : query;
+  // Keep the open thread and its original Back link. Only the expanded queue reads ahead.
+  const turn = useMemo<SparseTurn>(() => ({}), [positionOwner]);
+  const { pending, cycle } = useSparseNavigation({
+    turn,
+    cursor: selected.cursor ?? null,
+    next: !rows.length ? page?.nextCursor : null,
+    replace: (cursor) => {
+      if (resultCurrent()) setPosition({ owner: positionOwner, cursor });
+    },
+  });
+  // The page link returns to the original list. Only the matching reader and directory can claim its position.
+  const owner = ownerForPath(path);
+  const { navigation, resultsPaging } = useSubjectTrail({
+    client,
+    router,
+    reader,
+    publicRead,
+    owner,
+    path,
+    address: {},
+    page: null,
+    managed: page
+      ? {
+          query: selected,
+          start: startTrail(query.cursor),
+          nextCursor:
+            cycle || (page.nextCursor && turn.target === selected.cursor && turn.skipped?.includes(page.nextCursor))
+              ? null
+              : page.nextCursor,
+        }
+      : undefined,
+    retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
+    current: resultCurrent,
+    settled: settled && !pending,
+  });
   function guard(event: MouseEvent) {
     if (!isCurrent() || !resultCurrent()) event.preventDefault();
   }
@@ -149,12 +213,12 @@ function CurrentQuestions({
       {m.realm_shelf_retry()}
     </Button>
   );
-  if (!settled) return <p role="status">{m.realm_shelf_loading()}</p>;
+  if (!settled || pending) return <p role="status">{m.realm_shelf_loading()}</p>;
   if (!page || result?.kind !== 'ready')
     return (
       <p role="status">
         {result?.kind === 'stale' ? m.realm_shelf_stale() : m.rcm_denied()}{' '}
-        {enabled && result?.kind === 'stale' && query.cursor && (
+        {enabled && result?.kind === 'stale' && selected.cursor && (
           <a className={link} href={sharedManagedHref(path, query)} onClick={follow}>
             {m.realm_shelf_restart()}
           </a>
@@ -170,7 +234,13 @@ function CurrentQuestions({
         ? m.rcm_unaccepted()
         : m.home_question_all();
   return (
-    <div className="min-w-0 space-y-1 border-s-2 ps-3" onAuxClick={guard} onContextMenu={guard}>
+    <div
+      ref={navigation.root}
+      className="min-w-0 space-y-1 border-s-2 ps-3"
+      onClickCapture={guard}
+      onAuxClick={guard}
+      onContextMenu={guard}
+    >
       <div className="flex flex-wrap items-center gap-x-3">
         <a className={link} href={origin + '#discussion-' + threadId} onClick={follow}>
           <ArrowLeft aria-hidden className="size-4" />
@@ -192,7 +262,7 @@ function CurrentQuestions({
               <a
                 className="block min-h-11 rounded-sm py-2 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                 onClick={follow}
-                href={threadLocation(locale, row, undefined, undefined, undefined, origin)}
+                href={threadLocation(locale, row, undefined, undefined, undefined, managedHref(path, selected))}
               >
                 <bdi className="font-medium">{row.title || m.threads_untitled()}</bdi>
                 <span className="block text-muted-foreground">
@@ -211,15 +281,14 @@ function CurrentQuestions({
       ) : (
         page.coverage === 'current' && <p role="status">{empty}</p>
       )}
-      {page.nextCursor && (
-        <a
-          className={link + ' font-medium'}
-          onClick={follow}
-          href={managedHref(path, { ...query, cursor: page.nextCursor })}
-        >
-          {m.threads_next_page()}
-        </a>
-      )}
+      <VisitedPageNavigation
+        current={selected.cursor}
+        section={labels[locale][0]}
+        href={(cursor) =>
+          cursor === undefined ? sharedManagedHref(path, query) : managedHref(path, { ...query, cursor })
+        }
+        {...resultsPaging}
+      />
     </div>
   );
 }

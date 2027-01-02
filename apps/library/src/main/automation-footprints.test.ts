@@ -73,7 +73,12 @@ test.skipIf(process.platform === 'win32')(
     const { cli } = hostCli(dataDir, { request: file });
 
     async function exported(path: string) {
-      expect(await cli('export-footprints', { file: path })).toEqual({ file: path });
+      const result = await cli('export-footprints', { file: path });
+      expect(result).toMatchObject({ file: path, volumes: 1 });
+      expect(JSON.parse(await readFile(join(root, result.manifest), 'utf8'))).toMatchObject({
+        records: result.records,
+        parts: [{ records: result.records }],
+      });
       return (await readFile(path, 'utf8'))
         .trimEnd()
         .split('\n')

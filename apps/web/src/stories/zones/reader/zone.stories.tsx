@@ -30,7 +30,8 @@ const subject = staticSubject.subject.id;
 const hiddenZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';
 const unavailableZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e05';
 
-const withinBudgetZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e03';
+const preparingZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e04';
+const revokedZone = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e08';
 
 const meta = {
   title: 'Zones/Reader/Routed Pages',
@@ -208,6 +209,18 @@ export const Preparing: Story = {
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}/not-configured`} />,
 };
 
+export const PausedPreparation: Story = {
+  name: 'Stop checking while the service prepares this page',
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.search_collection_check_stop() }));
+    await view.findByRole('button', { name: m.search_collection_check_start() });
+    expect(view.queryByRole('navigation', { name: m.zone_navigation() })).toBeNull();
+  },
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${revokedZone}`} />,
+};
+
 export const Unavailable: Story = {
   parameters: { __id: 'pages-zones-preparing-page-waits-for-the-kernel' },
   name: 'Unavailable read',
@@ -288,7 +301,7 @@ export const PreparedToUseful: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-prepared-to-useful-completion' },
   name: 'Preview/deferred: prepared page reaches a useful route',
   play: preparedToUsefulReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${withinBudgetZone}`} />,
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${preparingZone}`} />,
 };
 
 export const SubjectReturn: Story = {

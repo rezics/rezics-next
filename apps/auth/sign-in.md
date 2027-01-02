@@ -236,6 +236,17 @@ The issuer's client ID selects the scope set. REZICS Library shows its renewal t
 five-minute limit for its unnamed command. The review handle stays in mounted memory. Account switching requires
 code entry again. A lost decision reply directs the person to check the initiating device.
 
+For a named Library device, review these optional permissions separately.
+
+- `launcher:observe` lets the device send game diagnostics for your account. Library also needs
+  [Game diagnostics](../library/packages.md#optional-game-diagnostics) enabled for that account on that
+  device. Review the data sent to REZICS and the limit on [studio totals](../../services/kernel/src/launcher/README.md#build-insights).
+- `launcher:report` lets the device report a specific extension release and a private reason to moderators.
+  This permission alone cannot send game diagnostics.
+
+Approval covers all listed permissions. Decline a broader request and ask the device for fewer permissions.
+You can also [remove access later](security.md#review-sessions-and-devices).
+
 [REZICS Personal Agent](../../examples/agents/personal.md) requires a host name. The host supplies that label
 and may pass private results to a model. Compare the name, account and permissions with the command you started.
 Each fresh review starts at **One request**. It expires in five minutes and the first admitted operation consumes

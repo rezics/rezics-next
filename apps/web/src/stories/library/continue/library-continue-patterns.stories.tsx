@@ -10,7 +10,6 @@ import type { ContinueView } from '../../../library/continue/continue-source';
 import { ContinueSection } from '../../../library/continue/continue';
 import { continueCursorHref } from '../../../library/continue/continue-address';
 import { libraryShortcuts } from '../navigation';
-import { expectCompactMiraTarget } from '../mira-control-target';
 
 const meta = {
   title: 'Library/Continue/Continue Workflow',
@@ -255,26 +254,11 @@ export const WindowNavigation: Story = {
               destination
               locale={locale}
               state={{ state: 'loaded', entries: continueExamples.slice(0, 1), next: 'next+/==' }}
-              windowActions={[
-                {
-                  direction: 'previous',
-                  target: 'previous+/==',
-                  href: continueCursorHref(locale, search, hash, 'previous+/=='),
-                  label: m.library_continue_previous_window(),
-                },
-                {
-                  direction: 'first',
-                  target: null,
-                  href: continueCursorHref(locale, search, hash, null),
-                  label: m.library_continue_first_window(),
-                },
-                {
-                  direction: 'next',
-                  target: 'next+/==',
-                  href: continueCursorHref(locale, search, hash, 'next+/=='),
-                  label: m.library_next_page(),
-                },
-              ]}
+              windowSource={{
+                current: 'current',
+                trail: { page: 3, prior: [undefined, 'previous+/=='] },
+                href: (target) => continueCursorHref(locale, search, hash, target ?? null),
+              }}
             />
           </div>
         </AppShell>
@@ -284,12 +268,14 @@ export const WindowNavigation: Story = {
   play: async ({ canvasElement }) => {
     const view = await continueMain(canvasElement);
     for (const [label, cursor] of [
-      [m.library_continue_previous_window(), 'previous+/=='],
-      [m.library_continue_first_window(), null],
-      [m.library_next_page(), 'next+/=='],
+      [m.library_window_number({ page: 2 }), 'previous+/=='],
+      [m.library_window_number({ page: 1 }), null],
+      [m.library_window_number({ page: 4 }), 'next+/=='],
     ] as const) {
-      const link = await view.findByRole('link', { name: label });
-      expectCompactMiraTarget(link, 24);
+      const link = await view.findByRole('link', { name: (name) => name.includes(label) });
+      const bounds = link.getBoundingClientRect();
+      const minimum = window.matchMedia('(width < 48rem), (pointer: coarse)').matches ? 44 : 36;
+      expect(Math.min(bounds.width, bounds.height)).toBeGreaterThanOrEqual(minimum);
       await expect(link).toHaveAttribute(
         'href',
         continueCursorHref(getLocale(), '?display=compact&tag=a&tag=b&cursor=current', '#resume', cursor),

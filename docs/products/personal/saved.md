@@ -20,8 +20,8 @@ Open **Favorites** from your account menu. You can search the loaded items by ti
 author or private note. **Manage visibility** lets you share an individual link.
 Your note stays private.
 
-Compare the [owner’s sharing choices](https://storybook.rezics.com/?path=/story/pages-library-saved-links--manage-favorites)
-with [what a visitor sees](https://storybook.rezics.com/?path=/story/pages-library-saved-links--shared-links) in the same sample.
+Compare the [owner’s sharing choices](https://storybook.rezics.dev/?path=/story/pages-library-saved-links--manage-favorites)
+with [what a visitor sees](https://storybook.rezics.dev/?path=/story/pages-library-saved-links--shared-links) in the same sample.
 
 If a source becomes unavailable, you can still read your note. Compare the save times
 and, when two saves share a minute, the references beside them. Open **More actions**
@@ -34,9 +34,10 @@ Try [finding a saved reading list after it becomes private](../../journeys/lists
 Two lists have the same title. Which reminder identifies Mira’s list?
 
 If another device adds, changes or clears a note before you confirm, the favorite stays
-in place. Choose **Reload saved note**, check the entry, then choose **Remove** again
-if you still want to move it to Trash. From the source, removing a link with no note takes
-one tap. If a note exists, you can review it privately or cancel without opening it.
+in place. Favorites checks the current entry and shows the changed note. Confirm again
+only if you still want to move it to Trash. An interrupted note edit keeps your draft for comparison. From the source, removing a link with no note takes
+one tap. If a note exists, choose **Review private note** or cancel without opening it.
+Only while that review stays open will another conflict bring up the latest note automatically.
 
 To change a shortcut, open **My collections** in Library and expand **Pinned Collections**.
 If several Collections are unavailable, match the reference in the row to the one in

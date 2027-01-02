@@ -4,6 +4,7 @@ import { readSelection } from './selection';
 const id = v.pipe(v.string(), v.uuid());
 const reports = v.literal('reports');
 const address = v.union([
+  v.strictObject({ view: reports, mine: v.literal('1') }),
   v.strictObject({ view: reports, sheet: v.literal('1') }),
   v.strictObject({ view: reports, id, against: v.exactOptional(id), releaseA: id, releaseB: id }),
   v.strictObject({ view: reports, id, against: id }),

@@ -505,12 +505,13 @@ export function createStudioAccountPort(
         {
           accountId,
           ...(authnEpoch === null ? {} : { authnEpoch }),
-          cursor: request.cursor,
+          ...(request.cursor === null ? {} : { cursor: request.cursor }),
         },
         signal,
       );
       if (typeof page === 'string') return readFailure(page, locale);
-      if (!isCurrent() || page.drafts.length > 20) return { ok: false, error: unavailable(locale) };
+      if (!isCurrent() || signal.aborted || page.viewer.accountId !== accountId || page.drafts.length > 20)
+        return { ok: false, error: unavailable(locale) };
       if (authnEpoch !== null && authnEpoch !== page.viewer.authnEpoch)
         return failure('denied', m.studio_authorization_changed({}, accountOptions(locale)));
       authnEpoch = page.viewer.authnEpoch;

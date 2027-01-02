@@ -128,6 +128,7 @@ export type BookScenario =
   | 'summary-sources'
   | 'summary-only'
   | 'summary-editor'
+  | 'summary-interrupted'
   | 'following-reviews'
   | 'about-withdrawn'
   | 'rating-retry'
@@ -212,6 +213,7 @@ function createBookVisit(scenario: BookScenario) {
     ),
     summaryPostId: atlasEditorial.postId as string | null,
     summaryVersion: 0,
+    interruptedSummary: undefined as string | undefined,
     failed: false,
     isbnReads: 0,
     follows: new Set<string>(),
@@ -229,6 +231,15 @@ function createBookVisit(scenario: BookScenario) {
 type BookVisit = ReturnType<typeof createBookVisit>;
 let selected = createBookVisit('rich');
 
+/** A different visit changes the Entry after this reader opens a restore review. */
+export function changeReviewedBookState() {
+  const current = selected.libraryEntries.get(book.id);
+  if (!selected.history || !current) throw new Error('Expected a current book with Entry history');
+  const state = recordedBookState('planned')!;
+  selected.history.record(state, new Date().toISOString());
+  selected.libraryEntries.set(book.id, { ...current, state, revision: current.revision + 1 });
+}
+
 /** State belongs to a mounted story; navigation does not reset it. */
 export function selectBookShowcase(next: BookScenario = 'rich') {
   selected = createBookVisit(next);
@@ -244,6 +255,13 @@ export function prepareBookShowcase(next: BookScenario = 'rich'): () => void {
 }
 export function bookStoryEntry(id: string) {
   return selected.libraryEntries.get(id);
+}
+
+export function changePersonalScoreElsewhere(units: number) {
+  const { questions, answers, receipts } = selected.personalQuestions;
+  const key = questions[0]!.id + book.id;
+  answers.set(key, { units, revision: answers.get(key)!.revision + 1 });
+  return { current: () => answers.get(key), writes: () => receipts.size };
 }
 
 export function mergeBookWhileRating() {
@@ -624,6 +642,7 @@ export function bookShowcasePage(
     denyEditions?: boolean;
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
+    concealedFirstReviews?: boolean;
     withdrawEditionWork?: boolean;
     compareIsbn?: boolean;
     isbnCheck?: 'changed' | 'other' | 'multiple' | 'sparse';
@@ -827,13 +846,25 @@ export function bookShowcasePage(
         sparse || read.place !== GLOBAL
           ? []
           : matchingBookReviews(threadRows(read.threadKind, id, options.member ?? false), read.reviewQuery, read.sort);
-      const page = windowOf(
-        matching,
-        read.limit,
-        node,
-        read.cursor,
-        `${id}:${context.id}:${node}:${read.place}:${read.threadKind}:${read.sort ?? ''}:${JSON.stringify(read.reviewQuery ?? {})}`,
-      );
+      const sparseReviews =
+        options.concealedFirstReviews &&
+        read.threadKind === 'review' &&
+        view === 'reviews' &&
+        !read.sort &&
+        !read.reviewQuery &&
+        read.place === GLOBAL;
+      // A continuation can arrive through either the composed page or its native list.
+      const scope = sparseReviews
+        ? `${id}:threads:review:false:${GLOBAL}::{}`
+        : `${id}:${context.id}:${node}:${read.place}:${read.threadKind}:${read.sort ?? ''}:${JSON.stringify(read.reviewQuery ?? {})}`;
+      const page =
+        sparseReviews && !read.cursor
+          ? {
+              rows: [],
+              count: { value: matching.length },
+              next: opaqueCursor(scope, 'reviews', 0),
+            }
+          : windowOf(matching, read.limit, sparseReviews ? 'reviews' : node, read.cursor, scope);
       reads[key] = {
         status: 200,
         body: {
@@ -938,6 +969,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         (target.view ?? 'overview') === 'overview',
       failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
+      concealedFirstReviews: visit.scenario === 'following-reviews',
       withdrawEditionWork:
         (visit.scenario === 'stale-edition-work' || visit.scenario === 'edition-isbn') &&
         target.subject === staleComparisonEdition.id,
@@ -1200,7 +1232,9 @@ function currentSummary(postId: string | null) {
 function summaryManager(request: Request) {
   return (
     request.headers.has('authorization') &&
-    (selected.scenario === 'summary-editor' || selected.scenario === 'summary-withdrawn')
+    (selected.scenario === 'summary-editor' ||
+      selected.scenario === 'summary-interrupted' ||
+      selected.scenario === 'summary-withdrawn')
   );
 }
 
@@ -1359,8 +1393,19 @@ export const routes: FakeRoute[] = [
         (body.article && currentSummary(body.article.postId)?.revisionId !== body.article.revisionId)
       )
         return { status: 412, code: 'precondition_failed' };
+      if (selected.scenario === 'summary-interrupted' && selected.summaryVersion === 0) {
+        const key = request.headers.get('Idempotency-Key');
+        if (!key || (selected.interruptedSummary && selected.interruptedSummary !== key))
+          return { status: 412, code: 'precondition_failed' };
+        if (!selected.interruptedSummary) {
+          selected.interruptedSummary = key;
+          return { status: 503, code: 'dependency_unavailable' };
+        }
+      }
       selected.summaryPostId = body.article?.postId ?? null;
       selected.summaryVersion++;
+      if (selected.scenario === 'summary-interrupted' && selected.summaryVersion === 1)
+        return { status: 503, code: 'dependency_unavailable' };
       return { status: 204 };
     },
   },
@@ -1668,13 +1713,17 @@ export const routes: FakeRoute[] = [
               reviewQuery,
               sort,
             ).filter((row) => !following || row.authorId === harbourShowcaseReviewer.id);
-      const page = windowOf(
-        matching,
-        Number(query.get('limit') ?? 6),
-        kind === 'review' ? 'reviews' : 'threads',
-        query.get('cursor') ?? undefined,
-        `${match?.[1]}:threads:${kind}:${following}:${query.get('place') ?? GLOBAL}:${sort ?? ''}:${JSON.stringify(reviewQuery ?? {})}`,
-      );
+      const scope = `${match?.[1]}:threads:${kind}:${following}:${place}:${sort ?? ''}:${JSON.stringify(reviewQuery ?? {})}`;
+      const page =
+        following && selected.scenario === 'following-reviews' && !query.has('cursor')
+          ? { rows: [], next: opaqueCursor(scope, 'reviews', 0), count: { value: matching.length } }
+          : windowOf(
+              matching,
+              Number(query.get('limit') ?? 6),
+              kind === 'review' ? 'reviews' : 'threads',
+              query.get('cursor') ?? undefined,
+              scope,
+            );
       return {
         status: 200,
         ...communityThreadPage(

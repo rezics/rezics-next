@@ -245,10 +245,8 @@ test('conflict keeps the draft, explicit reread supplies the next CAS head, and 
     const title = await view.findInput(m.knowledge_private_document_title());
     await view.setInput(title, 'My retained draft');
     await view.click(view.button(m.knowledge_private_save()));
-    await view.findText(m.knowledge_private_conflict());
     expect(title.value).toBe('My retained draft');
 
-    await view.click(view.button(m.knowledge_private_reread()));
     await view.findText(m.knowledge_private_review_current_head());
     view.expectText('Current server version');
     view.expectText('My retained draft');

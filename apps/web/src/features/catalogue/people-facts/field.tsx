@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../../../search/catalogue-page-navigation';
 import { useRef, useState } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -180,30 +181,18 @@ export function PeopleFactField({
             )}
           </SubjectListPreview>
           {expanded && admitted && admitted.length > factVisitBounds.rows && (
-            <nav
-              aria-label={m.people_facts_window({}, o)}
-              aria-describedby={headingId}
-              className="flex flex-wrap gap-3"
-            >
-              <Button
-                variant="outline"
-                type="button"
-                className={factButton}
-                disabled={visit?.inspecting || offset === 0}
-                onClick={() => move(Math.max(0, offset - factVisitBounds.rows))}
-              >
-                {m.people_facts_previous({}, o)}
-              </Button>
-              <Button
-                variant="outline"
-                type="button"
-                className={factButton}
-                disabled={visit?.inspecting || offset + factVisitBounds.rows >= admitted.length}
-                onClick={() => move(offset + factVisitBounds.rows)}
-              >
-                {m.people_facts_next({}, o)}
-              </Button>
-            </nav>
+            <CataloguePageNavigation
+              locale={reading.locale}
+              page={1 + offset / factVisitBounds.rows}
+              pages={Math.ceil(admitted.length / factVisitBounds.rows)}
+              labels={{
+                navigation: m.people_facts_window({}, o),
+                previous: m.people_facts_previous({}, o),
+                next: m.people_facts_next({}, o),
+              }}
+              disabled={!!visit?.inspecting}
+              onPageChange={(page) => move((page - 1) * factVisitBounds.rows)}
+            />
           )}
           {!compact && !visit?.projection && <p role="status">{m.people_facts_unavailable({}, o)}</p>}
           {!compact && (!expanded || !admitted) && field.more && (

@@ -33,7 +33,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = zonePreviewState('', 'Games');
-export const Guest: Story = { args: { visitor: 'Signed Out' } };
+export const Guest: Story = { globals: { visitor: 'guest' } };
 
 export const Categories: Story = {
   args: { path: 'topics', search: 'collection=co-op' },
@@ -57,14 +57,18 @@ export const CataloguePageTwo: Story = {
     const canvas = within(canvasElement);
     await canvas.findAllByRole('navigation', { name: 'Result pages' });
     const pages = () => within(canvas.getAllByRole('navigation', { name: 'Result pages' })[0]!);
-    await expect(pages().getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
-    const previous = pages().getByRole('link', { name: 'Previous page' });
+    await expect(pages().getByRole('status', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+    const previous = pages().getByRole('link', { name: 'Page 1' });
     expect(previous).toHaveAttribute('href', `/${getLocale()}/zones/preview/games/games?sort=title`);
     await userEvent.click(previous);
-    await waitFor(() => expect(pages().getByRole('link', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'));
+    await waitFor(() =>
+      expect(pages().getByRole('status', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'),
+    );
     await expectSelectValue(canvas.getByRole('combobox', { name: 'Sort' }), 'title');
-    await userEvent.click(pages().getByRole('link', { name: 'Next page' }));
-    await waitFor(() => expect(pages().getByRole('link', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'));
+    await userEvent.click(pages().getByRole('link', { name: 'Page 2' }));
+    await waitFor(() =>
+      expect(pages().getByRole('status', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
+    );
     await searchCatalogue(canvasElement, 'harbour');
     const match = await canvas.findByRole('link', { name: 'Harbour Lights' });
     const search = new URL(match.getAttribute('href')!, window.location.href).searchParams;

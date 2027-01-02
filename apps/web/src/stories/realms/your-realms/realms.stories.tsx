@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
@@ -192,7 +193,7 @@ export const RestartAfterContinuation: Story = {
   play: async ({ canvasElement }) => {
     const view = await mainView({ canvasElement });
     await firstRealmLink(view);
-    const next = view.getByRole('link', { name: m.realms_more() });
+    const next = view.getByRole('link', { name: visitedPageName('next') });
     await expect(next).toHaveAttribute('href', `/${getLocale()}${later}`);
     next.focus();
     await userEvent.keyboard('{Enter}');
@@ -202,8 +203,8 @@ export const RestartAfterContinuation: Story = {
     const restored = await mainView({ canvasElement });
     await firstRealmLink(restored);
     await expect(active?.router.state.location.publicHref).toBe(`/${getLocale()}/realms`);
-    await expect(restored.queryByRole('link', { name: m.prq_previous() })).toBeNull();
-    await expect(restored.getByRole('link', { name: m.realms_more() })).toHaveAttribute(
+    await expect(restored.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
+    await expect(restored.getByRole('link', { name: visitedPageName('next') })).toHaveAttribute(
       'href',
       `/${getLocale()}${later}`,
     );

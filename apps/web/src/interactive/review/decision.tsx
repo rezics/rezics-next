@@ -1,4 +1,5 @@
 import type { InteractiveSubmission, InteractiveSummary } from '@rezics/operations/interactive-post';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useBlocker, useRouter } from '@tanstack/react-router';
@@ -11,7 +12,7 @@ import { actions, confirmedChange, type Action } from './management';
 import { status, unavailable, useReview } from './session';
 
 type Change = ReturnType<typeof confirmedChange>;
-type Problem = { message: string; retry?: Change; refresh?: true };
+type Problem = { message: string; retry?: Change; refresh?: true; versions?: string };
 
 function label(action: Action) {
   return {
@@ -35,10 +36,16 @@ function effect(action: Action) {
 
 export function Decision({
   submission,
+  saved,
   refresh,
+  inspect,
+  refuse,
 }: {
   submission: InteractiveSubmission;
-  refresh: (saved?: InteractiveSummary) => void;
+  refresh: () => void;
+  saved: (receipt: InteractiveSummary) => void;
+  inspect: (signal: AbortSignal) => Promise<InteractiveSubmission>;
+  refuse: (error: unknown) => void;
 }) {
   const { role, accountId, call, current } = useReview();
   const allowed = actions(role, accountId, submission);
@@ -71,22 +78,53 @@ export function Decision({
     if (problem) alert.current?.focus();
   }, [problem]);
 
-  async function submit(change: Change) {
+  // A fresh state can invalidate every offered decision. Keep the written reason independent of that menu.
+  async function reconcile(signal: AbortSignal, retry?: Change) {
+    const previous = submission.version;
+    try {
+      await nextVisibleRead(signal);
+      if (!current()) return;
+      const latest = await inspect(signal);
+      if (signal.aborted || !current()) return;
+      if (!retry && latest.version === previous) throw new Error('Unchanged submission after conflict');
+      if (!retry) choose(undefined);
+      const before = m.creator_editions_version({ version: previous });
+      const after = m.creator_editions_version({ version: latest.version });
+      fail({
+        message: retry ? m.studio_interactive_uncertain() : m.studio_interactive_stale(),
+        versions: previous === latest.version ? after : before + ' → ' + after,
+        ...(retry && { retry }),
+      });
+    } catch (error) {
+      if (signal.aborted || !current()) return;
+      if (unavailable(error)) refuse(error);
+      else
+        fail({
+          message: retry ? m.studio_interactive_uncertain() : m.studio_interactive_read_error(),
+          refresh: true,
+          ...(retry && { retry }),
+        });
+    }
+  }
+
+  async function submit(change?: Change) {
     if (!current() || active.current) return;
     const request = new AbortController();
     active.current = request;
     setBusy(true);
     fail(undefined);
     try {
+      if (!change) return await reconcile(request.signal, problem?.retry);
       const receipt = await change(request.signal);
-      if (!request.signal.aborted && current()) refresh(receipt);
+      if (!request.signal.aborted && current()) saved(receipt);
     } catch (error) {
-      if (request.signal.aborted || !current()) return;
+      if (!change || request.signal.aborted || !current()) return;
       const code = status(error);
-      if (unavailable(error)) refresh();
-      else if (code === 409 || code === 412) fail({ message: m.studio_interactive_stale(), refresh: true });
-      else if (!code || code >= 500 || code === 408 || code === 429)
-        fail({ message: m.studio_interactive_uncertain(), retry: change });
+      if (unavailable(error)) refuse(error);
+      else if (code === 409 || code === 412) await reconcile(request.signal);
+      else if (code === 429 || (error && typeof error === 'object' && 'retryAfter' in error && error.retryAfter))
+        fail({ message: m.studio_interactive_uncertain(), retry: change, refresh: true });
+      else if (!code || code >= 500 || code === 408) await reconcile(request.signal, change);
       else fail({ message: m.studio_interactive_write_error() });
     } finally {
       active.current = null;
@@ -117,9 +155,37 @@ export function Decision({
     !!submission.postId &&
     !!submission.revisionId;
   const editable = role === 'author' && ['pending', 'approved', 'rejected'].includes(submission.state);
+  const notice = problem && (
+    <div tabIndex={-1} ref={alert} role="alert" className="flex flex-wrap items-center gap-3">
+      <p>{problem.message}</p>
+      {problem.versions && <bdi className="text-sm">{problem.versions}</bdi>}
+      {problem.retry && (
+        <Button type="button" className="ui-control" onClick={() => void submit(problem.retry)}>
+          {m.changes_retry()}
+        </Button>
+      )}
+      {problem.refresh && (
+        <Button type="button" className="ui-control" variant="outline" onClick={() => void submit()}>
+          {m.creator_offers_refresh()}
+        </Button>
+      )}
+    </div>
+  );
   if (!action)
     return (
       <div className="grid min-w-0 gap-3">
+        {notice}
+        {reason && (
+          <div className="grid min-w-0 justify-items-start gap-2 text-sm">
+            <label className="grid w-full min-w-0 gap-2">
+              {m.thread_inspect_draft_title()}
+              <Textarea value={reason} readOnly />
+            </label>
+            <Button type="button" className="ui-control" variant="outline" onClick={cancel}>
+              {m.realm_appearance_discard()}
+            </Button>
+          </div>
+        )}
         {editable && submission.state === 'pending' && (
           <p className="text-muted-foreground">{m.studio_interactive_independent()}</p>
         )}
@@ -143,22 +209,27 @@ export function Decision({
               className="ui-control"
               data-action={value}
               variant={value === 'approve' || value === 'restore' ? 'default' : 'outline'}
-              onClick={() => choose(value)}
+              onClick={() => {
+                fail(undefined);
+                choose(value);
+              }}
             >
               {label(value)}
             </Button>
           ))}
-          <Button
-            type="button"
-            className="ui-control"
-            variant="ghost"
-            onClick={() => refresh()}
-            title={m.creator_offers_refresh()}
-            aria-label={m.creator_offers_refresh()}
-          >
-            <RefreshCw aria-hidden />
-            {!allowed.length && !editable && !rollback && m.creator_offers_refresh()}
-          </Button>
+          {!reason && (
+            <Button
+              type="button"
+              className="ui-control"
+              variant="ghost"
+              onClick={refresh}
+              title={m.creator_offers_refresh()}
+              aria-label={m.creator_offers_refresh()}
+            >
+              <RefreshCw aria-hidden />
+              {!allowed.length && !editable && !rollback && m.creator_offers_refresh()}
+            </Button>
+          )}
         </div>
         {resumeFailed && <p role="alert">{m.studio_interactive_unavailable()}</p>}
       </div>
@@ -200,21 +271,7 @@ export function Decision({
         </label>
       )}
       {busy && <p role="status">{m.moderation_bulk_pending()}</p>}
-      {problem && (
-        <div tabIndex={-1} ref={alert} role="alert" className="flex flex-wrap items-center gap-3">
-          <p>{problem.message}</p>
-          {problem.retry && (
-            <Button type="button" className="ui-control" onClick={() => problem.retry && void submit(problem.retry)}>
-              {m.changes_retry()}
-            </Button>
-          )}
-          {(problem.refresh || problem.retry) && (
-            <Button type="button" className="ui-control" variant="outline" onClick={() => refresh()}>
-              {m.creator_offers_refresh()}
-            </Button>
-          )}
-        </div>
-      )}
+      {notice}
       {!locked && (
         <div className="flex flex-wrap gap-2">
           <Button

@@ -1,3 +1,5 @@
+import { awaitVisibleRead } from './support/await-visible-read';
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -70,7 +72,7 @@ function readingText(region: Element): string {
   return copy.textContent ?? '';
 }
 
-test('Changes filters adoption decisions locally and keeps the native continuation when the current page has no matches', async () => {
+test('Changes follows an empty adoption filter without losing the explanation or moving focus', async () => {
   await mounted(async ({ host, render }) => {
     const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
       await import('@tanstack/react-router');
@@ -139,21 +141,20 @@ test('Changes filters adoption decisions locally and keeps the native continuati
     await act(async () => revision(5)!.click());
     expect(host.textContent).toContain(m.changes_limited());
 
+    toggle.focus();
     await act(async () => toggle.click());
     expect(revision(5)).toBeUndefined();
     expect(host.textContent).not.toContain(m.changes_limited());
-    expect(host.textContent).toContain(empty);
     expect(host.textContent).not.toContain(end);
-    expect(reads).toEqual([[undefined, undefined]]);
+    expect(reads).toEqual([
+      [undefined, undefined],
+      [changesCursor, initial.session],
+    ]);
     expect(detailReads).toEqual([5]);
-
-    await loadMore();
     expect(revision(4)).toBeUndefined();
     expect(revision(3)).toBeDefined();
     expect(host.textContent).not.toContain(empty);
-    expect(host.ownerDocument.activeElement).toBe(
-      revision(3)?.closest('li')?.querySelector('[data-changes-focus="batch"]'),
-    );
+    expect(host.ownerDocument.activeElement).toBe(toggle);
 
     await loadMore();
     expect(revision(3)).toBeDefined();
@@ -326,28 +327,25 @@ test('Value keeps a genuinely omitted decision incomplete through both actual Ne
     const { m } = await import('../src/paraglide/messages.js');
     const fixture = valueExplanationFixture('paged');
     await render(h(ValueExplanation, { locale: 'en', transport: fixture.transport }));
-    for (const cursor of [valueCursor, valueLastCursor]) {
-      expect(readingText(host)).toContain(m.value_not_returned());
-      expect(readingText(host)).toContain('9780156012195');
-      expect(readingText(host)).not.toContain(m.candidate_rejected_state());
-      expect(readingText(host)).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
-      await click(m.value_more());
-      expect(fixture.calls.at(-1)).toMatchObject({ cursor, session: 'value-session', method: 'GET' });
-    }
+    await awaitVisibleRead(() => readingText(host).includes(m.value_accepted()));
+    expect(fixture.calls.filter(({ path }) => path.endsWith('/candidates')).map(({ cursor }) => cursor)).toEqual([
+      null,
+      valueCursor,
+      valueLastCursor,
+    ]);
+    expect(readingText(host)).toContain('9780156012195');
+    expect(readingText(host)).not.toContain(m.candidate_rejected_state());
+    expect(readingText(host)).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
     expect(readingText(host)).toContain(m.value_accepted());
     expect(readingText(host)).toContain(m.context_replaced());
     expect(readingText(host)).not.toContain(m.value_not_returned());
     expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.value_more())).toBe(false);
     expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(3);
-    const technical = host.querySelector('details')!;
-    expect(technical.open).toBe(false);
-    expect(technical.textContent).toContain(fixture.selected.id);
     const requests = fixture.calls.length;
-    technical.open = true;
+    const technical = await openResourceDetails(host, m.catalogue_technical_details());
+    expect(technical.textContent).toContain(fixture.selected.id);
+    await closeResourceDetails(technical);
     expect(fixture.calls).toHaveLength(requests);
-    await click(m.value_restart());
-    expect(fixture.calls.at(-1)?.cursor).toBeNull();
-    expect(readingText(host)).toContain(m.value_not_returned());
 
     const omitted = await fixture.transport();
     if (omitted.kind !== 'ready') throw new Error('Expected current reading with omitted review');
@@ -367,7 +365,9 @@ test('Value keeps a genuinely omitted decision incomplete through both actual Ne
     );
     expect(readingText(host)).toContain(m.value_not_returned());
     expect(readingText(host)).not.toContain(m.candidate_rejected_state());
-    expect([...host.querySelectorAll('button')].map((node) => node.textContent)).toEqual([m.candidate_reload()]);
+    expect([...host.querySelectorAll('button:not([data-opens-details])')].map((node) => node.textContent)).toEqual([
+      m.candidate_reload(),
+    ]);
     await click(m.candidate_reload());
     expect(reloads).toBe(1);
     expect(nextRequests).toEqual([]);

@@ -13,7 +13,8 @@ The node's request identifies the place. Titles and Realm membership confer no a
 
 The ordinary `/discussion` route follows the [Subject community layout](../../../../../../docs/capabilities/catalogue/community.md#subject-discussion-and-questions).
 The Realm directory and the feed each retain an independent opaque cursor. An expired cursor restarts the affected window;
-a sparse successful window offers the native continuation. Current viewer changes retire the previous route
+an [empty successful window](../community.md#general-discussion-and-questions) follows its own continuation
+while preserving the other list. Current viewer changes retire the previous route
 reading before displaying another viewer's cards. Related Realm visibility and feed membership come from Community
 and Content. Editors configure the Realm sources in the Subject's Discussion view.
 
@@ -44,13 +45,16 @@ Decision: receive the existing `subjectHref` re-export from `load-subject` throu
 
 Decision: a title-only Subject invitation reports that details are not available yet; it does not ask readers to add facts or imply creation authority.
 
-`CommunityRegion.request` retains the exact response's request, including the original opaque cursor.
+`CommunityRegion.request` retains the requested address and its opaque cursor.
+When the selected full list follows an empty page, `contentCursor` records the exact native address
+that supplied its rows. A failure keeps the last attempted request for retry.
 `CommunityDisplayContext.source` retains the native Subject partition, epoch and position. Realm place
 metadata retains its identity, current title, head revision and visibility. `CommunityThread.rowKey` distinguishes duplicate
 occurrences locally, while `position` retains array order. Neither field is command authority.
 
 A failed continuation retries that request. Native `invalid_cursor` or `stale_cursor` responses require
-a deliberate first-page restart. Sparse successful pages keep Next. Replaced readings remove their
+a deliberate first-page restart. Empty pages follow the [bounded list rule](../community.md#cost).
+Replaced readings remove their
 cards and controls together and reject queued clicks; keyboard focus returns to the region heading.
 
 Open Post details from the review’s More menu to see disclosed citation IDs, units and vote revision even

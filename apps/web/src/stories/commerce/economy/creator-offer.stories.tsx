@@ -8,7 +8,7 @@ import { ShopSubmissions } from '../../../economy/asset-shop-submissions';
 import { EconomyFrame } from '../../../economy/frame';
 import { getLocale } from '../../../paraglide/runtime.js';
 
-function CreatorOffer() {
+function CreatorOffer({ returned = false }: { returned?: boolean }) {
   const seller = '0a300000-0000-7000-8000-000000000001';
   useEffect(() => {
     const requests = prepareStoryServerRequests();
@@ -43,7 +43,54 @@ function CreatorOffer() {
             }}
             request={async (request) => {
               if (request.kind === 'submissions')
-                return { kind: 'submissions', page: { submissions: [], next: null, currency: null } };
+                return {
+                  kind: 'submissions',
+                  page: {
+                    submissions: returned
+                      ? [
+                          {
+                            submissionId: '0a300000-0000-4000-8000-000000000101',
+                            stamp: '4'.repeat(64),
+                            assetId: 'TEST-CREDIT',
+                            feeBps: 250,
+                            files: [{ sha256: '7'.repeat(64), received: '12288' }],
+                            withdrawn: false,
+                            ready: false,
+                            accepted: [seller],
+                            review: {
+                              at: '2026-12-23T14:00:00Z',
+                              changes: 'Include the artist credit in the licence terms.',
+                            },
+                            proposal: {
+                              id: 'quay-print',
+                              price: '750',
+                              title: 'Quay print',
+                              version: 'Autumn',
+                              kind: 'asset',
+                              productId: '0a300000-0000-7000-8000-000000000102',
+                              targetId: '0a300000-0000-7000-8000-000000000103',
+                              creators: [{ accountId: seller, shareBps: 10000 }],
+                              active: false,
+                              requires: [],
+                              files: [{ name: 'print.png', size: 12288, sha256: '7'.repeat(64) }],
+                              license: {
+                                name: 'Personal use',
+                                terms: 'For personal projects.',
+                                commercial: false,
+                                modify: false,
+                                redistribute: false,
+                                attribution: true,
+                                training: false,
+                                seats: 1,
+                              },
+                            },
+                          },
+                        ]
+                      : [],
+                    next: null,
+                    currency: { assetId: 'TEST-CREDIT', scale: 2 },
+                  },
+                };
               if (request.kind === 'page' && request.seller)
                 return {
                   kind: 'page',
@@ -80,3 +127,5 @@ const meta = {
 } satisfies Meta<typeof CreatorOffer>;
 export default meta;
 export const Draft: StoryObj<typeof meta> = {};
+
+export const ChangesRequested: StoryObj<typeof meta> = { args: { returned: true } };

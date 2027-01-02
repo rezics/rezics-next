@@ -39,6 +39,7 @@ export type ApplyFollowInput = {
   targetType: FollowTargetType;
   accountKind?: FollowAccountKind | null;
   audience?: 'private' | 'public';
+  pageSubscription?: boolean | null;
   intent: FollowIntent;
   reason: FollowReason;
   transactionId: string;

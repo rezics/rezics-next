@@ -29,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = zonePreviewState('', 'Software');
-export const Guest: Story = { args: { visitor: 'Signed Out' } };
+export const Guest: Story = { globals: { visitor: 'guest' } };
 
 export const Categories: Story = { ...zonePreviewState('topics', 'Tasks') };
 export const Catalogue: Story = { ...zonePreviewState('tools', 'All Applications') };

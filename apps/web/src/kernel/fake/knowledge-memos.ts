@@ -253,6 +253,11 @@ type Scenario =
   | 'checklists'
   | 'unchecked'
   | 'rounds'
+  | 'views-changed'
+  | 'views-renamed'
+  | 'views-lost'
+  | 'views-unknown'
+  | 'views-interrupted'
   | 'task-duet'
   | 'task-rewritten'
   | 'task-tags'
@@ -308,7 +313,9 @@ function taskConflict(mode: Scenario) {
   return { memo, saveElsewhere };
 }
 
-function setup(mode: Scenario) {
+function setup(scenario: Scenario) {
+  const change = scenario.startsWith('views-') ? scenario : undefined;
+  const mode = change ? 'rounds' : scenario;
   const items =
     mode === 'find' || mode === 'topics' || mode === 'tags'
       ? fieldNotes()
@@ -424,6 +431,11 @@ function setup(mode: Scenario) {
     original.tags = ['Reading group'];
     items.push(original);
     if (mode === 'calendar') {
+      // A day search can encounter a full native window without a single match.
+      for (let i = 0; i <= 128; i++) {
+        const note = i === 128 ? 'The final observation of the lighthouse.' : 'Field entry ' + (129 - i);
+        items.push(entry(version(fromPlainText(note), [], new Date(2026, 10, 1, 13, 0, -i).toISOString())));
+      }
       const follow = entry(
         version(
           fromPlainText('Compare the map with the second printing.'),
@@ -606,6 +618,10 @@ function setup(mode: Scenario) {
     failedPage: mode === 'list-failed',
     failedMonth: mode === 'calendar',
     changedDay: mode === 'calendar',
+    delayedCount: mode === 'calendar',
+    viewChange: change,
+    viewReadFailed: false,
+    viewRetry: undefined as { key: string; body: string } | undefined,
     memoViews: {
       versionId: crypto.randomUUID(),
       views:
@@ -787,6 +803,11 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
             ).length,
           ),
         );
+      const changed = bounds.indexOf(new Date(2025, 9, 16).toISOString());
+      if (visit.delayedCount && !visit.changedDay && changed >= 0 && dayCounts[changed] === 3) {
+        visit.delayedCount = false;
+        dayCounts[changed] = 2;
+      }
       return { status: 200, items: [], next: null, examined: 0, dayCounts, headers };
     }
     if (visit.changedDay && input.from === new Date(2025, 9, 16).toISOString() && input.limit === 20) {
@@ -958,13 +979,37 @@ for (const method of ['GET', 'PUT']) {
         request.headers.get('authorization') !== 'Bearer recorded-story-token'
       )
         return { status: 403, code: 'forbidden', headers };
-      if (method === 'GET') return { status: 200, ...visit.memoViews, headers };
+      if (method === 'GET') {
+        if (visit.viewReadFailed) {
+          visit.viewReadFailed = false;
+          return unavailable;
+        }
+        return { status: 200, ...visit.memoViews, headers };
+      }
       const key = request.headers.get('idempotency-key');
       const input: unknown = await request.json();
       if (!key || !isRecord(input) || active !== visit) return invalid;
       const body = JSON.stringify(input);
       const saved = visit.viewCommands.get(key);
       if (saved) return saved.body === body ? { status: 200, versionId: saved.versionId, headers } : invalid;
+      const change = visit.viewChange;
+      visit.viewChange = undefined;
+      if (change === 'views-unknown') {
+        visit.viewRetry = { key, body };
+        return unavailable;
+      }
+      if (visit.viewRetry && (key !== visit.viewRetry.key || body !== visit.viewRetry.body)) return invalid;
+      visit.viewRetry = undefined;
+      if (change && change !== 'views-lost') {
+        const [first, second] = visit.memoViews.views;
+        if (!first || !second) return invalid;
+        visit.memoViews = memoViewSet(crypto.randomUUID(), [
+          { ...first, ...(change === 'views-renamed' ? { name: 'Dawn patrol' } : { filters: { tag: 'Mooring' } }) },
+          { ...second, name: 'Estuary notes' },
+          { id: crypto.randomUUID(), name: 'Evening rounds', filters: { tag: 'Rookery' } },
+        ]);
+        visit.viewReadFailed = change === 'views-interrupted';
+      }
       if (input.expectedVersionId !== visit.memoViews.versionId) return stale;
       const versionId = crypto.randomUUID();
       try {
@@ -973,6 +1018,7 @@ for (const method of ['GET', 'PUT']) {
         return invalid;
       }
       visit.viewCommands.set(key, { body, versionId });
+      if (change === 'views-lost') return unavailable;
       return { status: 200, versionId, headers };
     },
   });

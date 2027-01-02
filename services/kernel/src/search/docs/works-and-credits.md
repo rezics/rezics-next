@@ -156,9 +156,32 @@ older generations and without `discovery-v1`.
 A creator change nominates works found by their indexed creator IDs across
 Discovery homes. Release activation finds indexed names with stale release
 stamps. Both lookups depend on names still being present. An incomplete
-cut, restoration after concealment, or a work published behind a live page
-cursor can escape nomination. The Subject index has no foreign reverse walk.
-Neither a finished walk nor read-time verification proves complete coverage.
+cut or a work published behind a live page cursor can escape this lookup.
+The Subject index has no foreign reverse walk.
+
+For subject visibility changes the [link receiver](../../semantic/links.ts)
+also walks present inverse addresses whether or not the creator has public
+keys. Each turn reads 100 rows plus one lookahead. It carries the complete
+five-part address into the next turn. Unfiltered Global links nominate the
+holder once per page and home. This deliberately includes non-credit links.
+A late installation at a target with a security revision also nominates
+the holder during the existing exact install check.
+
+The [Semantic link receiver](../../semantic/docs/links.md#receiver-ownership)
+records one `com.rezics.semantic.links.holder-refresh.v1` notice per touched home
+and page. Both indexes check the holder addresses and reopen current Source
+at the new home floor. A refresh alone never starts another reverse walk.
+No name, creator identity or permission is copied into the notice. A repeated
+delivery can entail another write. Score and count by document identity,
+never by the number of events. See the [paged walk](../../../test/semantic/links-projection.test.ts)
+and [empty reverse lookup](../../../test/search/discovery-type-change-projection.test.ts).
+
+To measure freshness, record the visibility position, inverse continuation,
+holder home floor and both index checkpoints. Compare first page, suggestion
+and continued reads at the same visibility cut. Report time to suppression
+and time to the first correctly ordered restored hit separately. A checkpoint
+alone proves neither the serving latency nor complete coverage of missing
+links, incomplete selection or concurrent release changes.
 
 Listing counts and standard public figures affect only the local document. When these
 are the only Subject changes, [Discovery](../indexer.ts) still reads current and old

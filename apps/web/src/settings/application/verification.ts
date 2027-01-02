@@ -80,7 +80,7 @@ function frozen<T extends object>(value: T): T {
   return Object.freeze(value);
 }
 
-/** One viewer, one immutable unresolved command, and one explicit read per action. No persistence or polling. */
+/** One viewer, one immutable unresolved command, and at most one status check per action. No persistence or polling. */
 export class VerificationRecovery {
   private state: VerificationRecoveryState = {
     current: null,
@@ -220,7 +220,7 @@ export class VerificationRecovery {
     )
       return;
     const epoch = this.epoch;
-    this.update({ phase: 'sending', readStatus: 'idle', current: null, failure: undefined });
+    this.update({ phase: 'sending', readStatus: 'idle', current: null, failure: undefined, commandFailure: undefined });
     let result: VerificationCommandResult;
     try {
       result = await withVerificationDeadline(
@@ -232,28 +232,13 @@ export class VerificationRecovery {
         this.ambient.timer,
       );
     } catch (error) {
-      const failure = this.classify(error);
-      if (this.live(epoch))
-        this.update({
-          phase: 'uncertain',
-          ...(failure === undefined
-            ? {}
-            : { failure, commandRetryAt: verificationCommandRetryAt(failure.retryAfter, this.ambient.now()) }),
-        });
-      return;
+      return this.disputed(epoch, true, this.classify(error));
     }
     if (!this.live(epoch) || !this.canWrite()) return;
     if (!result.ok) {
-      const { ok: _ok, outcome: _outcome, ...failure } = result;
+      const { ok: _ok, outcome, ...failure } = result;
       // A later refusal cannot prove that an earlier lost response did not commit.
-      const uncertain = commandResultIsUncertain(recovering, result.outcome, result.status);
-      this.update({
-        phase: uncertain ? 'uncertain' : 'refused',
-        attempt: uncertain ? attempt : null,
-        failure,
-        commandRetryAt: verificationCommandRetryAt(failure.retryAfter, this.ambient.now()),
-      });
-      return;
+      return this.disputed(epoch, commandResultIsUncertain(recovering, outcome, result.status), failure);
     }
     const receipt = result.verificationRequest;
     if (
@@ -270,17 +255,41 @@ export class VerificationRecovery {
     this.update({ attempt: frozen({ ...attempt, receipt }) });
     await this.readCurrent(epoch);
   }
+  private async disputed(epoch: number, uncertain: boolean, failure?: VerificationFailure) {
+    if (!this.live(epoch)) return;
+    const commandRetryAt = verificationCommandRetryAt(failure?.retryAfter, this.ambient.now());
+    const status = failure?.status ?? 0;
+    const check = status === 409 || (uncertain && (status === 0 || status === 408 || status >= 500));
+    if (check && failure?.code !== 'platform_closed' && !commandRetryAt && !this.readWaiting() && this.canWrite()) {
+      // Read only the current application's status and advice. Never repeat the original command here.
+      this.update({ attempt: uncertain ? this.state.attempt : null, commandRetryAt });
+      return this.readCurrent(epoch, failure);
+    }
+    this.update({
+      phase: uncertain ? 'uncertain' : 'refused',
+      attempt: uncertain ? this.state.attempt : null,
+      commandRetryAt,
+      failure,
+    });
+  }
   async reload() {
     if (!this.active || !this.isCurrent() || this.busy() || this.readWaiting()) return;
     await this.readCurrent(this.epoch);
   }
-  private async readCurrent(epoch: number) {
+  private async readCurrent(epoch: number, commandFailure?: VerificationFailure) {
     if (!this.live(epoch)) return;
     if (this.readWaiting()) {
       if (this.state.attempt?.receipt) this.update({ phase: 'uncertain', readStatus: 'idle' });
       return;
     }
-    this.update({ phase: 'reading', readStatus: 'reading', current: null, failure: undefined, readRetryAt: 0 });
+    this.update({
+      phase: 'reading',
+      readStatus: 'reading',
+      current: null,
+      failure: undefined,
+      commandFailure: undefined,
+      readRetryAt: 0,
+    });
     let current: VerificationRecoveryState['current'];
     try {
       current = await withVerificationDeadline(
@@ -299,7 +308,8 @@ export class VerificationRecovery {
       const failure = this.classify(error);
       if (this.live(epoch))
         this.update({
-          phase: this.state.attempt ? 'uncertain' : 'unavailable',
+          phase: this.state.attempt ? 'uncertain' : commandFailure ? 'refused' : 'unavailable',
+          commandFailure,
           readStatus: 'error',
           failure,
           readRetryAt: verificationCommandRetryAt(failure?.retryAfter, this.ambient.now()),
@@ -320,8 +330,8 @@ export class VerificationRecovery {
       current,
       readStatus: 'success',
       attempt: resolved ? null : attempt,
-      phase: attempt ? (resolved ? 'review' : 'uncertain') : 'idle',
-      failure: undefined,
+      phase: attempt ? (resolved ? 'review' : 'uncertain') : commandFailure ? 'refused' : 'idle',
+      failure: resolved ? undefined : commandFailure,
       readRetryAt: 0,
     });
   }

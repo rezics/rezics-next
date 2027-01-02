@@ -1,8 +1,9 @@
 # Public Search result rows
 
 Help readers identify a result, understand why it matched and open the right destination. Highlight
-same-language matches directly in a displayed title, alias or description when the text matches exactly.
-A highlighted link keeps its full accessible name. Show a distinct matched excerpt in its own language.
+matches in the exact displayed title or alias. For a description use the verified fragment in the
+same language. A unique occurrence may borrow surrounding text from the visible description.
+Keep a repeated fragment isolated. A highlighted link keeps its full accessible name.
 Keep additional explanations behind a disclosure. Missing evidence and optional profile data need no
 row-level message. An automated account still carries its automation label.
 
@@ -17,8 +18,8 @@ The current public row shapes are intentionally small:
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `library / collection` | `id`, `title`, nullable `description`, native cover/count/presentation, curator and bounded member preview | `/{locale}/collections/{id}`                                                                |
 | `content / review`     | thread `id`, `kind: review`, nullable `title`, optional current author, excerpt and reviewed Subject       | `/{locale}/threads/{id}/{title-slug}` (the ID route uses `thread` when the title is absent) |
-| `community / realm`    | `id`, `title`, current `address`, optional summary                                         | `/{locale}/realms/by-address/{address} or /{locale}/realms/{id}`                                                                |
-| `templates / template` | `id`, title, description, template kind, language and tags | `/{locale}/templates/{id}` |
+| `community / realm`    | `id`, `title`, current `address`, optional summary                                                         | `/{locale}/realms/by-address/{address} or /{locale}/realms/{id}`                            |
+| `templates / template` | `id`, title, description, template kind, language and tags                                                 | `/{locale}/templates/{id}`                                                                  |
 
 Template rows identify a ranking board or document and show use tags. They open the current public selection in
 Templates. Editing, participation, attribution and definitions stay on the destination. The same identity restores

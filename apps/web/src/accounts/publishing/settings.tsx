@@ -18,6 +18,8 @@ import {
 import { pairingPrefix, takePairing } from './pairing';
 import { observeInvitations, publisherName, updateInvitations, type SavedInvitation } from './saved';
 import { GrantScope, ShareInvitation, grantStatus } from './summary';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { m } from '../../paraglide/messages.js';
 import { useSettingsAmbient } from '../../settings/adapters/ambient-view';
 import { PublishingEditor } from './editor';
@@ -170,7 +172,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
   const [message, setMessage] = useState('');
   const [created, setCreated] = useState<PublishingGrant>();
   const [page, setPage] = useState<GrantPage>();
-  const [pages, setPages] = useState<string[]>([]);
+  const [pages, setPages] = useState(() => firstCursorPage());
   const [readState, setReadState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [version, setVersion] = useState(0);
   const [revoke, setRevoke] = useState<GrantDetails>();
@@ -229,7 +231,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
     const token = owner.credential();
     if (!viewer || !token || !current()) return;
     const controller = new AbortController();
-    const after = pages.at(-1);
+    const after = pages.at(-1)?.cursor;
     setReadState('loading');
     void requestPublishing(viewer, token, { op: 'list', ...(after ? { after } : {}) }, controller.signal).then(
       (result) => {
@@ -254,7 +256,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
     restoreFocus.current = true;
   }
 
-  function changePage(next: string[]) {
+  function changePage(next: CursorPage[]) {
     setMessage('');
     setCreated(undefined);
     setReceipt(undefined);
@@ -288,7 +290,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
     if (result.state === 'created') {
       setCreated(result.grant);
       close(m.access_saved());
-      setPages([]);
+      setPages(firstCursorPage());
     } else if (result.state === 'revoked' && command.op === 'revoke') {
       setRevoked((ids) => new Set(ids).add(command.grantId));
     } else {
@@ -452,7 +454,7 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
                 {readState === 'error' && <p role="alert">{m.publishing_list_unavailable()}</p>}
                 {page && (
                   <>
-                    {!receipt && !page.grants.length && !pages.length && !page.next && (
+                    {!receipt && !page.grants.length && !pages.at(-1)?.cursor && !page.next && (
                       <p className="py-2 text-sm">{m.publishing_none()}</p>
                     )}
                     <ul className="divide-y" inert={locked || readState === 'loading'}>
@@ -490,28 +492,11 @@ export function PublishingSettings({ owner, fragment }: { owner: SettingsSession
                         );
                       })}
                     </ul>
-                    <div className="flex flex-wrap gap-2">
-                      {pages.length > 0 && (
-                        <Button
-                          className="ui-control"
-                          variant="outline"
-                          disabled={locked || readState === 'loading'}
-                          onClick={() => changePage(pages.slice(0, -1))}
-                        >
-                          {m.access_previous_page()}
-                        </Button>
-                      )}
-                      {page.next && (
-                        <Button
-                          className="ui-control"
-                          variant="outline"
-                          disabled={locked || readState === 'loading'}
-                          onClick={() => changePage([...pages, page.next!])}
-                        >
-                          {m.access_next_page()}
-                        </Button>
-                      )}
-                    </div>
+                    <VisitedPageNavigation
+                      {...cursorPageNavigation(pages, page.next, changePage)}
+                      section={m.publishing_heading()}
+                      busy={locked || readState === 'loading'}
+                    />
                     {revoke && (
                       <AccountConfirmationDialog
                         open

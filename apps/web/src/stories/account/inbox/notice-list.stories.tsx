@@ -100,10 +100,7 @@ export const PaginationRecovery: Story = {
     await waitFor(() => expect(list.getAllByRole('listitem')).toHaveLength(2));
     await expect(view.queryByText(m.inbox_page_retry_hint())).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.inbox_next_page() }));
-    await view.findByText(m.inbox_selection_sparse());
-    await expect(view.queryByRole('list')).toBeNull();
-    await expect(view.queryByText(m.inbox_empty())).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: m.inbox_next_page() }));
+    await waitFor(() => expect(original.isConnected).toBe(false));
     const replaced = within(await view.findByRole('list'));
     await waitFor(() => expect(replaced.getAllByRole('listitem')).toHaveLength(2));
     await expect(view.queryByRole('button', { name: m.inbox_next_page() })).toBeNull();
@@ -204,17 +201,8 @@ function EmptyFilterContinuationCase({ mode }: { mode: 'unread' | 'all-empty' })
   );
 }
 
-function EmptyFilterContinuationExample() {
-  return (
-    <div className="mx-auto w-full max-w-3xl">
-      <EmptyFilterContinuationCase mode="unread" />
-      <EmptyFilterContinuationCase mode="all-empty" />
-    </div>
-  );
-}
-
 export const EmptyFilterContinuationRecovery: Story = {
-  render: () => <EmptyFilterContinuationExample />,
+  render: () => <EmptyFilterContinuationCase mode="unread" />,
   play: async ({ canvasElement }) => {
     const unreadSection = canvasElement.querySelector<HTMLElement>('[data-inbox-case="unread"]')!;
     const unread = within(unreadSection);
@@ -225,13 +213,6 @@ export const EmptyFilterContinuationRecovery: Story = {
     await expect(originalId).not.toBeNull();
 
     await userEvent.click(unread.getByRole('button', { name: m.inbox_triage_filter_unread() }));
-    await unread.findByText(m.inbox_triage_no_unread_loaded());
-    await unread.findByText(m.inbox_triage_older_pages());
-    await expect(unread.queryByText(m.inbox_empty())).toBeNull();
-    await expect(unread.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
-    await expect(unreadSection.dataset.requestedCursors).toBe('[null,null]');
-
-    await userEvent.click(unread.getByRole('button', { name: m.inbox_next_page() }));
     await unread.findByText(m.inbox_unavailable());
     await expect(unreadSection.dataset.requestedCursors).toBe(JSON.stringify([null, null, unreadContinuationCursor]));
     await unread.findByText(m.inbox_triage_older_pages());
@@ -249,22 +230,14 @@ export const EmptyFilterContinuationRecovery: Story = {
     await expect(recoveredRows).toHaveLength(1);
     await expect(recoveredRows[0]!).toHaveAttribute('data-notice-id', originalId!);
     await expect(unread.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
+  },
+};
 
+export const EmptyContinuationRecovery: Story = {
+  render: () => <EmptyFilterContinuationCase mode="all-empty" />,
+  play: async ({ canvasElement }) => {
     const emptySection = canvasElement.querySelector<HTMLElement>('[data-inbox-case="all-empty"]')!;
     const empty = within(emptySection);
-    await empty.findByText(m.inbox_triage_no_loaded());
-    await empty.findByText(m.inbox_triage_older_pages());
-    await expect(empty.queryByText(m.inbox_empty())).toBeNull();
-    await waitFor(() => expect(emptySection.dataset.requestedCursors).toBe('[null]'));
-    await userEvent.click(empty.getByRole('button', { name: m.inbox_next_page() }));
-    await waitFor(() =>
-      expect(emptySection.dataset.requestedCursors).toBe(JSON.stringify([null, emptyContinuationCursor])),
-    );
-    await expect(empty.queryByText(m.inbox_empty())).toBeNull();
-    await expect(empty.queryByRole('list')).toBeNull();
-    await empty.findByRole('button', { name: m.inbox_previous_page() });
-    const continueEmpty = await empty.findByRole('button', { name: m.inbox_next_page() });
-    await userEvent.click(continueEmpty);
     await empty.findByText(m.inbox_unavailable());
     await waitFor(() =>
       expect(emptySection.dataset.requestedCursors).toBe(
@@ -392,18 +365,6 @@ export const LongContent: Story = {
   },
 };
 
-export const Empty: Story = {
-  tags: ['!dev'],
-  parameters: {
-    docs: {
-      description: { story: 'The current example is [Inbox Page, Empty](?path=/story/pages-account-inbox--empty).' },
-    },
-  },
-  render: () => <Example fixture="empty" />,
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText(m.inbox_empty());
-  },
-};
 export const DependencyUnavailable: Story = {
   render: () => <Example fixture="unavailable-operation" />,
   play: async ({ canvasElement }) => {

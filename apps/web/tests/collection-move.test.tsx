@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { savedCollectionFrom } from '../src/kernel/fixtures/collection-subject';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -160,14 +161,9 @@ test('bounded deep destination and placement browsing preserves duplicate occurr
       ),
     );
     expect(host.querySelectorAll('[data-move-destination]')).toHaveLength(0);
-    const moreDestinations = () =>
-      [...host.querySelectorAll('button')].find(
-        (button) => button.textContent === m.library_collection_move_more_destinations(),
-      )!;
-    expect(moreDestinations().textContent).toBe(m.library_collection_move_more_destinations());
-    await settle(() => moreDestinations().click());
+    await settle(() => numberedPageButton(host, 2).click());
     expect(host.querySelectorAll('[data-move-destination]')).toHaveLength(0);
-    await settle(() => moreDestinations().click());
+    await settle(() => numberedPageButton(host, 3).click());
     expect(host.querySelectorAll('[data-move-destination]')).toHaveLength(1);
     await settle(() => host.querySelector<HTMLButtonElement>('[data-move-destination="destination"]')!.click());
     expect(choice).toEqual({
@@ -180,14 +176,11 @@ test('bounded deep destination and placement browsing preserves duplicate occurr
       after: null,
       anchor: null,
     });
-    const more = () =>
-      [...host.querySelectorAll('button')].find(
-        (button) => button.textContent === m.library_collection_move_more_members(),
-      )!;
-    await settle(() => more().click());
+    const placement = host.querySelector<HTMLElement>('[data-placement-browse]')!;
+    await settle(() => numberedPageButton(placement, 2).click());
     expect(host.querySelectorAll('[data-move-anchor]')).toHaveLength(0);
     expect(host.textContent).toContain(m.library_collection_move_no_anchors());
-    await settle(() => more().click());
+    await settle(() => numberedPageButton(placement, 3).click());
     expect(host.querySelectorAll('[data-move-anchor]')).toHaveLength(2);
     await settle(() => host.querySelector<HTMLButtonElement>('[data-move-anchor="duplicate-b"]')!.click());
     expect(choice!.after).toBe('duplicate-b');
@@ -238,20 +231,11 @@ test('bounded deep destination and placement browsing preserves duplicate occurr
     destinationIdentity = 'different-identity';
     expect(await destinationReads.loadCollectionDestination(client, request, {}, 'destination')).toBeNull();
     destinationIdentity = 'destination';
-    const placement = host.querySelector<HTMLElement>('[data-placement-browse]')!;
-    await settle(() =>
-      [...placement.querySelectorAll<HTMLButtonElement>('button')]
-        .find((button) => button.textContent === m.library_collection_move_previous())!
-        .click(),
-    );
+    await settle(() => numberedPageButton(placement, 2).click());
     expect(placement.querySelectorAll('[data-move-anchor]')).toHaveLength(0);
     expect(host.querySelector('[data-selected-move-anchor]')?.textContent).toContain('duplicate-b');
     nativeRevision++;
-    await settle(() =>
-      [...placement.querySelectorAll<HTMLButtonElement>('button')]
-        .find((button) => button.textContent === m.library_collection_move_more_members())!
-        .click(),
-    );
+    await settle(() => numberedPageButton(placement, 3).click());
     expect(host.textContent).toContain(m.library_collection_move_destination_changed());
     expect(host.querySelector('[data-selected-move-anchor]')).toBeNull();
     expect(choice).toBeNull();

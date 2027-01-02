@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { ui } from './story-arc-reader-fixture.ts';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
@@ -139,7 +140,7 @@ test('arc journey gates whole narrative/appearance rows, opens current targets, 
     await mounted.click(m.subject_spoiler_show(), secondRow);
     expect(secondRow.querySelector('section[aria-label="' + m.arc_reader_inspect() + '"]')).toBeNull();
     expect(addresses).toHaveLength(reads);
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(mounted.host.textContent).toContain(m.arc_reader_next_unavailable());
     expect(first.getAttribute('aria-expanded')).toBe('true');
     expect(mounted.host.textContent).toContain('Later title');
@@ -188,7 +189,7 @@ test('replacement exposure retires accepted controls and an in-flight continuati
       },
     };
     await mounted.render(props);
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     const prepared = { ...props, settings: { spoilerLevel: 2, suitability: 'show' } as const };
     await mounted.render(prepared);
     expect(reads).toBe(1);
@@ -196,7 +197,7 @@ test('replacement exposure retires accepted controls and an in-flight continuati
     await act(async () => resolve(initial));
     expect(mounted.host.textContent).toContain('Later title');
     expect(mounted.host.textContent).not.toContain(m.arc_reader_fresh_subject());
-    await mounted.click(m.work_parts_more());
+    await mounted.click(pageButton(mounted.host, 'next')!);
     expect(reads).toBe(2);
     await act(async () => {
       mounted.client.setQueryData(['exposure', 'viewer'], { replacement: true });
@@ -265,9 +266,7 @@ test('exact directed assertion inspection preserves native order and conceals as
     expect(mounted.host.textContent).toContain(m.work_parts_pending());
     expect(mounted.host.textContent).not.toContain(m.arc_reader_complete());
     expect(mounted.host.querySelectorAll('[data-slot=story-arc-row]')).toHaveLength(0);
-    expect(
-      Array.from(mounted.host.querySelectorAll('button')).some((node) => node.textContent === m.work_parts_more()),
-    ).toBe(true);
+    expect(pageButton(mounted.host, 'next')).toBeDefined();
   } finally {
     await mounted.close();
   }

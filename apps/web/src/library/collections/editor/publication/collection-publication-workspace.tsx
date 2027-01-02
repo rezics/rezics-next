@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../../paraglide/messages.js';
 import { PageHeading } from '../../../../shell/page-heading';
@@ -13,6 +13,7 @@ type CollectionPublicationWorkspaceProps = {
   help?: ReactNode;
   busy?: boolean;
   sourceKey?: string | null;
+  refreshingReview?: boolean;
   unavailable?: ReactNode;
   selection?: ReactNode;
   review?: ReactNode;
@@ -31,6 +32,7 @@ export function CollectionPublicationWorkspace({
   help,
   busy = false,
   sourceKey,
+  refreshingReview = false,
   unavailable,
   selection,
   review,
@@ -43,9 +45,17 @@ export function CollectionPublicationWorkspace({
   const mobileReviewTrigger = useRef<HTMLButtonElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const focusAfterTransition = useRef<'selection' | 'review' | null>(null);
-  useEffect(() => {
+  const resetReview = useEffectEvent(() => {
     focusAfterTransition.current = null;
+    // The status and the revised confirmation must remain in the visible pane.
+    if (mode === 'selected' && refreshingReview && mobileReview) {
+      if (sourceKey && document.activeElement === document.body) reviewHeading.current?.focus();
+      return;
+    }
     setMobileReview(false);
+  });
+  useEffect(() => {
+    resetReview();
   }, [mode, sourceKey]);
   useLayoutEffect(() => {
     if (mobileReview && focusAfterTransition.current === 'review') reviewHeading.current?.focus();

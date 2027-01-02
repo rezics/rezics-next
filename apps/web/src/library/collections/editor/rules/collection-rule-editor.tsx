@@ -1,3 +1,6 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../../search/visited-pages';
 import { ResourceDetails } from '../../../../resource-details';
 import { CopyPlatformPicker } from '../../../copy-edition-picker';
 import { CheckCircle2Icon, LockKeyholeIcon } from 'lucide-react';
@@ -30,9 +33,8 @@ import { getLocale } from '../../../../paraglide/runtime.js';
 import { PageHeading } from '../../../../shell/page-heading';
 import { LibraryPageStatus } from '../../../page-status';
 import type { RuleChoicePage, RuleChoices, RuleMeaning, RulePage } from './collection-rule-read';
-import type { RuleWrite } from './collection-rule-actions';
+import type { RuleWrite, RuleWriteResult } from './collection-rule-actions';
 import type { SavedQuerySource } from './saved-query-editor/selection';
-import type { CollectionWriteResult } from '../../collection-records';
 import { CollectionRuleControls, CollectionRuleReturn } from './collection-rule-controls';
 import { CollectionRulePreview, type ReadRulePreview } from './collection-rule-preview';
 import { CollectionRuleWorkspace } from './collection-rule-workspace';
@@ -41,6 +43,24 @@ import { ruleDraftSnapshot, useCollectionRuleDraftNavigation } from './collectio
 import { DynamicRuleReview, ruleReviewReleaseFromChoices } from './dynamic-rule-review';
 
 type AvailablePage = Extract<RulePage, { state: 'new' | 'ready' }>;
+type CurrentRule = Extract<RulePage, { state: 'ready' }>;
+function savedRuleMeaning(base: AvailablePage, choices: RuleChoices): RuleMeaning | undefined {
+  if (base.state !== 'ready') return undefined;
+  const matchingRelease = choices.release.state === 'ready' && choices.release.digest === base.rule.releaseDigest;
+  return (
+    base.accepted ?? {
+      state: matchingRelease ? 'ready' : 'unavailable',
+      digest: base.rule.releaseDigest,
+      ...(matchingRelease
+        ? {
+            ...(choices.release.metadata ? { metadata: choices.release.metadata } : {}),
+            profiles: choices.release.profiles,
+          }
+        : { profiles: [] }),
+    }
+  );
+}
+
 const presence: FilterDocument = { owner: { presence: true } };
 
 export { RuleEditLink } from '../../reader/saved-query-results';
@@ -314,7 +334,7 @@ type EditorProps = {
   viewerId: string | null;
   collectionId: string | null;
   admitted: readonly string[] | undefined;
-  save(input: RuleWrite, csrfToken: string): Promise<CollectionWriteResult>;
+  save(input: RuleWrite, csrfToken: string): Promise<RuleWriteResult>;
   preview?: ReadRulePreview | undefined;
   captureSave?: () => EditorProps['save'] | null;
   reload(): Promise<RulePage>;
@@ -563,9 +583,11 @@ function RuleForm({
   const [undone, setUndone] = useState<{ draft: FilterDocument | undefined } | null>(null);
   const [geo] = useState(page.state === 'ready' ? page.rule.geo : seedGeo);
   const [sort] = useState(page.state === 'ready' ? page.rule.sort : (seedSort ?? 'id'));
-  const source: SavedQuerySource =
-    page.state === 'ready' ? (page.rule.source ?? { kind: 'owner' }) : (seedSource ?? { kind: 'owner' });
+  const [source] = useState<SavedQuerySource>(() =>
+    page.state === 'ready' ? (page.rule.source ?? { kind: 'owner' }) : (seedSource ?? { kind: 'owner' }),
+  );
   const [choices, setChoices] = useState(page.choices);
+  const [labelPages, setLabelPages] = useState(() => firstCursorPage());
   const [query, setQuery] = useState('');
   const prefix = collectionRuleLabelPrefix(query);
   const prefixError = prefix.ok
@@ -599,7 +621,13 @@ function RuleForm({
     region.focus({ preventScroll: true });
     region.scrollIntoView?.({ block: 'center' });
   }, [pending, feedback, savedId, intent]);
-  const [currentRuleRead, setCurrentRuleRead] = useState(false);
+  const [currentRuleRead, setCurrentRuleRead] = useState<CurrentRule | null>(null);
+  const [reading, setReading] = useState(false);
+  const [observation, setObservation] = useState<{ current: () => boolean } | null>(null);
+  useVisibleRead(observation, observation && !pending ? 0 : null, () => {
+    setObservation(null);
+    if (observation?.current() && isCurrent()) void refresh(true);
+  });
   const [reviewCurrentRule, setReviewCurrentRule] = useState(false);
   const currentReviewOpener = useRef<HTMLButtonElement>(null);
   const currentReviewPanel = useRef<HTMLDivElement>(null);
@@ -662,6 +690,12 @@ function RuleForm({
     }
     const operation = start(isOwnerCurrent ?? isCurrent);
     if (!operation) return;
+    setObservation(null);
+    setReading(false);
+    const observeExisting = () => {
+      if (base.state === 'ready' && operation.current() && isCurrent())
+        setObservation({ current: () => operation.current() && isCurrent() });
+    };
     followCommand.current = true;
     let parsed: FilterDocument | undefined;
     try {
@@ -695,6 +729,8 @@ function RuleForm({
     request.current ??= { csrf, send };
     const original = request.current;
     setIntent(input);
+    setCurrentRuleRead(null);
+    setReviewCurrentRule(false);
     setFeedback('');
     try {
       if (!isCurrent() || !operation.current()) return;
@@ -704,6 +740,7 @@ function RuleForm({
       // or release an uncertain command's original revision, key, credential and operands.
       if (result.ok && base.state === 'ready' && result.id !== base.id) {
         setFeedback(m.library_rule_unavailable());
+        observeExisting();
         return;
       }
       if (result.ok || result.reason !== 'unavailable') {
@@ -716,13 +753,10 @@ function RuleForm({
         confirmed.current = true;
         baseline.current = snapshot;
         setSavedId(result.id);
-        setCurrentRuleRead(false);
-        setReviewCurrentRule(false);
         if (operation.current()) navigate?.(result.id);
       } else {
         setConflict(result.reason === 'conflict');
-        setCurrentRuleRead(false);
-        setReviewCurrentRule(false);
+        if (!result.deferRead && (result.reason === 'conflict' || result.reason === 'unavailable')) observeExisting();
         setFeedback(
           result.reason === 'conflict'
             ? m.library_rule_conflict()
@@ -736,25 +770,30 @@ function RuleForm({
         );
       }
     } catch {
-      if (operation.current()) setFeedback(m.library_rule_unavailable());
+      if (operation.current()) {
+        setFeedback(m.library_rule_unavailable());
+        observeExisting();
+      }
     } finally {
       operation.finish();
     }
   }
-  async function refresh() {
+  async function refresh(automatic = false) {
     // Reloading the new-rule address cannot read the Collection just created. Keep its confirmation
     // until navigation: clearing it would reenable POST and create a second Collection from this draft.
     if (base.state === 'new' && savedId) return;
+    setObservation(null);
     const choiceOrigin = choiceAddress.current;
     const operation = start();
     if (!operation) return;
+    setReading(base.state === 'ready');
     followCommand.current = true;
     try {
       if (!operation.current()) return;
       const current = await reload();
       if (!operation.current()) return;
       if (accepts(current)) {
-        const wasConflict = conflict;
+        const comparison = current.state === 'ready' && (conflict || !!captured.current) ? current : null;
         sourceActive.current = true;
         remember(current);
         // An uncertain command retains its exact revision, filter, metadata and key across reads.
@@ -762,7 +801,7 @@ function RuleForm({
           setBase(current);
           setUndone(null);
         }
-        if (choiceAddress.current === choiceOrigin) {
+        if (choiceAddress.current === choiceOrigin && !(automatic && (choiceOrigin.raw || choiceOrigin.cursor))) {
           choiceAddress.current = { raw: '', q: '', cursor: undefined, generation: choiceOrigin.generation + 1 };
           choiceContext.current = {
             q: '',
@@ -770,11 +809,12 @@ function RuleForm({
             generation: choiceAddress.current.generation,
           };
           setQuery('');
+          setLabelPages(firstCursorPage());
           setChoices(current.choices);
         }
         setConflict(false);
-        setCurrentRuleRead(wasConflict);
-        setReviewCurrentRule(false);
+        setCurrentRuleRead(comparison);
+        setReviewCurrentRule(!!comparison);
         confirmed.current = false;
         setSavedId(null);
         setFeedback(
@@ -790,10 +830,12 @@ function RuleForm({
     } catch {
       if (operation.current()) setFeedback(m.library_rule_unavailable());
     } finally {
+      if (operation.current()) setReading(false);
       operation.finish();
     }
   }
-  async function labelPage(cursor?: string, context = choiceContext.current) {
+  async function labelPage(pages: CursorPage[] = firstCursorPage(), context = choiceContext.current) {
+    const cursor = pages.at(-1)?.cursor;
     if (
       !isCurrent() ||
       !labels ||
@@ -802,11 +844,11 @@ function RuleForm({
       captured.current ||
       !prefix.ok ||
       query !== choiceAddress.current.raw ||
+      context !== choiceContext.current ||
       (cursor !== undefined &&
-        (context !== choiceContext.current ||
-          prefix.query !== choiceContext.current.q ||
+        (prefix.query !== choiceContext.current.q ||
           choiceAddress.current.generation !== choiceContext.current.generation ||
-          cursor !== choiceContext.current.next))
+          (cursor !== choiceContext.current.next && !labelPages.slice(0, -1).some((at) => at.cursor === cursor))))
     )
       return;
     const operation = start();
@@ -828,6 +870,7 @@ function RuleForm({
         result.address.cursor === (requested.cursor ?? null)
       ) {
         choiceContext.current = { q: requested.q, next: result.choices.labels.next, generation: requested.generation };
+        setLabelPages(pages);
         setChoices(result.choices);
       } else setFeedback(m.library_rule_unavailable());
     } catch {
@@ -856,22 +899,11 @@ function RuleForm({
     sort === base.rule.sort;
   const reviewFilter = intent ? intent.filter : filter;
   const reviewStage = intent ? 'submitted' : savedId ? 'confirmed' : filterMatchesSaved ? 'saved' : 'draft';
-  const savedMeaning: RuleMeaning | undefined = useMemo(() => {
-    if (base.state !== 'ready') return undefined;
-    const matchingRelease = choices.release.state === 'ready' && choices.release.digest === base.rule.releaseDigest;
-    return (
-      base.accepted ?? {
-        state: matchingRelease ? 'ready' : 'unavailable',
-        digest: base.rule.releaseDigest,
-        ...(matchingRelease
-          ? {
-              ...(choices.release.metadata ? { metadata: choices.release.metadata } : {}),
-              profiles: choices.release.profiles,
-            }
-          : { profiles: [] }),
-      }
-    );
-  }, [base, choices]);
+  const savedMeaning = useMemo(() => savedRuleMeaning(base, choices), [base, choices]);
+  const comparedMeaning = useMemo(
+    () => (currentRuleRead ? savedRuleMeaning(currentRuleRead, currentRuleRead.choices) : undefined),
+    [currentRuleRead],
+  );
   const reviewUsesSavedMeaning = filterMatchesSaved && base.state === 'ready' && !savedId;
   const reviewMeaning =
     intent && submittedReview ? submittedReview.accepted : reviewUsesSavedMeaning ? savedMeaning : undefined;
@@ -1077,6 +1109,7 @@ function RuleForm({
                               };
                               // A raw edit retires even equal normalized queries and their continuation positions.
                               choiceContext.current = { q: '', next: null, generation: -1 };
+                              setLabelPages(firstCursorPage());
                               setChoices((current) => ({
                                 ...current,
                                 labels: { state: 'ready', values: [], next: null },
@@ -1102,18 +1135,18 @@ function RuleForm({
                             >
                               {m.search_apply()}
                             </Button>
-                            {choices.labels.next &&
-                              prefix.ok &&
+                            {prefix.ok &&
                               choiceContext.current.q === prefix.query &&
                               choiceContext.current.generation === choiceAddress.current.generation && (
-                                <Button
-                                  className="ui-control"
-                                  type="button"
-                                  variant="outline"
-                                  onClick={() => void labelPage(choices.labels.next!, labelContext)}
-                                >
-                                  {m.library_label_more()}
-                                </Button>
+                                <VisitedPageNavigation
+                                  section={m.library_labels_heading()}
+                                  busy={pending}
+                                  {...cursorPageNavigation(
+                                    labelPages,
+                                    choices.labels.next,
+                                    (pages) => void labelPage(pages, labelContext),
+                                  )}
+                                />
                               )}
                           </div>
                         </Field>
@@ -1201,6 +1234,8 @@ function RuleForm({
                 pending={pending}
                 conflict={conflict}
                 uncertain={!!intent}
+                comparing={!!currentRuleRead}
+                reading={reading && pending}
                 hasFilter={!!(filter || geo) && !!(currentCsrf ? currentCsrf() : csrfToken)}
                 savedId={savedId}
                 resultsHref={resultsHref}
@@ -1255,7 +1290,7 @@ function RuleForm({
                 locale={locale}
                 ownerCurrent={isOwnerCurrent?.() ?? ownerCurrent()}
               />
-              {currentRuleRead && base.state === 'ready' ? (
+              {currentRuleRead ? (
                 <div className="min-w-0 space-y-3 border-t pt-4">
                   <p>{m.library_rule_review_current_prompt()}</p>
                   <Button
@@ -1277,18 +1312,22 @@ function RuleForm({
                   >
                     {reviewCurrentRule ? (
                       <DynamicRuleReview
-                        filter={base.rule.filter}
-                        geo={base.rule.geo}
-                        sort={base.rule.sort}
+                        filter={currentRuleRead.rule.filter}
+                        geo={currentRuleRead.rule.geo}
+                        sort={currentRuleRead.rule.sort}
                         stage="current"
-                        current={currentMeaning}
-                        accepted={savedMeaning}
-                        choices={visibleChoices}
-                        profiles={base.accepted?.profiles ?? choices.release.profiles}
-                        profileState={base.accepted?.state ?? choices.release.state}
-                        basis={base.rule}
+                        current={ruleReviewReleaseFromChoices(currentRuleRead.choices)}
+                        accepted={comparedMeaning}
+                        choices={
+                          canLabel && (canLabelCurrent?.() ?? true)
+                            ? currentRuleRead.choices
+                            : { ...currentRuleRead.choices, labels: { state: 'unavailable', values: [], next: null } }
+                        }
+                        profiles={comparedMeaning?.profiles ?? currentRuleRead.choices.release.profiles}
+                        profileState={comparedMeaning?.state ?? currentRuleRead.choices.release.state}
+                        basis={currentRuleRead.rule}
                         basisKind="loaded"
-                        collectionId={base.id}
+                        collectionId={currentRuleRead.id}
                         locale={locale}
                         ownerCurrent={isOwnerCurrent?.() ?? ownerCurrent()}
                       />

@@ -120,6 +120,7 @@ export function localModRecord({ mod, integrity }: Awaited<ReturnType<typeof rea
 }
 
 type Candidate = {
+  workshop?: NonNullable<CatalogInstallPreview['changes'][number]['workshop']>;
   id: string;
   releaseId: string;
   title: string;
@@ -159,7 +160,7 @@ function missingCatalogRelease(error: unknown, ref: ReleaseRef, role: 'selected'
 
 type ModInstallTarget = MinecraftModTarget & { instanceId: string };
 
-function installRecord({ artifact: _artifact, ...candidate }: Candidate): Installed {
+function installRecord({ artifact: _artifact, workshop: _workshop, ...candidate }: Candidate): Installed {
   return { ...candidate, enabled: true };
 }
 
@@ -322,6 +323,8 @@ export class Packages {
         requires: release.requires.map(({ packageId, releaseId }) => ({ id: packageId, releaseId })),
         conflicts: [],
         artifact: catalogArtifact(release),
+        ...(release.compatibility.kind === 'minecraft-mod' &&
+          release.compatibility.workshop && { workshop: release.compatibility.workshop }),
       });
       for (const required of release.requires) await visit.call(this, required);
     }
@@ -340,7 +343,7 @@ export class Packages {
     const plan = resolution.selected.map(({ packageId }) => candidates.get(packageId)!);
     verifyInstalled(replaceInstalled(installed, plan.map(installRecord)));
     const installedById = new Map(installed.map((record) => [record.id, record]));
-    const changes = plan.map(({ id: packageId, releaseId, title, version, artifact, requires }) => {
+    const changes = plan.map(({ id: packageId, releaseId, title, version, artifact, requires, workshop }) => {
       const existing = installedById.get(packageId);
       if (
         !target &&
@@ -366,6 +369,7 @@ export class Packages {
         action,
         size: artifact.size,
         sha256: artifact.digest,
+        ...(workshop && { workshop }),
         sourceOrigins: [artifact.url, ...(artifact.mirrors ?? [])].map((url) => new URL(url).origin),
         requires: requires.map(({ id, releaseId }) => ({ packageId: id, releaseId })),
         ...(existing && { installedVersion: existing.version }),
@@ -593,7 +597,8 @@ export class Packages {
     return store.edit(async (installed, stage) => {
       const record = installed.find(({ id }) => id === packageId);
       if (!record) throw new Error('This mod is no longer installed.');
-      if (!hasModDetails(record)) throw new Error('Mod details are missing. Uninstall and review a fresh installation.');
+      if (!hasModDetails(record))
+        throw new Error('Mod details are missing. Uninstall and review a fresh installation.');
       const path = join(stage, 'repair.jar');
       let integrity: ArtifactFingerprint;
       let mod: Awaited<ReturnType<typeof readMinecraftMod>>;

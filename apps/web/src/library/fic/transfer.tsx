@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { FIC_PAGE_LIMIT, type FicDraft, type FicItem } from '@rezics/operations/fic';
 import { FIC_FILE_BYTES, FIC_FILE_LIMIT, ficDiaryFilename } from '@rezics/operations/fic-file';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -333,31 +334,14 @@ function Review({ versions, close }: { versions: FicDraft[]; close: () => void }
             </li>
           ))}
         </ul>
-        {items.length > perPage && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              className={control}
-              disabled={!offset}
-              onClick={() => move(offset - perPage)}
-            >
-              {text.previous}
-            </Button>
-            <span>
-              {offset + 1}–{offset + page.length} / {items.length}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              className={control}
-              disabled={offset + page.length >= items.length}
-              onClick={() => move(offset + perPage)}
-            >
-              {text.next}
-            </Button>
-          </div>
-        )}
+        <OffsetPageNavigation
+          label={labels.take}
+          offset={offset}
+          size={perPage}
+          total={items.length}
+          onOffsetChange={move}
+          disabled={running}
+        />
       </fieldset>
       {shelf.kind === 'device' && <p className="leading-relaxed text-muted-foreground">{copy.guest}</p>}
       <p role="status">

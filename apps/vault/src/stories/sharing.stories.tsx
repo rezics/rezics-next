@@ -1,6 +1,7 @@
 import type { Meta } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { access, items } from '../messages';
+import { SnapshotWriters } from '../browser-workspace';
 import { sampleRecipient } from './fixture';
 import { VaultPreview, openItem, type Story } from './preview';
 
@@ -78,4 +79,13 @@ export const ChangedLogin: Story = {
     await expect(await form.findByRole('alert')).toHaveTextContent(access.targetChanged);
     await expect(form.getByRole('button', { name: access.grant })).toBeDisabled();
   },
+};
+
+export const FollowSnapshot: Story = {
+  name: 'Check editors before following a snapshot',
+  render: () => (
+    <div className="mx-auto max-w-2xl p-5">
+      <SnapshotWriters writers={['00000003-15ce-4000-8000-000000000000', sampleRecipient]} profile={sampleRecipient} />
+    </div>
+  ),
 };

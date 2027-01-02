@@ -350,29 +350,48 @@ export async function listInventoryItems(
   client: Query,
   homeId: string,
   bookId: string,
-  input: EconomyPageRequest,
+  input: EconomyPageRequest & { itemId?: string },
 ): Promise<EconomyResult<InventoryItemPage>> {
-  const { accountId, after, limit } = input;
+  const { accountId, after, limit, itemId } = input;
   if (
     !custodyKey.test(homeId) ||
     !isEconomyBookId(bookId) ||
     !custodyKey.test(accountId) ||
     (after !== undefined && !custodyKey.test(after)) ||
+    (itemId !== undefined && (after !== undefined || !custodyKey.test(itemId))) ||
     !Number.isInteger(limit) ||
     limit < 1 ||
     limit > WALLET_BALANCE_PAGE_LIMIT
   )
     return { kind: 'invalid_operation' };
   const { definition, heldReservation } = itemFragments();
+  // Exact owner lookup only. Each generation has at most one delivered listing.
+  // Disclose the viewer's own sides of recent transfers in this book, never a counterparty.
+  const transfers = itemId
+    ? pg`
+    (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'generation', (delivered.generation + 1)::text,
+      'received', trade.binding->>'buyerId'=item.holder_id,
+      'decidedAt', trade.decided_at::text
+    ) ORDER BY delivered.generation DESC), '[]'::jsonb)
+     FROM economy.market_item_listing delivered
+     JOIN economy.market_item_trade trade USING(home_id,book_id,listing_id,trade_id)
+     WHERE delivered.home_id=item.home_id AND delivered.item_id=item.item_id
+       AND delivered.book_id=${bookId} AND delivered.phase='delivered' AND trade.phase='delivered'
+       AND delivered.generation >= item.generation-8 AND delivered.generation < item.generation
+       AND item.holder_id IN (trade.binding->>'buyerId', trade.binding->>'sellerId')
+    ) AS transfers,`
+    : pg``;
   const query = pg`WITH page AS MATERIALIZED (
           SELECT home_id, item_id, holder_id, generation, marketable, definition_id, release_source
           FROM economy.market_item
-          WHERE home_id = ${homeId} AND holder_id = ${accountId} AND item_id > ${after ?? ''}
+          WHERE home_id = ${homeId} AND holder_id = ${accountId} AND ${itemId ? pg`item_id=${itemId}` : pg`item_id > ${after ?? ''}`}
           ORDER BY item_id LIMIT ${limit + 1}
         )
         SELECT item.item_id AS "itemId", ${definition} AS "definitionId",
           item.generation::text, item.marketable, hold.listing_id IS NOT NULL AS reserved,
           offer.listing_id AS "listingId",
+          ${transfers}
           CASE WHEN item.release_source IS NOT NULL THEN jsonb_build_object(
             'packageId', item.release_source ->> 'packageId', 'releaseId', item.release_source ->> 'releaseId'
           ) END AS release

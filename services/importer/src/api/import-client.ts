@@ -184,12 +184,12 @@ function snapshot(input: unknown, limit: number): unknown {
   return result;
 }
 
-function requestBody(input: unknown, limit: number): BatchWriteRequest {
+export function requestBody(input: unknown, limit = BODY_BYTES): BatchWriteRequest {
   const body = snapshot(input, limit);
   ensure(checkBatch(body).length === 0);
   return body as BatchWriteRequest;
 }
-function mediaBody(input: unknown, limit: number): MediaImportRequest {
+export function mediaBody(input: unknown, limit = BODY_BYTES): MediaImportRequest {
   const body = snapshot(input, limit);
   ensure(checkRequest(body).length === 0);
   return body as MediaImportRequest;

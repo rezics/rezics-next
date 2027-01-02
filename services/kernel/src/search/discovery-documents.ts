@@ -421,7 +421,11 @@ export function discoveryDocumentActions(
         [key.id],
         counts,
       );
-      if (action?.op === 'index') document = { ...action.document, ...identity, owner: 'semantic' };
+      if (action?.op === 'index') {
+        // Timeline order belongs only to the Subject index. Mixed Discovery uses ordinary released facets.
+        const { event: _event, ...fields } = action.document;
+        document = { ...fields, ...identity, owner: 'semantic' };
+      }
     }
     if (document === undefined) actions.push({ op: 'delete', id, version: snapshot.position });
     else {

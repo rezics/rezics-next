@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ComponentProps, type ReactNode } from 'react';
-import { FileText, Music } from 'lucide-react';
+import { CalendarDays, FileText, Music } from 'lucide-react';
 import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -11,7 +11,7 @@ import { Exposure } from '../kernel/exposure';
 import { ShellPathLink } from '../shell/path-link';
 import { useSession } from '../session/query';
 import { searchSessionOwner } from './search-session-owner';
-import { searchNeedsAdvanced, searchUsesSession, searchSessionLifetime } from './scoped-search-lifetime';
+import { searchNeedsAdvanced, searchUsesSession, searchReadingScope } from './scoped-search-lifetime';
 import { searchUnavailablePage } from './search-recovery';
 import { useSearchQuery } from './use-search-query';
 import { isRealmDiscoverySearch, realmDiscoveryQueryOptions } from './realm-discovery-loader';
@@ -162,6 +162,16 @@ function VisitResults(props: ResultsProps) {
   ] as const;
   const links = !props.readLocation && (
     <>
+      <Exposure operation="subject.facets">
+        <ShellPathLink
+          className="ui-touch-target flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted"
+          path="/search/events"
+          href={'/' + locale + '/search/events'}
+        >
+          <CalendarDays aria-hidden className="size-4 shrink-0" />
+          {m.event_title()}
+        </ShellPathLink>
+      </Exposure>
       <Exposure operation="subject.search_about">
         <ShellPathLink
           className="ui-touch-target flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted"
@@ -210,10 +220,9 @@ function VisitResults(props: ResultsProps) {
           railPreference={railPreference}
           searchLinks={links}
           {...props}
-          reader={requiresReader ? (reader ?? undefined) : undefined}
           session={reader}
           signedOut={session.state === 'signed-out'}
-          key={searchSessionLifetime(locale, { ...request, cursor: undefined }, reader ?? undefined)}
+          key={searchReadingScope(locale, request)}
         />
       )}
     </div>
@@ -224,20 +233,18 @@ function LoadedVisitResults({
   request,
   pathname,
   locale,
-  reader,
   session,
   readLocation,
   ...presentation
 }: ResultsProps & {
   railPreference: readonly [boolean, (value: boolean) => void];
   searchLinks: ReactNode;
-  reader: string | undefined;
   session: string | null;
   signedOut: boolean;
 }) {
   const access = useAdvancedSearchAccess();
   const denied = access.search === 'denied' || (access.advanced === 'denied' && searchNeedsAdvanced(request));
-  const { data, readerOwner, retry, checkSpelling } = useSearchQuery(locale, request, reader, {
+  const { data, readerOwner, retry, readWindow } = useSearchQuery(locale, request, session ?? undefined, {
     pathname,
     standalone: true,
     denied,
@@ -254,8 +261,8 @@ function LoadedVisitResults({
       session={session}
       advancedSearch={access.reader !== null}
       readerOwner={readerOwner}
+      readWindow={readWindow}
       onRetry={retry}
-      onCheckSpelling={checkSpelling}
       {...(realms.data ? { realmDiscovery: realms.data } : {})}
       standalone
     />

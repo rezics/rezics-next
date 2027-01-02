@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Info } from 'lucide-react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -34,10 +35,8 @@ export type WorkCastNavigation = {
   cursor?: string | null;
   hasPrevious?: boolean;
   hasNext?: boolean;
-  previousCursor?: string | null;
-  previousHref?: string | undefined;
+  pages?: Extract<ComponentProps<typeof VisitedPageNavigation>, { href: unknown }> | undefined;
   returnHistory?: readonly (string | null)[] | undefined;
-  previousHistory?: readonly (string | null)[] | undefined;
   returnState?: WorkCastReturn | undefined;
   restartHref?: string | undefined;
 };
@@ -233,15 +232,7 @@ export function WorkCastWindow({
   const options = { locale: value.locale as never };
   const fallbackRestart = restartAddress(value, navigation);
   const restartHref = navigation?.restartHref ?? fallbackRestart;
-  const previousWindowHref =
-    navigation?.hasPrevious && navigation.previousHref
-      ? castAddressAt(navigation.previousHref, {
-          context: currentContext,
-          node: navigation.node ?? 'work-cast',
-          presentation,
-          ...(navigation.previousHistory ? { history: [...navigation.previousHistory] } : {}),
-        })
-      : undefined;
+  const pages = navigation?.pages;
 
   useLayoutEffect(() => {
     if (returnKey === 'null') return;
@@ -481,11 +472,6 @@ export function WorkCastWindow({
         (navigation?.hasNext || navigation?.cursor || navigation?.hasPrevious) && (
           <p className="text-sm text-muted-foreground">{m.work_cast_window_scope({}, options)}</p>
         )}
-      {previousWindowHref && (
-        <a data-slot="previous-group" href={previousWindowHref} className={castLink}>
-          {m.work_cast_previous_window({}, options)}
-        </a>
-      )}
       {items.length === 0 ? (
         <p role="status">{m.subject_relation_empty_page({}, options)}</p>
       ) : presentation === 'credit-order' || !projected.groups.length ? (
@@ -578,6 +564,25 @@ export function WorkCastWindow({
             </section>
           )}
         </div>
+      )}
+      {pages && (
+        <VisitedPageNavigation
+          {...pages}
+          href={(target) => {
+            const history = navigation?.returnHistory ?? [];
+            const index = history.indexOf(target ?? null);
+            const previous =
+              target === pages.offered
+                ? [...history, navigation?.cursor ?? null]
+                : history.slice(0, Math.max(0, index));
+            return castAddressAt(pages.href(target), {
+              context: currentContext,
+              node: navigation?.node ?? 'work-cast',
+              presentation,
+              history: previous,
+            });
+          }}
+        />
       )}
     </div>
   );

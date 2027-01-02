@@ -1,3 +1,4 @@
+import { retainFollowsProgress, touchFollowsVertices } from './selected-follows-checkpoint.ts';
 import { declareAuthoredHistory } from './account-erasure-roles.ts';
 import { jsonObjectParameter } from '../database/json.ts';
 import { subjectPageSlot, recordSubjectPageDiff, invalidateSubjectPage } from './subject-page-publication-native.ts';
@@ -477,6 +478,7 @@ export async function moderateStatement(
         });
       }
       await finishFollowsReservation?.();
+      if (options.action !== 'restore' && property === 'wdt:P155') await touchFollowsVertices(tx, [options.subject]);
       if (isArtworkProperty(property) && !(await redirectOf(tx, options.subject)))
         await reconcileWikiArtwork(tx, options.subject, current.type, publicationRelease, {
           visible: current.visibility === 'visible',
@@ -530,7 +532,7 @@ export async function moderateStatement(
         events,
       };
     },
-  );
+  ).catch(retainFollowsProgress);
   return {
     ...command.value,
     component: { partition: command.partition, epoch: command.epoch, position: command.position },

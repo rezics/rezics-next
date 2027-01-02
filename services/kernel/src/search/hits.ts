@@ -1,5 +1,6 @@
-import { searchFactKind, type CalendarDate, type FilterRelease } from '@rezics/filter';
+import { searchFactKind, type CalendarDate, type FilterRelease, type EDITION_CARD_PROPERTIES } from '@rezics/filter';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
+import { disclosedBookQualifier } from '../semantic/book-topics.ts';
 import { chooseTexts } from './disclosure/admission.ts';
 export { chooseTexts } from './disclosure/admission.ts';
 import { discloseFacetValues } from './facets.ts';
@@ -17,12 +18,16 @@ export type Fact =
   | ({ kind: 'time' } & CalendarDate)
   | { kind: 'quantity'; amount: string; unit: string }
   | { kind: 'code'; value: string };
+export type CardItem = Extract<Fact, { kind: 'item' }>;
+export type EditionDetails = Partial<Record<(typeof EDITION_CARD_PROPERTIES)[number], CardItem>>;
 export type SearchHit = {
   id: string;
   type: string;
   labels: Record<string, string>;
   descriptions?: Record<string, string>;
   facts?: Record<string, Fact[]>;
+  bookTags?: CardItem[];
+  editionDetails?: EditionDetails;
   matchEvidence?: MatchEvidence;
 };
 
@@ -137,14 +142,14 @@ export function pendingFacts(
   const kept = new Map<string, { values: Pending[]; seen: Set<string> }>(
     properties.map((property) => [property, { values: [], seen: new Set() }]),
   );
-  for (const { property, value, facet } of subject.statements) {
+  for (const { property, value, facet, qualifiers } of subject.statements) {
     const entry = facet && kept.get(property);
     if (
       !facet ||
       facet.kind === 'quantity-unproven' ||
       facet.kind === 'time-unproven' ||
       !entry ||
-      entry.values.length === FACTS_PER_PROPERTY
+      entry.seen.size === FACTS_PER_PROPERTY
     )
       continue;
     const fact: Pending =
@@ -163,6 +168,12 @@ export function pendingFacts(
     const key = JSON.stringify(fact);
     if (entry.seen.has(key)) continue;
     entry.seen.add(key);
+    // Explicit card facts lose their qualifiers. A withheld tag consumes its place in the prefix.
+    if (
+      property === 'schema:keywords' &&
+      (fact.kind !== 'item' || qualifiers?.some((part) => !disclosedBookQualifier(part.property, part.value)))
+    )
+      continue;
     entry.values.push(fact);
   }
   return new Map([...kept].map(([property, { values }]) => [property, values]));
@@ -193,15 +204,10 @@ export async function projectFacts(
         values.flatMap((value): Fact[] => {
           if (value.kind !== 'item') return [value];
           const target = visible.get(value.id);
-          return target
-            ? [
-                {
-                  kind: 'item',
-                  id: value.id,
-                  labels: chooseTexts(target.labels, languages, originalLanguage(target)),
-                },
-              ]
-            : [];
+          if (!target || (property === 'schema:keywords' && target.type !== 'skos:Concept')) return [];
+          const labels = chooseTexts(target.labels, languages, originalLanguage(target));
+          if (property === 'schema:keywords' && !Object.values(labels).some((label) => label.trim())) return [];
+          return [{ kind: 'item', id: value.id, labels }];
         }),
       ]),
     ),

@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Split, Trash2 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { documentVersion } from '@rezics/document';
-import type { EditorExtensionControls, EditorExtensionTools } from '@rezics/editor';
+import { EditorExtensionAction, type EditorExtensionControls, type EditorExtensionTools } from '@rezics/editor';
 import {
   isVariant,
   newAlternativeId,
@@ -275,18 +275,13 @@ export function VariantInsert({ host, tools }: { host: ChoiceHost; tools: Editor
   const copy = authorCopy[host.locale];
   return (
     <>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="ui-control-sm"
-        aria-haspopup="dialog"
-        title={copy.variant + ' · /variant'}
-        onClick={() => setOpen(true)}
-      >
-        <Split aria-hidden />
-        {copy.variant}
-      </Button>
+      <EditorExtensionAction
+        id="variant"
+        icon={Split}
+        label={copy.variant}
+        hint="/variant"
+        onSelect={() => setOpen(true)}
+      />
       {open || tools.shortcut === '/variant' ? (
         <VariantDialog
           key={tools.request}

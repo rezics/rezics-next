@@ -1102,22 +1102,9 @@ async function restoreCollection(
   await page.getByRole('option', { name: prepared.title }).waitFor({ state: 'visible', timeout: 30_000 });
   await page.getByRole('option', { name: prepared.title }).click();
   await page.getByRole('button', { name: 'Review this exact selection', exact: true }).click();
-  await page
-    .getByText('I reviewed the selected occurrences and understand that this creates a new private Collection.')
-    .waitFor({ state: 'visible' });
-  await page
-    .getByRole('checkbox', {
-      name: 'I reviewed the selected occurrences and understand that this creates a new private Collection.',
-    })
-    .check();
-  await page.getByRole('button', { name: 'Apply this review', exact: true }).click();
-  await page.getByRole('button', { name: 'Read the current Collection', exact: true }).waitFor({
-    state: 'visible',
-    timeout: 60_000,
-  });
+  await page.getByRole('button', { name: 'Recover in a new private Collection (2 selected)', exact: true }).click();
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole('button', { name: 'Read the current Collection', exact: true }).click();
   const receiving = page.locator('[data-receiving-collection]');
   const restored = receiving.and(page.locator('[aria-busy="false"]:not([data-receiving-collection=""])'));
   try {
@@ -1385,12 +1372,6 @@ async function restoreOwnerLibrary() {
     .getByRole('button', { name: `3. ${await message('en', 'library_archive_review_step')}`, exact: true })
     .click();
   await page.getByRole('button', { name: await message('en', 'library_archive_entry_review'), exact: true }).click();
-  await page
-    .getByRole('checkbox', {
-      name: await message('en', 'library_archive_entry_confirm'),
-      exact: true,
-    })
-    .check();
   const finishLabelReplies = observeArchiveLabelServerReplies(page);
   await page.getByRole('button', { name: await message('en', 'library_archive_entry_apply'), exact: true }).click();
   const results = page.getByRole('region', { name: await message('en', 'library_archive_results_step'), exact: true });
@@ -1609,24 +1590,14 @@ async function restoreOwnerLibrary() {
   );
   await mapOccurrence.click();
   await page.getByLabel(await message('en', 'library_copy_edition')).fill(prepared.subjectId);
-  await page.getByRole('button', { name: 'Read current profile choices', exact: true }).click();
   const pair = page.getByRole('combobox', { name: await message('en', 'library_archive_progress_pair') });
   await pair.waitFor({ state: 'visible', timeout: 30_000 });
   await pair.click();
   await page.getByRole('option', { name: /^Amount · pages?$/i }).click();
   await page.getByRole('button', { name: 'Review this exact mapping', exact: true }).click();
   await page
-    .getByRole('checkbox', {
-      name: await message('en', 'library_archive_progress_consent'),
-      exact: true,
-    })
-    .check();
-  await page.getByRole('button', { name: 'Confirm and create this Session', exact: true }).click();
-  await page.getByRole('button', { name: 'Read current Session and exact units', exact: true }).waitFor({
-    state: 'visible',
-    timeout: 60_000,
-  });
-  await page.getByRole('button', { name: 'Read current Session and exact units', exact: true }).click();
+    .getByRole('button', { name: await message('en', 'library_archive_progress_confirm'), exact: true })
+    .click();
   const openRestoredSession = page.getByRole('link', {
     name: await message('en', 'library_archive_progress_open_session'),
     exact: true,

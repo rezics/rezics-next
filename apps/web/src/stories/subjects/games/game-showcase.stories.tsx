@@ -1,3 +1,6 @@
+import { openPrivateLabels } from '../../support/book-shelf';
+import { visitedPageName } from '../../support/visited-page-name';
+import { storyVisitor, useStoryMember } from '../../support/visitor';
 import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { useMemo } from 'react';
@@ -68,6 +71,8 @@ function GameShowcase({
     | 'expansion'
     | 'release'
     | 'download'
+    | 'playtest'
+    | 'ended'
     | 'visitor'
     | 'short'
     | 'lantern'
@@ -101,6 +106,8 @@ function GameShowcase({
     bundle: gamePackages[2]!.id,
     release: gameReleases[1]!.id,
     download: gameReleases[0]!.id,
+    playtest: gameId(8040),
+    ended: gameId(8041),
     short: gameRelated[0]!.id,
     lantern: lanternVersion.id,
     kit: quayPackRelease.id,
@@ -115,7 +122,7 @@ function GameShowcase({
   }[entry];
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
-  const signedIn = state !== 'sparse' && entry !== 'visitor' && entry !== 'videoGuest';
+  const signedIn = useStoryMember() && state !== 'sparse' && entry !== 'visitor' && entry !== 'videoGuest';
   const configure = useMemo(
     () => () => {
       const release = prepareGameShowcase(state, signedIn ? artwork : undefined);
@@ -187,7 +194,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Main: Story = {
   name: 'Harbour Lights · Compare editions and add-ons',
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, globals }) => {
     const page = within(canvasElement);
     const title = gameSummary(game.id, getLocale()).label.value;
     const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 });
@@ -198,8 +205,12 @@ export const Main: Story = {
     await expect(
       within(statuses).getByRole('button', { name: m.work_audience_playing({ count: '25' }) }),
     ).toBeVisible();
-    await expect(await lead.findByRole('button', { name: m.library_subject_add_collection() })).toBeVisible();
-    await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
+    if (storyVisitor(globals) === 'Signed In') {
+      await expect(await lead.findByRole('button', { name: m.library_subject_add_collection() })).toBeVisible();
+      await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
+    } else {
+      await expect(lead.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    }
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
     const bundleName = gameSummary(gamePackages[2]!.id, getLocale()).label.value;
     const link = await within(section).findByRole('link', { name: bundleName }, { timeout: 15000 });
@@ -217,7 +228,8 @@ export const Main: Story = {
     await expect(header.querySelector('#subject-summary-reading')).toHaveTextContent('Iona returns to North Quay');
     const invitation = await page.findByRole('link', { name: m.subject_community_review() });
     await expect(invitation.closest('[data-slot="subject-ratings-and-reviews"]')).toBeVisible();
-    await expect(invitation).toHaveAttribute('href', expect.stringContaining('/review'));
+    const destination = storyVisitor(globals) === 'Signed In' ? '/review' : '/auth/sign-in';
+    await expect(invitation).toHaveAttribute('href', expect.stringContaining(destination));
     await expect(section.querySelector('a[href*="/requirements"]')).toBeNull();
   },
   parameters: {
@@ -230,6 +242,7 @@ export const Main: Story = {
   },
 };
 export const Visitor: Story = {
+  globals: { visitor: 'guest' },
   name: 'Signed-out overview',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {
@@ -296,9 +309,9 @@ export const AdditionalContent: Story = {
       const labels = [gameSummary(id, getLocale()).label.value, gameSummary(id).label.value];
       return group().findByRole('link', { name: (label) => labels.includes(label) }, { timeout: 15000 });
     };
-    await userEvent.click(await group().findByRole('button', { name: m.work_parts_more() }));
+    await userEvent.click(await group().findByRole('button', { name: visitedPageName('next') }));
     await findAddon(gameAddOns[20]!.id);
-    await userEvent.click(group().getByRole('button', { name: m.work_parts_more() }));
+    await userEvent.click(group().getByRole('button', { name: visitedPageName('next') }));
     const item = await findAddon(last.id);
     const target = new URL(item.getAttribute('href')!, document.baseURI);
     await expect(target.pathname).toBe(subjectHref({ id: last.id, label: item.textContent! }, getLocale()).href);
@@ -837,6 +850,18 @@ export const Releases: Story = {
   name: 'All releases',
   args: { view: 'editions' },
 };
+export const PlatformLanguages: Story = {
+  name: 'Find the Japanese Switch release on page two',
+  args: { view: 'editions', state: 'language-pages', entry: 'visitor' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Switch and Japanese, then follow the next matching release. The same build lists English only on PC. Open Buy, close it and return to the first of two Festival editions.',
+      },
+    },
+  },
+};
 export const ReleasePages: Story = {
   name: 'Find a Windows reissue on the next page',
   args: { view: 'editions', state: 'release-pages' },
@@ -849,13 +874,29 @@ export const ReleasePages: Story = {
     },
   },
 };
+export const ReleaseTitleInteraction: Story = {
+  args: { view: 'editions', state: 'release-pages' },
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const wait = { timeout: 15_000 };
+    const input = await page.findByRole('searchbox', { name: m.thread_saved_discussions_search() }, wait);
+    await userEvent.type(input, 'reissue');
+    const match = await page.findByRole('button', { name: m.game_later_match() }, wait);
+    await expect(input).toHaveFocus();
+    await userEvent.click(match);
+    const name = gameSummary(gameReleases[3]!.id, getLocale()).label.value;
+    await page.findByRole('link', { name: (title: string) => title.startsWith(name) }, wait);
+    await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
+  },
+};
 export const ReleasePageInteraction: Story = {
   args: { view: 'editions', state: 'release-pages' },
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const wait = { timeout: 15_000 };
-    const controls = within(await page.findByRole('group', { name: m.favorites_filter_page() }, wait));
+    const controls = within(await page.findByRole('group', { name: m.game_release_filter() }, wait));
     const filters = controls.getByRole('button', { name: m.search_filters() });
     await userEvent.click(filters);
     const dialog = within(
@@ -868,7 +909,7 @@ export const ReleasePageInteraction: Story = {
     await waitFor(() => expect(filters).toHaveFocus());
     await userEvent.type(controls.getByRole('searchbox'), 'reissue');
     await expect(controls.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 0, total: 2 }));
-    const next = page.getByRole('link', { name: m.subject_connections_next() });
+    const next = page.getByRole('link', { name: visitedPageName('next') });
     next.focus();
     await userEvent.keyboard('{Enter}');
     const name = gameSummary(gameReleases[3]!.id, getLocale()).label.value;
@@ -879,22 +920,20 @@ export const ReleasePageInteraction: Story = {
     await page.findByRole('heading', { level: 1, name }, wait);
     canvasElement.ownerDocument.defaultView!.history.back();
     await waitFor(() => expect(page.getByRole('link', reissue)).toHaveFocus(), wait);
-    const restored = within(page.getByRole('group', { name: m.favorites_filter_page() }));
+    const restored = within(page.getByRole('group', { name: m.game_release_filter() }));
     await expect(restored.getByRole('searchbox')).toHaveValue('reissue');
     await expect(restored.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 1, total: 2 }));
     await expect(restored.getByText(language)).toBeVisible();
     await expect(restored.getByText('Windows')).toBeVisible();
-    await userEvent.click(page.getByRole('link', { name: m.subject_connections_next() }));
-    await page.findByText(m.public_read_sparse(), {}, wait);
-    await userEvent.click(page.getByRole('link', { name: m.subject_connections_next() }));
+    await userEvent.click(page.getByRole('link', { name: visitedPageName('next') }));
     await page.findByText(m.favorites_filter_count({ shown: 0, total: 2 }), {}, wait);
     await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
-    // A returned reading must still know how to cross the sparse window in reverse.
-    for (const number of [3, 2]) {
-      await userEvent.click(page.getByRole('link', { name: m.subject_connections_previous() }));
-      await page.findByText(m.subject_connections_page_status({ page: number }), {}, wait);
-      await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
-    }
+    // The empty window has no page number. Return to the exact address retained across the detail visit.
+    const earlier = page.getByRole('link', { name: visitedPageName(2) });
+    await expect(earlier).toHaveAttribute('href', next.getAttribute('href'));
+    await userEvent.click(earlier);
+    await page.findByRole('status', { name: m.library_window_number({ page: 2 }) }, wait);
+    await expect(page.getByRole('searchbox', { name: m.thread_saved_discussions_search() })).toHaveValue('reissue');
     await expect(page.getByRole('link', reissue)).toBeVisible();
   },
 };
@@ -912,12 +951,34 @@ export const VideoWork: Story = {
       await expect(canvas.queryByRole('button', { name: m.shell_open_navigation() })).toBeNull();
     }
     await expect(await canvas.findByRole('heading', { name: m.video_comments_heading() })).toBeVisible();
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="video-appearances"] li a')).toBeVisible());
     await expect(
       canvasElement.querySelector('[data-slot="work-rating-headline"], [data-slot="personal-rating-trigger"]'),
     ).toBeNull();
   },
 };
-export const VideoGuest: Story = { args: { entry: 'videoGuest' } };
+export const VideoCommentArrival: Story = {
+  parameters: memberVideo,
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'trailer' },
+  async play({ canvasElement, globals }) {
+    if (storyVisitor(globals) !== 'Signed In') return;
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('button', { name: m.video_comment_write() }, { timeout: 15_000 }));
+    const editor = await body.findByRole('textbox', { name: m.video_comment_write() });
+    const note = 'The lantern is already lit here.';
+    await userEvent.type(editor, note);
+    const send = body.getByRole('button', { name: m.thread_write_send() });
+    await waitFor(() => expect(send).toBeEnabled(), { timeout: 6_000 });
+    await userEvent.click(send);
+    await expect(await body.findByRole('link', { name: m.video_comment_view_sent() })).toBeVisible();
+    await expect(body.queryByRole('button', { name: m.thread_saved_discussions_refresh() })).toBeNull();
+    await expect(await body.findByText(note, {}, { timeout: 6_000 })).toBeVisible();
+    await expect(body.queryByRole('link', { name: m.video_comment_view_sent() })).toBeNull();
+  },
+};
+
+export const VideoGuest: Story = { globals: { visitor: 'guest' }, args: { entry: 'videoGuest' } };
 export const VideoRating: Story = {
   parameters: memberVideo,
   name: 'Rate a video without leaving playback',
@@ -1244,22 +1305,46 @@ export const ReturnToTrailer: Story = {
 };
 
 export const Requirements: Story = { args: { view: 'requirements' } };
+export const ProductComparison: Story = {
+  name: 'Compare the base game, deluxe edition, Switch bundle and Windows DLC',
+  args: { view: 'contents', entry: 'visitor' },
+};
+export const LimitedPlaytest: Story = {
+  name: 'Apply for a playtest and review save transfer',
+  args: { state: 'playtests', entry: 'playtest' },
+};
+export const EndedPlaytest: Story = {
+  name: 'Expired playtest with feedback and a route to other releases',
+  args: { state: 'playtests', entry: 'ended' },
+};
+export const HandheldRequirements: Story = {
+  name: 'Compare handheld tests by build and input',
+  args: { entry: 'download', view: 'requirements' },
+};
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
 export const GameRelease: Story = {
   name: 'Game release with downloads',
   args: { entry: 'download' },
 };
+async function openGameRelease(canvasElement: HTMLElement, id: string) {
+  const page = within(canvasElement);
+  const wait = { timeout: 15_000 };
+  const releases = await page.findByRole('link', { name: m.game_choose_release() }, wait);
+  await userEvent.click(releases);
+  const title = gameSummary(id, getLocale()).label.value;
+  const release = () => page.getByRole('link', { name: (name) => name.startsWith(title) });
+  const row = await waitFor(release, wait);
+  await expect(row.getAttribute('href')).toContain('/subjects/' + id + '/');
+  await userEvent.click(row);
+  return release;
+}
+
 export const DownloadRelease: Story = {
   tags: ['!dev', 'interaction'],
   name: 'Signed-out work to release downloads',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {
-    const locale = getLocale();
-    const id = gameReleases[0]!.id;
-    const address = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale);
-    const card = () => canvasElement.querySelector<HTMLAnchorElement>('[data-slot="game-edition-preview"] a');
-    await waitFor(() => expect(card()).toHaveAttribute('href', address.href), { timeout: 15_000 });
-    await userEvent.click(card()!);
+    await openGameRelease(canvasElement, gameReleases[0]!.id);
     const group = await waitFor(
       () => {
         const element = canvasElement.querySelector<HTMLElement>('[data-slot="game-external-links"]');
@@ -1287,19 +1372,7 @@ export const StoreRelease: Story = {
   name: 'Buy from the exact game release',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {
-    const release = gameReleases[1]!.id;
-    const address = subjectHref({ id: release, label: gameSummary(release, getLocale()).label.value }, getLocale());
-    const card = await waitFor(
-      () => {
-        const link = canvasElement.querySelector<HTMLAnchorElement>(
-          `[data-slot="game-edition-preview"] a[href="${address.href}"]`,
-        );
-        if (!link) throw new Error('Waiting for the card release');
-        return link;
-      },
-      { timeout: 15_000 },
-    );
-    await userEvent.click(card);
+    const row = await openGameRelease(canvasElement, gameReleases[1]!.id);
     const buy = await within(canvasElement).findByRole('button', { name: m.offer_buy() }, { timeout: 15_000 });
     await expect(canvasElement.querySelector('a[href^="https://store.north-quay.example/"]')).toBeNull();
     await userEvent.click(buy);
@@ -1310,6 +1383,10 @@ export const StoreRelease: Story = {
     await expect(store).toHaveAttribute('href', 'https://store.north-quay.example/harbour/card');
     const source = chooser.getAllByRole('link').find((item) => item.getAttribute('href') === gameSource);
     await expect(source).toHaveTextContent(m.subject_source());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(buy).toHaveFocus());
+    await userEvent.click(within(canvasElement).getByRole('link', { name: m.recording_reader_return() }));
+    await waitFor(() => expect(row()).toHaveFocus(), { timeout: 15_000 });
   },
 };
 
@@ -1412,5 +1489,33 @@ export const ReviewsSectionFailure: Story = {
           'Only reviews are unavailable. Game facts and exact releases remain usable. The installed section retry reads the same review address.',
       },
     },
+  },
+};
+
+export const GameAlerts: Story = {
+  name: 'Harbour Lights · Preview a demo alert',
+  async play({ canvasElement, globals }) {
+    if (storyVisitor(globals) !== 'Signed In') return;
+    await waitFor(() => expect(canvasElement.querySelector('[data-subject-label-access]')).toBeTruthy(), {
+      timeout: 15_000,
+    });
+    const { menu } = await openPrivateLabels({ canvasElement });
+    await userEvent.click(await menu.findByText(m.library_alert_title()));
+    await userEvent.click(await menu.findByRole('combobox', { name: m.inbox_kind_unknown() }));
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole('option', { name: m.work_role_demo() }));
+    await waitFor(() => expect(menu.getByRole('button', { name: m.feeds_author_updates_subscribe() })).toBeEnabled());
+  },
+  parameters: {
+    admitted: [
+      ...defaultStoryAdmissions,
+      'library_label.assignment_list',
+      'library_label.list',
+      'library_label.create',
+      'library_label.assign',
+      'library_label.unassign',
+      'search',
+      'search_advanced',
+    ],
   },
 };

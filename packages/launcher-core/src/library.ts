@@ -17,6 +17,7 @@ import * as v from 'valibot';
 import { executableKey, matchGame } from './extensions/game-evidence.ts';
 import { readBounded, revisionOf } from './extensions/registry.ts';
 import { instanceView, type Instances, type LocalInstance, type StoredInstance } from './instances.ts';
+import type { InstallationIssue } from '@rezics/launcher-contract';
 import { fileInfo, Locks, writeJson } from './storage.ts';
 
 const gameId = v.pipe(v.string(), v.regex(/^game-[a-zA-Z0-9_-]{1,115}$/u));
@@ -254,8 +255,9 @@ export class GameLibraryStore {
   }
 
   private async snapshot(change?: unknown, signal?: AbortSignal): Promise<GameLibrary> {
+    const damaged: InstallationIssue[] = [];
     const [records, state] = await Promise.all([
-      this.instances.activeRecords(),
+      this.instances.activeRecords(damaged),
       this.workbench.list().catch(() => undefined),
     ]);
     const providers = await libraryProviders(records, this.root, state);
@@ -281,6 +283,7 @@ export class GameLibraryStore {
       providers,
       revision: revisionOf(data),
       instances: records.map(instanceView),
+      ...(damaged.length && { damaged }),
       ...(issue && { issue }),
     };
   }

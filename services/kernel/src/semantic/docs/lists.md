@@ -36,6 +36,18 @@ genre locator can supply one current, labelled, unredirected Concept. Apply the 
 stale or unlabelled first value never triggers a replacement seek. Keep the four-property limit
 after disclosure. Exclude this live profile from prepared cards and the sampled preview.
 
+Search can request `bookCardDetails` independently, pinned to its release digest and activation head.
+The public Zone preview takes one locator each for keywords and genre on up to four sampled Books.
+[Book result tags](../../search/docs/requests.md#book-result-tags) take a short keyword prefix
+in one batch of up to 20 original Books and Editions. For target-keyed relations only, additional exact addresses can put
+a selected tag before the prefix. Read its current Global slot in the same batch and require the
+statement itself to name the requested Concept. Apply the same provenance, visibility, spoiler
+level zero and label checks to every candidate. Redirected holders or Concepts cannot supply tags.
+For an Edition take the first raw locator for each released translator, publisher and distribution
+format. Require the exact visible target and its admitted Type. Apart from an explicit spoiler level
+of zero, qualified statements stay in the full context. Never refill a missing or withheld property.
+Neither mode contributes to stored cards or changes the card's ordinary fact selection.
+
 For [one Work’s Editions](../../search/docs/works-and-credits.md#editions-of-one-work), the
 `workEditions` choice reserves all four slots for the Edition’s language, distribution format,
 publication date and publisher. Use only released public fields. Select format and publisher
@@ -208,8 +220,16 @@ compares both paths with a disclosed count and checks a security revision change
 The reader selects the Global About slot and the released name and language properties needed for language
 fallback. It retains at most one exact Post revision per Subject. Content checks publication, the Subject link
 and reader access before using a candidate. It repeats those checks for the selected page and publishes the
-body only if the Semantic observation still confirms the same selection. A separate `recommendation: 'authors'`
-read requests optional author credits for selected creative works. Credit availability never decides admission.
+body only if the Semantic observation still confirms the same selection.
+
+The existing `recommendation: 'authors'` read requests optional credits for up to 20 selected creative
+works. For Books the same relation packet includes the released `schema:keywords` prefix. At most
+four raw locators per property enter the packet. The four **selected slots per work** go first to
+authors, including their lookahead. Up to three remaining slots can supply tags under the same
+[direct link, label and spoiler rules](#current-list-presentation-facts) as Search. No refill or
+per-Book lookup runs. Author and qualifier identities take precedence in the existing 100-key pages.
+Skip optional tags that would require another mapping page or push closing reads past one page.
+Credit and tag availability never decide admission.
 
 The complete Search plan uses the following selection rules. It reads the current terminal Type's admitted credit properties,
 forward order/derivation/world/membership/association properties and time properties. The Type owns each category;

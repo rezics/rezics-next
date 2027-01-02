@@ -23,10 +23,10 @@ Keep each command’s exact body and `Idempotency-Key` until acknowledged.
 
 | Suffix | Action |
 | --- | --- |
-| `:appendSelectionBatch` | In `selection` mode, submit `batchId` and 1–1,024 `occurrenceIds` per batch. Include every ancestor explicitly. |
-| `:freezeSelection` | Close this selection input. Changes need another stage. A deliberately frozen empty selection means withdrawal. |
+| `:appendSelectionBatch` | In `selection` mode, submit `batchId` and 1–1,024 `occurrenceIds` per batch. Include every ancestor explicitly. Supply `expectedInputCount` when adding to a reviewed selection. |
+| `:freezeSelection` | Close input at the required decimal `expectedInputCount`. A deliberately frozen empty selection means withdrawal. |
 | `:advance` | Submit a new `stepId` per step. Continue through source and candidate phases until `candidate.coverageComplete`. |
-| `:progress` | Inspect retained counts, source binding and optional candidate. It cannot allocate, advance or seal a candidate. |
+| `:progress` | Inspect counts, source binding and candidate. While collecting, pass up to 20 distinct `checkOccurrenceIds` to receive only the corresponding `savedOccurrenceIds`. |
 | `:seal` | Finish a fully covered candidate. Check `candidateReady` before review or activation. |
 | `:cancel` | End preparation without changing a publication already committed. |
 
@@ -41,6 +41,11 @@ In an isolated 40-sample interleaved comparison on fresh empty selection stages,
 reached 29.22 ms. These figures exclude settlement, candidate building and activation.
 [Staging cases](../../test/content/hosted-publication-staging.test.ts) cover input beyond
 the direct limit, rollback and source order.
+
+A visible page can recover saved choices through bounded identity-index probes under the admitted
+stage lock. Progress does not enumerate input or advance the stage. Input is append-only. A guarded
+append and every freeze compare the reviewed count under that lock before new work. If the count
+changed, read fresh progress and review the selection. Exact replay still returns its original receipt.
 
 ## Build and seal
 
@@ -91,8 +96,22 @@ Use `GET /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}/comparison`
 `cursor`. [Comparison](hosted-publication-comparison.ts) checks edit authority, initiating
 account epoch, live seal, generation and both pinned pointers. Stale review returns 412.
 
-Examine up to 20 placements and language keys combined, plus bounded lookahead and exact
-counterpart reads. Follow `nextCursor` even on an unchanged page. The candidate pass reports
+A request loads at most 100 ranked placements in preorder. Read the exact opposite ranks,
+occurrences and parent parts in batches. Match by occurrence ID. The `outline` array reports
+added or removed placements, renamed parts and changed parents or positions. Each visible
+side carries a zero-based position including parts, a title and the parent ID and title
+(null at the root). Withhold both sides when the canonical chapter target loses admission.
+The separate `items` array handles chapter-language changes. A matching canonical pin and
+title without language bindings can skip body comparison even on a move. Each candidate has its own [generation](hosted-version-release-candidate.ts).
+Matching node IDs, counts and heights in the [sequence](versioned-outline-sequence.ts) do not establish
+equality of descendant pins, titles or language bindings. Both passes still read every rank.
+Examine up to 20 changed placements, other chapters and language keys combined
+plus bounded lookahead. Follow `nextCursor` even on an unchanged page. The sealed checkpoint
+retains the side, preorder rank and last language key for the remaining life of this preparation
+(at most 24 hours). [Studio](../../../../apps/web/src/studio/release.md#prepared-book-release-activation)
+can retain this opaque position on the device. The read stores no server-side progress.
+Every continuation rechecks the live stage, source and previous publication.
+Ordinary reader cursors still expire after 15 minutes. The candidate pass reports
 additions and replacements. The previous pass finds removals. Match occurrence and language,
 using null for a canonical body with no declared language. A changed target, title or default
 role counts as replacement. If either side loses admission, withhold both sides and the

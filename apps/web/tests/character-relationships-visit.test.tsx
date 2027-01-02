@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
@@ -129,7 +130,7 @@ test('returns retain bounded current addresses, focus only disclosed row keys, a
       expect(saved.focus).toEqual({ holder: appearanceWorkA, statement: firstPage.rows[0]?.statementId });
       expect(saved.cursors).toEqual([null]);
     }
-    await act(async () => findButton(host, m.character_relationships_more()).click());
+    await act(async () => pageButton(host, 'next')!.click());
     expect(reads).toEqual(['opaque-next']);
     expect(host.querySelector('[role=alert]')?.textContent).toContain(m.configured_list_recovery_unavailable());
     expect(host.querySelector('[data-relationship-row]')).toBeNull();
@@ -139,7 +140,7 @@ test('returns retain bounded current addresses, focus only disclosed row keys, a
     expect(reads).toEqual(['opaque-next', 'opaque-next']);
     expect(host.querySelector('[data-relationship-row]')?.textContent).toContain('Autumn work');
     expect(savedVisits.at(-1)?.cursors).toEqual([null, 'opaque-next']);
-    await act(async () => findButton(host, m.character_relationships_previous()).click());
+    await act(async () => pageButton(host, 'previous')!.click());
     expect(reads).toEqual(['opaque-next', 'opaque-next', undefined]);
     expect(savedVisits.at(-1)?.index).toBe(0);
   });

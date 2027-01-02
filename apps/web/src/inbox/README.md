@@ -17,12 +17,14 @@ An account mismatch at the page boundary retires the list and all row commands. 
 supplies the current viewer, applied filters and page actions. Kind-filtered pages allow explicit
 individual acknowledgement, hide the separate achievement notices, and use the same account unread summary. The Web
 page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
-whole page. Next replaces the displayed page, including when it is sparse. Only an empty first page of All without
+whole page. After an empty admission, follow up to three fresh continuations while visible and online. Keep the
+filter and displayed page number. Stop at a row, a repeat, a failure or the end. Keep direct addresses,
+returns, Previous and a page emptied by acknowledgement in place. Only an empty first page of All without
 a kind or a continuation can describe the entire Inbox as caught up. Keep Retry and Back to latest separate
 when an older page fails. Retry stays in the same keyboard position as Next.
 
 Count pages from the latest page. Offer direct jumps to the latest page and recent addresses in the current
-filter. Next follows the single native continuation. A direct visit to an opaque address has no known page number.
+filter. Next starts with the single native continuation. Skipped addresses share the eight-address limit. A direct visit to an opaque address has no known page number.
 Keep at most eight previous addresses and the current page number during a visit to a source, detail or setting.
 This private same-tab trail contains no rows and never enters the URL. Every jump requests a fresh page.
 
@@ -56,8 +58,8 @@ cursor permits individual actions only. Distinguish retrying the original range 
 reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
 capped state and disclosure witness, and lower bounds are labelled as lower bounds. The Inbox page shows the same
-viewer-scoped native summary and a deliberate retry when that read fails or its exact total falls below the unread
-rows on the current page. Only another summary read can supply the total. A valid Retry-After is stored once as an
+viewer-scoped native summary. If a ready exact count falls below the unread rows on a settled page, read the
+count once while visible. Keep a deliberate retry on failure or a continuing mismatch. Only another summary read can supply the total. A valid Retry-After is stored once as an
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
@@ -93,8 +95,9 @@ The header's general notification settings link uses the same private same-tab r
 After fresh admission, return focus to that link without selecting a row or reporting a missing notice.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. The list and Details offer the same private discussion mute for an admitted discussion action. The point read
-runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
-only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/notifications.md#muted-discussions).
+runs on expansion and on explicit status checks. A change hands focus to Check mute status.
+A lost response prompts one read of the same admitted discussion while the control is visible and online.
+Only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/notifications.md#muted-discussions).
 Back from a row reopens the control and checks the discussion again if still admitted. Back to Details
 reads the exact notice again. Expanding the control there checks the current choice.
 Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
@@ -105,7 +108,8 @@ Muting gates future optional delivery without acknowledging an existing notice o
 owner-admitted displayed boundary may mark notices read. Unread continuation does not admit bulk mark-through.
 
 Answers, Status and Saved views filter either native selection. An accepted answer opens the selected
-reply. A clear, status decision or [saved view match](../community/realm-catalogue-navigation.md#saved-discussion-views)
+reply revision. Details separately opens the current reply. Retain the same-tab Inbox return on
+the exact revision, even if that version has since become unavailable. A clear, status decision or [saved view match](../community/realm-catalogue-navigation.md#saved-discussion-views)
 opens the first post. A reply, approval or accepted answer can trigger the first match within
 180 days of publication. Keep the delivery reason independent of the trigger. Use only the current
 `target.status` for a status label and keep saved view names and criteria private. Each kind uses
@@ -195,7 +199,8 @@ The decoder is the capture path for current actor, thread/board titles and addit
 examined rows stay with Content `growth-notice-inbox`; composed Inbox reports request, retained-row and cursor-byte
 bounds and links that producer evidence.
 
-**Cost:** Each Inbox page dispatches one private list request for at most 20 items and zero actor/target requests. Next,
+**Cost:** Each Inbox page dispatches one private list request for at most 20 items and zero actor/target requests.
+An empty initial or forward page can make three further serial reads with the same size limit. Next,
 Previous and browser return each issue a fresh native page read at the selected exact address; a query admission ID
 prevents an earlier cached response from substituting for that read. Pagination retains at most eight prior addresses,
 each paired with All/Unread and its mounted viewer episode, plus one current address and one return receipt. The native

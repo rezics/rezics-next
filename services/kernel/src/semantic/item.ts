@@ -89,8 +89,9 @@ export function relationSlotForStatement(
   property: string,
   body: unknown,
   relation?: RelationDefinition,
+  holder?: string,
 ): string {
-  return items().relationSlotForStatement(subject, property, body, relation);
+  return items().relationSlotForStatement(subject, property, body, relation, holder);
 }
 
 export function relationSlotForApi(
@@ -98,8 +99,9 @@ export function relationSlotForApi(
   property: string,
   relation: RelationDefinition | undefined,
   input: { target?: string; sameAs?: string; key?: string },
+  holder?: string,
 ): string {
-  return items().relationSlotForApi(subject, property, relation, input);
+  return items().relationSlotForApi(subject, property, relation, input, holder);
 }
 
 export function itemFacts(subjectId: string, input: unknown, _type?: string, release?: Release): Fact[] {

@@ -74,8 +74,9 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     viewer?.state === 'signed-out' ? null : viewer?.state === 'signed-in' ? (viewer.subject ?? undefined) : undefined;
   const [attempt, retry] = useState(0);
   const [start, setStart] = useState(0);
+  const [notice, explain] = useState<'changed' | 'retired'>();
   const [page, setPage] = useState<{
-    state: 'lost' | 'failed' | 'ready' | 'changed' | 'retired';
+    state: 'lost' | 'failed' | 'ready';
     ids: string[];
     records: Map<string, SubjectPreviewRecord>;
     key: string;
@@ -101,6 +102,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
   }, [key, page, kept]);
   function navigate(next: number, target?: string) {
     if (!active()) return;
+    explain(undefined);
     if (page?.state === 'ready') previousIds.current = page.ids;
     restoreFocus.current = target ? '[data-edition="' + target + '"]' : 'li :is(a,button)';
     setExpanded([]);
@@ -116,11 +118,20 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     origin.locale === getLocale();
   function retire(state: 'changed' | 'lost' | 'retired') {
     previousIds.current = undefined;
-    restoreFocus.current = 'button:enabled';
+    restoreFocus.current = state === 'lost' ? 'button:enabled' : '[data-reply-change]';
     keep(undefined);
     setExpanded([]);
     compareWith(undefined);
-    setPage({ key, ids: [], records: new Map(), state });
+    if (state === 'lost') {
+      explain(undefined);
+      setPage({ key, ids: [], records: new Map(), state });
+      return;
+    }
+    // One read for the new list, never a guess at a replacement edition.
+    // Resetting kept and previousIds also prevents a second automatic reset.
+    explain(state);
+    setStart(0);
+    retry((value) => value + 1);
   }
   const reset = useEffectEvent(retire);
   const missingKept = useEffectEvent(
@@ -186,21 +197,22 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
   const keptIndex = kept ? page.ids.indexOf(kept.id) : -1;
   const partial = page.records.size < ids.length || (start > 0 && !ids.length);
   const message =
-    page.state === 'retired'
-      ? m.reply_pair_retired()
-      : page.state === 'changed'
-        ? m.reply_evidence_edition_updated()
-        : page.state === 'lost'
-          ? m.reply_evidence_unavailable()
-          : page.state === 'failed'
-            ? m.reply_evidence_failed()
-            : !page.ids.length
-              ? m.reply_evidence_none()
-              : partial
-                ? m.reply_evidence_partial()
-                : null;
+    page.state === 'lost'
+      ? m.reply_evidence_unavailable()
+      : page.state === 'failed'
+        ? m.reply_evidence_failed()
+        : !page.ids.length
+          ? m.reply_evidence_none()
+          : partial
+            ? m.reply_evidence_partial()
+            : null;
   return (
     <div className="space-y-3" ref={choices}>
+      {notice && page.state === 'ready' && page.records.size > 0 && (
+        <p data-reply-change role="status" tabIndex={-1} className="text-sm">
+          {notice === 'changed' ? m.reply_evidence_edition_updated() : m.reply_pair_retired()}
+        </p>
+      )}
       {kept && keptIndex >= 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
           <p className="min-w-0 flex-1 basis-48">{m.reply_pair_choose({ id: shortenIdentifier(kept.id, page.ids) })}</p>
@@ -270,6 +282,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
                         aria-expanded={comparing ? undefined : opened}
                         onClick={(event) => {
                           if (!active()) return;
+                          explain(undefined);
                           if (comparing) return compareWith(id);
                           event.currentTarget.focus({ preventScroll: true });
                           setExpanded((rows) =>
@@ -326,14 +339,16 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
       {message && (
         <div className="space-y-2">
           <p role="status">{message}</p>
-          <Button
-            type="button"
-            className="ui-control"
-            variant="outline"
-            onClick={() => navigate(page.state === 'ready' || page.state === 'failed' ? start : 0)}
-          >
-            {m.subject_view_retry()}
-          </Button>
+          {(page.state !== 'ready' || partial) && (
+            <Button
+              type="button"
+              className="ui-control"
+              variant="outline"
+              onClick={() => navigate(page.state === 'ready' || page.state === 'failed' ? start : 0)}
+            >
+              {m.subject_view_retry()}
+            </Button>
+          )}
         </div>
       )}
       {page.state === 'ready' && page.ids.length > windowSize && (

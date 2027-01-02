@@ -5,11 +5,11 @@ SELECT position::text AS position,
        subject,
        data,
        recorded_at::text AS time
-FROM core.outbox
+FROM core.outbox r
 WHERE subject = $1::text
   AND type IN (
     'com.rezics.rating.vote.changed.v1',
     'com.rezics.rating.identity-repair.page.v1',
     'com.rezics.rating.identity-work.changed.v1'
   )
-ORDER BY position, event_seq;
+ORDER BY r.position, event_seq;

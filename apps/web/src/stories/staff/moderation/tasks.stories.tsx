@@ -2,20 +2,21 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { handoffNote } from './fixture';
+import { visitedPageName } from '../../support/visited-page-name';
 import { PageStory } from '../../page';
 import { backToStaff, rememberStaffVisit, prepareStaffFixture, staffViewer } from '../workspace/fixture';
 
 const meta = {
   title: 'Staff/Moderation/My Tasks',
   parameters: { layout: 'fullscreen' },
-  render: (_, { canvasElement }) => (
+  render: (_, { canvasElement, parameters }) => (
     <PageStory
       onReady={rememberStaffVisit(canvasElement)}
       path="/platform/staff?view=tasks"
       visitor="Signed In"
       accountId={staffViewer}
       credentialMode="session"
-      prepareFixture={() => prepareStaffFixture()}
+      prepareFixture={() => prepareStaffFixture('operator', { priorityChanged: parameters.priorityChanged === true })}
     />
   ),
 } satisfies Meta;
@@ -27,13 +28,13 @@ export const AcceptHandoff: StoryObj<typeof meta> = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, userEvent }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.threads_next_page() }));
+    await userEvent.click(await view.findByRole('button', { name: visitedPageName(2) }));
     await waitFor(() => expect(view.getByText(m.staff_triage_urgent()).closest('a')).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await view.findByText(m.moderation_queue_submission());
     backToStaff(canvasElement);
     await waitFor(() => expect(view.getByText(m.staff_triage_urgent()).closest('a')).toHaveFocus());
-    await userEvent.click(view.getByRole('button', { name: m.moderation_workbench_previous() }));
+    await userEvent.click(view.getByRole('button', { name: visitedPageName(1) }));
     const offer = await view.findByText(m.staff_triage_incoming());
     const href = offer.closest('a')!.getAttribute('href');
     await userEvent.click(offer);
@@ -68,5 +69,22 @@ export const OfferHandoff: StoryObj<typeof meta> = {
     await expect(await view.findByRole('button', { name: m.staff_triage_cancel() })).toBeEnabled();
     await expect(view.getByText('@mira_atlas')).toBeVisible();
     await expect(view.queryByRole('textbox', { name: m.staff_triage_recipient() })).toBeNull();
+  },
+};
+
+export const ChangedAssignment: StoryObj<typeof meta> = {
+  tags: ['interaction'],
+  parameters: { priorityChanged: true },
+  play: async ({ canvasElement, userEvent }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByText(m.staff_triage_incoming()));
+    const field = await view.findByLabelText(m.staff_triage_note());
+    const note = 'Check the linked post with the other moderator.';
+    await userEvent.type(field, note);
+    await userEvent.click(view.getByRole('button', { name: m.staff_triage_add_note() }));
+    await expect(await view.findByText(m.staff_triage_conflict())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.staff_triage_normal() })).toBeEnabled();
+    await expect(field).toHaveValue(note);
+    await expect(view.queryByText(note, { selector: 'li p' })).toBeNull();
   },
 };

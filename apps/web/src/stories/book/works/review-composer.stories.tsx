@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -35,7 +36,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Write a Review starts with a private 9.5/10 for Dream of the Red Chamber. Choose Illustrations under Review themes. Decide whether the review should show your score. Publish to Global, edit the opening and return to Reviews through the book link. Changes last for this visit.',
+          'Write a Review starts with a private 9.5/10 for Dream of the Red Chamber. Choose Illustrations under Review themes. Decide whether the review should show your score. Publish to Global, edit the opening and return to Reviews through the book link. Unsent writing resumes in this browser for the same account and destination.',
       },
     },
   },
@@ -65,11 +66,18 @@ async function composerReady({ canvasElement }: { canvasElement: HTMLElement }) 
   await expect(heading).toBeVisible();
   const article = heading.closest('article')!;
   const writer = within(article);
-  await expect(await writer.findByRole('textbox', { name: m.thread_title_label() })).toBeEnabled();
-  await expect(await writer.findByRole('textbox', { name: m.thread_review_body() })).toBeVisible();
-  await expect(await writer.findByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
+  const title = await writer.findByRole('textbox', { name: m.thread_title_label() });
+  const body = await writer.findByRole('textbox', { name: m.thread_review_body() });
+  await expect(title).toBeEnabled();
+  await expect(body).toBeVisible();
+  if (title instanceof HTMLInputElement && !title.value)
+    await expect(await writer.findByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
+  await expect(writer.queryByText(m.thread_draft_heading())).toBeNull();
+  const strip = article.querySelector<HTMLElement>('[data-slot="editor-tool-strip"]');
+  await expect(strip).toBeVisible();
+  await expect(strip!.scrollWidth).toBeLessThanOrEqual(strip!.clientWidth + 1);
   const back = writer.getByRole('link', {
-    name: classicSummary(work.id, getLocale()).label.value,
+    name: work.title[getLocale()] ?? work.title.en!,
   }) as HTMLAnchorElement;
   await expect(back).toHaveAttribute('href', reviewVisit().returnTo);
   return back;
@@ -322,7 +330,6 @@ export const KnownJoinedRealm: Story = {
     await expect(picker.queryByRole('button', { name: m.home_realm_select() })).toBeNull();
     await userEvent.clear(input);
     await userEvent.paste(`${window.location.origin}/${getLocale()}/realms/by-address/${circleAddress}`);
-    await userEvent.keyboard('{Enter}');
     const choose = await picker.findByRole('button', { name: m.home_realm_select() });
     await expect(choose).toHaveAccessibleDescription(expect.stringContaining(chamberRealm.title));
     await userEvent.click(choose);
@@ -344,19 +351,15 @@ export const PreviousRealmPage: Story = {
   render: () => <BookReview />,
   play: async (context) => {
     const { picker, title } = await openJoinedDestinations(context);
-    const more = () => picker.findByRole('button', { name: m.realms_more() });
-    await userEvent.click(await more());
-    await picker.findByText(m.public_account_realms_more());
-    await expect(picker.queryByRole('button', { name: m.realm_members_previous() })).toBeNull();
-    await expect(picker.getByRole('button', { name: m.realms_first_page() })).toBeEnabled();
+    const more = () => picker.findByRole('button', { name: visitedPageName('next') });
     await userEvent.click(await more());
     await picker.findByRole('button', { name: 'Poetry circle 3' });
-    await userEvent.click(picker.getByRole('button', { name: m.realm_members_previous() }));
-    await picker.findByText(m.public_account_realms_more());
+    await userEvent.click(picker.getByRole('button', { name: visitedPageName('previous') }));
+    await expect(await more()).toBeEnabled();
     await userEvent.click(await more());
     await picker.findByRole('button', { name: 'Poetry circle 3' });
     const input = picker.getByRole('textbox', { name: m.realm_picker_input() });
-    await userEvent.type(input, `${chamberRealm.id}{Enter}`);
+    await userEvent.type(input, chamberRealm.id);
     await picker.findByRole('button', { name: m.home_realm_select() });
     await userEvent.click(picker.getByRole('button', { name: m.header_search_clear() }));
     await expect(input).toHaveFocus();

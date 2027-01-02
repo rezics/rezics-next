@@ -59,6 +59,32 @@ test('a shared public route advertises each source only under its own declared a
     );
 });
 
+test('private own-account commands without displayed resources retain authority and produce no viewer advice', () => {
+  const observation = {
+    operationId: 'launcher.record_game_observation',
+    'x-action': 'launcher:observe',
+    'x-exposure': 'gate:launcher_distribution',
+    'x-authority-anchor': 'own-account',
+    'x-authority-resource-types': [],
+    'x-private-response': true,
+    security: [{ bearerAuth: [] }],
+  };
+  const routes = [route(observation)];
+  const actions = actionCatalogue({ routes });
+  expect(actions.get('launcher:observe')).toEqual({ anonymous: false, authority: 'own-account' });
+  expect(compileViewerActionBindings(routes, actions).size).toBe(0);
+  for (const invalid of [
+    { 'x-private-response': undefined },
+    { 'x-resource-types': ['access.account'] },
+    { 'x-authority-anchor': undefined },
+    { 'x-authority-resource-types': undefined },
+    { security: [{}] },
+  ]) {
+    const changed = [route({ ...observation, ...invalid })];
+    expect(() => compileViewerActionBindings(changed, actionCatalogue({ routes: changed }))).toThrow();
+  }
+});
+
 test('fixed Global metadata compiles only a genuine resource authority on the canonical Context', () => {
   expect(compileViewerActionBindings([route(detail)]).get(reference.type)).toEqual([
     {

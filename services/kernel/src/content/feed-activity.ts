@@ -26,11 +26,15 @@ export type ActivityPage = Readonly<{ activities: readonly ActivityRef[]; next: 
 export type ActivityPageQuery = Readonly<{ cursor?: string; limit?: number }>;
 export const FEED_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
+/** Reasons for a single publication share the source prefix of their ordered activity IDs. */
+export function feedEventKey(source: ActivityRef['source']): string {
+  return `${source.partition}.${source.epoch}.${source.position}.${source.eventIndex}`;
+}
+
 export function validateActivity(activity: ActivityRef): void {
   const { source, object, target } = activity;
   if (
-    activity.id !==
-      `${source.partition}.${source.epoch}.${source.position}.${source.eventIndex}:${target.type}:${target.id}` ||
+    activity.id !== `${feedEventKey(source)}:${target.type}:${target.id}` ||
     !Number.isInteger(source.partition) ||
     source.partition < 0 ||
     source.partition > 4095 ||

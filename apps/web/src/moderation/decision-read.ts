@@ -159,7 +159,7 @@ export async function loadDecisionPageRequest(
     throw new Error('Decision read unavailable');
   }
   const authorization = viewerCredential(request);
-  const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+  const readerOrigin = await preparedPrivateReaderOrigin(request, authorization, `decision:${id}`);
   if (!authorization || !readerOrigin) throw notFound();
   let page: DecisionPage | null;
   try {

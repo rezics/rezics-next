@@ -374,19 +374,13 @@ test('a confirmed receipt plus failed GET then newer current keeps a later edit 
     expect(draft.snapshot().draft.layout).toBe('grid');
     expect(draft.snapshot().draft.gridSize).toBe('small');
     expect(draft.snapshot().confirmedWrite?.input).toBe(original);
-    expect(draft.canSubmit()).toBe(false);
+    expect(draft.canSubmit()).toBe(true);
     finishLateRead({ signedIn: true, preferences: receipt, securityHref: null });
     await timers.flush();
     expect(draft.snapshot().known.version).toBe(3);
     expect(draft.snapshot().draft.layout).toBe('grid');
-    draft.keepLocal();
+    // A current reviewed draft can be saved directly. Only later edits enter this new request.
     expect(commands).toHaveLength(2);
-    expect(draft.snapshot().confirmedWrite).toBeNull();
-    expect(draft.snapshot().comparison).toBeNull();
-    expect(draft.snapshot().phase).toBe('idle');
-    expect(draft.snapshot().draft.layout).toBe('grid');
-    expect(draft.snapshot().draft.gridSize).toBe('small');
-    expect(draft.canSubmit()).toBe(true);
     await draft.submit();
     expect(commands[2]?.expectedVersion).toBe(3);
     expect(commands[2]?.shelf).toEqual({ gridSize: 'small' });

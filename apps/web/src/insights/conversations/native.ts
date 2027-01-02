@@ -80,7 +80,11 @@ export async function readCreatorConversations(
     });
     signal.throwIfAborted();
     if (response.status !== 200 || response.error)
-      return failure(response.status, response.error?.value, cursor !== null);
+      return failure(
+        response.status,
+        response.error?.value,
+        cursor !== null && !response.response?.headers.has('Retry-After'),
+      );
     if (!response.data) return unavailable;
     const { threads, next, actionSelection } = response.data;
     // The native producer issues an action selection only for an anonymous visit.

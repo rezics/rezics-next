@@ -41,7 +41,10 @@ export function useReaderFocus(current: () => boolean, heading: () => void) {
       if (event.detail === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
         origin.current = { target: event.currentTarget, revision: revision.current };
     },
-    async request(event: MouseEvent<HTMLButtonElement>, operation: () => Promise<boolean>) {
+    async request(
+      event: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
+      operation: () => Promise<boolean>,
+    ) {
       const target = event.currentTarget;
       const releases = target.closest<HTMLDetailsElement>('[data-slot=game-release-destination]');
       const keyboard = event.detail === 0;

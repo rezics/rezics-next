@@ -13,11 +13,70 @@ import {
 import type { FeedItem } from '../../src/content/contract/feed.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { citedValue, createListPresentationFixture } from '../semantic/support/list-presentation-fixture.ts';
 import { grantAccountActions } from './support/native-board-host.ts';
 import { nativeOperator, nativeWebsiteCredentials } from './support/native-system.ts';
 import { createMediaStorage } from './support/storage.ts';
 import { reserveAvailableImage } from './thread-transaction-atomicity-fixture.ts';
 import { postPublicationFixture, type PublicationPost } from './support/post-publication-fixture.ts';
+
+test('Home keeps Book credits when a tag is hidden and never borrows another Book’s spoiler level', async () => {
+  const f = await createListPresentationFixture();
+  try {
+    const author = await f.create('schema:Person', {}, { en: 'Writer' });
+    const coast = await f.create('skos:Concept', {}, { en: 'Coast', fr: 'Côte' });
+    const ending = await f.create('skos:Concept', {}, { en: 'Ending', fr: 'Fin' });
+    const book = await f.create(
+      'schema:Book',
+      { 'schema:author': author },
+      { en: 'The shore' },
+      {
+        'schema:keywords': [
+          citedValue('schema:keywords', coast),
+          {
+            ...citedValue('schema:keywords', ending),
+            qualifiers: [citedValue('rezics:spoilerLevel', { amount: '+1', unit: '1' }, false)],
+          },
+        ],
+      },
+    );
+    const other = await f.create('schema:Book', { 'schema:keywords': ending });
+    const type = 'schema:Book';
+    const cards = [book, other].map((id): FeedItem => ({
+      id: `following:semantic:${id}`,
+      source: 'following',
+      key: { owner: 'semantic', id, kind: type, route: routeOf(id)! },
+      occurredAt: null,
+      summary: { id, type, types: [type], label: null, creativeWork: true, cover: null },
+      destination: { kind: 'subject', id, title: null },
+    }));
+    const prepare = async () => {
+      const deps = await f.deps('reader');
+      return prepareFeedRecommendations(
+        { ...deps, contentAccess: realmAwareContentAccess(deps.access), clock: () => new Date() },
+        composeContentFeed(),
+        cards,
+        deps.actor,
+        ['fr'],
+        deps.deadline,
+        (error) => {
+          throw error;
+        },
+      );
+    };
+    const byline = [{ id: author, label: { value: 'Writer', language: 'en' } }];
+    const first = await (await prepare())!(cards);
+    expect(first[0]!.summary).toHaveProperty('authors', byline);
+    expect(first[0]!.summary).toHaveProperty('bookTags', [{ id: coast, label: { value: 'Côte', language: 'fr' } }]);
+    expect(first[1]!.summary).toHaveProperty('bookTags', [{ id: ending, label: { value: 'Fin', language: 'fr' } }]);
+    await f.hide(coast);
+    const current = await (await prepare())!(first);
+    expect(current[0]!.summary).not.toHaveProperty('bookTags');
+    expect(current[0]!.summary).toHaveProperty('authors', byline);
+  } finally {
+    await f.close();
+  }
+}, 120_000);
 
 test('a game release can introduce itself with a reviewed paragraph or photos from the exact selected revision', async () => {
   const native = await postPublicationFixture();

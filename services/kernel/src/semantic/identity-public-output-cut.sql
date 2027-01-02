@@ -17,4 +17,4 @@ JOIN semantic.identity_epoch_prearm_inverse i ON i.partition_no=c.partition_no A
 JOIN semantic.identity_scope_inverse si ON si.partition_no=c.partition_no AND si.generation=c.generation
  AND si.original=c.original AND si.registration=c.registration AND si.capture_id=c.capture_id
  AND si.source_partition=c.capture_partition AND si.source_key=c.scope_key AND si.xmin=c.xmin
-WHERE n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::text::xid AND c.partition_no=$1 AND c.capture_partition=$2 AND c.capture_id=$3 AND c.original=$4 AND NOT slot.released;
+WHERE n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid AND c.partition_no=$1 AND c.capture_partition=$2 AND c.capture_id=$3 AND c.original=$4 AND NOT slot.released;

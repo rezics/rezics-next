@@ -13,6 +13,8 @@ import { notFound } from '@tanstack/react-router';
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { personalRead, publicRead } from '../../kernel/query';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { relationItemRows } from './relation-item-identity';
 import { readWithin } from '../../kernel/read-deadline';
 import { labelUndoRevisionParam } from '../../library/label-undo-revision';
 import { loadSubjectLabelDocument, loadSubjectLibrarySlot } from '../../library/subject-slot-read';
@@ -22,6 +24,7 @@ import type { SessionEnv } from '../../session/client';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { typeFrame as TypeFrame } from '../../subject/definitions';
 import {
+  SUBJECT_VIEW_CURSOR_LIMIT,
   validatePageBoard,
   validatePageRealm,
   validatePageNode,
@@ -485,6 +488,9 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
               authorization,
             }
           : undefined,
+        data.view === 'reviews' || data.view === 'discussion'
+          ? { kind: data.view === 'reviews' ? 'review' : 'discussion', node: data.node, authorization }
+          : undefined,
       );
       const [result, softwareCurrent] = await Promise.all([
         community,
@@ -596,7 +602,9 @@ const readSubjectLinks = createServerFn({ method: 'GET', strict: false })
     };
   })
   .handler(async ({ data }) => {
+    const signal = getRequest().signal;
     const result = await (await subjectKernelClient(data.locale)).client.subjects({ id: data.id }).links.get({
+      fetch: { signal },
       query: {
         limit: 100,
         ...(data.property ? { property: data.property } : {}),
@@ -1025,8 +1033,31 @@ export const subjectLinksQuery = (id: string, locale: string, property?: string,
   queryOptions({
     ...publicRead,
     queryKey: ['subject-links', id, locale, property ?? null, cursor ?? null] as const,
-    queryFn: () =>
-      readSubjectLinks({ data: { id, locale, ...(property ? { property } : {}), ...(cursor ? { cursor } : {}) } }),
+    queryFn: async ({ signal }) => {
+      const page = await readSparseWindows({
+        cursor: cursor ?? null,
+        signal,
+        read: (position) =>
+          readSubjectLinks({
+            data: { id, locale, ...(property ? { property } : {}), ...(position ? { cursor: position } : {}) },
+            signal,
+          }),
+        next: ({ status, body }) => {
+          if (status !== 200 || !('links' in body) || !('next' in body)) return null;
+          const rows = relationItemRows(body.links, 'links');
+          return rows &&
+            rows.length <= 100 &&
+            rows.every((row) => row.summary === null) &&
+            typeof body.next === 'string' &&
+            body.next.length <= SUBJECT_VIEW_CURSOR_LIMIT
+            ? body.next
+            : null;
+        },
+      });
+      return page.reason === 'cycle' || (page.reads > 1 && page.value.status === 400)
+        ? { status: 409, body: {} }
+        : page.value;
+    },
   });
 
 export const subjectLibraryQuery = (

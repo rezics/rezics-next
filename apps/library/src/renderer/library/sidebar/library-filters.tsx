@@ -1,3 +1,4 @@
+import { useGameText } from '../../game-text';
 import { libraryQueryLimit } from '@rezics/library-contract';
 import {
   type Instance,
@@ -224,24 +225,28 @@ export function LibrarySearch({
   games?: GameFilters;
   onSubmit?: () => void;
 }) {
+  const t = useGameText();
   const games = items?.identifying ? undefined : gameOptions;
   const gameCount = games ? gameFilterCount(filter) : 0;
   const count = gameCount + (items?.count ?? 0);
-  const title = games && !games.mixed ? 'Game filters' : 'Library filters';
+  const title =
+    games && !games.mixed
+      ? t('Game filters', '游戏筛选', '遊戲篩選')
+      : t('Library filters', '游戏库筛选', '遊戲庫篩選');
   const gameControls = (close: () => void) =>
     games && <GameFilterPanel games={games} filter={filter} change={change} close={close} />;
   return (
     <div className="rail-search">
       <label className="installed-search">
         <Search aria-hidden="true" />
-        <span className="sr-only">Search workspace</span>
+        <span className="sr-only">{t('Search workspace', '搜索工作区', '搜尋工作區')}</span>
         <Input
           id="library-search"
           name="workspaceQuery"
           type="search"
           value={filter.query ?? ''}
           maxLength={libraryQueryLimit}
-          placeholder="Search"
+          placeholder={t('Search', '搜索', '搜尋')}
           onChange={(event) => change({ ...filter, query: event.currentTarget.value })}
           onKeyDown={(event) => {
             if (event.key === 'Enter') onSubmit?.();

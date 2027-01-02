@@ -237,7 +237,9 @@ test('served discovery selects a direct Board or independent Global queue, inspe
       directoryRealm: 'original-filter',
       directoryCursor: original.directoryCursor,
     });
-    await act(() => button(m.threads_next_page()).click());
+    await act(() =>
+      host.querySelector<HTMLButtonElement>(`button[aria-label="${m.library_window_number({ page: 2 })}"]`)!.click(),
+    );
     const queueLocation = canonical(router.state.location.href);
     await act(() => task(m.moderation_workbench_history()).click());
     expect(calls.at(-1)).toBe('history:direct-board');

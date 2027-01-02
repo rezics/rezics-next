@@ -220,6 +220,8 @@ test('changed predicates/status retire review; uncertain confirmation and paged 
 test('typed native preview preserves preparing, unsupported, denial, limit and unavailable responses', async () => {
   for (const [status, body, kind] of [
     [202, { preparing: true }, 'preparing'],
+    [202, {}, 'unavailable'],
+    [202, { preparing: false }, 'unavailable'],
     [422, {}, 'unsupported'],
     [403, {}, 'denied'],
     [413, {}, 'limit'],
@@ -230,7 +232,7 @@ test('typed native preview preserves preparing, unsupported, denial, limit and u
     const client = createKernelClient('https://kernel.test', {
       fetch: (async (url, init) => {
         requests.push(new Request(url, init));
-        return Response.json(body, { status });
+        return Response.json(body, { status, headers: { 'Retry-After': '13' } });
       }) as typeof fetch,
     });
     const result = await previewFilteredStatusNative(client, capture().body, {
@@ -238,6 +240,7 @@ test('typed native preview preserves preparing, unsupported, denial, limit and u
       'idempotency-key': 'original-key',
     });
     expect(result.kind).toBe(kind);
+    if (kind === 'preparing') expect(result).toMatchObject({ retryAfterMs: 13000 });
     expect(requests).toHaveLength(1);
     expect(await requests[0]!.json()).toEqual(JSON.parse(capture().body));
     expect(requests[0]!.headers.get('authorization')).toBe('Bearer original');

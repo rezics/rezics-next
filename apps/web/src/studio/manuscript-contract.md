@@ -30,8 +30,11 @@ reads discussion data. Reader access goes through Book release membership and so
   `publishedRevisionId` and `openingChanged`. Load that exact public selection for update and discard
   reviews and check that the working head and public selection still match. Discard saves the selected
   fields privately. Only a visibility decision changes what readers see.
-- The [conflict review](manuscript-editor-recovery.tsx) reads one current head for the same author,
-  Book and document. Its decision expires on any further edit, cancellation or visit replacement.
+- The [conflict review](manuscript-editor-recovery.tsx) automatically reads one current head for the
+  same author, Book and document. Local editing reuses this observation only for the same unresolved
+  baseline. Any edit clears the decisions. Cancellation and visit replacement retire the observation.
+  Recheck the reviewed head before staging. If that fails, read the comparison once more.
+  Keep the comparison in the manuscript scroller so the editor stays reachable on short screens.
   Keeping the whole local version changes only the expected revision. A chapter can instead
   [combine reviewed changes](#concurrent-chapter-edits) before a future save. A later save still needs
   a fresh command key and a matching head. An erased opening title requires a separate review.
@@ -63,29 +66,34 @@ review available. See [the two crossings](../../../../docs/research/product-visi
 
 Before staging, check the same active editor state, Book owner, observed outline
 revision for a placement, and the reviewed head, digest, title, licence and Subjects.
-One local change updates both fields against that head. Immediate Undo returns to
-the unsaved conflict. A subsequent explicit conditional save can conflict again.
+If the outline changed before or during comparison, retire the placement and its links.
+Only the author's explicit choice to continue privately permits another comparison
+without the old outline. Recheck owner and head at staging and keep placement writes
+disabled for that visit. One local change updates both fields against that head. Immediate Undo returns to
+the unsaved conflict. Both transitions replace only a recovery copy still owned by that editor.
+A subsequent explicit conditional save can conflict again.
 
 ### Find a cut passage
 
 Two earlier chapter saves can share a title and date. [Find in drafts](#find-a-passage-in-saved-chapters)
-reads only current heads. Once the writer knows the chapter, [search this history page](history-find.tsx)
+reads only current heads. Once the writer knows the chapter, [search earlier versions](history-find.tsx)
 without opening each revision or changing the editor. A result says where words occur. It cannot tell
 the writer which passage belongs in the book.
 
-Each explicit step takes at most five earlier headers in displayed order, excluding the editor's
-saved revision. Use one [exact owner read](../../../../services/kernel/src/content/manuscript.md#selecting-the-document)
-at a time within a 20-second deadline. Recheck author, Book, chapter, private visibility, revision,
+A submitted search follows up to three pages of 20 headers in displayed order, including
+empty pages and excluding the editor’s saved revision. Each [exact owner read](../../../../services/kernel/src/content/manuscript.md#selecting-the-document)
+has a 20-second deadline. Start only one read at a time while visible and online. Recheck author, Book, chapter, private visibility, revision,
 digest and observed head. Stop on the first matching version, failure or cancellation. A retry
 starts at the first unfinished header. Denial ends the visit. A newer head triggers the ordinary
 stale review. Ignore late replies on cancellation, query change, navigation or departure.
 
-At most 10 MiB of canonical bodies pass through a step. Apply the [scene limits](history-scene.ts)
+At most 40 MiB of canonical bodies pass through one page. Apply the [scene limits](history-scene.ts)
 before indexing each body, count oversized versions separately and search only the
 [scene picker’s visible block labels](chapter-scene.ts). Normalize and lowercase a literal phrase
 of up to 256 UTF-16 units in the interface locale. Keep one match's header and up to six block
-numbers to show five and signal more. Drop bodies between reads. Changing pages keeps only
-the phrase, even on an empty page with a continuation. No query, result or search index persists.
+numbers to show five and signal more. Show one bounded excerpt from the first admitted label when
+its match offsets map safely. Drop bodies between reads. Choosing a page reapplies a submitted
+phrase. Going backwards stays on that page. No query, result or search index persists.
 Inspection reads the exact save again. Insertion still requires its own selection and checks.
 
 ### Inserting an earlier scene
@@ -233,10 +241,12 @@ retires it. Reference remains a separate read-only lookup.
 ### Cost and authority
 
 The [scan](manuscript-find.ts) issues one admitted read at a time with a 20-second deadline,
-up to 42 reads or 12 excerpts per step. Two full pages of 20 chapters fit in that read budget.
-An empty page can still have a continuation. A failed read retains its address for retry.
-**Continue search** resumes at the next unread header, page or first omitted match. Going
-back can revisit up to eight previous result windows. The scan keeps their starting addresses
+up to 42 reads or 12 excerpts per batch. Two full pages of 20 chapters fit in that read budget.
+When no matches surface, the same visible search continues for up to two more batches.
+A failed read retains its address for retry. Changing the phrase or leaving aborts the scan.
+**Continue search** resumes a stopped or exhausted budget if unread headers remain. Once a group
+has matches, numbered choices resume at the first unread address or return to a retained group.
+Up to eight previous result groups are available. The scan keeps their starting addresses
 with up to one page of headers each. It retains no chapter bodies between reads.
 
 For a stable list, a pass costs one request per header page and one per chapter, plus another
@@ -416,12 +426,13 @@ a missing pin, interruption, 521 chapters, a multi-page proof and an order chang
 
 ## Chapter backup
 
-Choose **Chapter backup** next to the writing status, then **Download backup**.
+Choose **File** → **Chapter backup**, then **Download backup**.
 This private JSON file contains the current chapter title and structured prose,
 including concealed writing. The file is unencrypted. Store it somewhere private
 that will survive losing this device. Check the browser's downloads. This is a
 [manual handoff](../../../../docs/research/product-visits/chapterrescue.md)
-of one working copy. Studio creates no automatic recovery record.
+of one working copy. [Automatic recovery in the same tab](manuscript-workspace.md#recovery-and-private-access)
+can protect recent text between visits to this editor. A file can travel to a different device.
 
 Sign in again as the same author. Open the same Book, chapter placement and
 language, or return to the same draft through **Chapter drafts** if that was

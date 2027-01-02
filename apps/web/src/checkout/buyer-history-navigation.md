@@ -37,8 +37,13 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
 - On a phone, show identity, current action or recovery, historical facts and supporting terms in that order.
   With room for two columns, put the receipt or grant history beside the action. Show recorded unit evidence
   and technical identifiers on request. Keep unknown amounts and revoked status visible without expanding.
-- A paid receipt can retry an unavailable access read in place only for a mapped benefit with an associated
-  entitlement. Otherwise refresh the record. A conflicting revocation marker rules out the reader. Only actual
+- When payment is confirmed, check the associated grant once for this buyer and the original captured terms.
+  An accepted request to check payment and access also allows one such read on the first paid status. Repeating
+  the same status does not repeat the grant read. Only a preparing result for this exact grant allows
+  up to three visible checks after 1.5, 3 and 6 seconds. A requested wait, denial, mismatch or interruption
+  stops that sequence. Bind the original visit when a browser credential was supplied. An unavailable
+  grant can be retried in place. A changed
+  association requires a fresh receipt. A conflicting revocation marker rules out the reader. Only actual
   grant and revocation timestamps belong in access history. Neither polling nor requesting reconciliation
   creates an event or changes the recorded money.
 - Active Post purchases let the buyer open Content’s revision history from the receipt or access record.

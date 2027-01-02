@@ -10,7 +10,6 @@ type ArchiveEntryWorkspaceProps = {
   inventory: ReactNode;
   beforeBodyActions: ReactNode;
   windowNavigation: ReactNode;
-  windowNavigationLabel: string;
   records: ReactNode;
   review: ReactNode;
   results: ReactNode;
@@ -29,7 +28,6 @@ export function ArchiveEntryWorkspace({
   inventory,
   beforeBodyActions,
   windowNavigation,
-  windowNavigationLabel,
   records,
   review,
   results,
@@ -48,11 +46,7 @@ export function ArchiveEntryWorkspace({
       <div className="min-w-0 max-w-3xl">{upload}</div>
       {scope}
       {inventory}
-      {windowNavigation ? (
-        <nav aria-label={windowNavigationLabel} className="flex flex-wrap gap-3">
-          {windowNavigation}
-        </nav>
-      ) : null}
+      {windowNavigation}
       <div className="min-w-0 space-y-6">
         {records}
         {review}

@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { act } from 'react';
@@ -74,7 +75,7 @@ for (const scenario of [
     await paint();
     await step(() => picker.retrySearch());
     const query = host.querySelector<HTMLInputElement>('input[type="search"]')!;
-    const next = [...host.querySelectorAll('button')].find((node) => node.textContent === m.setup_context_next())!;
+    const next = pageButton(host, 'next')!;
     await step(() => {
       (scenario === 'focus ABA' ? query : next).focus();
       next.click();

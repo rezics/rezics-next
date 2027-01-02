@@ -1,3 +1,4 @@
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';
 import type {
   ConversationActivityReplyCount,
@@ -24,6 +25,7 @@ import sourceEvent from './read-outbox-event-index.sql';
 import batchPage from './conversation-activity-batch.sql';
 import batchBoards from './conversation-activity-boards.sql';
 import { readContentAnchors } from './partition-anchors.ts';
+import adjustSummary from './conversation-activity-adjust-summary.sql';
 import adjustSource from './conversation-activity-adjust-source.sql';
 import latestContribution from './conversation-activity-latest.sql';
 
@@ -423,19 +425,22 @@ async function invalidateActivityCoverage(
            coverage_thread_security_revision=NULL, coverage_board_id=NULL,
            coverage_board_security_revision=NULL, repair_generation=NULL,
            repair_after_created_at=NULL, repair_after_post_id=NULL,
-           repair_missing_publication=false, repair_source_epoch=NULL, repair_source_position=NULL
+           repair_through_created_at=NULL, repair_through_post_id=NULL,
+           repair_pending_since=COALESCE(opening.repair_pending_since, transaction_timestamp()),
+           repair_restarts=COALESCE(opening.repair_restarts,0) + (opening.coverage_state='repairing')::integer,
+           repair_source_epoch=NULL, repair_source_position=NULL
       FROM unnest($2::uuid[]) AS affected(thread_id)
      WHERE opening.route=$1 AND opening.thread_id=affected.thread_id AND opening.opening
        AND ((opening.coverage_epoch, opening.coverage_position, opening.coverage_event_seq)
-         < ($3, $4, $5) OR ($6 AND opening.coverage_state='current'))`,
+         < ($3, $4, $5) OR ($6 AND opening.coverage_state IN ('current','repairing')))`,
     [route, unique, identity.epoch, identity.position.toString(), identity.eventSeq, force],
   );
   await client.query(
     `INSERT INTO content.conversation_activity_episode
-       (route, post_id, thread_id, opening, contributed_at, native_eligible, public_eligible,
+       (route, post_id, thread_id, opening, contributed_at, native_eligible, repair_pending_since,
         security_revision, source_epoch, source_position, source_event_seq,
         coverage_state, coverage_generation, coverage_epoch, coverage_position, coverage_event_seq)
-     SELECT thread.route, thread.first_post_id, thread.thread_id, true, NULL, false, false,
+     SELECT thread.route, thread.first_post_id, thread.thread_id, true, NULL, false, transaction_timestamp(),
             COALESCE(opening_post.security_revision, thread.security_revision), $3, $4, $5,
             'uncovered', 1, $3, $4, $5
        FROM content.thread AS thread
@@ -487,12 +492,13 @@ type ActivityAdjustmentSource = Readonly<{
   board_visibility: string | null;
   board_security_revision: string | null;
   previous_opening: boolean | null;
-  previous_native_eligible: boolean | null;
-  previous_public_eligible: boolean | null;
+  included_generation: string | null;
   saved_contributed_at: string | null;
   publication_at: string | null;
 }>;
 type ActivitySummary = Readonly<{
+  repair_generation: string | null;
+  adjust_now: boolean;
   coverage_state: string;
   coverage_generation: string;
   coverage_reply_count: string;
@@ -504,6 +510,7 @@ type ActivitySummary = Readonly<{
   coverage_board_generation: string;
 }>;
 type ActivityChange = {
+  summary: ActivitySummary | undefined;
   route: number;
   threadId: string;
   boardId: string | null;
@@ -529,11 +536,16 @@ async function adjustActivityCoverage(
   const changes = new Map<string, ActivityChange>();
   for (const postId of new Set(input.postIds)) {
     const postRoute = route(postId);
-    const sourceParameters = { route: postRoute, post_id: postId, partition_no: identity.partition };
+    const address = { route: postRoute, post_id: postId };
+    const { rows: summaries } = await client.query<ActivitySummary>(
+      adjustSummary.sql,
+      nativeQueryValues(adjustSummary, address),
+    );
     const { rows } = await client.query<ActivityAdjustmentSource>(
       adjustSource.sql,
-      adjustSource.params.map((name) => sourceParameters[name as keyof typeof sourceParameters]),
+      nativeQueryValues(adjustSource, { ...address, partition_no: identity.partition }),
     );
+    const summary = summaries[0];
     const row = rows[0];
     if (!row?.thread_id || !row.security_revision) continue;
     if (input.threadId && input.threadId !== row.thread_id)
@@ -552,10 +564,14 @@ async function adjustActivityCoverage(
       row.board_visibility === 'published';
     const contributedAt = row.saved_contributed_at ?? row.publication_at;
     const opening = row.previous_opening ?? row.post_id === row.first_post_id;
-    const previousPublic = row.previous_public_eligible ?? false;
+    // A live-only recount skips removed rows. Their old membership cannot debit the new generation.
+    const generation = summary?.adjust_now ? summary.repair_generation : null;
+    const previousPublic = generation !== null && row.included_generation === generation;
+    const included = publicEligible && generation !== null;
     const change = changes.get(`${postRoute}:${row.thread_id}`) ?? {
       route: postRoute,
       threadId: row.thread_id,
+      summary,
       boardId: row.board_id,
       threadSecurityRevision: row.thread_security_revision,
       boardSecurityRevision: row.board_security_revision,
@@ -567,12 +583,12 @@ async function adjustActivityCoverage(
       removedLatest: false,
       needsRepair: false,
     };
-    if (!opening && previousPublic !== publicEligible) change.delta += publicEligible ? 1 : -1;
-    if (publicEligible && !contributedAt) change.needsRepair = true;
-    if (publicEligible && !previousPublic && contributedAt) change.added.push({ postId, at: contributedAt });
-    if (previousPublic && !publicEligible) {
-      const summary = await openingSummary(client, postRoute, row.thread_id);
-      if (summary?.coverage_latest_post_id === postId) change.removedLatest = true;
+    if (!opening && previousPublic !== included) change.delta += included ? 1 : -1;
+    // During repair the final page resolves publication times from the surviving membership.
+    if (summary?.coverage_state === 'current') {
+      if (included && !contributedAt) change.needsRepair = true;
+      if (included && !previousPublic && contributedAt) change.added.push({ postId, at: contributedAt });
+      if (previousPublic && !included && summary.coverage_latest_post_id === postId) change.removedLatest = true;
     }
     const parameters = {
       route: postRoute,
@@ -581,34 +597,18 @@ async function adjustActivityCoverage(
       opening,
       contributed_at: contributedAt,
       eligible: nativeEligible,
-      public_eligible: publicEligible,
+      admission: true,
+      included_generation: included ? BigInt(generation) : null,
       security_revision: BigInt(row.security_revision),
       source_epoch: identity.epoch,
       source_position: identity.position,
       source_event_seq: identity.eventSeq,
     };
-    await client.query(
-      upsert.sql,
-      upsert.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
+    await client.query(upsert.sql, nativeQueryValues(upsert, parameters));
     changes.set(`${postRoute}:${row.thread_id}`, change);
   }
 
   for (const change of changes.values()) await applyActivityChange(client, change, identity);
-}
-
-async function openingSummary(client: AccessClient, route: number, threadId: string): Promise<ActivitySummary | null> {
-  const { rows } = await client.query<ActivitySummary>(
-    `SELECT coverage_state, coverage_generation::text, coverage_reply_count::text,
-            coverage_latest_post_id,
-            to_char(coverage_latest_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS coverage_latest_at,
-            coverage_thread_security_revision::text, coverage_board_id,
-            coverage_board_security_revision::text, coverage_board_generation::text
-       FROM content.conversation_activity_episode
-      WHERE route=$1 AND thread_id=$2 AND opening FOR UPDATE`,
-    [route, threadId],
-  );
-  return rows[0] ?? null;
 }
 
 async function applyActivityChange(
@@ -616,25 +616,17 @@ async function applyActivityChange(
   change: ActivityChange,
   identity: Readonly<{ epoch: number; position: bigint; eventSeq: number }>,
 ): Promise<void> {
-  if (change.needsRepair || !change.boardId || !change.threadSecurityRevision || !change.boardSecurityRevision) {
-    await invalidateActivityCoverage(
-      client,
-      [change.threadId],
-      { ...identity, partition: partitionOf(change.route) },
-      true,
-    );
-    return;
-  }
-  const summary = await openingSummary(client, change.route, change.threadId);
-  if (!summary) {
-    await invalidateActivityCoverage(
-      client,
-      [change.threadId],
-      { ...identity, partition: partitionOf(change.route) },
-      true,
-    );
-    return;
-  }
+  const reset = () =>
+    invalidateActivityCoverage(client, [change.threadId], { ...identity, partition: partitionOf(change.route) }, true);
+  const { summary } = change;
+  if (
+    !summary?.repair_generation ||
+    change.needsRepair ||
+    !change.boardId ||
+    !change.threadSecurityRevision ||
+    !change.boardSecurityRevision
+  )
+    return reset();
   const { rows: boardRows } = await client.query<{ generation: string }>(
     `SELECT COALESCE((SELECT generation FROM content.conversation_activity_board_frontier
                        WHERE route=$1 AND board_id=$2),0)::text AS generation`,
@@ -642,7 +634,7 @@ async function applyActivityChange(
   );
   const boardGeneration = boardRows[0]!.generation;
   if (
-    summary.coverage_state !== 'current' ||
+    (summary.coverage_state !== 'current' && summary.coverage_state !== 'repairing') ||
     summary.coverage_thread_security_revision !== change.threadSecurityRevision ||
     summary.coverage_board_id !== change.boardId ||
     summary.coverage_board_security_revision !== change.boardSecurityRevision ||
@@ -651,33 +643,21 @@ async function applyActivityChange(
     change.threadAvailability !== 'available' ||
     change.boardVisibility !== 'published'
   ) {
-    await invalidateActivityCoverage(
-      client,
-      [change.threadId],
-      { ...identity, partition: partitionOf(change.route) },
-      true,
-    );
-    return;
+    return reset();
   }
   if (change.delta === 0 && change.added.length === 0 && !change.removedLatest) return;
   const replyCount = BigInt(summary.coverage_reply_count) + BigInt(change.delta);
-  if (replyCount < 0n) {
-    await invalidateActivityCoverage(
-      client,
-      [change.threadId],
-      { ...identity, partition: partitionOf(change.route) },
-      true,
-    );
-    return;
-  }
+  if (replyCount < 0n) return reset();
   let latestAt = summary.coverage_latest_at;
   let latestPostId = summary.coverage_latest_post_id;
   if (change.removedLatest) {
     const { rows } = await client.query<{ post_id: string; contributed_at: string }>(
       latestContribution.sql,
-      latestContribution.params.map(
-        (name) => ({ route: change.route, thread_id: change.threadId })[name as 'route' | 'thread_id'],
-      ),
+      nativeQueryValues(latestContribution, {
+        route: change.route,
+        thread_id: change.threadId,
+        generation: BigInt(summary.repair_generation),
+      }),
     );
     latestAt = rows[0]?.contributed_at ?? null;
     latestPostId = rows[0]?.post_id ?? null;
@@ -693,18 +673,12 @@ async function applyActivityChange(
       }
     }
   }
-  if (latestAt === null || latestPostId === null) {
-    await invalidateActivityCoverage(
-      client,
-      [change.threadId],
-      { ...identity, partition: partitionOf(change.route) },
-      true,
-    );
-    return;
+  if (summary.coverage_state === 'current' && (latestAt === null || latestPostId === null)) {
+    return reset();
   }
   await client.query(
     `UPDATE content.conversation_activity_episode AS opening
-        SET coverage_generation=opening.coverage_generation+1,
+        SET coverage_generation=opening.coverage_generation + (opening.coverage_state='current')::integer,
             coverage_epoch=CASE WHEN (opening.coverage_epoch,opening.coverage_position,opening.coverage_event_seq)
               < ($3,$4,$5) THEN $3 ELSE opening.coverage_epoch END,
             coverage_position=CASE WHEN (opening.coverage_epoch,opening.coverage_position,opening.coverage_event_seq)
@@ -713,7 +687,7 @@ async function applyActivityChange(
               < ($3,$4,$5) THEN $5 ELSE opening.coverage_event_seq END,
             coverage_reply_count=$6, coverage_latest_post_id=$7, coverage_latest_at=$8::timestamptz
       WHERE opening.route=$1 AND opening.thread_id=$2 AND opening.opening
-        AND opening.coverage_state='current' AND opening.coverage_generation=$9`,
+        AND opening.coverage_state IN ('current','repairing') AND opening.coverage_generation=$9`,
     [
       change.route,
       change.threadId,
@@ -822,18 +796,15 @@ export function createConversationActivityEffect(pool: Pool): Effect {
               opening: current.first_post_id === postId,
               contributed_at: input.contributedAt,
               eligible,
-              // The relay admission owns the counted inclusion bit and its matching opening delta.
-              // A directly replayed workflow may precede that admission.
-              public_eligible: null,
+              // Only relay admission and repair change counted membership alongside the summary.
+              admission: false,
+              included_generation: null,
               security_revision: BigInt(current.security_revision),
               source_epoch: sourceIdentity.epoch,
               source_position: sourceIdentity.position,
               source_event_seq: sourceIdentity.eventSeq,
             };
-            const rows = await tx.query(
-              upsert.sql,
-              upsert.params.map((name) => parameters[name as keyof typeof parameters]),
-            );
+            const rows = await tx.query(upsert.sql, nativeQueryValues(upsert, parameters));
             if (rows.rowCount) changed.push(postId);
           }
           if (!changed.length) throw new UnchangedActivity();

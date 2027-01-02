@@ -37,7 +37,11 @@ import { collectHostedPartPath } from './hosted-part-path.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import type { HostedVersionSnapshot } from './hosted-version-model.ts';
-import { pageVersionedHostedPlacements, readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
+import {
+  pageVersionedHostedPlacements,
+  readVersionedHostedPlacement,
+  readChapterWindow,
+} from './hosted-chapters-version-reads.ts';
 import {
   selectHostedChapterBody,
   hostedLanguageQuery,
@@ -53,6 +57,7 @@ import {
   type HostedPublishInput,
   type HostedReadSelection,
   type HostedChildrenInput,
+  type HostedChapterWindowInput,
   type HostedNavigationInput,
   type HostedRevisionView,
   type HostedOccurrenceView,
@@ -672,6 +677,85 @@ export function listHostedAuthorOutline(
     parentId: null,
     occurrenceId: null,
   });
+}
+
+/** The private writing rail is addressed by chapter number on a pinned structure.
+ * Report the covered interval even when a search is sparse or targets are withheld. */
+export async function listHostedChapterWindow(
+  deps: HostedDependencies,
+  catalogueId: string,
+  input: HostedChapterWindowInput,
+  context: ReadContext,
+) {
+  if (context.actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+  const route = identity(catalogueId, input.revisionId);
+  const { around, fromChapter, throughChapter, revisionId, search } = input;
+  if (
+    [around, fromChapter, throughChapter].filter((point) => point !== undefined).length > 1 ||
+    (around !== undefined && (routeOf(around) !== route || search !== undefined)) ||
+    [fromChapter, throughChapter].some((n) => n !== undefined && (!Number.isSafeInteger(n) || n < 1)) ||
+    (search !== undefined && (!search.trim() || [...search].length > 512))
+  )
+    throw new InvalidHostedStructureError();
+  const selected = await selectHostedCatalogue(deps, catalogueId, { kind: 'structure', revisionId }, context, true);
+  const mapped = await snapshot(deps, catalogueId, context, async (client) => {
+    const versioned = await readHostedRevisionSnapshot(client, catalogueId, revisionId);
+    if (!versioned) throw new ContentNotFoundError();
+    return readChapterWindow(client, versioned, { ...input, ...(search && { search: search.trim() }) });
+  });
+  if (mapped.anchor.epoch !== selected.epoch) throw new ContentNotFoundError();
+  const anchors = [mapped.anchor];
+  const { chapterCount, matches } = mapped.value;
+  let { firstChapter, lastChapter } = mapped.value;
+  const reverse = throughChapter !== undefined;
+  if (reverse) matches.reverse();
+  const admitted: HostedOccurrenceView[] = [];
+  const byId = new Map(matches.map((row) => [row.placement.occurrenceId, row]));
+  // Search can examine a wider interval. Only matching candidates enter target
+  // disclosure, in ordinary bounded batches. A withheld title never fills a result.
+  for (let offset = 0; offset < matches.length; offset += HOSTED_PAGE_LIMIT) {
+    const group = matches.slice(offset, offset + HOSTED_PAGE_LIMIT);
+    const batch = await disclosePage(
+      deps,
+      catalogueId,
+      selected.view,
+      group.map((row) => row.placement),
+      context,
+      [],
+      {},
+      selected.consents,
+      true,
+    );
+    anchors.push(...batch.anchors);
+    for (const row of batch.items) {
+      if (row.availability === 'available') admitted.push(row);
+      if (admitted.length === HOSTED_PAGE_LIMIT) break;
+    }
+    if (admitted.length === HOSTED_PAGE_LIMIT) {
+      const number = byId.get(admitted.at(-1)!.occurrenceId)!.number;
+      if (reverse) firstChapter = number;
+      else lastChapter = number;
+      break;
+    }
+  }
+  const final = await selected.finishOccurrences(admitted);
+  anchors.push(...final.anchors);
+  const items = final.items.flatMap((row) => {
+    if (row.availability !== 'available' || row.kind !== 'chapter') return [];
+    const { number, parts } = byId.get(row.occurrenceId)!;
+    return [
+      {
+        occurrenceId: row.occurrenceId,
+        number,
+        parts,
+        title: row.title,
+        target: row.target,
+        ...(row.selectedLanguage !== undefined ? { selectedLanguage: row.selectedLanguage } : {}),
+      },
+    ];
+  });
+  if (reverse) items.reverse();
+  return { value: { catalogueId, revisionId, firstChapter, lastChapter, chapterCount, items }, anchors };
 }
 
 export function navigateHostedChapters(

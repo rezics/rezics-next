@@ -90,6 +90,13 @@ operation. The authority declaration is `x-authority-resource-types`, a list of 
 that operation's direct types for viewer-action binding. Direct declarations are per operation; the action
 catalogue retains their union for resource creation, without copying bindings between operations.
 
+A private operation with `x-authority-anchor: own-account` and no direct resource types can declare
+`x-authority-resource-types: []` when there is no displayed target. For example, only the player’s
+client can observe an actual game download. Viewing an account must never offer that operation.
+Composition requires a non-anonymous own-account action and a private response. The operation
+keeps its scope, platform gate, caller checks and command authorization. Omitting the declaration
+is invalid. A private operation with displayed targets still binds to every listed type.
+
 ## Decision path and time
 
 Every candidate operation first uses admission's existing gate rule: the group is open, or the caller holds
@@ -156,7 +163,7 @@ The four mounted personal operations (`follow.put`, `follow.delete`, `library_en
 `library_entry.delete`) declare `x-authority-anchor: own-account` alongside
 `x-authority-resource-types`, whose displayed types come from the bundled semantic catalogue. This trusted
 metadata selects the verified Actor's account, never an ID or actor supplied in the batch body. These operations
-keep their existing native Collection and Space follow-target behaviour.
+use the [native follow targets](../../../services/kernel/src/library/cost-follows.md#follow) for Collections, Realms, Realm categories, Zones and Pages.
 
 Own-account authority is the verified acting account's native owner authority, the same basis as `runner.ownAccount`.
 The mounted declaration contributes that self-account authority to Access's existing formula; the operation keeps

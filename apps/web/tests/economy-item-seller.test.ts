@@ -2,7 +2,8 @@ import { createKernelClient } from '@rezics/client';
 import { expect, test } from 'bun:test';
 import { economyHref, marketSearch } from '../src/economy/address';
 import { readCommand, type SellerCommand } from '../src/economy/commands';
-import { readEconomy, runEconomyCommand } from '../src/economy/native';
+import { advanceListingRelease } from '../src/economy/listing-release';
+import { readEconomy, readListingRelease, runEconomyCommand } from '../src/economy/native';
 
 const subject = '0a300000-0000-4000-8000-000000000001';
 const other = '0a300000-0000-4000-8000-000000000002';
@@ -30,7 +31,7 @@ const cancelled = {
   amount,
   expiresAt: '1796169600000',
   revision: '2',
-  status: 'cancelled',
+  status: 'cancelled' as const,
 };
 const completed = {
   itemId: item,
@@ -116,6 +117,25 @@ test('seller read takes generation and cancellation from exact identities and re
     kind: 'items',
     seller: { ownedItem: { kind: 'ready', item: ownItem }, cancelledListing: null },
   });
+});
+
+test('a cancellation follows only custody of the original copy and original reservation', async () => {
+  const seen: string[] = [];
+  const observe = async (next: typeof ownItem | typeof itemWithReservedCustody) => {
+    const client = clientWith((request) => {
+      seen.push(request.method + ' ' + decodeURIComponent(new URL(request.url).pathname));
+      return Response.json(next);
+    });
+    const status = await readListingRelease(client, item, new AbortController().signal);
+    expect(JSON.stringify(status)).not.toContain(amount);
+    return advanceListingRelease(itemWithReservedCustody, status);
+  };
+  expect(await observe(itemWithReservedCustody)).toEqual(itemWithReservedCustody);
+  expect(await observe({ ...itemWithReservedCustody, listing: { ...cancelled, listingId: other } })).toBeNull();
+  expect(await observe({ ...itemWithReservedCustody, listing: { ...cancelled, amount: '5' } })).toBeNull();
+  expect(await observe({ ...ownItem, generation: '8' })).toBeNull();
+  expect(await observe(ownItem)).toEqual(ownItem);
+  expect(seen).toEqual(Array(5).fill('GET ' + ownedPath));
 });
 
 test('a market-only seller can price a known copy on a later page of payment assets', async () => {

@@ -186,6 +186,7 @@ export function creditCorrection(credit: CreditAssertion, visit: CreditVisit, re
   if (!read.ok)
     return { state: read.reason === 'denied' ? 'denied' : read.reason === 'stale' ? 'stale' : 'unavailable' };
   if (
+    read.creditUnconfirmed ||
     !credit.slot ||
     visit.context !== candidateContext ||
     read.public.subject.id !== credit.holder ||

@@ -8,7 +8,7 @@ import { prepareDirectories } from './browse-directories';
 const meta = {
   title: 'Discover/Browse by Type',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed In" path="/discover" prepareFixture={prepareDirectories} />,
+  render: () => <PageStory path="/discover" prepareFixture={prepareDirectories} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -48,5 +48,5 @@ export const Home: Story = {
 };
 
 export const Guest: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/discover" prepareFixture={prepareDirectories} />,
+  globals: { visitor: 'guest' },
 };

@@ -21,7 +21,8 @@ import retire from './collection-visit-retire.sql';
 import seek from './collection-visit-seek.sql';
 import { withScopePreparationConnection, withScopePreparationTransaction } from './scope-preparation-store.ts';
 
-type Input = Omit<OrderedCollectionRequest, 'actor'> & { pool: Pool; prefix: string };
+type VisitorInput = Omit<OrderedCollectionRequest, 'actor'> & { pool: Pool; prefix: string };
+type Input = Pick<VisitorInput, 'pool' | 'prefix' | 'deadline' | 'charge' | 'episode' | 'after'>;
 type VisitorClaim = OrderedCollectionClaim & { custody: ReturnType<typeof visitorPitClaim>['custody'] };
 
 export function visitorReader(turn: OrderedCollectionClaim, search: OpenSearch) {
@@ -160,17 +161,31 @@ async function open(input: Input, binding: Buffer): Promise<{ state: State; leas
 /** Only Search's authorized visitor branch supplies both keyed commitments.
  * The lookup stores no nonce, account, Collection ID, query text or grant.
  * Search owns fresh Source and viewer proofs before advancement or delivery. */
-export async function openVisitorOrder(request: Input): Promise<OrderedCollectionRead | VisitorClaim> {
-  const input = { ...request };
-  const { pool, prefix, collectionId, basis, observation, source, reservationId, deadline } = input;
+export async function openVisitorOrder(request: VisitorInput): Promise<OrderedCollectionRead | VisitorClaim> {
+  const { prefix, collectionId, basis, observation, source, reservationId } = request;
   if (
-    !Number.isFinite(deadline) ||
     !reservationId ||
     source.work.reservationId !== reservationId ||
     routeOf(collectionId) === null ||
     !(/^[0-9a-f]{64}$/.test(basis) && /^[0-9a-f]{64}$/.test(observation))
   )
     throw unavailable();
+  bounded(source.digest, 256);
+  const binding = createHash('sha256')
+    .update(JSON.stringify(['collection-visit/v1', prefix, collectionId, basis, observation, source.digest]))
+    .digest();
+  return openRetainedOrder(request, binding);
+}
+
+/** A bounded, short-lived order shared by visitor Collections and selected Event timelines.
+ * The caller commits the complete authorized reader, criteria and source into a private binding. */
+export async function openRetainedOrder(
+  request: Input,
+  binding: Buffer,
+): Promise<OrderedCollectionRead | VisitorClaim> {
+  const input = { ...request };
+  const { pool, prefix, deadline } = input;
+  if (!Number.isFinite(deadline) || binding.length !== 32) throw unavailable();
   if (
     input.episode === undefined
       ? input.after !== undefined
@@ -178,10 +193,6 @@ export async function openVisitorOrder(request: Input): Promise<OrderedCollectio
   )
     throw stale();
   bounded(prefix, 48);
-  bounded(source.digest, 256);
-  const binding = createHash('sha256')
-    .update(JSON.stringify(['collection-visit/v1', prefix, collectionId, basis, observation, source.digest]))
-    .digest();
   const { state, lease, until } = await open(input, binding);
   input.deadline = until;
   const { episode, version, watermark, checkpoint, count, reader } = state;

@@ -7,7 +7,10 @@ and organization cursors independently. Other feeds use the narrowest common Fol
 separate Collection member cursor when selected. One activity read considers up to eight follows, or four
 when resolving works, and the same limit of selected members. Two sources resolve concurrently. An expanded
 sidebar or Sources view reads up to twelve candidates per population without loading activity.
-A sparse read can advance over two additional empty pages. Pull down at the top to reread the
+One native batch can advance over two additional empty pages. If there are still no visible
+entries or sources, follow up to ten more batches while visible and online. The reader can stop or
+resume. Saved Search, Topic, Zone and Author updates can cross 32 such cursors per request.
+Replace each gap at its original page rank so Previous returns directly to the last useful page. Pull down at the top to reread the
 current selection. With a keyboard, reselect the active stream or use the focus-only refresh action.
 On a transport error while moving, keep the displayed selection and offer retry. A withdrawn
 population during continuation retires earlier private results. An initial read can still show
@@ -17,8 +20,8 @@ Share [Home controls](../features/feed/home.md#feed-browsing) across saved reade
 with Newest, or Best when ranking rules apply. Newest, Oldest and Title apply within each page or batch.
 Later sources can contribute newer releases. Preserve the chapter coverage notice and the item anchor
 without inserting a repeated heading between responses. Advance on downward travel near the
-end, keep an explicit keyboard action and stop automatic movement for sparse, failed, partial or
-repeated results. Keep up to four batches. [Reading continuity](../features/feed/home.md#new-items-and-return) owns the trail and its storage budget. A release found
+end, keep an explicit keyboard action and stop automatic movement after a populated batch
+meets a gap, failure, partial read or repeated result. Keep up to four batches. [Reading continuity](../features/feed/home.md#new-items-and-return) owns the trail and its storage budget. A release found
 through multiple sources keeps its first position and distinct paths while those batches are
 present. Retiring the original batch cannot move an overlapping copy down the timeline.
 
@@ -28,7 +31,7 @@ Released work evidence uses the current public catalogue, bounded inverse links,
 and [Hosted chapter selection](../../../../services/kernel/src/content/hosted-catalogue-subject.md). An edit
 timestamp cannot stand in for a release date. Distinguish Following from selected Collection membership.
 Show author, developer and publisher roles only for a confirmed credit or the author's own Hosted publication.
-An empty source page with more candidates offers continuation. A quiet set of sources leads to Sources.
+An empty source page with more candidates advances within the same budget. A quiet set of sources leads to Sources.
 A partial or failed read keeps its own recovery. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
 
 ## Syncing Author updates marks
@@ -150,3 +153,30 @@ the current plan applied both kinds of conditions before using its rows.
 The source receives the requested conditions. Keep the title, private feed ID and remaining
 interests in owner settings. A full list uses the ordinary Search or Zone URL containing
 the chosen filters. An editable saved feed remains manageable during a read failure.
+
+## Following a game
+
+Game updates walks the linked versions and add-ons independently. With both streams enabled,
+read up to three versions and two add-ons per game per batch. Otherwise read five versions.
+Advance even when all five are future, undated or outside the selected event type. Resume only
+after confirming the same game in the same Follow or Collection page. Hold that page until
+its active game and book cursors finish. Each resumed game requires at most one Subject read,
+two link reads and five detail reads. Keep only the hashed source key and two native cursors,
+never link metadata. Use the exact release identity for overlap and its publication day for order.
+The release link on a game activity leads to the underlying release directory. Studio credit
+feeds remain previews.
+
+## Game announcements and player discussions
+
+For each Subject discussion show the actual place and the admitted opening author. A publication
+earns **Official** only for the followed Subject whose designated Realm currently approves that
+direct link on this exact opening revision. The field name identifies the approval, for instance
+“Patch notes”. Editing the opening, withdrawing the designation or losing access to classification
+evidence removes the badge on the next read. A player discussion in the same Realm gets no badge
+from the Realm alone. The subscription link opens that exact approval filter in the Realm.
+Use Saved views to subscribe separately. The subscription follows the chosen Realm option even
+if the Realm later loses its designation.
+
+One social page can check at most five distinct Realm designations for a Subject and at most five
+exact classification records, sharing each designation across that Subject's rows. No audience
+expansion or directory walk. Missing evidence leaves the ordinary post readable.

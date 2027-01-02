@@ -1,6 +1,6 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
-import { ImportReviewHeader, importReviewPages } from './page-navigation';
+import { ImportPageNavigation, ImportReviewHeader, importReviewPages } from './page-navigation';
 import { ImportReviewJump } from './review-jump';
 import { ImportEmpty } from './presentation';
 import { m } from '../../paraglide/messages.js';
@@ -64,19 +64,24 @@ export function VndbReviewPage({
             {m.library_vndb_rows_reviewed({ count: recorded.size })}
           </p>
           <VndbPendingReview snap={snap} />
-          {!pages.numbered && snap.offset > 0 ? (
-            <ImportAction type="button" variant="outline" disabled={busy} onClick={onPrevious}>
-              {m.library_vndb_previous_page()}
-            </ImportAction>
-          ) : null}
+          {!pages.numbered && snap.page && (snap.offset > 0 || snap.page.next !== null) && (
+            <ImportPageNavigation
+              position={{
+                previous: snap.offset > 0 ? Math.max(0, snap.offset - VNDB_PAGE) : null,
+                canFirst: snap.offset > 0,
+                atRetainedEdge: false,
+              }}
+              coordinate={snap.offset}
+              next={snap.page.next}
+              busy={busy}
+              onFirst={() => onOffset(0)}
+              onPrevious={onPrevious}
+              onNext={onNext}
+            />
+          )}
           <ImportAction type="button" variant="outline" disabled={busy} onClick={onRefresh}>
             {m.library_vndb_refresh_page()}
           </ImportAction>
-          {!pages.numbered && snap.page?.next !== null && snap.page ? (
-            <ImportAction type="button" variant="outline" disabled={busy} onClick={onNext}>
-              {m.library_vndb_next_page()}
-            </ImportAction>
-          ) : null}
           {snap.selectedEffects > snap.selection.length ? (
             <p className="text-sm text-muted-foreground">{m.library_vndb_count_help()}</p>
           ) : null}

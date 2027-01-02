@@ -32,12 +32,11 @@ Use the toolbar to review each canonical ID at `phone390` and `desktop1280`. Lea
 free for global controls in stories and the runner. Set project defaults in `initialGlobals`. Add a locale fixture
 only for a distinct interaction or supplied data. Use Controls for layout options independent of width.
 The canvas is white in light mode and black in dark mode. Shared application colors stay unchanged.
-Legacy size links resolve to the same outcome with a toolbar selection. Keep size aliases out of the index.
 
-Publish one URL per distinct outcome. Keep the recovered comparison at
-`pages-library-collection-comparison--recovered-comparison` at both toolbar sizes. Preserve Current Book editor's
-`pages-catalogue-book-and-book-series-work-editor--current-book` identity. The responsive navigation family uses
-`patterns-shell-navigation`; product phone navigation and credential-device labels retain their semantic meaning.
+Publish one URL per distinct outcome. When moving, renaming or removing a story, update its callers in the
+same change. This includes Developer Hub shortcuts, Handbook pages, Overview, MDX and test selectors.
+Remove obsolete IDs outright. Do not redirect old bookmarks or keep hidden copies for previous links.
+Use composed prefixes in the Web manager and local IDs in standalone catalogues.
 An explicit sheet presentation is a component behavior fixture, independent of preview width. Shared `PageStory`
 and `PatternStory` remain the production composition owners; story wrappers must inherit theme and available width.
 Source identity coverage is in `apps/web/tests/storybook-identities.test.ts`; publication coverage checks all six built

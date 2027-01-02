@@ -241,3 +241,15 @@ title. You can change the name without changing the list.
 You can pin up to two selections on **Discover**. With two pins, try one
 additional topic at a time. Removing a Books pin leaves the saved feed and its sidebar and Home
 choices alone. Open **Catalogue** for the directory of works, series and editions.
+
+## Follow a game's announcements
+
+Follow the game and look in **Subjects** for discussions. Check the author and the community
+beside the post. **Official** means the game's designated Realm approved the link on that
+version of the opening. Read the approval name, such as “Patch notes”. Choose **Saved views**,
+save the selected filter and choose **Subscribe** to hear about new matching posts. Saving alone
+leaves notifications unchanged. The subscription stays with the Realm's selection even if another
+community becomes official later.
+
+Choose **Game updates** for dated releases, replacements and add-ons. Keep going through empty
+pages. A future release can appear before an already available patch in the source directory.

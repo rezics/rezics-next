@@ -6,6 +6,7 @@ import type { FilterDocument } from '@rezics/filter';
 import { bookEditorialComponent, type BookEditorialRead } from './book-editorial.ts';
 import { assetDiscoveryProp } from './asset-discovery.ts';
 import { bookFeedComponent, type BookFeedRead } from './book-feed-component.ts';
+import { eventTimelineComponent, type EventTimelineRead } from './event-timeline.ts';
 import { publicFilterProp, typeListFilter } from './filter.ts';
 import {
   geoTypeListProp,
@@ -82,6 +83,7 @@ export type GeoTypeListRead = TypeListRead<GeoTypeListOptions>;
 export type PageRead =
   | BookEditorialRead
   | BookFeedRead
+  | EventTimelineRead
   | { kind: 'members'; source: MemberSource; filter?: string; sort: 'id'; limit: number; cursor?: string }
   | { kind: 'relatedWorks'; id: string; context?: string; limit: number; preview: boolean; cursor?: string }
   | { kind: 'subject'; id: string; context?: string }
@@ -193,6 +195,30 @@ export interface SchemaNode {
   uniqueItems?: boolean;
   minProperties?: number;
   maxProperties?: number;
+}
+
+/** Recognize display copy in an admitted document by its declared prop schema.
+ * Component names, node IDs and source parameters can also be strings. */
+export function isCompositionText(
+  registry: CompositionRegistry,
+  document: CompositionDocument,
+  path: readonly string[],
+): boolean {
+  let value: unknown = document;
+  let schema: SchemaNode | undefined;
+  for (const [index, key] of path.entries()) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return false;
+    // A localized map's individual translations are also display copy.
+    if (schema && safetyKind(schema) === 'localizedText') return index === path.length - 1;
+    if (key === 'props' && 'type' in value) {
+      const type = value.type;
+      const component = registry.components.find((entry) => entry.type === type);
+      if (!component) return false;
+      schema = asSchema(component.props);
+    } else schema = Array.isArray(value) ? schema?.items : schema?.properties?.[key];
+    value = Reflect.get(value, key);
+  }
+  return schema !== undefined && safetyKind(schema) === 'localizedText';
 }
 
 const TYPE_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/u;
@@ -687,6 +713,7 @@ export const platformRegistry = defineRegistry({
     },
     bookEditorialComponent,
     bookFeedComponent,
+    eventTimelineComponent,
     {
       type: 'ListTabs',
       props: Type.Object({ title: localizedText({ maxLength: 120 }), active: plainText({ maxLength: 64 }) }, closed),

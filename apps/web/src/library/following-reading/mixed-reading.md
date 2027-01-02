@@ -8,9 +8,9 @@ Show readable discussions first. Keep per-Realm destinations and paging details 
 the feed. If a source fails, its cursor expires or there is nothing to read, put the source panel
 first so the reader can recover. Sorting and filtering act on this window.
 
-[Read across two followed Realms](https://storybook.rezics.com/?path=/story/pages-library-following--across-realms)
+[Read across two followed Realms](https://storybook.rezics.dev/?path=/story/pages-library-following--across-realms)
 uses the Following route and synthetic service records. One Realm has no discussions. The other
-has a populated board. The [overlapping pages example](https://storybook.rezics.com/?path=/story/pages-library-following-reading--overlapping-pages)
+has a populated board. The [overlapping pages example](https://storybook.rezics.dev/?path=/story/pages-library-following-reading--overlapping-pages)
 isolates independent continuation and retry when one source fails.
 
 ## Authority and lifetime

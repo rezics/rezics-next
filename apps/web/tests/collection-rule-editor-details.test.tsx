@@ -1,3 +1,4 @@
+import { awaitVisibleRead } from './support/await-visible-read';
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectValue, selectOptions } from './support/select';
@@ -363,13 +364,16 @@ test('an uncertain save keeps its original binding, key and all operands through
     await ui.submit();
     expect(ui.host.textContent).toContain(m.library_rule_uncertain());
     expect(ui.host.querySelector('button[type="submit"]')!.textContent).toBe(m.library_rule_retry_save_original());
-    await ui.click(m.library_collection_reload());
+    await awaitVisibleRead(() => !!ui.host.querySelector('#rule-review-current-heading'));
     await ui.render({ csrfToken: 'csrf-rotated' });
     expect(writes).toHaveLength(1);
     expect(ui.host.querySelector('fieldset')!.disabled).toBe(true);
     expect(ui.host.querySelector('button[type="submit"]')!.textContent).toBe(m.library_rule_retry_save_original());
-    expect(ui.host.textContent).toContain(original.rule.releaseDigest);
-    expect(ui.host.textContent).not.toContain(fresh.rule.releaseDigest);
+    const submitted = ui.host.querySelector('[aria-labelledby="rule-review-heading"]');
+    const current = ui.host.querySelector('[aria-labelledby="rule-review-current-heading"]');
+    expect(submitted?.textContent).toContain(original.rule.releaseDigest);
+    expect(submitted?.textContent).not.toContain(fresh.rule.releaseDigest);
+    expect(current?.textContent).toContain(fresh.rule.releaseDigest);
     expect(ui.select(m.library_rule_state()).textContent).toBe(stateLabels[getLocale()]);
     await ui.submit();
     expect(writes[1]!.value).toEqual(writes[0]!.value);

@@ -191,6 +191,7 @@ test('command acknowledgement and the separate current decision readback remain 
 
   expect(result).toMatchObject({
     state: 'acknowledged',
+    receiptId,
     readback: { state: 'available', decision: pending, nativeSourceFingerprint: expect.any(String) },
   });
   expect(calls).toEqual(['appeal:decision-1:I disagree.', 'decision:decision-1']);

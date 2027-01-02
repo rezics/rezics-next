@@ -1,3 +1,4 @@
+import { HostedOutlinePages } from './hosted-outline-pages';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { RevisionReference } from './version-reference';
@@ -76,6 +77,7 @@ function Outline({
   return (
     <section
       className="studio-stack"
+      tabIndex={-1}
       aria-label={m.studio_draft_point_outline({}, options)}
       aria-busy={state.kind === 'loading'}
     >
@@ -93,7 +95,13 @@ function Outline({
         </div>
       ) : null}
       {state.kind === 'ready' ? (
-        <>
+        <HostedOutlinePages
+          section={m.studio_draft_point_outline({}, options)}
+          locale={locale}
+          window={window}
+          page={state.page}
+          busy={pagingLocked}
+        >
           {!state.page.items.length ? <p>{m.studio_draft_point_empty({}, options)}</p> : null}
           <ol className="studio-draft-list">
             {state.page.items.map((item) => (
@@ -227,19 +235,7 @@ function Outline({
               </li>
             ))}
           </ol>
-          <div className="studio-action-row">
-            {state.page.nextCursor !== null ? (
-              <Button className="ui-control" type="button" variant="outline" disabled={pagingLocked} onClick={() => void window.next()}>
-                {m.studio_draft_point_next({}, options)}
-              </Button>
-            ) : null}
-            {state.cursor !== null ? (
-              <Button className="ui-control" type="button" variant="outline" disabled={pagingLocked} onClick={() => void window.load(null)}>
-                {m.studio_draft_point_restart({}, options)}
-              </Button>
-            ) : null}
-          </div>
-        </>
+        </HostedOutlinePages>
       ) : null}
     </section>
   );
@@ -296,14 +292,15 @@ export function HostedDraftPointView({
         ? phase === 'idle' || (phase === 'next-edit' && !refreshing)
         : pending.target === 'edit'
           ? phase === 'idle' || (phase === 'stale' && !refreshing)
-          : ['review', 'acknowledged', 'uncertain', 'stale', 'rejected'].includes(phase);
+          : !refreshing && ['idle', 'review', 'acknowledged', 'uncertain', 'stale', 'rejected'].includes(phase);
     if (!ready) return;
     focusRequest.current = null;
     const stillHere =
       document.activeElement === pending.origin ||
       (!pending.origin?.isConnected && document.activeElement === document.body);
     if (stillHere) {
-      if (pending.target === 'feedback' || phase === 'stale' || phase === 'next-edit') feedback.current?.focus();
+      if ((pending.target === 'feedback' && phase !== 'idle') || phase === 'stale' || phase === 'next-edit')
+        feedback.current?.focus();
       else if (pending.target === 'next-edit') operation.current?.focus();
       else if (titleEditable) titleInput.current?.focus();
       else operation.current?.focus();
@@ -520,15 +517,17 @@ export function HostedDraftPointView({
                     {m.studio_book_select_current_chapter_draft({}, options)}
                   </Button>
                 ) : null}
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={locked || !choice.update?.confirmed}
-                  onClick={() => void visit.readUpdateVersion()}
-                >
-                  {m.studio_draft_point_reread({}, options)}
-                </Button>
+                {(!manuscript || (choice.update?.confirmed && phase === 'rejected' && !choice.manuscript)) && (
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant="outline"
+                    disabled={locked || !choice.update?.confirmed}
+                    onClick={() => void visit.readUpdateVersion()}
+                  >
+                    {m.studio_draft_point_reread({}, options)}
+                  </Button>
+                )}
               </div>
             ) : null}
             {manuscript ? (
@@ -546,7 +545,7 @@ export function HostedDraftPointView({
               <>
                 <h3>{selection.revision.title}</h3>
                 <HostedPointVersion current={visit.isCurrent} version={selection.revision} locale={locale} />
-                {choice.versionHead !== state.head ? (
+                {choice.versionHead !== state.head && phase !== 'preparing' && choice.kind === 'chapter' ? (
                   <div className="studio-stack">
                     <p>{m.studio_draft_point_version_stale({}, options)}</p>
                     <div className="studio-action-row">
@@ -678,7 +677,7 @@ export function HostedDraftPointView({
             </>
           ) : null}
           {phase === 'uncertain' ? <p role="alert">{m.studio_draft_point_replay_help({}, options)}</p> : null}
-          {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
+          {phase === 'stale' && !refreshing ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
           {phase === 'acknowledged' ? (
             <p role="status" className="wrap-anywhere">
               <RevisionReference
@@ -741,11 +740,16 @@ export function HostedDraftPointView({
               </Button>
             ) : null}
             {phase === 'review' ? (
-              <Button className="ui-control" type="button" variant="outline" onClick={() => focusAfter(visit.cancelReview, 'edit')}>
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                onClick={() => focusAfter(visit.cancelReview, 'edit')}
+              >
                 {m.studio_draft_point_edit({}, options)}
               </Button>
             ) : null}
-            {phase === 'stale' ? (
+            {phase === 'stale' && !refreshing ? (
               <Button
                 className="ui-control"
                 type="button"

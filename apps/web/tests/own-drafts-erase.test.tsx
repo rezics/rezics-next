@@ -2,7 +2,7 @@ import { m } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import type { OwnDraftCommands, OwnDraftReader } from '../src/threads/own-drafts/model';
-import { accountId, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
+import { nextDraftRead, accountId, identity, mountOwnDrafts, row, selected } from './own-drafts-fixture';
 
 function episode() {
   const first = row();
@@ -66,36 +66,60 @@ function episode() {
   };
 }
 
-test('in-flight erase survives pagination, another inspection, refresh/restart and exact retry without a selected row', async () => {
+test('confirmation for a departed draft never closes a newer inspection', async () => {
+  const e = episode();
+  const f = await mountOwnDrafts();
+  try {
+    await f.render({ identity, active: true, reader: e.reader, commands: e.commands });
+    await f.click(m.own_drafts_inspect());
+    await f.click(m.own_drafts_erase());
+    await f.click(m.own_drafts_erase_confirm());
+    await f.click(m.own_drafts_return());
+    await f.move('next');
+    await f.click(m.own_drafts_inspect());
+    const heading = f.host.querySelector('h1')!;
+    heading.focus();
+    await e.settle({ ok: true });
+    await nextDraftRead();
+    expect(f.window.document.activeElement).toBe(heading);
+    expect(heading.textContent).toContain('Another draft');
+    expect(f.host.textContent).toContain('Selected server body');
+    expect(f.host.textContent).toContain(m.own_drafts_ack_erase());
+  } finally {
+    await f.close();
+  }
+});
+
+test('in-flight erase survives pagination, another inspection, a failed automatic refresh and exact retry without a selected row', async () => {
   const e = episode();
   const f = await mountOwnDrafts();
   try {
     await f.render({ identity, active: true, reader: e.reader, commands: e.commands });
     await f.click('Inspect draft privately');
-    await f.click('Erase draft');
-    await f.click('Confirm erase');
+    await f.click(m.own_drafts_erase());
+    await f.click(m.own_drafts_erase_confirm());
     await f.click('Return to drafts');
-    await f.click('Continue to older drafts');
+    await f.move('next');
     await f.click('Inspect draft privately');
     expect(e.signal()?.aborted).toBe(false);
     expect(f.host.textContent).toContain(m.own_drafts_erase_sending());
-    for (const label of ['Erase draft', 'Use server-saved body in editor'])
+    for (const label of [m.own_drafts_erase(), 'Use server-saved body in editor'])
       expect([...f.host.querySelectorAll('button')].find((b) => b.textContent === label)?.disabled).toBe(true);
     await e.settle({ ok: false, reason: 'unavailable' });
-    expect(f.host.textContent).toContain('Retry the same erase');
+    expect(f.host.textContent).toContain(m.own_drafts_retry_erase());
     await f.click('Return to drafts');
-    await f.click('Retry the same erase');
+    await f.click(m.own_drafts_retry_erase());
     expect(e.calls).toHaveLength(2);
     expect(e.calls[1]).toEqual(e.calls[0]);
     e.stale();
     await f.click('Inspect draft privately');
     e.unavailable(true);
-    await f.click(m.own_drafts_first_page());
+    await nextDraftRead();
     expect(e.signal()?.aborted).toBe(false);
     e.unavailable(false);
     await f.click('Retry this page');
     await e.settle({ ok: false, reason: 'unavailable' });
-    await f.click('Retry the same erase');
+    await f.click(m.own_drafts_retry_erase());
     expect(e.calls[2]).toEqual(e.calls[0]);
     await e.settle({ ok: false, reason: 'conflict' });
     e.stale(false);
@@ -118,12 +142,12 @@ test.each(['account', 'session', 'inactive', 'native epoch'] as const)(
       const props = { identity, active: true, reader: e.reader, commands: e.commands };
       await f.render(props);
       await f.click('Inspect draft privately');
-      await f.click('Erase draft');
-      await f.click('Confirm erase');
+      await f.click(m.own_drafts_erase());
+      await f.click(m.own_drafts_erase_confirm());
       await f.click('Return to drafts');
       if (change === 'native epoch') {
         e.epoch();
-        await f.click('Continue to older drafts');
+        await f.move('next');
       } else
         await f.render({
           ...props,
@@ -138,7 +162,7 @@ test.each(['account', 'session', 'inactive', 'native epoch'] as const)(
       expect(e.signal()?.aborted).toBe(true);
       await e.settle({ ok: true });
       expect(f.host.textContent).not.toContain(m.own_drafts_ack_erase());
-      expect(f.host.textContent).not.toContain('Retry the same erase');
+      expect(f.host.textContent).not.toContain(m.own_drafts_retry_erase());
       expect(f.host.textContent).not.toContain(m.own_drafts_erase_sending());
       expect(e.calls).toHaveLength(1);
     } finally {

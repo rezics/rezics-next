@@ -100,7 +100,9 @@ mock.module('../src/shell/head-context', () => ({ pageHeadContext: () => ({}) })
 mock.module('../src/shell/head', () => ({ pageHead: () => ({}) }));
 const { Route } = await import('../src/routes/realms/$id_.questions');
 function button(host: ParentNode, text: string) {
-  const node = [...host.querySelectorAll('button')].find((node) => node.textContent === text);
+  const node = [...host.querySelectorAll('button')].find(
+    (node) => node.textContent === text || node.getAttribute('aria-label')?.split(' · ').includes(text),
+  );
   if (!node) throw new Error(`Missing button: ${text}`);
   return node as HTMLButtonElement;
 }
@@ -139,10 +141,10 @@ async function mount(cursor: string | null = null, selection: string | null = qu
   await until(() => reads.length > 0);
   const directory = () => host.querySelector('[aria-labelledby="realm-question-directory-heading"]')!;
   const captions = () => host.querySelector('[aria-labelledby="realm-question-history-heading"]')!;
-  const admit = async (failed = false) => {
+  const admit = async (failed = false, sparse = false) => {
     const request = reads.at(-1)!;
     const question = {
-      id: request.address.selectedQuestionId!,
+      id: request.address.selectedQuestionId ?? questionId,
       realmId,
       meaning: 'Meaning',
       canonicalLabel: 'Caption',
@@ -169,7 +171,10 @@ async function mount(cursor: string | null = null, selection: string | null = qu
               page: {
                 realmId,
                 viewer: { accountId: viewer },
-                directory: { ratingQuestions: [], next: directoryCursors[index + 1] ?? null },
+                directory: {
+                  ratingQuestions: sparse || index === 2 ? [] : [question],
+                  next: directoryCursors[index + 1] ?? null,
+                },
                 actions: { create: { method: 'POST', href: `/v1/realms/${realmId}/rating-questions` } },
                 selected:
                   request.address.selectedQuestionId === null
@@ -193,7 +198,7 @@ async function mount(cursor: string | null = null, selection: string | null = qu
     );
     if (!failed && request.address.selectedQuestionId) await until(() => histories.length > count);
   };
-  const admitHistory = async (failed = false) => {
+  const admitHistory = async (failed = false, sparse = false) => {
     const request = histories.at(-1)!;
     const index = historyCursors.indexOf(request.cursor);
     await act(async () =>
@@ -204,7 +209,21 @@ async function mount(cursor: string | null = null, selection: string | null = qu
               state: 'ready',
               questionId: request.questionId,
               cursor: request.cursor,
-              page: { labels: [], next: historyCursors[index + 1] ?? null },
+              page: {
+                labels:
+                  sparse || index === 2
+                    ? []
+                    : [
+                        {
+                          questionId: request.questionId,
+                          labelRevision: index + 1,
+                          label: 'Current caption',
+                          author: { id: viewer, kind: 'actor', state: 'deleted' },
+                          at: null,
+                        },
+                      ],
+                next: historyCursors[index + 1] ?? null,
+              },
             },
       ),
     );
@@ -232,19 +251,20 @@ test('bounded acceptance, exact failed targets, branching, direct/equal/ABA sour
     path.stage(String(i));
     path.accept(String(i));
   }
-  expect(path.predecessors).toEqual(['4', '5', '6', '7', '8', '9', '10', '11']);
+  expect(path.trail.prior).toEqual(['4', '5', '6', '7', '8', '9', '10', '11']);
   path.stage('10');
   expect(path.accept('wrong')).toBe(false);
   expect(path.current).toBe('12');
   expect(path.requested).toBe('10');
   path.accept('10');
-  expect(path.previous).toBe('9');
+  expect(path.trail.page).toBe(11);
+  expect(path.trail.prior.at(-1)).toBe('9');
   path.stage('branch');
   path.accept('branch');
-  expect(path.predecessors).toEqual(['4', '5', '6', '7', '8', '9', '10']);
+  expect(path.trail.prior).toEqual(['4', '5', '6', '7', '8', '9', '10']);
   path.stage(null);
   path.accept(null);
-  expect(path.predecessors).toEqual([]);
+  expect(path.trail.prior).toEqual([]);
   const client = new QueryClient();
   const observation = {} as BrowserObservationSnapshot;
   const a = questionManagementWindows(client, visit, observation, 'en');
@@ -259,12 +279,14 @@ test('bounded acceptance, exact failed targets, branching, direct/equal/ABA sour
   b.history.accept('h1');
   const replacement = questionManagementWindows(client, { ...second }, observation, 'en');
   expect(a.active).toBe(false);
-  expect(replacement.directory.previous).toBeUndefined();
+  expect(replacement.directory.trail.prior.at(-1)).toBeUndefined();
   expect(replacement.history.requested).toBeNull();
   expect(questionManagementWindows(client, second, observation, 'en')).not.toBe(b);
   replacement.moving({ selectedQuestionId: 'another-question', cursor: null });
   expect(replacement.active).toBe(false);
-  expect(questionManagementWindows(new QueryClient(), second, observation, 'en').directory.previous).toBeUndefined();
+  expect(
+    questionManagementWindows(new QueryClient(), second, observation, 'en').directory.trail.prior.at(-1),
+  ).toBeUndefined();
 });
 
 test.each(['ready', 'failed opening', 'Tab during read'])('focus after saving a definition (%s)', async (outcome) => {
@@ -332,32 +354,59 @@ test.each(['ready', 'failed opening', 'Tab during read'])('focus after saving a 
   }
 });
 
+test('an empty directory stays in its visible group and a failed caption continuation retries its own cursor', async () => {
+  const directory = await mount(null, null);
+  try {
+    await directory.admit(false, true);
+    await until(() => reads.length === 2);
+    expect(reads[1]!.address.cursor).toBe(directoryCursors[1]);
+    await directory.admit();
+    expect(directory.directory().textContent).toContain('Caption');
+  } finally {
+    await directory.close();
+  }
+  const ui = await mount();
+  try {
+    await ui.admit();
+    await ui.admitHistory(false, true);
+    await until(() => histories.length === 2);
+    expect(histories.at(-1)?.cursor).toBe(historyCursors[1]);
+    await ui.admitHistory(true);
+    await ui.click(ui.captions(), m.home_questions_retry());
+    expect(histories.at(-1)?.cursor).toBe(historyCursors[1]);
+    await ui.admitHistory();
+    expect(ui.captions().textContent).toContain('Current caption');
+  } finally {
+    await ui.close();
+  }
+});
+
 test('actual Router three-window directory/history return, failed-target Retry, duplicates and independent positions', async () => {
   const ui = await mount();
   try {
     await ui.admit();
     await ui.admitHistory();
     expect(ui.host.querySelector('a')?.getAttribute('href')).toBe(`/realms/${realmId}/manage?section=publishing`);
-    expect(ui.directory().textContent).toContain(m.realm_question_window_sparse());
-    await ui.click(ui.captions(), m.realm_question_history_more(), true);
+    expect(ui.directory().textContent).toContain('Caption');
+    await ui.click(ui.captions(), m.library_window_number({ page: 2 }), true);
     expect(histories).toHaveLength(2);
     expect(ui.captions().getAttribute('aria-busy')).toBe('true');
-    expect(ui.captions().textContent).toContain(m.realm_question_window_sparse());
-    expect(button(ui.captions(), m.realm_question_history_more()).disabled).toBe(true);
+    expect(ui.captions().textContent).toContain('Current caption');
+    expect(button(ui.captions(), m.library_window_number({ page: 2 })).getAttribute('aria-disabled')).toBe('true');
     await ui.admitHistory();
-    await ui.click(ui.captions(), m.realm_question_history_more());
+    await ui.click(ui.captions(), m.library_window_number({ page: 3 }));
     await ui.admitHistory();
     expect(ui.captions().textContent).toContain(m.realm_question_window_terminal());
     expect(window.document.activeElement?.id).toBe('realm-question-history-heading');
-    await ui.click(ui.captions(), m.realm_question_window_previous());
+    await ui.click(ui.captions(), m.library_window_number({ page: 2 }));
     expect(histories.at(-1)?.cursor).toBe(historyCursors[1]);
     await ui.admitHistory();
-    await ui.click(ui.directory(), m.home_questions_next(), true);
+    await ui.click(ui.directory(), m.library_window_number({ page: 2 }), true);
     expect(reads).toHaveLength(2);
     await ui.admit();
     expect(histories.at(-1)?.cursor).toBe(historyCursors[1]);
     await ui.admitHistory();
-    await ui.click(ui.directory(), m.home_questions_next());
+    await ui.click(ui.directory(), m.library_window_number({ page: 3 }));
     await ui.admit(true);
     await ui.click(ui.host, m.home_questions_retry());
     expect(reads.at(-1)?.address.cursor).toBe(directoryCursors[2]);
@@ -365,20 +414,20 @@ test('actual Router three-window directory/history return, failed-target Retry, 
     await ui.admitHistory();
     expect(ui.directory().textContent).toContain(m.realm_question_window_terminal());
     expect(window.document.activeElement?.id).toBe('realm-question-directory-heading');
-    await ui.click(ui.directory(), m.realm_question_window_previous());
+    await ui.click(ui.directory(), m.library_window_number({ page: 2 }));
     expect(reads.at(-1)?.address.cursor).toBe(directoryCursors[1]);
     await ui.admit();
     await ui.admitHistory();
-    await ui.click(ui.captions(), m.realm_question_history_more());
+    await ui.click(ui.captions(), m.library_window_number({ page: 3 }));
     await ui.admitHistory(true);
-    expect(ui.directory().textContent).toContain(m.realm_question_window_previous());
+    expect(button(ui.directory(), m.library_window_number({ page: 1 }))).toBeDefined();
     await ui.click(ui.captions(), m.home_questions_retry());
     expect(histories.at(-1)?.cursor).toBe(historyCursors[2]);
     await ui.admitHistory();
-    await ui.click(ui.captions(), m.realm_question_window_first());
+    await ui.click(ui.captions(), m.library_window_number({ page: 1 }));
     expect(histories.at(-1)?.cursor).toBeNull();
     await ui.admitHistory();
-    await ui.click(ui.directory(), m.realm_question_window_first());
+    await ui.click(ui.directory(), m.library_window_number({ page: 1 }));
     expect(reads.at(-1)?.address.cursor).toBeNull();
     await ui.admit();
     await ui.admitHistory();
@@ -420,13 +469,13 @@ test('direct later visit has First but no invented Previous; Stay preserves draf
     expect(reads).toHaveLength(1);
     await ui.click(window.document, m.library_my_ratings_stay());
     expect(input.value).toBe(' raw draft ');
-    expect(button(ui.captions(), m.realm_question_history_more()).disabled).toBe(false);
-    await ui.click(ui.captions(), m.realm_question_history_more(), true);
+    expect(button(ui.captions(), m.library_window_number({ page: 2 })).getAttribute('aria-disabled')).toBeNull();
+    await ui.click(ui.captions(), m.library_window_number({ page: 2 }), true);
     expect(histories).toHaveLength(1);
     await ui.click(window.document, m.library_my_ratings_stay());
     expect(input.value).toBe(' raw draft ');
     expect(histories).toHaveLength(1);
-    await ui.click(ui.captions(), m.realm_question_history_more());
+    await ui.click(ui.captions(), m.library_window_number({ page: 2 }));
     expect(histories).toHaveLength(1);
     await ui.click(window.document, m.library_my_ratings_leave());
     expect(histories.at(-1)?.cursor).toBe(historyCursors[1]);
@@ -441,7 +490,7 @@ test('direct later visit has First but no invented Previous; Stay preserves draf
       draft.dispatchEvent(new window.Event('input', { bubbles: true }));
       draft.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
-    await ui.click(ui.captions(), m.realm_question_history_more());
+    await ui.click(ui.captions(), m.library_window_number({ page: 3 }));
     await act(async () => {
       void ui.router.invalidate();
     });
@@ -466,7 +515,7 @@ test('direct later visit has First but no invented Previous; Stay preserves draf
     await ui.click(ui.host, m.rw_governance_review_caption());
     await ui.click(ui.host, m.realm_question_caption_save());
     await until(() => sends.length === 1);
-    await ui.click(ui.captions(), m.realm_question_history_more());
+    await ui.click(ui.captions(), m.library_window_number({ page: 2 }));
     expect(window.document.querySelector('[role="alertdialog"]')?.textContent).toContain(
       m.library_my_ratings_departure_locked(),
     );

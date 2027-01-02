@@ -33,8 +33,8 @@ source, open the novel, and return to the same conversation.
 REZICS is in development. The [first release](docs/products/scope.md) focuses on books and hosted novels.
 The index also describes software and its releases, films, games, music, people, characters and credits.
 
-**[Product map](docs/products/README.md)** · [Internal handbook](https://handbook.rezics.com/) · [How REZICS works](docs/README.md) ·
-[Engineering reference](docs/engineering/README.md) · [Release scope](docs/products/scope.md)
+**[Product map](docs/products/README.md)** · [Developer Hub](https://rezics.dev/) · [Internal handbook](https://handbook.rezics.dev/) ·
+[How REZICS works](docs/README.md) · [Engineering reference](docs/engineering/README.md) · [Release scope](docs/products/scope.md)
 
 ## Find the right document
 
@@ -56,7 +56,7 @@ The index also describes software and its releases, films, games, music, people,
 - **Architecture.** The [architecture check](docs/architecture/README.md) describes the boundaries enforced by the
   [module manifest](docs/architecture/modules.json).
 - **Contributing.** [Worktrees, integration, and cleanup](CONTRIBUTING.md) and the [development guide](docs/development/README.md).
-- **Interface review.** [Open Storybook](https://storybook.rezics.com/) or read the [catalogue guide](docs/development/storybook.md).
+- **Interface review.** [Open Storybook](https://storybook.rezics.dev/) or read the [catalogue guide](docs/development/storybook.md).
 - **Reference code.** [Browse useful upstream implementations and pinned clone commands](docs/engineering/reference-code.md).
 - **Design references.** For a topic awaiting adoption here, consult
   [rezics-next-discussion](https://github.com/rezics/rezics-next-discussion). Start with its README, then

@@ -285,7 +285,7 @@ export function registerChapter(chapter: number, opening: readonly string[]) {
     'She read it aloud to hear how the sentence ended, then pencilled in a question mark.',
   ]);
 
-  const paragraphs = [...opening, `### Station log · ${chapter}`];
+  const paragraphs = [...opening, `## Station log · ${chapter}`];
   const aim = 3_400 + ((chapter * 787) % 2_200);
   let length = paragraphs.join('').length;
   while (length < aim) {

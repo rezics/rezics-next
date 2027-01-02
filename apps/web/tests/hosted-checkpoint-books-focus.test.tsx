@@ -9,7 +9,11 @@ import * as start from '../.storybook/react-start';
 import { LibraryApplicationContext } from '../src/library/application';
 import { browserObservation } from '../src/reader/lifetime/index';
 import { hostedBookHref } from '../src/books/reader/address';
-import { rememberSavedChapter, savedChapterExit, savedChapterOrigin } from '../src/library/continue/hosted-checkpoint-return';
+import {
+  rememberSavedChapter,
+  savedChapterExit,
+  savedChapterOrigin,
+} from '../src/library/continue/hosted-checkpoint-return';
 import type { HostedCheckpointRead, HostedCheckpointResult } from '../src/library/continue/hosted-checkpoint-source';
 import { m } from '../src/paraglide/messages.js';
 import type { Locale } from '../src/paraglide/runtime.js';
@@ -62,8 +66,8 @@ const { HostedCheckpointBooks } = await import('../src/library/continue/hosted-c
 const { libraryApplication } = await import('../src/session/library-application');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const page = (nextCursor: string | null): HostedCheckpointResult => ({ state: 'loaded', items: [], nextCursor });
-const next = m.library_next_page();
-const previous = m.library_continue_previous_window();
+const next = m.search_window_next();
+const previous = m.search_window_previous();
 const retry = m.library_hosted_retry();
 const newest = m.library_continue_address_newest();
 
@@ -104,7 +108,9 @@ async function mount(preview = false) {
     section: host.querySelector('section')!,
     outside: host.querySelector('main > button')!,
     button(label: string) {
-      const control = Array.from(host.querySelectorAll('section button')).find((node) => node.textContent === label);
+      const control = Array.from(host.querySelectorAll('section button')).find(
+        (node) => node.textContent === label || node.getAttribute('aria-label')?.startsWith(label),
+      );
       if (!control) throw new Error(`Missing Books button: ${label}`);
       return control;
     },

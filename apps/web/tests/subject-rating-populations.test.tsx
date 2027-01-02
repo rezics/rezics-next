@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -667,24 +668,16 @@ test('terminal empty ready population directory settles once without replacing i
   });
   expect(paths('/ratings/populations')).toHaveLength(reads);
   expect(reads).toBe(1);
-  expect(button(m.rating_population_next()).disabled).toBe(true);
+  expect(pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'next')).toBeUndefined();
   expect(host.querySelector('[data-slot="rating-populations"]')?.getAttribute('aria-busy')).not.toBe('true');
 });
 
 test('Actual bounded population directory/selection/labels/aggregates and mounted reader lifetime closure', async () => {
   sparse = true;
   await paint();
-  await until(() => button(m.rating_population_next()) !== undefined);
-  expect(boxes()).toHaveLength(0);
-  expect(paths('/ratings/populations')).toHaveLength(1);
-  await act(async () => {
-    const next = button(m.rating_population_next());
-    next.focus();
-    next.click();
-    await tick();
-  });
   await until(() => boxes().length === 20);
-  expect(document.activeElement).toBe(boxes()[0]);
+  expect(paths('/ratings/populations')).toHaveLength(2);
+  expect(pageButton(host.querySelector('[data-slot="rating-populations"]') ?? host, 'previous')).toBeUndefined();
   expect(new URL(paths('/ratings/populations').at(-1)!.url).searchParams.get('cursor')).toBe(opaqueNext);
   for (let index = 0; index < 20; index++) await select(index);
   await until(() => host.querySelectorAll('[data-slot="rating-comparison"]').length === 20);
@@ -735,15 +728,13 @@ test('Actual bounded population directory/selection/labels/aggregates and mounte
     Response.json({ subject: subjectId, question: QUESTION, figures: ids.slice(1).map(aggregateFigure) }),
   );
   aggregateFailed = false;
+  const directory = directoryQueries().find((query) => query.queryKey[6] === 'directory')!;
   await act(async () => {
-    const restart = button(m.rating_population_restart());
-    restart.focus();
-    restart.click();
-    await tick();
+    await cache.refetchQueries({ queryKey: directory.queryKey });
   });
-  await until(() => boxes().length === 0);
-  expect(paths('/ratings/populations')).toHaveLength(before + 1);
-  expect(document.activeElement).toBe(button(m.rating_population_next()));
+  await until(() => paths('/ratings/populations').length === before + 1);
+  expect(new URL(paths('/ratings/populations').at(-1)!.url).searchParams.get('cursor')).toBe(opaqueNext);
+  expect(boxes()).toHaveLength(20);
 });
 
 for (const replacement of [

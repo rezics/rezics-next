@@ -1,6 +1,6 @@
 # Writing and publishing
 
-[All journeys](README.md) · [Filter these examples in Storybook](https://storybook.rezics.com/?path=/docs/journeys-writing--docs)
+[All journeys](README.md) · [Filter this topic](README.md?topic=writing)
 
 Each link opens a separate sample. Stay in one example to follow a change, then use Back to return.
 The linked guides explain access and the checks needed in the product.
@@ -14,9 +14,9 @@ The linked guides explain access and the checks needed in the product.
 **Book author** · Open the saved draft of A ticket for two. Check the text before adding it to the
 outline of The Last Ferry.
 
-1. [Edit the private draft](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--saved-chapter)
-2. [Review the addition](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--append-review)
-3. [Reopen it from the outline](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--placed-chapter)
+1. [Edit the private draft](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--saved-chapter)
+2. [Review the addition](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--append-review)
+3. [Reopen it from the outline](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--placed-chapter)
 
 Reopen the outline. A ticket for two belongs to The Last Ferry. Placing a chapter leaves publication
 for a separate decision.
@@ -30,14 +30,14 @@ for a separate decision.
 
 <!-- terms: Studio | chapters | 大纲 | 大綱 | 章节 | 章節 | 回到长篇手稿的末章 -->
 
-**Book author** · Open the book outline and search for 521. Use Search later chapters twice. Return to
-the first page and check that Crossing 521 stays open.
+**Book author** · Open chapter 521 and scroll up in the sidebar. Search for an earlier title.
+Clear the search to resume browsing, then choose **Back to current chapter**.
 
-1. [Resume after sign-in](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--return-to-chapter)
-2. [Open chapter 521](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--last-chapter)
+1. [Resume after sign-in](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--return-to-chapter)
+2. [Open chapter 521](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--last-chapter)
 
-The outline can return to its first page while the editor still shows Crossing 521. Reopen that
-chapter directly to resume work.
+The editor keeps Crossing 521 open throughout. Enter a chapter number in the search field and
+press Enter to switch chapters.
 
 > **Large collections** Opening a saved chapter does not require loading the preceding 520 chapters.
 
@@ -53,9 +53,9 @@ chapter directly to resume work.
 **Author and guest** · The author has renamed The Last Ferry privately. Check which title guests see and
 what happens to the link after withdrawal.
 
-1. [Check the share link](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--share-opening)
-2. [Read as a guest](https://storybook.rezics.com/?path=/story/pages-book-shared-original--guest)
-3. [Revisit the withdrawn link](https://storybook.rezics.com/?path=/story/pages-book-shared-original--withdrawn)
+1. [Check the share link](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--share-opening)
+2. [Read as a guest](https://storybook.rezics.dev/?path=/story/pages-book-shared-original--guest&globals=visitor:guest)
+3. [Revisit the withdrawn link](https://storybook.rezics.dev/?path=/story/pages-book-shared-original--withdrawn&globals=visitor:guest)
 
 The guest sees the published title. Revisit the withdrawn link and check that it reveals neither the
 draft nor the old opening.
@@ -72,9 +72,9 @@ draft nor the old opening.
 **Author and guest** · Follow the claim about peak flow. Check the cited passage after a new reference
 moves its marker from 2 to 3.
 
-1. [Read the original note](https://storybook.rezics.com/?path=/story/content-knowledge-publication--guest-original)
-2. [Compare the references](https://storybook.rezics.com/?path=/story/content-knowledge-publication--compare-references)
-3. [Check the corrected note](https://storybook.rezics.com/?path=/story/content-knowledge-publication--guest-correction)
+1. [Read the original note](https://storybook.rezics.dev/?path=/story/content-knowledge-publication--guest-original&globals=visitor:guest)
+2. [Compare the references](https://storybook.rezics.dev/?path=/story/content-knowledge-publication--compare-references)
+3. [Check the corrected note](https://storybook.rezics.dev/?path=/story/content-knowledge-publication--guest-correction&globals=visitor:guest)
 
 Open the new marker and compare its source and passage with the original. Return to the corrected note
 at the same claim.
@@ -91,9 +91,9 @@ at the same claim.
 **Publisher with access** · Two works are called 夜の航路. Choose the right one, review the saved text and
 find the published edition you can offer to readers.
 
-1. [Identify the work](https://storybook.rezics.com/?path=/story/pages-content-editionpublication--same-title)
-2. [Review the draft edition](https://storybook.rezics.com/?path=/story/pages-content-editionpublication--draft)
-3. [Find the published edition](https://storybook.rezics.com/?path=/story/pages-content-editionpublication--published)
+1. [Identify the work](https://storybook.rezics.dev/?path=/story/pages-content-editionpublication--same-title)
+2. [Review the draft edition](https://storybook.rezics.dev/?path=/story/pages-content-editionpublication--draft)
+3. [Find the published edition](https://storybook.rezics.dev/?path=/story/pages-content-editionpublication--published)
 
 Reopen the edition and confirm its work and saved text. A reader still needs access to obtain a paid
 edition.
@@ -110,9 +110,9 @@ edition.
 **Guest to member** · Choose the third post as a guest. After signing in, follow the parent link to
 check which post you’re answering.
 
-1. [Read the discussion](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--signed-out-discussion)
-2. [Check the reply target](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-from-guest)
-3. [Resume the reply](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-after-sign-in)
+1. [Read the discussion](https://storybook.rezics.dev/?path=/story/pages-community-thread-conversation--signed-out-discussion&globals=visitor:guest)
+2. [Check the reply target](https://storybook.rezics.dev/?path=/story/pages-community-thread-conversation--reply-from-guest&globals=visitor:guest)
+3. [Resume the reply](https://storybook.rezics.dev/?path=/story/pages-community-thread-conversation--reply-after-sign-in)
 
 Return to the composer. The third post remains the parent even when another reply has appeared in the
 meantime.

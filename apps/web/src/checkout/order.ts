@@ -20,7 +20,9 @@ export type OrderMoney = Pick<
 >;
 
 export type Settlement = 'failed' | 'paid' | 'pending' | 'unknown';
-export type CurrentEntitlement = { kind: 'current'; active: boolean } | { kind: 'none' | 'unavailable' | 'refresh' };
+export type CurrentEntitlement =
+  | { kind: 'current'; active: boolean }
+  | { kind: 'none' | 'unavailable' | 'refresh' | 'checking' };
 export type OrderPageData = {
   id: string;
   offerId: string;

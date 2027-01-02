@@ -1,3 +1,4 @@
+import { gameCue } from '../../game-cue';
 import {
   isLibraryDraft,
   newLibraryId,
@@ -70,6 +71,7 @@ export function SaveGame({
         <strong>
           <bdi>{game.title ?? 'Title unavailable'}</bdi>
         </strong>
+        {gameCue(game) && <bdi className="muted">{gameCue(game)}</bdi>}
         <Identifier value={game.subjectId} label="Catalogue Subject" full />
         <p className="muted">
           {supported

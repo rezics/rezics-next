@@ -1,3 +1,4 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { storyAccountId, storyViewerId } from '../../../kernel/fake/identities';
 import paid from '../../../kernel/recorded/order-paid.json';
@@ -9,8 +10,9 @@ export const statusPath = `/orders/${id}/status`;
 export const accessPath = `/v1/entitlements/${entitlementId}`;
 
 /** One synthetic receipt. Only a fresh detail read can disclose the existing edition access record. */
-export async function simulateReceiptReads(outcome: 'pending' | 'paid') {
+export async function simulateReceiptReads(outcome: 'pending' | 'paid', preparing = false) {
   const release = await preparePurchasedReader();
+  const releaseRequests = prepareStoryServerRequests();
   const previous = window.fetch;
   const requests: string[] = [];
   const status = Promise.withResolvers<void>();
@@ -25,15 +27,20 @@ export async function simulateReceiptReads(outcome: 'pending' | 'paid') {
     requests.push(`${request.method} ${pathname}`);
     if (request.method !== 'GET' || storyAccountId() !== storyViewerId) return new Response(null, { status: 404 });
     if (poll) {
+      if (request.headers.get('X-Receipt-Buyer') !== storyViewerId) return new Response(null, { status: 404 });
       await status.promise;
       confirmed = outcome === 'paid';
       // The status response has no grant, reader address or receipt amounts.
-      return Response.json({ id, offerId, settlement: outcome });
+      return Response.json({ id, offerId, settlement: outcome, ...(confirmed && { entitlementId }) });
     }
     if (!request.headers.has('authorization')) return new Response(null, { status: 404 });
     if (pathname === accessPath) {
       if (!confirmed) return new Response(null, { status: 404 });
       await access.promise;
+      if (preparing) {
+        preparing = false;
+        return new Response(null, { status: 202 });
+      }
       return previous(input, init);
     }
     const response = await previous(input, init);
@@ -57,6 +64,7 @@ export async function simulateReceiptReads(outcome: 'pending' | 'paid') {
       status.resolve();
       access.resolve();
       if (window.fetch === fixture) window.fetch = previous;
+      releaseRequests();
       release();
     },
   };

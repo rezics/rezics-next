@@ -89,9 +89,9 @@ export const ReviewNewerSaves: Story = {
     await waitFor(() => expect(view.getByRole('button', remove)).toHaveFocus());
     await userEvent.click((await review()).getByRole('button', remove));
     await expect(await view.findByText(m.settings_game_save_conflict())).toBeVisible();
-    await expect(view.queryByRole('button', remove)).toBeNull();
-    await userEvent.click(view.getByRole('button', { name: m.settings_reload() }));
     await expect(await view.findByText('summit')).toBeVisible();
+    await expect(view.queryByText('camp')).toBeNull();
+    await expect(page.queryByRole('alertdialog')).toBeNull();
     await userEvent.click((await review()).getByRole('button', remove));
     await expect(await view.findByText(m.settings_game_save_deleted())).toBeVisible();
     await expect(view.queryByText('summit')).toBeNull();

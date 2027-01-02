@@ -22,8 +22,8 @@ Follow the change and return. Reuse the largest component that makes the same de
 For a [discussion](../../apps/web/src/threads/reading.md#post-reading-rhythm), use the whole reading
 region. A post owns one author line and one action bar. Use the same `FeedActionBar` from feed cards and
 the discussion, with a destination appropriate to each. Inspect the
-[populated visit](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--populated-discussion)
-and a [long conversation](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--large-conversation).
+[populated visit](https://storybook.rezics.dev/?path=/story/pages-community-thread-conversation--populated-discussion)
+and a [long conversation](https://storybook.rezics.dev/?path=/story/pages-community-thread-conversation--large-conversation).
 
 For example, [EntityPicker](../../packages/ui/src/components/entity-picker.tsx) handles accessible Subject
 search, obsolete completions and selection by identity. [DiscussionSubjects](../../apps/web/src/threads/discussion-subjects.tsx)
@@ -64,7 +64,7 @@ which open a menu or panel and which belong in Settings. Mixed forms, links and 
 Keep formatting with the editor, independent of document history, preview and save.
 
 Use the same installed [control role and size](../../packages/ui/README.md#control-sizes) in routes and
-Storybook. Compare toolbar, list, form and menu in [Design Foundations](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--foundations).
+Storybook. Compare toolbar, list, form and menu in [Design Foundations](https://storybook.rezics.dev/ui/?path=/story/design-foundations-overview--foundations).
 Share geometry and state feedback across callers. Keep space-dependent layout, wrapping and accessibility targets local.
 
 Keep the account or work recognizable through the next step. Make actions predictable. Give each command
@@ -122,9 +122,9 @@ active destination does not limit how many inline groups someone can read.
   the name opens the collection. Its arrow shows or hides games below it.
 - Give a [disclosure](../../packages/ui/docs/controls.md#expanding-in-place) such as a score distribution its own row.
 - Use a [menu or popover](../../packages/ui/docs/overlays.md#menu) for
-  [Review filters](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--review-questions).
+  [Review filters](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--review-questions).
   Use a sheet, dialog or page for longer tasks. In
-  [Advanced ratings](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--advanced-ratings),
+  [Advanced ratings](https://storybook.rezics.dev/?path=/story/book-works-ratings-and-reviews--advanced-ratings),
   scroll only long results while keeping search and paging available.
 - Open, cancel and reopen on phone and desktop by keyboard and touch. Keep shared controls stationary.
   Return focus on dismissal. Filters may change results and their summary.
@@ -137,8 +137,8 @@ Keep independent actions such as writing a review separate.
 ## Interaction cues
 
 Let readers predict the result before touching a target. Compare the same controls in
-[Edition identifiers](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
-and [Inline review](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--inline-review).
+[Edition identifiers](https://storybook.rezics.dev/ui/?path=/story/design-foundations-overview--edition-identifiers)
+and [Inline review](https://storybook.rezics.dev/ui/?path=/story/design-foundations-overview--inline-review).
 
 - Underline links inside prose and help messages at rest. Keep the line clear of the glyphs.
   Use `text-destination` for linked names in structured credits. Avoid global anchor rules.

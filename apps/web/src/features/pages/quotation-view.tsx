@@ -10,6 +10,7 @@ import { pageLanguageName } from './locale-presentation';
 import { correctionProposalAvailability } from '../catalogue/statement-edit-application';
 import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
 import { useQuotationVisit } from './quotation-reading/visit';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DocumentBody } from '../../document-body';
@@ -710,46 +711,43 @@ function QuotationVisitView({
         </section>
       )}
       {read?.admitted && (
-        <div className="space-y-4">
+        <div
+          ref={visit.resultsRef}
+          tabIndex={-1}
+          className="space-y-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        >
           {read.rows.length === 0 && read.unsupportedCount === 0 && <p role="status">{m.quotation_empty({}, o)}</p>}
           {read.unsupportedCount > 0 && <p role="status">{m.quotation_unsupported({}, o)}</p>}
-          <nav className="flex min-w-0 flex-wrap items-center gap-2" aria-label={m.quotation_title({}, o)}>
-            {visit.hasPrevious && (
-              <Button type="button" variant="outline" className={actionClass} onClick={() => void visit.previous()}>
-                {m.quotation_previous({}, o)}
-              </Button>
-            )}
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 empty:hidden">
             {(read.rows.length > 1 || (read.rows.length > 0 && !!read.next)) && (
-              <ol className="flex min-w-0 flex-wrap gap-1">
-                {read.rows.map((row, index) => (
-                  <li key={`${row.id}:${index}`}>
-                    <Button
-                      type="button"
-                      variant={selected?.id === row.id ? 'default' : 'ghost'}
-                      className="ui-control px-2 tabular-nums md:pointer-fine:min-w-8"
-                      aria-label={m.quotation_open({ number: index + 1 }, o)}
-                      aria-pressed={selected?.id === row.id}
-                      disabled={loading}
-                      onClick={() => void visit.select(row.id)}
-                    >
-                      {index + 1}
-                    </Button>
-                  </li>
-                ))}
-              </ol>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">{m.subject_quotation({}, o)}</span>
+                <ol aria-label={m.quotation_title({}, o)} className="flex min-w-0 flex-wrap gap-1">
+                  {read.rows.map((row, index) => (
+                    <li key={`${row.id}:${index}`}>
+                      <Button
+                        type="button"
+                        variant={selected?.id === row.id ? 'secondary' : 'ghost'}
+                        className="ui-control px-2 tabular-nums md:pointer-fine:min-w-8"
+                        aria-label={m.quotation_open({ number: index + 1 }, o)}
+                        aria-pressed={selected?.id === row.id}
+                        disabled={loading}
+                        onClick={() => void visit.select(row.id)}
+                      >
+                        {index + 1}
+                      </Button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             )}
-            {read.next && (
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClass}
-                disabled={loading}
-                onClick={() => void visit.more()}
-              >
-                {m.quotation_more({}, o)}
-              </Button>
+            {(visit.paging.current || visit.paging.offered) && (
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                <span className="text-sm text-muted-foreground">{m.curation_puck_page({}, o)}</span>
+                <VisitedPageNavigation locale={locale} section={m.quotation_title({}, o)} {...visit.paging} />
+              </div>
             )}
-          </nav>
+          </div>
           {selected && (
             <section
               key={`${visit.observation}:${selected.id}:${selected.observation}`}

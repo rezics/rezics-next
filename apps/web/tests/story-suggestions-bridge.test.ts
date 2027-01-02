@@ -80,6 +80,25 @@ test('the real header and entity picker share recorded native suggestions and re
   expect(live).not.toHaveBeenCalled();
 });
 
+test('a Story work picker sends concrete descendants of CreativeWork and never widens an unknown target', async () => {
+  start.setStoryRequestContext({ visitor: 'Signed In', url: '/en/catalogue/new' });
+  const signal = new AbortController().signal;
+  const works = relationPicker('en', { relationTargets: ['schema:CreativeWork'] });
+  const matches = await works('Prince', signal);
+  expect(matches.find((item) => item.id === search.subjects[1]!.id)?.types).toContain('schema:CreativeWork');
+  const nativeSuggestions = () => calls.filter((request) => new URL(request.url).pathname === '/v1/subjects:suggest');
+  const params = new URL(nativeSuggestions()[0]!.url).searchParams;
+  const targets = JSON.parse(params.get('filter')!).type.in;
+  expect(targets).toContain('schema:Book');
+  expect(targets).toContain('schema:Movie');
+  expect(targets).not.toContain('schema:CreativeWork');
+  expect(targets).not.toContain('schema:Event');
+  expect(params.has('picker')).toBe(false);
+  const bad = relationPicker('en', { relationTargets: ['schema:CreativeWork', 'ex:NotReleased'] });
+  await expect(bad('Prince', signal)).rejects.toMatchObject({ status: 409 });
+  expect(nativeSuggestions()).toHaveLength(1);
+});
+
 test('the guest ISBN picker distinguishes same-title Books from one scoped response', async () => {
   start.setStoryRequestContext({ visitor: 'Signed Out', url: '/en/catalogue/publication?isbn=9780156012195' });
   const choices = await relationPicker('en', 'publicationBook')('Prince', new AbortController().signal);
@@ -122,12 +141,14 @@ test('relation and content pickers keep pasted links out of title searches and p
   start.setStoryRequestContext({ visitor: 'Signed In', url: '/en/collections/recorded' });
   const publication = publicationSubjectSearch('en');
   expect((await relationPicker('en', 'work')(address, signal)).map((item) => item.id)).toEqual([id]);
+  const works = relationPicker('en', { relationTargets: ['schema:CreativeWork'] });
+  expect((await works(address, signal))[0]?.types).toContain('schema:CreativeWork');
   expect((await searchContentSubjects(address, signal, 'schema:Book')).map((item) => item.id)).toEqual([id]);
   expect(await searchContentSubjects(address, signal, 'skos:Concept')).toEqual([]);
   expect((await publication(address, signal)).map((item) => item.id)).toEqual([id]);
   for (status of [308, 404]) expect(await publication(address, signal)).toEqual([]);
   const points = calls.filter((request) => new URL(request.url).pathname === '/v1/subjects/' + id);
-  expect(points).toHaveLength(6);
+  expect(points).toHaveLength(7);
   expect(points.every((request) => request.headers.get('authorization') === 'Bearer recorded-story-token')).toBe(true);
   open = false;
   status = 200;

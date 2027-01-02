@@ -144,6 +144,7 @@ export function subscriptionFixture({
   pointOnly = false,
   populated = false,
   uncertainPause = false,
+  conflictingRadius = false,
   failDetail = false,
 } = {}) {
   let rows: GeoSubscription[] = [saved];
@@ -184,6 +185,16 @@ export function subscriptionFixture({
         command.condition.areaSubjectId === citySubject
       )
         return { kind: 'area_unavailable' };
+      if (
+        conflictingRadius &&
+        command.kind === 'edit' &&
+        command.id === saved.id &&
+        saved.condition.kind === 'radius'
+      ) {
+        conflictingRadius = false;
+        rows = [{ ...saved, revision: saved.revision + 1, condition: { ...saved.condition, radiusMeters: 2250 } }];
+        return { kind: 'conflict' };
+      }
       if (uncertainPause && command.kind === 'state') {
         const attempt = JSON.stringify([command, key]);
         if (!pending) {

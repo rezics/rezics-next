@@ -171,7 +171,7 @@ export async function prepareHostedPublicationPointCommand(
   };
   const base = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   const namespaceId = newId(route);
-  const preparedByTime = new WeakMap<AuthoritativeTime, HostedPublicationPointPreparation>();
+  const preparedByTime = new WeakMap<AuthoritativeTime, HostedPublicationPointPreparation | null>();
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
@@ -181,6 +181,10 @@ export async function prepareHostedPublicationPointCommand(
       });
       // Mint current write authority after selection and foreign attachment reads.
       const evidence = await base.prepare!(attempt);
+      if (prepared === null) {
+        preparedByTime.set(attempt.time, null);
+        return evidence;
+      }
       const frozen = new Map(
         freezeHostedChapterLanguageNamespaces(prepared.selection.changedPlacements, namespaceId).map((placement) => [
           placement.occurrenceId,
@@ -214,6 +218,7 @@ export async function prepareHostedPublicationPointCommand(
     authorization,
     prepared(time: AuthoritativeTime) {
       const result = preparedByTime.get(time);
+      if (result === null) throw new RevisionPreconditionError();
       if (!result) throw new Error('Hosted point command has no preparation for this attempt');
       return result;
     },

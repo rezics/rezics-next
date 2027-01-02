@@ -29,7 +29,8 @@ also covers external viewing links. You can restore the work here after the last
 
 1. Choose **Create** → **New book**, or select **New book** on the Studio overview
    or in **Works**. Enter the title and opening text. Check the licence and add any
-   Subject references you want readers to explore. Choose **Create private book**.
+   Subject references you want readers to explore. **Create private book** opens the Book
+   workspace once Studio confirms the private opening.
 2. Choose **New chapter**, write a scene and select **Save draft**. The saved chapter
    appears in **Chapter drafts**, even if you leave before putting it in the book.
 3. Choose **Review addition to outline**. Check the text and licence. You can give the
@@ -87,9 +88,9 @@ the earlier name. Posts you reuse keep their own credits.
 ## Manuscript overview
 
 In **Works**, open the **Organize** menu on an original book and choose **Manuscript
-overview**. You can also open it from the book or a chapter’s navigation. If the lists
-pause, choose **Continue comparison**. A failed page can be retried. Wait for the
-lists to finish before deciding which drafts need a place.
+overview**. You can also open it from the book or a chapter’s navigation. The overview
+compares the outlines and saved drafts as it opens. **Continue comparison** resumes
+a stopped or unusually large comparison. You can retry a failed page in place.
 
 - **Find a scene.** Search by title or enter `#42` for position 42 in either outline.
   Parts count towards positions. Each use of a chapter has its own row. In **Other saved
@@ -139,9 +140,9 @@ In **Works**, enter part of a saved title. Under **All openings**,
 choose **Private draft** or **Published** to narrow the list. **Private opening update**
 finds published openings with newer private edits. Check the outline release separately.
 
-1. **Search more books** keeps the title and opening filter as you move to the next
-   group. Each group spans up to five pages, including empty ones. The numbers above
-   the results cover that group only. If indexing is incomplete, more books may
+1. Studio looks through empty groups for a match. Each group spans up to five pages.
+   **Search more books** keeps the title and opening filter when you want the next group.
+   The numbers above the results cover the current group only. If indexing is incomplete, more books may
    appear later. **Retry this page** resumes an interrupted search.
 2. For [three books with the same title](../../research/product-visits/findmanuscript.md),
    compare dates and the short references. Choose **Chapter drafts** on the right
@@ -152,10 +153,15 @@ finds published openings with newer private edits. Check the outline release sep
 
 ## Pick up where you left off
 
-In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,
-then **Resume editing here** to return to the passage you edited. If the outline changed,
+In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**
+to return to your last edit when that passage is still present. If the outline changed,
 reselect the placement in the table of contents before replacing it. Inside **Chapter
 drafts**, filter titles on this page or choose **Find in drafts** for saved text across pages.
+
+If the tab reloads mid-sentence, return to the same chapter. When the saved version still matches,
+[chapter recovery](../../../apps/web/src/studio/manuscript-workspace.md#recovery-and-private-access)
+puts eligible writing back automatically. **Save draft** keeps a version in your account.
+Manage local copies in **Settings → Privacy → Local drafts**.
 
 If a save is interrupted, keep the editor open. Copy your writing for safekeeping and choose
 **Retry the same operation**. If another session saved a different version, choose **Compare with
@@ -167,7 +173,7 @@ before you choose **Save draft**, which replaces the reviewed draft with your ed
 In a new book, open the first chapter from the table of contents. Write a scene in which a
 ferryman asks to borrow your lamp.
 
-1. Start a new paragraph after the ferryman’s question. Choose **Reader choice** or type
+1. Start a new paragraph after the ferryman’s question. Choose **Insert** → **Reader choice** or type
    `/choice`. Write “Lend him the lamp” and “Keep it”. Leave both on **Keep reading**.
    Expand **Keep reading** under “Lend him the lamp”, open **Reply and rules**, turn on
    **Remember this option** and choose **Apply**.
@@ -176,7 +182,7 @@ ferryman asks to borrow your lamp.
    choose **Previous choice**, **This chapter** and “Lend him the lamp”. Leave **Chosen**
    selected. Each alternative needs at least one condition. Readers see the first one
    whose conditions all hold. If none match, they see the default. Apply the passage.
-3. Choose **Play draft** → **Play from opening**. Lend the lamp and check for the light on the
+3. Choose **Review** → **Play draft** → **Play from opening**. Lend the lamp and check for the light on the
    water. Expand **Story state** on a phone. Choose **Rewind here** beside the decision. Keep the lamp and
    check for the default line. **Back to editing** returns to the chapter. Choose **Replay after
    edits** to check a changed rule.
@@ -223,7 +229,7 @@ outline and the published book.
 
 ## Start another chapter with a scene
 
-Before typing in **New chapter**, choose **From chapter**. In **Reference**, select **Copy scene**
+Before typing in **New chapter**, choose **File** → **From chapter**. In **Reference**, select **Copy scene**
 beside the saved chapter. Search for a heading or choose **Blocks** to find a line. Check the opening
 words and block numbers if two scenes share a title. Adjust the first and last block to leave
 out any flagged content. Review the title and formatted passage, then choose **Apply to draft**.
@@ -234,8 +240,8 @@ original. Add it to the outline when you’re ready.
 
 Remember a line, but not the chapter? In **Overview**, choose **Chapter drafts** beside the
 book, then **Find in drafts**. Enter a word or phrase and choose **Search**. Studio searches
-saved chapter text, including drafts outside the outline. Use **Continue search** to read
-further. Two chapters with the same title have separate excerpts and document references.
+saved chapter text, including drafts outside the outline. Empty batches advance automatically.
+Use **Continue search** to resume a long search. Two chapters with the same title have separate excerpts and document references.
 
 To work through a repeated phrase across chapters, choose **Review in order**.
 Use **Keep and next** for a deliberate repetition. For a correction, edit the
@@ -276,11 +282,14 @@ the saved text before choosing **Edit latest draft**. **Version history** lets y
 an earlier version with the current saved draft. **Copy into working draft** makes the
 earlier version editable. Save it to create another version.
 
-In the sample manuscript, [open chapter 521](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--last-chapter).
-Return to the first page of the outline and check which chapter is still open in the editor.
+In the sample manuscript, [open chapter 521](https://storybook.rezics.dev/?path=/story/pages-studio-manuscript--last-chapter).
+The sidebar opens at the chapter you are editing. On a phone, tap the book title to open it.
+Scroll either way, or search by title, part name or chapter number. Press Enter to open a match.
+Press Escape to clear the search and resume browsing. **Back to current chapter** brings
+the open chapter into view. [Try returning after sign-in](../../journeys/writing.md#try-return-to-the-end-of-a-long-manuscript).
 
 If you remember a sentence you cut, choose **Find in earlier versions** in that chapter's
-history. [Search the page](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),
+history. [Search earlier versions](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),
 then **Inspect version** to check the wording. To keep your new ending, save your edits
 and use **Insert scene** to choose just the passage you want.
 
@@ -291,7 +300,7 @@ prepare and share a chat transcript.
 
 ## Check a returned chapter
 
-Open a saved chapter. Under **Draft actions → Chapter review copy**, select the ID beside
+Open a saved chapter. Under **Review → Chapter review copy**, select the ID beside
 **Current saved draft** to copy the full version ID. Keep it with the original download.
 Images stay out of the file. To share a description, check its numbered line under
 **Include image descriptions**. If a drawing appears twice, choose each use separately.

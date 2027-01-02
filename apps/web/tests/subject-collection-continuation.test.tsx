@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
@@ -300,30 +301,29 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   expect(panel.textContent).toContain(m.library_subject_page_rows({ count: 20 }));
   expect(panel.textContent).not.toContain(m.library_subject_public_collections({ count: 20 }));
   expect(panel.querySelectorAll(`a[href="/ja/collections/pub-1-0#find-subject-${subject.id}"]`)).toHaveLength(1);
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(panel, 2).click());
   expect(publics[0]!.data).toEqual({ subjectId: subject.id, cursor: 'cursor-2' });
   await act(async () => publics[0]!.resolve(publicPage(2, 'cursor-3')));
   expect(panel.textContent).toContain('Public 2-0');
   expect(panel.textContent).not.toContain('Public 1-0');
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(panel, 3).click());
   await act(async () => publics[1]!.resolve(publicPage(3, null, 10)));
   expect(panel.textContent).toContain('Public 3-0');
   expect(panel.textContent).toContain(m.library_subject_page_rows({ count: 10 }));
   expect(panel.textContent).toContain(m.library_subject_continuation_exhausted());
-  await click(m.library_subject_continuation_previous());
+  await act(async () => numberedPageButton(panel, 2).click());
   expect(publics[2]!.data).toEqual({ subjectId: subject.id, cursor: 'cursor-2' });
   expect(panel.textContent).not.toContain('Public 3-0');
-  expect([...panel.querySelectorAll('button')].every((node) => node.disabled)).toBe(true);
+  expect(
+    [...panel.querySelectorAll('button')].every(
+      (node) => node.disabled || node.getAttribute('aria-disabled') === 'true',
+    ),
+  ).toBe(true);
   await act(async () => publics[2]!.resolve(publicPage(2, 'cursor-3', 1)));
   expect(panel.textContent).toContain('Public 2-0');
   expect(window.document.activeElement).toBe(panel.querySelector('h3'));
   expect(panel.textContent).toContain(m.library_subject_public_collections({ count: 50 }));
-  expect(
-    [...panel.querySelectorAll('button')].some(
-      (node) => node.textContent === m.library_subject_continuation_previous(),
-    ),
-  ).toBe(false);
-  await click(m.library_subject_continuation_restart());
+  await act(async () => numberedPageButton(panel, 1).click());
   expect(publics[3]!.data).toEqual({ subjectId: subject.id });
   await act(async () => publics[3]!.resolve(publicPage(1, null)));
   expect(publics).toHaveLength(4);
@@ -341,7 +341,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   expect(window.document.body.textContent).toContain('Owned 1');
   expect(window.document.body.textContent).not.toContain('Owned 2');
   expect(window.document.body.textContent).not.toContain('Owned 3');
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(document, 2).click());
   expect(pickers[1]!.data).toEqual({ subjectId: subject.id, subjectType: subject.type, cursor: 'owned-2' });
   await act(async () =>
     pickers[1]!.resolve({
@@ -351,7 +351,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
       provenance: { viewer: 'A', csrfToken: 'csrf-A' },
     }),
   );
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(document, 3).click());
   await act(async () =>
     pickers[2]!.resolve({
       state: 'loaded',
@@ -413,7 +413,7 @@ test('public recovery uses the current origin, keeps sparse pages and retires la
   };
   await render(staleRead);
   await render();
-  const next = button(m.library_subject_continuation_next());
+  const next = numberedPageButton(host, 2);
   next.focus();
   await act(async () => {
     next.click();
@@ -426,10 +426,10 @@ test('public recovery uses the current origin, keeps sparse pages and retires la
   await act(async () => publics[0]!.resolve(publicPage(2, 'empty-next', 1, { kind: 'unknown' })));
   expect(host.textContent).toContain(m.library_subject_public_collections_unknown());
   expect(window.document.activeElement).toBe(host.querySelector('h3'));
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(host, 3).click());
   await act(async () => publics[1]!.resolve(publicPage(3, 'still-next', 0, { kind: 'unknown' })));
   expect(host.textContent).toContain(m.library_subject_public_empty_page());
-  await click(m.library_subject_continuation_previous());
+  await act(async () => numberedPageButton(host, 2).click());
   expect(publics[2]!.data).toEqual({ cursor: 'sparse' });
   await act(async () => publics[2]!.reject(new Error('stale_cursor')));
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.library_subject_continuation_expired());
@@ -443,7 +443,7 @@ test('public recovery uses the current origin, keeps sparse pages and retires la
   await act(async () => root.unmount());
   root = createRoot(host);
   await render();
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(host, 2).click());
   expect(publics).toHaveLength(4);
 });
 
@@ -459,7 +459,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
   expect(panel.textContent).toContain(m.library_subject_public_collections_unknown());
   expect(panel.textContent).not.toContain(m.library_subject_public_collections({ count: 0 }));
   expect(panel.textContent).toContain(m.library_subject_public_empty_page());
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(panel, 2).click());
   await act(async () =>
     publics[0]!.resolve({ state: 'expired', collections: null, next: null, count: { kind: 'unknown' } }),
   );
@@ -480,7 +480,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
     }),
   );
   await selectDestination('Owned 1');
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(document, 2).click());
   await act(async () =>
     pickers[1]!.resolve({
       state: 'loaded',
@@ -520,7 +520,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
 
 test('sign-out and Subject replacement retire private chooser work and keep a public list', async () => {
   await paint();
-  await openCollectionChooser();
+  const panel = await openCollectionChooser();
   expect(pickers).toHaveLength(1);
   await act(async () =>
     pickers[0]!.resolve({
@@ -531,14 +531,12 @@ test('sign-out and Subject replacement retire private chooser work and keep a pu
     }),
   );
   await act(async () => window.document.querySelector<HTMLButtonElement>('button[data-collection-inspect]')!.click());
-  const inspection = window.document.querySelector('[data-collection-inspection]');
+  const inspection = document.querySelector('[data-collection-inspection]');
   expect(inspection).not.toBeNull();
-  const nextOwned = [...inspection!.parentElement!.querySelectorAll('button')].find(
-    (node) => node.textContent?.trim() === m.library_subject_continuation_next(),
-  )!;
+  const nextOwned = numberedPageButton(inspection!.parentElement!, 2);
   await act(async () => nextOwned.click());
   expect(window.document.querySelector('[data-collection-inspection]')).toBeNull();
-  await click(m.library_subject_continuation_next());
+  await act(async () => numberedPageButton(panel, 2).click());
   const pendingPublic = publics[0]!;
   const pendingChooser = pickers[1]!;
   await act(async () => client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null }));

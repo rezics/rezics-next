@@ -57,8 +57,8 @@ account, it locks and pauses sync. After unlocking locally, open the profile and
 before saving. Local edits can reach that account when sync resumes. **Offline** alone does not tell
 you which account is signed in.
 
-When sync pauses after an account change, choose **Open REZICS Account** in REZICS Browser and
-use **Check again** to check the browser session. On the hosted site, choose **Manage or switch
+When sync pauses after an account change, choose **Open REZICS Account** in REZICS Browser.
+The browser checks the current session when you return. On the hosted site, choose **Manage or switch
 REZICS account**. **Open sync settings** lets you review the paired server and last sync without
 locking Vault. Disconnecting in **Settings** locks Vault and removes the sync connection.
 Your local nickname and items remain.

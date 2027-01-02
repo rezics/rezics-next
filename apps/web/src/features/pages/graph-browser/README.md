@@ -17,7 +17,7 @@ page and detail. Returned intent never restores a response or correction authori
 Graph exploration opens in the readable list. The table and diagram buttons switch views without another read
 or a history entry. Switching keeps focus on the chosen button and reveals the current selection in that view.
 Both views use one current response index for supplied node and forward relation labels, expose exact
-statement identity in the adjacent inspector, and keep native sparse continuations explicit. Content-sized HTML
+statement identity in the adjacent inspector, and offer a choice when several native branches remain. Content-sized HTML
 controls determine diagram geometry. Unknown relation names remain unavailable.
 
 The table leads with each directed statement. Its source and target are the node controls. Only isolated nodes
@@ -28,8 +28,13 @@ no reads. Up and Down on nodes retain the existing explicit selection behavior.
 
 ## Continuing a branch
 
-Choose a branch moves focus to disclosed continuations, including sparse pages. Back to graph returns focus
-to the shortcut. Neither action fetches anything. Only Continue this branch requests a page. Each read starts
+Choose a branch moves focus to disclosed continuations. Back to graph returns focus to the shortcut.
+Neither action fetches anything. Continue this branch chooses the exact node, property and direction.
+A graph with only its anchor and one admitted continuation can follow that branch in place. If the
+chosen branch has no additional visible result, it may continue only that branch. One request can
+follow three empty positions while visible and online. Never extend a selected node, statement, preview,
+restoration or source inspection. Stop on a repeated cursor, read failure or change of reader.
+Each read starts
 from a fresh bounded graph, requires that node, property and direction to still be available, then follows one
 opaque cursor with the graph's original Accept-Language chain. Kernel owns expiry. Only that branch's cursor
 is replaced. Another branch starts again from the current graph, without accumulating older pages.

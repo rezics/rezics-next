@@ -23,7 +23,7 @@ import { organize } from './lifecycle.ts';
 import { declareOpening } from './history.ts';
 import { scheduleChange } from './schedule.ts';
 import { planning, standbyChoices } from './planning.ts';
-import { writeStanding, convertStanding, indexStandingVenue } from './standing/index.ts';
+import { duplicateStandingId, DuplicateStandingTarget, writeStanding, convertStanding, indexStandingVenue } from './standing/index.ts';
 import { clearPrompt, notifyPrompt, notifyReady, seeNotice } from './notices/index.ts';
 import {
   cohort,
@@ -258,6 +258,12 @@ export async function writeOpening(
       },
     );
   } catch (error) {
+    if (error instanceof DuplicateStandingTarget && input.kind === 'saveStanding') {
+      const existingId = await duplicateStandingId(config, actor.accountId, input.preferences, deadline);
+      if (existingId && existingId !== input.standingId)
+        throw new ProblemError('conflict', { extensions: { duplicateStandingId: existingId } });
+      conflict();
+    }
     if (error instanceof Error && 'code' in error && error.code === '23P01')
       conflict('A participant or resource is already booked for this time.');
     throw error;

@@ -67,6 +67,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Place: Story = { args: { entry: 'place' } };
 export const Event: Story = { args: { entry: 'event' } };
+export const StoryEvent: Story = { args: { entry: 'story', member: true } };
+export const ApproximateEvent: Story = { args: { entry: 'earlyFestival' } };
 export const Platform = { args: { entry: 'platform', member: true } } satisfies Story;
 export const PlatformCopyStatus: Story = {
   args: Platform.args,

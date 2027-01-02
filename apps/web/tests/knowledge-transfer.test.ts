@@ -1,3 +1,4 @@
+import { nextCursorPage } from '../src/search/visited-pages';
 import { expect, test } from 'bun:test';
 import { KnowledgeTransferVisit, type KnowledgeTransferOperations } from '../src/knowledge/transfer-visit';
 import type { KnowledgeCopyIntent, KnowledgeCopyResult } from '../src/knowledge/transfer';
@@ -130,19 +131,19 @@ test('save retry reuses unchanged local bytes; fresh export reads admission agai
 test('destination uses replacing pages with opaque cursors, explicit parent reads and immutable uncertain retry', async () => {
   const f = fixture();
   await f.visit.openCopy();
-  f.visit.more();
+  const continuation = nextCursorPage(f.visit.positions, f.visit.snapshot().page!.next!)!;
+  f.visit.turnPage(continuation);
   await flush();
   expect(f.visit.snapshot().page).toEqual({ kind: 'owned', notebooks: [], next: null });
   expect(f.reads).toEqual([{ kind: 'owned' }, { kind: 'owned', cursor: 'opaque+next/=' }]);
-  f.visit.refresh();
+  f.visit.owned();
   await flush();
   f.visit.chooseNotebook(notebook);
   await flush();
   f.visit.descend(parent);
   await flush();
-  f.visit.review();
-  f.visit.confirm();
-  f.visit.confirm();
+  f.visit.confirm(f.visit.snapshot().page);
+  f.visit.confirm(f.visit.snapshot().page);
   await flush();
   expect(f.commands).toHaveLength(1);
   const intent = f.commands[0]!;
@@ -155,8 +156,8 @@ test('destination uses replacing pages with opaque cursors, explicit parent read
   });
   f.visit.owned();
   f.visit.up();
-  f.visit.refresh();
-  f.visit.more();
+  f.visit.retryNavigation();
+  f.visit.turnPage(continuation);
   expect(f.reads).toHaveLength(5);
   f.visit.retryCopy();
   await flush();
@@ -178,39 +179,96 @@ test('a changed publication drops the old review and download and requires a fre
   await f.visit.openCopy();
   f.visit.chooseNotebook(notebook);
   await flush();
-  f.visit.review();
-  f.visit.confirm();
+  f.visit.confirm(f.visit.snapshot().page);
   await flush();
   expect(f.commands[0]?.source).toEqual(source);
-  expect(f.visit.snapshot()).toMatchObject({ retired: true, reviewed: false, notebook: null, receipt: null });
+  expect(f.visit.snapshot()).toMatchObject({ retired: true, notebook: null, receipt: null });
   expect(lost).toBe(1);
   expect(f.disposed()).toBe(1);
   f.visit.retryCopy();
-  f.visit.confirm();
+  f.visit.confirm(f.visit.snapshot().page);
   expect(f.commands).toHaveLength(1);
 });
 
-test('structure conflict retains choices but requires fresh destination review and a new command key', async () => {
+test('a structure conflict revisits the exact parent once and needs a new confirmation of that reading', async () => {
   const f = fixture(async () => ({ state: 'conflict' }));
   await f.visit.openCopy();
   f.visit.chooseNotebook(notebook);
   await flush();
-  f.visit.review();
-  f.visit.confirm();
+  f.visit.descend(parent);
   await flush();
-  expect(f.visit.snapshot()).toMatchObject({ copyState: 'conflict', notebook, reviewed: false });
-  f.visit.confirm();
+  const reviewed = f.visit.snapshot().page;
+  f.visit.confirm(reviewed);
+  await flush();
+  expect(f.reads).toHaveLength(4);
+  expect(f.reads.at(-1)).toEqual({
+    kind: 'outline',
+    notebookId: notebook.notebookId,
+    parentPlacementId: parent.placementId,
+  });
+  expect(f.visit.snapshot()).toMatchObject({
+    copyState: 'choosing',
+    notebook,
+    destinationChanged: true,
+    navigationState: 'ready',
+  });
+  f.visit.confirm(reviewed);
   f.visit.retryCopy();
   expect(f.commands).toHaveLength(1);
-  f.visit.refresh();
-  await flush();
-  f.visit.confirm();
-  expect(f.commands).toHaveLength(1);
-  f.visit.review();
-  f.visit.confirm();
+  f.visit.confirm(f.visit.snapshot().page);
   await flush();
   expect(f.commands[1]!.idempotencyKey).not.toBe(f.commands[0]!.idempotencyKey);
   expect(f.commands[1]!.expectedStructureRevisionId).not.toBe(f.commands[0]!.expectedStructureRevisionId);
+});
+
+test('empty destination windows retain only the supplying page and cannot select a destination or claim an empty cycle', async () => {
+  const f = fixture();
+  for (const cycle of [false, true]) {
+    const reads: KnowledgeNavigationRequest[] = [];
+    const visit = new KnowledgeTransferVisit(source, {
+      ...f.operations,
+      navigate: async (request) => {
+        reads.push(request);
+        return {
+          state: 'ready',
+          page: {
+            kind: 'owned',
+            notebooks: request.cursor && !cycle ? [notebook] : [],
+            next: request.cursor && !cycle ? null : 'first-admitted',
+          },
+        };
+      },
+    });
+    await visit.openCopy();
+    expect(reads).toEqual([{ kind: 'owned' }, { kind: 'owned', cursor: 'first-admitted' }]);
+    expect(visit.positions).toHaveLength(1);
+    expect(visit.positions[0]?.cursor).toBe('first-admitted');
+    expect(visit.snapshot()).toMatchObject({
+      navigationState: cycle ? 'unavailable' : 'ready',
+      notebook: null,
+      page: cycle ? null : { notebooks: [notebook] },
+    });
+    expect(f.commands).toHaveLength(0);
+  }
+});
+
+test('one rejected continuation restarts the same selection without allowing a stale destination', async () => {
+  const f = fixture();
+  const reads: KnowledgeNavigationRequest[] = [];
+  const visit = new KnowledgeTransferVisit(source, {
+    ...f.operations,
+    navigate: async (request, signal) => {
+      reads.push(request);
+      if (request.cursor || reads.length > 2) return { state: 'changed' };
+      return f.operations.navigate(request, signal);
+    },
+  });
+  await visit.openCopy();
+  visit.turnPage(nextCursorPage(visit.positions, visit.snapshot().page!.next!)!);
+  await flush();
+  expect(reads).toEqual([{ kind: 'owned' }, { kind: 'owned', cursor: 'opaque+next/=' }, { kind: 'owned' }]);
+  expect(visit.snapshot()).toMatchObject({ navigationState: 'changed', page: null });
+  expect(f.commands).toHaveLength(0);
 });
 
 test('receipt requires independent readback and never permits another POST while readback is unavailable', async () => {
@@ -218,12 +276,11 @@ test('receipt requires independent readback and never permits another POST while
   await f.visit.openCopy();
   f.visit.chooseNotebook(notebook);
   await flush();
-  f.visit.review();
-  f.visit.confirm();
+  f.visit.confirm(f.visit.snapshot().page);
   await flush();
   expect(f.visit.snapshot()).toMatchObject({ copyState: 'unavailable', receipt });
   await f.visit.openCopy();
-  f.visit.confirm();
+  f.visit.confirm(f.visit.snapshot().page);
   expect(f.commands).toHaveLength(1);
 });
 
@@ -238,8 +295,7 @@ test('source withdrawal retires public actions and late copy acknowledgement can
   await f.visit.openCopy();
   f.visit.chooseNotebook(notebook);
   await flush();
-  f.visit.review();
-  f.visit.confirm();
+  f.visit.confirm(f.visit.snapshot().page);
   f.retire();
   resolve({ state: 'acknowledged', receipt });
   await flush();
@@ -272,8 +328,7 @@ test.each(['denied', 'not-found'] as const)(
       await visit.openCopy();
       visit.chooseNotebook(notebook);
       await flush();
-      visit.review();
-      visit.confirm();
+      visit.confirm(visit.snapshot().page);
       await flush();
       expect(visit.snapshot().retired).toBe(true);
       expect(lost).toBe(0);

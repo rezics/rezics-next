@@ -1,5 +1,5 @@
 import type { MessagingPort } from './model';
-import { readMessaging, writeMessaging, type MessagingRead } from './rpc';
+import { playTogether, readMessaging, writeMessaging, type MessagingRead } from './rpc';
 
 export function browserMessagingPort(subject: string, credential: string): MessagingPort {
   const headers = { 'X-CSRF-Token': credential };
@@ -8,6 +8,7 @@ export function browserMessagingPort(subject: string, credential: string): Messa
   const unavailable = { kind: 'unavailable' } as const;
 
   return {
+    invitation: (input, signal) => playTogether({ data: { subject, input }, headers, signal }),
     async list(cursor, signal) {
       const value = await read({ kind: 'list', cursor }, signal);
       return value.kind === 'list' ? value.result : unavailable;

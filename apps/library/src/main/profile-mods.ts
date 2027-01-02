@@ -7,7 +7,7 @@ import type { CloudContext } from './cloud-context';
 
 type Core = CloudContext['core'];
 type Artifact = Manifest['artifacts'][number];
-type Inventory = { value: Manifest; targets: Map<string, string>; revision?: string };
+type Inventory = { orderable?: boolean; value: Manifest; targets: Map<string, string>; revision?: string };
 type Adjustment = { text: string; revision: string; apply(): Promise<unknown> };
 
 const portableId = (id: string) => id.replace(/^(modrinth|local):/u, '$1.');
@@ -85,6 +85,7 @@ async function contributed(core: Core, instanceId: string, loader: string, signa
   }
   return {
     targets,
+    orderable: snapshot.orderable,
     revision: snapshot.revision,
     value: {
       game: snapshot.game,
@@ -149,21 +150,40 @@ async function adjustment(
 
   const selection = { instanceId: game.id, loader: value.loader };
   let request: ModRequest;
-  if (toggle) {
+  const active = value.artifacts.filter((item) => item.enabled);
+  const next = remote.artifacts.filter((item) => item.enabled).find((item, i) => item.id !== active[i]?.id);
+  if (!toggle && !next) return null;
+  if (inventory.orderable) {
+    const files = remote.artifacts
+      .filter((item) => !item.id.startsWith('provider.'))
+      .map((item) => {
+        const name = targets.get(item.id);
+        if (!name) throw new Error('Review the installed files.');
+        return { name, enabled: item.enabled };
+      });
+    request = { ...selection, action: 'order', files };
+  } else {
+    if (!toggle) throw new Error('This loader does not support ordering.');
     const name = targets.get(toggle.id);
     if (!name) throw new Error('Review the installed provider.');
     request = { ...selection, action: 'toggle', name, enabled: toggle.enabled };
-  } else {
-    const active = value.artifacts.filter((item) => item.enabled);
-    const next = remote.artifacts.filter((item) => item.enabled).find((item, i) => item.id !== active[i]?.id);
-    if (!next) return null;
-    const name = targets.get(next.id);
-    if (!name) throw new Error('Review the enabled files.');
-    request = { ...selection, action: 'move', name, direction: 'up' };
   }
   const plan = await core.workbench.previewMods(request);
   return {
-    text: [plan.change, plan.before, plan.after].filter(Boolean).join('\n'),
+    text:
+      request.action === 'order'
+        ? [
+            plan.change,
+            'Enabled in order',
+            ...plan.mods.filter((file) => file.enabled).map((file, i) => i + 1 + '. ' + file.name),
+            'Disabled',
+            ...plan.mods.filter((file) => !file.enabled).map((file) => file.name),
+            'Before',
+            plan.before,
+            'After',
+            plan.after,
+          ].join('\n')
+        : [plan.change, plan.before, plan.after].filter(Boolean).join('\n'),
     revision: plan.revision,
     apply: () => core.workbench.applyMods(request, plan.revision),
   };

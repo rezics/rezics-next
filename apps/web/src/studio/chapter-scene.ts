@@ -42,6 +42,27 @@ export function sceneIndex(body: DocumentSnapshot) {
   return { body, blocks, sections };
 }
 
+// Only a label already admitted for display may supply context. Never reuse folded offsets
+// when a locale changed the length of the original text.
+export function sceneExcerpt(row: Row, query: string, locale: string) {
+  const text = row.label?.normalize();
+  if (!text) return;
+  const folded = text.toLocaleLowerCase(locale);
+  const needle = query.trim().normalize().toLocaleLowerCase(locale);
+  const start = folded.indexOf(needle);
+  if (!needle || start < 0 || text.length !== folded.length) return;
+  const end = start + needle.length;
+  const match = text.slice(start, end);
+  if (match.toLocaleLowerCase(locale) !== needle) return;
+  const before = text.slice(Math.max(0, start - 60), start).replace(/^[\uDC00-\uDFFF]/, '');
+  const after = text.slice(end, end + 60).replace(/[\uD800-\uDBFF]$/, '');
+  return {
+    before: (start > before.length ? '…' : '') + before,
+    match,
+    after: after + (end + after.length < text.length ? '…' : ''),
+  };
+}
+
 export function matchingSceneRows(rows: Row[], query: string, locale: string) {
   const needle = query.trim().normalize().toLocaleLowerCase(locale);
   return needle ? rows.filter((row) => row.label?.normalize().toLocaleLowerCase(locale).includes(needle)) : rows;

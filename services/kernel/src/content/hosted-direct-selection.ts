@@ -11,6 +11,7 @@ import {
   stageHostedVersionSnapshotRoots,
 } from './hosted-version-store.ts';
 import {
+  materializedDepth,
   stageHostedVersionMaterializedNodes,
   stageHostedVersionMaterializedOccurrences,
   stageHostedVersionMaterializedSiblingRoots,
@@ -102,6 +103,7 @@ export async function commitHostedDirectSelection(
         indexKind,
         id,
         value: values.get(id)!,
+        ...materializedDepth(id, values.get(id)!.subtreeHeight, left, right),
         leftId: left?.id ?? null,
         rightId: right?.id ?? null,
         treeParentId: parentId,

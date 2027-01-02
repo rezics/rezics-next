@@ -31,6 +31,7 @@ Each committed write advances the generation. A retirement deletes the readable 
 An identical retry leaves the generation unchanged. An older revision is stale. Reusing a revision or immutable
 version for different content conflicts. The same transaction records a change containing the Subject and prior
 and new version IDs. Consumers resume `changes` from the last processed generation, including at the end of a page.
+The cursor is a decimal string on the wire. Selection and ordering use the numeric generation.
 Historical matching uses `evaluate` on exact geometry supplied by the native owner.
 
 Feature and cluster viewports use the same deterministic representative point. Equal-angle cluster cells assign

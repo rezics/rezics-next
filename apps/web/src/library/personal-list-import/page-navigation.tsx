@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { useEffect, useRef, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
@@ -140,8 +141,8 @@ const actionClass = 'ui-control shrink';
 
 export function ImportPageNavigation({
   position,
-  hasNext,
-  nextLabel,
+  coordinate,
+  next,
   help,
   busy,
   onFirst,
@@ -149,49 +150,38 @@ export function ImportPageNavigation({
   onNext,
 }: {
   position: ImportPagePosition;
-  hasNext: boolean;
-  nextLabel: string;
+  coordinate: number;
+  next: number | null;
   help?: string;
   busy: boolean;
   onFirst: () => void;
   onPrevious: () => void;
   onNext: () => void;
 }) {
+  // An unaligned offset or partial response identifies a request, not a page rank.
+  const current = position.canFirst ? String(coordinate) : undefined;
+  const previous = position.previous === null ? undefined : String(position.previous);
+  const offered = next === null ? null : String(next);
   return (
-    <nav
-      className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-y py-3"
-      aria-label={m.library_import_page_navigation()}
-    >
+    <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-y py-3">
       <p className="min-w-0 flex-1 basis-52 text-sm text-muted-foreground">
         {help ?? m.library_import_page_navigation_help()}
       </p>
       {position.atRetainedEdge ? <p role="status">{m.library_import_page_history_edge()}</p> : null}
-      <div className="flex min-w-0 flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className={actionClass}
-          disabled={busy || !position.canFirst}
-          onClick={onFirst}
-        >
-          {m.library_import_first_page()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={actionClass}
-          disabled={busy || position.previous === null}
-          onClick={onPrevious}
-        >
-          {m.library_import_previous_page()}
-        </Button>
-        {hasNext ? (
-          <Button type="button" variant="outline" className={actionClass} disabled={busy} onClick={onNext}>
-            {nextLabel}
-          </Button>
-        ) : null}
-      </div>
-    </nav>
+      <VisitedPageNavigation
+        section={m.library_import_page_navigation()}
+        current={current}
+        offered={offered}
+        trail={{ page: null, prior: previous === undefined ? [] : [previous] }}
+        busy={busy}
+        onSelect={(target, move) => {
+          if (busy) return;
+          if (move === 'first' && position.canFirst) onFirst();
+          else if (move === 'previous' && previous !== undefined && target === previous) onPrevious();
+          else if (move === 'next' && offered !== null && target === offered) onNext();
+        }}
+      />
+    </div>
   );
 }
 

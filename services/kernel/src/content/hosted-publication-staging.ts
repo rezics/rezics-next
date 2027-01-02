@@ -520,8 +520,7 @@ export async function beginHostedPublicationStaging(
   return { replayed: true, progress: checkpoint(row) };
 }
 
-/** Persist one explicit selection batch. The 512 limit applies to this external
- * batch only; input positions and total selection have no 512 cap. */
+/** Only the incoming batch is bounded. Ordered input can span any number of batches. */
 export async function appendHostedPublicationSelectionBatch(
   client: AccessClient,
   actorInput: Actor,
@@ -558,7 +557,11 @@ export async function appendHostedPublicationSelectionBatch(
     )
   ).rows[0];
   if (previous) {
-    if (!bytes(previous.payload_sha256).equals(payloadDigest) || previous.item_count !== input.occurrenceIds.length)
+    if (
+      !bytes(previous.payload_sha256).equals(payloadDigest) ||
+      previous.item_count !== input.occurrenceIds.length ||
+      (input.expectedInputCount !== undefined && previous.first_input_position !== input.expectedInputCount)
+    )
       throw stagingConflict('Selection batch ID was already used for different IDs');
     return {
       replayed: true,
@@ -570,6 +573,8 @@ export async function appendHostedPublicationSelectionBatch(
   const live = await requireLiveStage(client, row);
   if (live.mode !== 'selection' || live.status !== 'collecting' || live.input_frozen_version !== null)
     throw stagingConflict('Selection input is already frozen or not being collected');
+  if (input.expectedInputCount !== undefined && live.input_count !== input.expectedInputCount)
+    throw stagingConflict('The saved chapter selection changed before append');
   const current = (
     await client.query<QueryResultRow & { head_revision_id: string; publication_id: string | null }>(
       `SELECT head_revision_id,publication_id
@@ -643,12 +648,15 @@ export async function freezeHostedPublicationSelectionWithEvidence(
   client: AccessClient,
   actorInput: Actor,
   locator: HostedPublicationStagingLocator,
+  expectedInputCount?: string,
 ): Promise<Readonly<{ checkpoint: HostedPublicationStagingCheckpoint; changed: boolean }>> {
   const actor = accountActor(actorInput);
   const row = await lockStage(client, locator);
   assertActorBinding(row, actor);
   const live = await requireLiveStage(client, row);
   if (live.mode !== 'selection') throw stagingConflict('Whole-source staging has no imported selection');
+  if (expectedInputCount !== undefined && expectedInputCount !== live.input_count)
+    throw stagingConflict('The saved chapter selection changed before freeze');
   if (live.input_frozen_version !== null) return { checkpoint: checkpoint(live), changed: false };
   if (live.status !== 'collecting') throw stagingConflict('Selection input cannot be frozen in its current state');
   await requireCurrentPinnedSource(client, live);

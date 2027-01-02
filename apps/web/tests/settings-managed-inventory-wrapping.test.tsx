@@ -160,7 +160,9 @@ async function mount(content: ReactNode) {
   };
 }
 function button(host: Element, label: string): HTMLButtonElement {
-  const found = [...host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent === label);
+  const found = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+    (node) => node.textContent === label || node.getAttribute('aria-label') === label,
+  );
   expect(found).toBeDefined();
   return found!;
 }
@@ -210,13 +212,13 @@ test('mounted independent inventories retain native controls, long and unavailab
     expect(self.getAttribute('href')).toBe(managedAccountHref(settingsHref, viewer));
     const organizations = feed(first, m.managed_organizations_title());
     const responsibilities = feed(first, m.managed_operated_title());
-    await settle(() => button(organizations, m.managed_next()).click());
+    await settle(() => button(organizations, m.library_window_number({ page: 2 })).click());
     expect(organizations.getAttribute('aria-busy')).toBe('true');
-    expect(button(organizations, m.settings_managed_loading()).disabled).toBe(true);
-    await settle(() => button(organizations, m.settings_managed_loading()).click());
+    expect(button(organizations, m.library_window_number({ page: 2 })).disabled).toBe(true);
+    await settle(() => button(organizations, m.library_window_number({ page: 2 })).click());
     expect(a.calls).toHaveLength(2);
-    expect(button(responsibilities, m.managed_next()).disabled).toBe(false);
-    await settle(() => button(feed(second, m.managed_operated_title()), m.managed_next()).click());
+    expect(button(responsibilities, m.library_window_number({ page: 2 })).disabled).toBe(false);
+    await settle(() => button(feed(second, m.managed_operated_title()), m.library_window_number({ page: 2 })).click());
     expect(b.calls).toEqual([{}, { operatorsCursor: page().responsibilities.next! }]);
     await settle(() =>
       a.replies[1]!.resolve(managedAccountsFailure(409, { code: 'stale_cursor' }, { 'Retry-After': '1' })),
@@ -258,13 +260,14 @@ test('mounted independent inventories retain native controls, long and unavailab
     expect(organizations.textContent).not.toContain(m.managed_no_organizations());
     expect(responsibilities.textContent).toContain(m.managed_reconciling());
     expect(b.calls).toHaveLength(2);
-    await settle(() => button(organizations, m.managed_next()).click());
+    await settle(() => button(organizations, m.library_window_number({ page: 2 })).click());
     const exhausted = page();
     exhausted.organizations = { state: 'ready', items: [], next: null };
     await settle(() => a.replies[4]!.resolve(ready(exhausted)));
     expect(a.calls[4]).toEqual({ organizationsCursor: 'sparse continuation +/=' });
     expect(organizations.textContent).toContain(m.managed_no_organizations());
-    expect(button(organizations, m.managed_next()).disabled).toBe(true);
+    expect(button(organizations, m.library_window_number({ page: 1 })).disabled).toBe(false);
+    expect(organizations.querySelector('button[aria-label="' + m.library_window_number({ page: 3 }) + '"]')).toBeNull();
     await settle(() => b.replies[1]!.resolve(ready()));
   } finally {
     await view.close();
@@ -296,7 +299,7 @@ test('mounted preparing and sparse responsibilities remain distinct from empty a
     expect(
       [...view.host.querySelectorAll('button')].some((node) => node.textContent === m.settings_managed_restart_list()),
     ).toBe(false);
-    await settle(() => button(view.host, m.managed_next()).click());
+    await settle(() => button(view.host, m.library_window_number({ page: 2 })).click());
     const empty = page();
     empty.responsibilities = { items: [], next: null };
     await settle(() => source.replies[2]!.resolve(ready(empty)));
@@ -380,7 +383,7 @@ for (const transition of ['error', 'signed-out', 'subject', 'remove'] as const) 
         const links = [...view.host.querySelectorAll('a')];
         // The feed read starts in the same act as the transition: its admission retirement is not yet committed.
         await settle(() => {
-          button(feed(view.host, m.managed_operated_title()), m.managed_next()).click();
+          button(feed(view.host, m.managed_operated_title()), m.library_window_number({ page: 2 })).click();
           if (transition === 'error')
             client
               .getQueryCache()
@@ -450,9 +453,9 @@ for (const selected of ['organizations', 'responsibilities'] as const) {
         row.dataset.managedKey,
         row.querySelector('h4')?.textContent,
       ]);
-      await settle(() => button(region, m.managed_next()).click());
+      await settle(() => button(region, m.library_window_number({ page: 2 })).click());
       await settle(() => source.replies[1]!.resolve(managedAccountsFailure(400, { code: 'invalid_cursor' })));
-      await settle(() => button(sibling, m.managed_next()).click());
+      await settle(() => button(sibling, m.library_window_number({ page: 2 })).click());
       await settle(() => button(region, m.settings_managed_restart_list()).click());
       expect(source.calls[3]).toEqual({});
       expect(button(region, m.settings_retry()).disabled).toBe(true);

@@ -87,6 +87,7 @@ function purchaseFixture(now: number) {
     startedAt: String(now),
     attempts: [] as { listingId: string; key: string | null; body: unknown }[],
     accepted: false,
+    receiptReads: 0,
   };
 }
 
@@ -282,7 +283,12 @@ export const routes: FakeRoute[] = [
       if (!key || typeof body !== 'object' || !body || !('revision' in body) || body.revision !== listing.revision)
         return { status: 400, code: 'invalid_request' };
       purchase.accepted = true;
-      fixture.trades.push({ ...completedTrade, itemId: listing.itemId, startedAt: purchase.startedAt });
+      fixture.trades.push({
+        ...completedTrade,
+        status: 'committing',
+        itemId: listing.itemId,
+        startedAt: purchase.startedAt,
+      });
       return { status: 200, tradeId: sellerTradeId };
     },
   },
@@ -372,6 +378,8 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const fixture = admitted(request);
       if (!fixture) return;
+      if (fixture.purchase && fixture.purchase.receiptReads++ > 0)
+        fixture.trades = fixture.trades.map((entry) => ({ ...entry, status: 'completed' }));
       const receipt = fixture.trades.find((entry) => entry.tradeId === match?.[1]);
       if (!receipt) return { status: 404, code: 'not_found' };
       const { startedAt: _time, ...details } = receipt;

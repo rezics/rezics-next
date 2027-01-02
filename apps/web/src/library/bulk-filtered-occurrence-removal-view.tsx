@@ -1,3 +1,6 @@
+import { BulkPreviewUpdates, BulkResultUpdates } from './bulk-updates';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../search/visited-pages';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { CollectionAudience } from './bulk-collection-audience';
 import { OccurrenceRemovalResult } from './bulk-occurrence-remove-review';
@@ -106,7 +109,9 @@ export function FilteredOccurrenceRemovalReview({
   const operation = state.operation;
   const read = canRead ? state.read : undefined;
   const result = read?.state === 'ready' ? read : null;
-  const retryPreview = ['preparing', 'unavailable', 'preview_uncertain'].includes(state.phase);
+  const observing =
+    (state.phase === 'previewed' && !read) || state.phase === 'confirmed' || state.phase === 'confirmation_uncertain';
+  const retryPreview = ['unavailable', 'preview_uncertain'].includes(state.phase);
   return (
     <section
       ref={focusRegion}
@@ -149,6 +154,14 @@ export function FilteredOccurrenceRemovalReview({
       {state.phase === 'preview_uncertain' ? (
         <p role="status">{m.library_filtered_occurrence_remove_preview_uncertain()}</p>
       ) : null}
+      {canPreview ? (
+        <BulkPreviewUpdates
+          retryAfterMs={state.retryAfterMs}
+          phase={state.phase}
+          busy={busy}
+          update={() => void journey.preview(true)}
+        />
+      ) : null}
       {retryPreview ? (
         <Button
           className="ui-control-sm"
@@ -173,9 +186,7 @@ export function FilteredOccurrenceRemovalReview({
           disabled={busy || !canConfirm || !(Date.parse(operation.expiresAt) > Date.now())}
           onClick={(event) => {
             captureFocusIntent('confirm', event.currentTarget);
-            void journey.confirm().then((ok) => {
-              if (ok) void journey.read();
-            });
+            void journey.confirm();
           }}
         >
           {m.library_filtered_occurrence_remove_confirm()}
@@ -193,16 +204,21 @@ export function FilteredOccurrenceRemovalReview({
             disabled={busy || !canConfirm}
             onClick={(event) => {
               captureFocusIntent('confirm', event.currentTarget);
-              void journey.confirm(true).then((ok) => {
-                if (ok) void journey.read();
-              });
+              void journey.confirm(true);
             }}
           >
             {m.library_filtered_occurrence_remove_retry_confirmation()}
           </Button>
         </>
       ) : null}
-      {canRead && operation ? (
+      {canRead && operation && observing && (!read || result) ? (
+        <BulkResultUpdates
+          operation={result?.operation ?? operation}
+          observed={!!result}
+          busy={busy}
+          update={() => void journey.read(state.request?.cursor)}
+        />
+      ) : canRead && operation && !result ? (
         <Button
           className="ui-control-sm"
           type="button"
@@ -211,13 +227,15 @@ export function FilteredOccurrenceRemovalReview({
           disabled={busy}
           onClick={(event) => {
             captureFocusIntent('read', event.currentTarget);
-            void journey.read();
+            void journey.read(state.request?.cursor);
           }}
         >
           {m.library_filtered_occurrence_remove_read()}
         </Button>
       ) : null}
-      {canRead && state.reading ? <p role="status">{m.library_filtered_occurrence_remove_reading()}</p> : null}
+      {canRead && state.reading && !result ? (
+        <p role="status">{m.library_filtered_occurrence_remove_reading()}</p>
+      ) : null}
       {read && read.state !== 'ready' ? (
         <p role="status">{m.library_filtered_occurrence_remove_read_failed()}</p>
       ) : null}
@@ -230,21 +248,14 @@ export function FilteredOccurrenceRemovalReview({
               ))}
             </ol>
           </PreviewScope>
-          {result.page.next ? (
-            <Button
-              className="ui-control-sm"
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={(event) => {
-                captureFocusIntent('read', event.currentTarget);
-                void journey.read(result.page.next!);
-              }}
-            >
-              {m.library_filtered_occurrence_remove_more()}
-            </Button>
-          ) : null}
+          <VisitedPageNavigation
+            section={m.library_filtered_occurrence_remove_title()}
+            busy={!!busy}
+            {...cursorPageNavigation(state.pages ?? firstCursorPage(), result.page.next, (pages, trigger) => {
+              captureFocusIntent('read', trigger);
+              void journey.read(pages.at(-1)?.cursor);
+            })}
+          />
         </>
       ) : null}
     </section>

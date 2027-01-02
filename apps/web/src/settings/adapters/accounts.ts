@@ -1,3 +1,4 @@
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -195,7 +196,7 @@ function thrownFailure(error: unknown): DetailFailure {
   );
 }
 
-/** One native bounded read; signed cursors are opaque and only the selected feed is advanced. */
+/** The requested page remains the address for Back and Retry, including when its first candidates have expired. */
 export async function loadManagedAccountDetail(
   client: KernelClient,
   authorization: string,
@@ -204,38 +205,59 @@ export async function loadManagedAccountDetail(
   signal?: AbortSignal,
 ): Promise<DetailResult> {
   try {
-    const result = await withManagedReadDeadline(
+    let role: 'owner' | 'member' | null | undefined;
+    let waiting = false;
+    return await withManagedReadDeadline(
       (signal) =>
-        client.accounts({ accountId: input.accountId }).management.get({
-          headers: { authorization, 'cache-control': 'no-store' },
-          fetch: { cache: 'no-store', signal },
-          query: input.cursor
-            ? input.section === 'members'
-              ? { membersCursor: input.cursor }
-              : { operatorsCursor: input.cursor }
-            : {},
-        }),
+        readNativeWindow<DetailResult>(
+          input.cursor,
+          signal,
+          async (cursor) => {
+            const result = await client.accounts({ accountId: input.accountId }).management.get({
+              headers: { authorization, 'cache-control': 'no-store' },
+              fetch: { cache: 'no-store', signal },
+              query: cursor
+                ? input.section === 'responsibilities'
+                  ? { operatorsCursor: cursor }
+                  : { membersCursor: cursor }
+                : {},
+            });
+            waiting = new Headers(result.headers).has('retry-after');
+            if (result.error || !result.data || result.status !== 200)
+              return { ok: false, failure: detailFailure(result.status, result.error?.value, result.headers) };
+            const parsed = v.safeParse(managementSchema, result.data);
+            if (!parsed.success || parsed.output.account.id.toLowerCase() !== input.accountId.toLowerCase())
+              return { ok: false, failure: { status: 502, code: 'invalid_response', transient: false } };
+            const { authActions, ...value } = parsed.output;
+            if (value.members.state === 'denied') value.members = { state: 'denied', items: [], next: null };
+            if (
+              value.members.items.some((item) => item.account && item.account.id !== item.accountId) ||
+              value.responsibilities?.items.some((item) => item.account && item.account.id !== item.accountId)
+            )
+              return { ok: false, failure: { status: 502, code: 'invalid_response', transient: false } };
+            return {
+              ok: true,
+              viewerId: input.viewerId,
+              value,
+              authNavigation: projectManagedAuthNavigation(authActions, value, input.viewerId, env),
+            };
+          },
+          (reply) => {
+            if (!reply.ok || input.section === 'responsibilities' || waiting) return null;
+            const detail = reply.value;
+            if (role === undefined) role = detail.role;
+            return detail.account.kind === 'organization' &&
+              role &&
+              role === detail.role &&
+              detail.responsibilities &&
+              detail.members.state === 'ready'
+              ? { empty: detail.members.items.length === 0, next: detail.members.next }
+              : null;
+          },
+        ),
       signal,
       serverSettingsTimer(),
     );
-    if (result.error || !result.data)
-      return { ok: false, failure: detailFailure(result.status, result.error?.value, result.headers) };
-    const parsed = v.safeParse(managementSchema, result.data);
-    if (!parsed.success || parsed.output.account.id.toLowerCase() !== input.accountId.toLowerCase())
-      return { ok: false, failure: { status: 502, code: 'invalid_response', transient: false } };
-    const { authActions, ...value } = parsed.output;
-    if (value.members.state === 'denied') value.members = { state: 'denied', items: [], next: null };
-    if (
-      value.members.items.some((item) => item.account && item.account.id !== item.accountId) ||
-      value.responsibilities?.items.some((item) => item.account && item.account.id !== item.accountId)
-    )
-      return { ok: false, failure: { status: 502, code: 'invalid_response', transient: false } };
-    return {
-      ok: true,
-      viewerId: input.viewerId,
-      value,
-      authNavigation: projectManagedAuthNavigation(authActions, value, input.viewerId, env),
-    };
   } catch (error) {
     return { ok: false, failure: thrownFailure(error) };
   }

@@ -1,4 +1,5 @@
 import type { OpeningNotice } from '@rezics/openings';
+import { nextVisibleRead, useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
@@ -6,6 +7,7 @@ import { RefreshCw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { useSparseNavigation } from '../../search/use-sparse-navigation';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { browserObservation } from '../../session';
@@ -18,7 +20,7 @@ const operations = ['opening.read', 'opening.change'] as const;
 const scope = 'opening-notices';
 type Origin = { historyKey: string; rememberOrigin?: ((source: 'openings') => void) | undefined };
 type Position = { cursor: string | undefined; trail: PageTrail };
-type Dismissal = { id: string; noticeId: string; key: string };
+type Dismissal = { id: string; noticeId: string; key: string; delay?: number };
 // Retain only a bounded cursor trail for Back. Always re-read labels under the current account.
 const positions = new WeakMap<AnyRouter, { owner: string; position: Position }>();
 const first = (): Position => ({ cursor: undefined, trail: startTrail(undefined) });
@@ -64,6 +66,7 @@ function Panel({
   const operation = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [issue, setIssue] = useState<Failure>();
   const [retry, setRetry] = useState<Dismissal>();
   const [visited, setVisited] = useState(() => positions.get(router)?.owner === owner);
@@ -89,10 +92,24 @@ function Panel({
       return deadlines.length ? Math.min(2_147_483_647, ...deadlines) : false;
     },
   });
-  const problem = read.isError ? 'unavailable' : read.data && !read.data.ok ? read.data.reason : issue;
-  const page = !problem && read.data?.ok ? read.data.value : undefined;
+  // After a lost receipt, compare only the already admitted list. An absent
+  // notification cannot confirm the dismissal of the original notice ID.
+  useVisibleRead(retry, retry ? (retry.delay ?? 0) : null, () => {
+    if (reader.current(0) && !operation.current) void read.refetch();
+  });
+  const failure = read.isError ? 'unavailable' : read.data && !read.data.ok ? read.data.reason : issue;
+  const page = !failure && read.data?.ok ? read.data.value : undefined;
   const notices = page?.notices ?? [];
-  const pending = read.isFetching || busy;
+  const sparse = useSparseNavigation({
+    cursor: cursor ?? null,
+    prior: trail.prior,
+    next: !read.isFetching && !busy && !notices.length ? page?.nextCursor : null,
+    replace(next) {
+      if (reader.current(0)) setPosition({ cursor: next, trail });
+    },
+  });
+  const problem = sparse.cycle ? 'cursor' : failure;
+  const pending = read.isFetching || busy || sparse.pending;
   useEffect(() => () => operation.current?.abort(), []);
   useLayoutEffect(() => {
     if (!section.current || pending) return;
@@ -127,19 +144,23 @@ function Panel({
     const index = notices.findIndex((notice) => notice.noticeId === noticeId);
     setVisited(true);
     setBusy(true);
+    setChanged(false);
     const result = await sendOpening({ accountId, csrf }, key, { kind: 'seen', id, noticeId }, controller.signal);
     if (controller.signal.aborted || !reader.current(0) || !reader.current(1)) return;
     const origin = document.activeElement;
     const anchored = section.current?.contains(origin);
-    setRetry(!result.ok && result.reason === 'uncertain' ? attempt : undefined);
-    setIssue(result.ok ? undefined : result.reason);
-    if (result.ok || result.reason === 'denied' || result.reason === 'missing') {
+    setRetry(!result.ok && result.reason === 'uncertain' ? { id, noticeId, key, delay: result.delay ?? 0 } : undefined);
+    setIssue(result.ok || result.reason === 'uncertain' ? undefined : result.reason);
+    if (result.ok || result.reason === 'denied' || result.reason === 'missing' || result.reason === 'conflict') {
       // A refused write cannot authorize even the old list. A new read can
       // still admit a participant who has read-only access.
       if (!result.ok && result.reason === 'denied') setReadOnly(true);
+      await nextVisibleRead(controller.signal, result.ok ? 0 : (result.delay ?? 0)).catch(() => {});
+      if (controller.signal.aborted || !reader.current(0)) return;
       await read.refetch();
       if (controller.signal.aborted || !reader.current(0)) return;
       setIssue(undefined);
+      setChanged(!result.ok && result.reason === 'conflict');
     }
     if (anchored && (origin === document.activeElement || document.activeElement === document.body)) {
       focus.current = result.ok ? ((notices[index + 1] ?? notices[index - 1])?.noticeId ?? '') : '';
@@ -152,7 +173,7 @@ function Panel({
     if (pending || !reader.current(0)) return;
     setVisited(true);
     setIssue(undefined);
-    setRetry(undefined);
+    setChanged(false);
     focus.current = '';
     if (cursor) setPosition(first());
     else void read.refetch();
@@ -160,7 +181,7 @@ function Panel({
 
   if (problem === 'denied' || problem === 'missing') return null;
   if (!visited && !problem && !cursor && !notices.length && !page?.nextCursor) return null;
-  const writable = reader.allowed[1] && !!reader.session.csrfToken && !readOnly;
+  const writable = reader.allowed[1] && !!reader.session.csrfToken && !readOnly && !retry;
   const dismissNotice = ({ id, noticeId }: OpeningNotice) => void dismiss({ id, noticeId, key: crypto.randomUUID() });
   return (
     <section
@@ -178,7 +199,7 @@ function Panel({
         >
           {m.opening_title()}
         </h2>
-        {(!problem || retry) && (
+        {!problem && (
           <Button
             type="button"
             size="icon"
@@ -192,24 +213,35 @@ function Panel({
           </Button>
         )}
       </header>
+      {changed && (
+        <p role="status" className="text-sm">
+          {m.opening_notice_changed()}
+        </p>
+      )}
+      {retry && (
+        <div className="flex flex-wrap gap-2 items-center">
+          <p role="alert" className="text-sm">
+            {m.inbox_notice_seen_unknown()}
+          </p>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => void dismiss(retry)}>
+            {m.inbox_retry()}
+          </Button>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => setRetry(undefined)}>
+            {m.opening_leave_unconfirmed()}
+          </Button>
+        </div>
+      )}
       {problem ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-sm">
-            {retry
-              ? m.inbox_notice_seen_unknown()
-              : problem === 'cursor'
-                ? m.settings_watches_invalid_cursor()
-                : problem === 'conflict'
-                  ? m.opening_notice_changed()
-                  : m.opening_unavailable()}
+            {problem === 'cursor'
+              ? m.settings_watches_invalid_cursor()
+              : problem === 'conflict'
+                ? m.opening_notice_changed()
+                : m.opening_unavailable()}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            aria-disabled={pending || undefined}
-            onClick={() => (retry ? void dismiss(retry) : refresh())}
-          >
-            {retry ? m.inbox_retry() : cursor ? m.knowledge_collaboration_first_page() : m.managed_refresh()}
+          <Button type="button" variant="outline" aria-disabled={pending || undefined} onClick={refresh}>
+            {cursor ? m.knowledge_collaboration_first_page() : m.managed_refresh()}
           </Button>
         </div>
       ) : (
@@ -218,7 +250,7 @@ function Panel({
             <NoticeList notices={notices} open={open} dismiss={writable ? dismissNotice : undefined} busy={pending} />
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
-              {read.isPending
+              {read.isPending || sparse.pending
                 ? m.candidate_loading()
                 : cursor || page?.nextCursor
                   ? m.inbox_triage_no_loaded()
@@ -227,13 +259,14 @@ function Panel({
           )}
           <VisitedPageNavigation
             current={cursor}
-            offered={page?.nextCursor}
+            offered={sparse.pending ? null : page?.nextCursor}
             section={m.opening_title()}
             trail={trail}
-            busy={pending}
+            busy={pending || !!retry}
             onSelect={(target, move) => {
               if (!reader.current(0)) return;
               focus.current = '';
+              setChanged(false);
               setVisited(true);
               setPosition({ cursor: target, trail: advanceTrail(trail, cursor, target, move) });
             }}

@@ -30,6 +30,8 @@ except `title` and `children`; `title` is the supplied heading content, with opt
 `headingLevel` accepts 2, 3 or 4 and defaults to 2. Optional `visual`, `context`, `metadata`, `preview`, `state`,
 `actions` and `trailing` regions retain their distinct order and purpose. A `context` function can place the supplied heading inside a compact
 identity row. Render that heading once so its level and the primary destination keep their accessible name.
+Use `metadataPlacement="footer"` when the reading order ends with facts beneath a preview.
+The metadata uses any remaining height beside a portrait. Empty previews and metadata reserve no space.
 `forceOverlay` keeps an explicit selection or story
 preview visible without changing the hit area. Use `as="div"` inside an owning list item to keep one row and
 its additional context together. Owners supply their surrounding list, current data, action state and destinations.

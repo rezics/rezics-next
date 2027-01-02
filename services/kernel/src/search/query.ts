@@ -19,11 +19,7 @@ import { type OpenSearch, OpenSearchError, type SearchRequestWork, SearchUnavail
 import type { RatingPhase } from './rating-cursor.ts';
 import { searchRatingSubjectHits, searchRatingSubjects } from './rating-query.ts';
 import type { PublicRatingEpoch } from './rating-source.ts';
-import {
-  readSubjectMatchEvidencePage,
-  type EngineMatchEvidence,
-  type MatchEvidenceQuery,
-} from './match-evidence.ts';
+import { readSubjectMatchEvidencePage, type EngineMatchEvidence, type MatchEvidenceQuery } from './match-evidence.ts';
 
 import {
   HIT_TEMPLATE,
@@ -93,6 +89,12 @@ export type SearchPlan = {
   /** Internal native request allowance; never a public query or sort. */
   work?: SearchRequestWork;
   matchEvidence?: MatchEvidenceQuery;
+};
+
+/** Timeline order is selected by the Event representation, never by ordinary Search's sort field. */
+export type EventHitPlan = Omit<SearchPlan, 'sort'> & {
+  sort: 'event-asc' | 'event-desc';
+  orderField: 'event.order' | 'event.reveal_order';
 };
 
 export type SubjectHit = {
@@ -196,14 +198,18 @@ export function searchSubjects(search: OpenSearch, prefix: string, plan: SearchP
   return executeSubjects(search, prefix, plan, true) as Promise<SearchResult>;
 }
 
-export function searchSubjectHits(search: OpenSearch, prefix: string, plan: SearchPlan): Promise<HitResult> {
+export function searchSubjectHits(
+  search: OpenSearch,
+  prefix: string,
+  plan: SearchPlan | EventHitPlan,
+): Promise<HitResult> {
   return executeSubjects(search, prefix, plan, false);
 }
 
 function executeSubjects(
   search: OpenSearch,
   prefix: string,
-  plan: SearchPlan,
+  plan: SearchPlan | EventHitPlan,
   counted: boolean,
 ): Promise<HitResult | SearchResult> {
   validateSize(plan.size, 200);
@@ -216,13 +222,15 @@ function executeSubjects(
   const target = plan.generation === undefined ? subjectAlias(prefix) : subjectIndexName(prefix, plan.generation);
   const hasOverflow = (plan.overflowProperties?.length ?? 0) > 0;
   const sort =
-    plan.sort === 'relevance'
-      ? [{ _score: 'desc' }, { id: 'asc' }]
-      : plan.sort === 'name'
-        ? [{ name_sort: 'asc' }, { id: 'asc' }]
-        : plan.sort === 'collections'
-          ? [{ public_collection_count: { order: 'desc', missing: 0 } }, { name_sort: 'asc' }, { id: 'asc' }]
-          : [{ id: 'asc' }];
+    'orderField' in plan
+      ? [{ [plan.orderField]: { order: plan.sort === 'event-desc' ? 'desc' : 'asc', missing: '_last' } }, { id: 'asc' }]
+      : plan.sort === 'relevance'
+        ? [{ _score: 'desc' }, { id: 'asc' }]
+        : plan.sort === 'name'
+          ? [{ name_sort: 'asc' }, { id: 'asc' }]
+          : plan.sort === 'collections'
+            ? [{ public_collection_count: { order: 'desc', missing: 0 } }, { name_sort: 'asc' }, { id: 'asc' }]
+            : [{ id: 'asc' }];
 
   return search
     .request<SearchResponse>(

@@ -1,3 +1,4 @@
+import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -16,6 +17,7 @@ import { discoverySettings } from '../../../studio/manuscript-discovery';
 import { manuscriptDiscoveryCopy } from '../../../studio/manuscript-discovery-copy';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
+import { historyFindCopy } from '../../../studio/history-find-copy';
 import { findCopy } from '../../../studio/manuscript-find-copy';
 import { passCopy } from '../../../studio/manuscript-find-pass-copy';
 import { PageStory } from '../../page';
@@ -127,6 +129,7 @@ const fixtures = {
   firstSave: prepareManuscript('first-save-changed'),
   interrupted: prepareManuscript('interrupted'),
   many: prepareManuscript('many'),
+  deep: prepareManuscript('long-search'),
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
   placed: prepareManuscript('placed'),
@@ -153,7 +156,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
   return (
     <PageStory
       path={
-        scenario === 'many' || scenario === 'conflict' || scenario === 'citations'
+        scenario === 'many' || scenario === 'deep' || scenario === 'conflict' || scenario === 'citations'
           ? bookPath + '&chapter=drafts'
           : scenario === 'firstSave' || scenario === 'interrupted'
             ? bookPath + '&chapter=new'
@@ -200,6 +203,18 @@ async function manuscript(canvasElement: HTMLElement) {
 
 type Workspace = Awaited<ReturnType<typeof manuscript>>;
 
+// Full-page writing moves the document actions into the product header.
+const documentBar = () => within(within(document.body).getByRole('group', { name: m.studio_workspace_views() }));
+
+async function openDocumentAction(label: string, group?: string) {
+  const page = within(document.body);
+  const phone = page.queryByRole('button', { name: writingControlsCopy(getLocale()).menu });
+  if (phone) await userEvent.click(phone);
+  if (group) await click(page, group);
+  if (group && !phone) await userEvent.click(await page.findByRole('menuitem', { name: label }));
+  else await click(page, label);
+}
+
 async function click(workspace: Workspace, name: string) {
   const button = await workspace.findByRole('button', { name });
   await waitFor(() => expect(button).toBeEnabled());
@@ -212,7 +227,7 @@ async function startBook(canvasElement: HTMLElement) {
   const form = within(await workspace.findByRole('form', { name: copy().newBook }));
   await expect(form.getByRole('textbox', { name: copy().title })).toHaveValue('');
   await expect(await form.findByRole('textbox', { name: m.studio_account_body() }, { timeout: 5000 })).toBeVisible();
-  await expect(form.getByRole('button', { name: copy().create })).toBeDisabled();
+  await expect(documentBar().getByRole('button', { name: copy().create })).toBeDisabled();
   return workspace;
 }
 
@@ -229,17 +244,18 @@ async function compose(workspace: Workspace, kind: 'book' | 'chapter') {
   clipboardData.setData('text/plain', draft.text);
   clipboardData.setData('text/html', `<p>${draft.text}</p>`);
   editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
-  await click(form, book ? copy().create : m.studio_workspace_save());
+  await click(documentBar(), book ? copy().create : m.studio_workspace_save());
 }
 
 async function openChapter(canvasElement: HTMLElement) {
   const workspace = await manuscript(canvasElement);
   await click(workspace, copy().chapters);
-  await click(workspace, m.studio_book_edit_chapter({ title: chapter.title }));
+  const drafts = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: copy().chapters }));
+  await click(drafts, m.studio_book_edit_chapter({ title: chapter.title }));
   await expect(await workspace.findByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
   const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
   await waitFor(() => expect(editor).toHaveTextContent(chapter.text));
-  await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
+  await expect(documentBar().getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
   await expect(workspace.getByRole('button', { name: copy().reviewAddition })).toBeEnabled();
   return workspace;
 }
@@ -259,7 +275,8 @@ async function reviewAppend(workspace: Workspace) {
 
 async function reviewVisibility(workspace: Workspace, action: 'publish' | 'withdraw') {
   const label = action === 'publish' ? copy().visibility : copy().reviewWithdrawal;
-  await click(workspace, label);
+  if (action === 'withdraw') await openDocumentAction(label, writingControlsCopy(getLocale()).review);
+  else await click(workspace, label);
   const review = within(await workspace.findByRole('region', { name: label }));
   await expect(review.getByRole('heading', { name: opening.title })).toBeVisible();
   if (action === 'publish') await expect(review.getByRole('article')).toHaveTextContent(opening.text);
@@ -306,6 +323,33 @@ export const PenNames: Story = {
 export const ManyChapters: Story = {
   name: 'Return from page two of drafts',
   render: () => <ManuscriptPage scenario="many" />,
+};
+
+export const AcrossDrafts: Story = {
+  name: 'Find the brass lantern, then an earlier harbour wall',
+  render: () => <ManuscriptPage scenario="deep" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const locale = getLocale();
+    const find = findCopy[locale];
+    await click(workspace, find.title);
+    const input = await workspace.findByRole('searchbox', { name: find.prompt });
+    await userEvent.type(input, 'brass lantern{Enter}');
+    const hit = await workspace.findByRole('button', { name: /brass lantern/i }, { timeout: 10000 });
+    await expect(workspace.queryByRole('button', { name: passCopy[locale].start })).toBeNull();
+    await userEvent.click(hit);
+    await waitFor(() => expect(canvasElement.ownerDocument.getSelection()?.toString()).toBe('brass lantern'), {
+      timeout: 5000,
+    });
+    await openDocumentAction(m.studio_workspace_versions());
+    await click(page, historyFindCopy[locale].title);
+    const earlier = await page.findByRole('searchbox', { name: historyFindCopy[locale].title });
+    await userEvent.type(earlier, 'egret{Enter}');
+    const match = await page.findByText('egret', { selector: 'mark' }, { timeout: 5000 });
+    await expect(match.parentElement).toHaveTextContent('A painted egret on the old harbour wall.');
+    await expect(page.getByRole('button', { name: m.studio_book_history_inspect() })).toBeVisible();
+  },
 };
 
 export const PastedCitations: Story = {
@@ -368,7 +412,7 @@ export const CorrectOnePastedCitation: Story = {
     await click(workspace, pass.keep);
     await selected('overnight crossing');
     await userEvent.paste(revised);
-    await click(workspace, m.studio_workspace_save());
+    await click(documentBar(), m.studio_workspace_save());
     await click(workspace, pass.resume);
     await selected('footbridge appears twice');
     const editor = workspace.getByRole('textbox', { name: copy().chapterText });
@@ -389,6 +433,12 @@ const parallelChapter = prepareManuscript('parallel');
 export const ParallelChapter: Story = {
   name: 'Phone and laptop edits on two crossings',
   render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={parallelChapter} />,
+};
+
+const parallelMove = prepareManuscript('parallel-move');
+export const ChangedOutlineConflict: Story = {
+  name: 'Recover a chapter after a concurrent outline change',
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={parallelMove} />,
 };
 
 const descriptions = prepareManuscript('descriptions');
@@ -421,7 +471,7 @@ export const FirstSaveChanged: Story = {
     const editor = await workspace.findByRole('textbox', { name: copy().chapterText }, { timeout: 5000 });
     await waitFor(() => expect(editor).toHaveTextContent('The second ticket was a return.'));
     await expect(workspace.getByRole('textbox', { name: m.studio_workspace_title() })).toHaveValue(chapter.title);
-    await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
+    await expect(documentBar().getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
   },
 };
 
@@ -502,10 +552,10 @@ export const ReturnToChapter: Story = {
     await expect(workspace.getByText(copy().pinned)).toBeVisible();
     await expect(workspace.queryByRole('button', { name: copy().reviewAddition })).toBeNull();
     await expect(workspace.queryByRole('button', { name: copy().reviewPin })).toBeNull();
-    await expect(workspace.getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
+    await expect(documentBar().getByRole('button', { name: m.studio_workspace_save() })).toBeDisabled();
 
     await userEvent.type(workspace.getByRole('textbox', { name: m.studio_workspace_title() }), ' · II');
-    await click(workspace, m.studio_workspace_save());
+    await click(documentBar(), m.studio_workspace_save());
     await click(workspace, copy().reviewPin);
     await click(workspace, copy().pin);
     await expect(await workspace.findByText(m.studio_workspace_organized())).toBeVisible();
@@ -536,11 +586,70 @@ export const PlacedChapter: Story = {
   play: ({ canvasElement }) => waitForChapter(canvasElement, chapter.text),
 };
 
+export const ChapterProperties: Story = {
+  name: 'Return to writing and recover a missing licence',
+  render: () => <ManuscriptPage scenario="placed" />,
+  play: async ({ canvasElement }) => {
+    await waitForChapter(canvasElement, chapter.text);
+    const page = within(canvasElement.ownerDocument.body);
+    const title = page.getByRole('textbox', { name: m.studio_workspace_title() }) as HTMLTextAreaElement;
+    const body = page.getByRole('textbox', { name: copy().chapterText });
+    const licence = { name: m.own_drafts_licence() };
+    await expect(page.queryByRole('textbox', licence)).toBeNull();
+    await userEvent.click(title);
+    title.setSelectionRange(2, 6);
+    await openDocumentAction(writingControlsCopy(getLocale()).chapter);
+    await userEvent.clear(await page.findByRole('textbox', licence));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+      expect([title.selectionStart, title.selectionEnd]).toEqual([2, 6]);
+    });
+    await click(documentBar(), m.studio_workspace_save());
+    const missing = await page.findByRole('textbox', licence);
+    await waitFor(() => expect(missing).toHaveFocus());
+    await expect(missing).toBeInvalid();
+    await expect(body).toHaveTextContent(chapter.text);
+  },
+};
+
 const longManuscript = prepareManuscript('export-long');
 export const LastChapter: Story = {
   name: 'Resume the last of 521 chapters',
   render: () => <PageStory {...manuscriptPreview} path={lastChapterPath} prepareFixture={longManuscript} />,
   play: ({ canvasElement }) => waitForChapter(canvasElement, 'Crossing 521.'),
+};
+
+const interruptedOutline = prepareManuscript('export-long', { interruptEarlier: true });
+export const EarlierChapters: Story = {
+  name: 'Resume browsing earlier chapters after an interrupted read',
+  render: () => <PageStory {...manuscriptPreview} path={lastChapterPath} prepareFixture={interruptedOutline} />,
+  play: async ({ canvasElement }) => {
+    await waitForChapter(canvasElement, 'Crossing 521.');
+    const editor = within(canvasElement).getByRole('textbox', { name: copy().chapterText });
+    const body = within(canvasElement.ownerDocument.body);
+    const expand =
+      body.queryByRole('button', { name: m.shell_expand_navigation() }) ??
+      body.queryByRole('button', { name: m.shell_open_navigation() });
+    if (expand && !body.queryByRole('region', { name: m.studio_book_outline_label() })) await userEvent.click(expand);
+    const region = await body.findByRole('region', { name: m.studio_book_outline_label() });
+    const list = within(region);
+    const current = await list.findByText('Crossing 521');
+    const panel = region.querySelector<HTMLElement>('.studio-chapter-scroll')!;
+    await expect(current.closest('[aria-current]')).toHaveAttribute('aria-current', 'page');
+    await expect(current.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom + 1);
+    panel.scrollTop = 0;
+    await userEvent.click(await list.findByRole('button', { name: writingControlsCopy(getLocale()).retry }));
+    await list.findByText('Crossing 501');
+    const search = list.getByRole('searchbox');
+    await userEvent.type(search, 'Crossing 519');
+    await waitFor(() => expect(region.querySelectorAll('[data-chapter-row]')).toHaveLength(1), { timeout: 5000 });
+    await expect(list.getByText('Crossing 519')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(search).toHaveFocus();
+    await list.findByText('Crossing 501');
+    await expect(editor).toHaveTextContent('Crossing 521.');
+  },
 };
 
 export const ChapterPreview: Story = {
@@ -549,7 +658,7 @@ export const ChapterPreview: Story = {
     const workspace = await openChapter(canvasElement);
     const title = workspace.getByRole('textbox', { name: m.studio_workspace_title() });
     await userEvent.type(title, ' · II');
-    await click(workspace, m.studio_workspace_preview());
+    await click(documentBar(), m.studio_workspace_preview());
     const preview = await workspace.findByRole('region', { name: m.studio_workspace_preview_region() });
     await expect(preview).toHaveTextContent(chapter.title + ' · II');
     await expect(preview).toHaveTextContent(chapter.text);
@@ -622,6 +731,12 @@ export const DraftUpdates: Story = {
   render: () => (
     <PageStory path={bookPath + '&points=publish#manuscript'} {...manuscriptPreview} prepareFixture={draftUpdates} />
   ),
+};
+
+const movingOutline = prepareManuscript('release-changing');
+export const NewOutlineDuringComparison: Story = {
+  name: 'Keep comparing when a second writer changes the outline',
+  render: () => <PageStory path={bookPath + '&points=publish'} {...manuscriptPreview} prepareFixture={movingOutline} />,
 };
 
 export const InterruptedOverview: Story = {
@@ -746,27 +861,29 @@ export const OpeningReferences: Story = {
   play: async ({ canvasElement }) => {
     const workspace = await manuscript(canvasElement);
     await click(workspace, copy().opening);
-    await userEvent.click(await workspace.findByText(m.studio_native_metadata(), { selector: 'summary' }));
-    const input = workspace.getByRole('combobox', { name: m.own_drafts_subjects() });
+    await workspace.findByRole('textbox', { name: copy().title });
+    await openDocumentAction(writingControlsCopy(getLocale()).properties);
+    const properties = within(canvasElement.ownerDocument.body);
+    const input = await properties.findByRole('combobox', { name: m.own_drafts_subjects() });
     await userEvent.type(input, 'Ferry');
     const options = await within(canvasElement.ownerDocument.body).findAllByRole('option');
     await expect(options).toHaveLength(2);
     await userEvent.click(options[1]!);
-    const create = workspace.getByText(m.studio_opening_subject_create()).closest('a')!;
+    const create = properties.getByText(m.studio_opening_subject_create()).closest('a')!;
     // Simulate the separate tab's acknowledgement while keeping the mounted editor in the canvas.
     create.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await userEvent.click(create);
     await expect(create.pathname).toMatch(/\/catalogue\/literary$/);
     await expect(create.search).toBe('');
     returnLiteraryReceipt(author.accountId, newEntry, create.hash);
-    await expect(await workspace.findByText(m.studio_opening_subject_unavailable())).toBeVisible();
-    await click(workspace, m.catalogue_retry_loading_result());
-    await expect(await workspace.findByRole('button', { name: m.studio_opening_subject_link() })).toBeVisible();
-    await expect(workspace.getByRole('link', { name: new RegExp(opening.title) })).toHaveAttribute(
+    await expect(await properties.findByText(m.studio_opening_subject_unavailable())).toBeVisible();
+    await click(properties, m.catalogue_retry_loading_result());
+    await expect(await properties.findByRole('button', { name: m.studio_opening_subject_link() })).toBeVisible();
+    await expect(properties.getByRole('link', { name: new RegExp(opening.title) })).toHaveAttribute(
       'href',
       expect.stringContaining(newEntry),
     );
-    await expect(workspace.getByRole('button', { name: m.arc_author_subject_review({ count: '1' }) })).toBeVisible();
+    await expect(properties.getByRole('button', { name: m.arc_author_subject_review({ count: '1' }) })).toBeVisible();
   },
 };
 
@@ -839,6 +956,8 @@ export const WithdrawRenamedRelease: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await click(await manuscript(canvasElement), copy().opening);
+    await canvas.findByText(copy().published);
+    await click(documentBar(), copy().close);
     await click(canvas, m.studio_withdraw_review());
     const review = within(await canvas.findByRole('region', { name: m.studio_withdraw_heading() }));
     await expect(canvas.getByRole('heading', { name: m.studio_withdraw_heading() })).toHaveFocus();
@@ -899,13 +1018,13 @@ export const CreateAndPlaceChapter: Story = {
   play: async ({ canvasElement }) => {
     const books = await startBook(canvasElement);
     await compose(books, 'book');
-    const link = await books.findByRole('link', { name: copy().newChapter });
-    await expect(link).toHaveAttribute('href', expect.stringContaining(bookPath));
-    await userEvent.click(link);
+    const next = await within(canvasElement).findByRole('button', { name: copy().newChapter }, { timeout: 5000 });
+    await expect(books.queryByRole('form', { name: copy().newBook })).toBeNull();
+    await userEvent.click(next);
     await within(canvasElement).findByRole('form', { name: copy().newChapter }, { timeout: 5000 });
     const workspace = await manuscript(canvasElement);
     await compose(workspace, 'chapter');
-    await expect(await workspace.findByText(m.studio_workspace_saved())).toBeVisible();
+    await expect(await documentBar().findByText(writingControlsCopy(getLocale()).saved)).toBeVisible();
     await expect(workspace.queryByText(m.studio_workspace_organized())).toBeNull();
     await click(await reviewAppend(workspace), m.studio_root_append_submit());
     await expect(await workspace.findByText(m.studio_workspace_organized())).toBeVisible();
@@ -923,7 +1042,7 @@ export const OpeningVisibilityRoundTrip: Story = {
     await expect(workspace.getByRole('textbox', { name: copy().title })).toHaveValue(opening.title);
     await click(await reviewVisibility(workspace, 'withdraw'), copy().withdraw);
     await expect(await workspace.findByRole('textbox', { name: copy().title })).toHaveValue(opening.title);
-    await expect(await workspace.findByText(copy().withdrawn)).toBeVisible();
+    await expect(await documentBar().findByText(copy().withdrawn)).toBeVisible();
     await expect(workspace.queryByText(copy().published)).toBeNull();
   },
 };

@@ -1,3 +1,4 @@
+import { isGameReleaseWorkLink } from './type-inheritance.ts';
 export { typeExtends, quotationSource, effectiveRelationTargets, isGameReleaseWorkLink } from './type-inheritance.ts';
 export * from './collection-profile.ts';
 export * from './catalogue.ts';
@@ -105,14 +106,23 @@ export type RelationDefinition = {
 /** Project these relationships in both graph directions, independently of their editorial slot. */
 export function isProjectedRelation(property: string, relation?: { group?: string }): boolean {
   if (relation?.group === 'classification')
-    return property === 'schema:genre' || property === 'schema:keywords' || property === 'wdt:P106';
+    return ['schema:genre', 'schema:keywords', 'wdt:P106', 'rezics:eventKind', 'wdt:P921'].includes(property);
   return targetGroups.some((group) => group === relation?.group);
 }
 
-/** An application release has one upstream parent. Correcting it replaces the same selection.
+/** A fictional occurrence has one story and progress scale. An application release has one upstream parent.
  * A game compilation has one independently selected link per represented work. */
-export function relationHasTargetSlot(property: string, relation?: { group?: string }): boolean {
-  return property !== 'rezics:releaseOfSoftware' && isProjectedRelation(property, relation);
+export function singleParentSlot(property: string, holder?: string): boolean {
+  return (
+    property === 'rezics:storyWork' ||
+    property === 'rezics:releaseOfSoftware' ||
+    (property === 'schema:exampleOfWork' && holder !== undefined && !isGameReleaseWorkLink(holder, property))
+  );
+}
+
+/** Supply the original holder Type for editorial reads and writes. An untyped check is structural only. */
+export function relationHasTargetSlot(property: string, relation?: { group?: string }, holder?: string): boolean {
+  return !singleParentSlot(property, holder) && isProjectedRelation(property, relation);
 }
 
 export type RelationSlotAddress =
@@ -125,10 +135,11 @@ export function statementRelationSlot(
   relation: { group?: string; slotKey?: string } | undefined,
   statement: unknown,
   validTarget: (id: string) => boolean,
+  holder?: string,
 ): RelationSlotAddress | undefined {
   const record = (part: unknown): part is Record<string, unknown> =>
     typeof part === 'object' && part !== null && !Array.isArray(part);
-  if (!relationHasTargetSlot(property, relation) || !record(statement) || !record(statement.value)) return;
+  if (!relationHasTargetSlot(property, relation, holder) || !record(statement) || !record(statement.value)) return;
   const qualifier = (id: string, absolute = false) => {
     if (!Array.isArray(statement.qualifiers)) return;
     for (const part of statement.qualifiers) {

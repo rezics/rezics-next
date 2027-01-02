@@ -8,6 +8,7 @@ import { writingLanguages } from './simple-page-fields';
 import { ListMetadata, listFilterField } from './list-filter-field';
 import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
 import { BookReleases } from './book-releases';
+import { configureTimeline } from './event-fields';
 import { editorConfiguration, PresentationSelect } from '../../pages/editor';
 import { fromComposition, toComposition, type PageEditorData } from '../../pages/editor-config';
 
@@ -175,8 +176,9 @@ export default function CompositionEditor({
       ...fields,
       filter: listFilterField(props.id, props.types, locale),
     });
+    configureTimeline(editor, locale, metadata);
     return editor;
-  }, [locale]);
+  }, [locale, metadata]);
   return (
     <ListMetadata.Provider value={metadata}>
       <EditorLocale.Provider value={locale}>

@@ -143,6 +143,21 @@ and interactive controls, modifiers, held keys and input methods. Controls wrap 
 area spacing; the document's language/direction is independent of the interface locale. Eight launch locales cover
 controls and recovery: en, zh-Hant, zh-Hans, ja, ko, de, fr and es.
 
+### Return in the same tab
+
+For an ordinary online chapter, [chapter return](chapter-return.ts) samples one visible block after movement
+settles or before a link leaves. Keep only its ID, the admitted coordinates and navigation identity in
+the current router. A newer reading replaces it. Discard it after 30 minutes, a page exit or a change
+of reader. Never persist this record, add it to a URL or history state, mark anything read or write a
+checkpoint. Opening a link in a new tab starts a new visit.
+
+Browser Back can restore that history entry. A work or selected edition's **Read** may also resume the
+current tab once its fresh entry still identifies the same subject, sole publication, revision and
+language choice. Rebuild the exact chapter address with the current work and catalogue returns.
+Readmit it and require the same structure, occurrence, body, language and visible anchor. Reader input
+cancels a pending reveal. An explicit link, saved chapter, named passage, memo or chapter start
+keeps its own destination. The saved checkpoint remains separately available during a reread.
+
 ### Observe a saved checkpoint
 
 Chapter position measures the visible extent of the current article above the entire bottom row.
@@ -179,8 +194,9 @@ the first visible block below it. It does not scan the global document or retain
 checkpoint observation may restore once, after the renderer mounts, only when the prepared viewer remains current,
 resume is available, catalogue, release, occurrence, language, source, revision and digest match the admitted body, and its anchor exists
 and is rendered. Restoration scrolls instantly below any pinned checkpoint controls without focusing. User wheel, touch, pointer,
-scroll-key input or a changed viewport cancels the pending restoration; ordinary initial navigation focus settles
-before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
+scroll-key input or a changed viewport cancels the pending restoration. An accepted keyboard turn
+cancels it even when only the sheet scrolls horizontally. Keys handled by a control do not turn pages.
+Initial navigation focus settles before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
 chapter navigation usable. No observer waits for a missing anchor and later readback never moves the reader.
 
 ### Restore the right chapter and language
@@ -210,7 +226,8 @@ In [Continue](../../library/activity/README.md#show-the-saved-publication), a sa
 publication, occurrence, body and language and adds `start=chapter`. This public preference is valid only with
 a pinned chapter. It suppresses automatic restoration for that visit, including a retried observation.
 The chapter still checks admission and reads the live checkpoint. The reader can use **Continue reading**
-to reveal it. A chapter-only save needs one link. A withheld chapter has neither action.
+to reveal it. A chapter-only save needs one link. It always carries the same chapter-start preference on Books,
+the shelf and Continue, even if another device saves a passage after the list was shown. A withheld chapter has neither action.
 
 [Updates](../../library/activity/README.md#compare-an-updated-release) opens a revised chapter or its successor
 at the chapter start too. A save may have moved while the reader was choosing. Never substitute that position

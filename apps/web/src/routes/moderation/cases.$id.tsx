@@ -3,6 +3,7 @@ import { useContext, useMemo } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { bindPrivateReaderRoute } from '../../moderation/private-reader-navigation';
+import { loadModerationReports } from '../../moderation/reports-read';
 import { loadWorkbenchCaseRoute } from '../../moderation/workbench-case/route-loader';
 import type { PrivateReaderNavigation } from '../../moderation/private-reader-lifetime';
 import { WorkbenchCasePage, WorkbenchCaseStatus } from '../../moderation/workbench-case';
@@ -86,7 +87,7 @@ function WorkbenchCaseRoute() {
       search={search}
       navigation={navigation}
       onReturnQueue={(href) => void router.navigate({ href })}
-      onRefresh={() => router.invalidate({ sync: true })}
+      read={(data, options) => loadModerationReports({ data, ...options })}
       onRetry={() => void router.invalidate({ sync: true })}
       onRestart={() => {
         const { cursor: _cursor, ...rest } = search;

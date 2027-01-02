@@ -9,7 +9,7 @@ import type { Locale } from '../paraglide/runtime';
 import { parseSearch } from '../router-search';
 import { narrataPlayHref } from './book';
 import type { ReaderScope } from './contract';
-import type { parsePlaySearch } from './play-route';
+import { renewPlayWindow, type parsePlaySearch } from './play-route';
 
 type Context = Pick<ReaderScope, 'catalogueId' | 'release' | 'locale' | 'readerOrigin'>;
 
@@ -30,7 +30,7 @@ function originOf({ catalogueId, release, readerOrigin }: Context): HostedBookSe
 export function trialReturnHref(scope: Context, language: string | null) {
   const origin = originOf(scope);
   return narrataPlayHref(scope.catalogueId, scope.release, scope.locale, {
-    ...origin,
+    ...renewPlayWindow(origin),
     ...(language && !origin.language && { language }),
   });
 }
@@ -53,12 +53,15 @@ export function freeReadingHref(scope: Context, href: string) {
   const target = parseHostedBookSearch(parseSearch(href.slice(href.indexOf('?'))));
   if (target.release !== scope.release || target.view !== 'chapter') return href;
   const samePlacement = origin.occurrence && origin.occurrence === target.occurrence;
+  const window =
+    origin.language === target.language && origin.preferred === target.preferred ? origin : renewPlayWindow(origin);
   return hostedBookHref(scope.catalogueId, scope.locale, {
     ...target,
     ...discoveryReturn(origin),
     ...(samePlacement && {
-      returnParent: origin.view === 'contents' ? origin.parent : origin.returnParent,
-      returnCursor: origin.view === 'contents' ? origin.cursor : origin.returnCursor,
+      returnParent: window.view === 'contents' ? window.parent : window.returnParent,
+      returnCursor: window.view === 'contents' ? window.cursor : window.returnCursor,
+      seek: window.seek,
     }),
   });
 }

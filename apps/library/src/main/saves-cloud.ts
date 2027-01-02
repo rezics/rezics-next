@@ -16,14 +16,16 @@ import {
   decodeCloudSave,
   encodeCloudSave,
   localSaveChanged,
+  nativeSaveScope,
   LocalSaveProblem,
 } from '@rezics/launcher-core';
 import type { MinecraftWorld, Snapshot } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
+import { lstat, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   privateSaveKind,
+  trashProjection,
   type CloudApi,
   type SaveInventory,
   type SaveReview,
@@ -46,7 +48,7 @@ import {
 
 const read = ['private_file:read'];
 const write = [...read, 'private_file:write'];
-const changed = 'The account, game link or backup changed. Refresh and review the copy again.';
+const changed = 'The account, game link or backup changed. Review the copy again.';
 
 function safeError(error: unknown) {
   if (error instanceof SaveProblem || error instanceof LocalSaveProblem) return error;
@@ -64,6 +66,25 @@ function safeError(error: unknown) {
   );
 }
 
+// The same managed build has a deterministic instance id on every PC. Keep a
+// separate opaque source label in this account's local transfer directory.
+async function deviceLabel(cache: string) {
+  const path = join(cache, 'device-label');
+  const id = digest(randomUUID()).slice(0, 12);
+  try {
+    await writeFile(path, id, { flag: 'wx', mode: 0o600 });
+    return id;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  const info = await lstat(path);
+  if (info.isFile() && info.size === 12 && info.nlink === 1) {
+    const value = await readFile(path, 'utf8');
+    if (/^[0-9a-f]{12}$/u.test(value)) return value;
+  }
+  throw new SaveProblem('This device’s save label is unavailable.');
+}
+
 export function describeSaves(
   snapshots: PrivateFileSnapshot[],
   worlds: MinecraftWorld[],
@@ -73,15 +94,34 @@ export function describeSaves(
   for (const { selection } of local) if (selection) names.set(cloudWorldId(selection.id), selection.id);
   const complete = snapshots.filter((s) => s.state === 'complete');
   const parents = new Set(complete.map((s) => s.parentId));
+  // Count descendants once per branch, including after a parent was retired.
+  // An ancestor shared by all visible tips must collect every tip for that world.
   const tips = complete.filter((s) => !parents.has(s.snapshotId));
+  const counts = new Map<string | null, number>();
+  const digests = new Map<string | null, Set<string>>();
+  const descendants = new Map<string, number>();
+  const common = new Map<string | null, number>();
+  for (const tip of tips) {
+    counts.set(tip.worldId, (counts.get(tip.worldId) ?? 0) + 1);
+    const versions = digests.get(tip.worldId) ?? new Set<string>();
+    versions.add(tip.sha256);
+    digests.set(tip.worldId, versions);
+    descendants.set(tip.snapshotId, 1);
+  }
+  for (const s of complete.toSorted((a, b) => b.generation - a.generation)) {
+    const n = descendants.get(s.snapshotId) ?? 0;
+    if (n === counts.get(s.worldId) && !common.has(s.worldId)) common.set(s.worldId, s.generation);
+    if (s.parentId) descendants.set(s.parentId, (descendants.get(s.parentId) ?? 0) + n);
+  }
   return snapshots.map((s) => {
     const worldName = s.worldId && names.get(s.worldId);
+    const diverged = s.state === 'complete' && !parents.has(s.snapshotId) && (digests.get(s.worldId)?.size ?? 0) > 1;
+    const ancestor = common.get(s.worldId);
     return {
       ...s,
       ...(worldName && { worldName }),
-      diverged:
-        tips.includes(s) &&
-        tips.some((other) => s !== other && s.worldId === other.worldId && s.sha256 !== other.sha256),
+      diverged,
+      ...(diverged && ancestor && { commonGeneration: ancestor }),
     };
   });
 }
@@ -96,7 +136,8 @@ function revision(remote: PrivateFileSnapshot[], worldId: string | null) {
     JSON.stringify(
       remote
         .filter((s) => s.worldId === worldId)
-        .map((s) => [s.snapshotId, s.state, s.nextChunk, s.generation, s.parentId, s.sha256, s.bytes]),
+        .toSorted((a, b) => b.generation - a.generation)
+        .map((s) => [s.nativeScope, s.snapshotId, s.state, s.nextChunk, s.generation, s.parentId, s.sha256, s.bytes]),
     ),
   );
 }
@@ -137,8 +178,9 @@ export function createCloud(
     if (expected !== undefined && profileId !== expected) throw new SaveProblem(changed);
     const game = (await ctx.core.listInstances()).find((i) => i.id === instanceId);
     const kind = game && privateSaveKind(game);
-    if (!kind) throw new SaveProblem('Choose an imported game, a visual novel or a Minecraft installation.');
+    if (!game || !kind) throw new SaveProblem('Choose an installation with portable saves.');
     signal.throwIfAborted();
+    const nativeScope = nativeSaveScope(game.openSource);
     const cache = await cacheDirectory(ctx.dataDir, JSON.stringify([origin, accountId]));
     async function check() {
       if (profileId !== (await lookupProfile(ctx.dataDir, ctx.catalogUrl, accountId, instanceId)))
@@ -194,28 +236,48 @@ export function createCloud(
         kind === 'minecraft-world' ? Boolean(s.minecraft && s.selection) : !s.minecraft && !s.selection,
       );
       await check();
+      const { snapshots, ...usage } = all;
       const data: SaveInventory = {
         profileId,
         ...(history.folder && { folder: history.folder.path, excluded: history.excluded }),
-        usedBytes: all.usedBytes,
-        chargedBytes: all.chargedBytes,
-        reservedBytes: all.reservedBytes,
-        quotaBytes: all.quotaBytes,
+        ...usage,
         local,
         worlds,
-        remote: describeSaves(all.snapshots, worlds, local),
+        remote: [
+          ...describeSaves(
+            snapshots.filter((s) => s.nativeScope === nativeScope),
+            worlds,
+            local,
+          ),
+          ...snapshots
+            .filter((s) => s.nativeScope !== nativeScope)
+            .map((s) => ({ ...s, diverged: false, incompatible: true })),
+        ],
       };
       return { data, folderRevision: history.folder?.revision };
     }
     async function bundleFor(dir: string, local: Snapshot, revision: string | undefined, request: AbortSignal) {
-      const scope = scopeOf(profileId, kind!, local);
+      const scope = { ...scopeOf(profileId, kind!, local), nativeScope };
       if (kind === 'local-save' && !revision) throw new SaveProblem(localSaveChanged);
       const folder = revision
         ? await ctx.core.exportLocalCloudSnapshot(instanceId, local.id, dir, revision, request)
         : await ctx.core.exportSnapshot(instanceId, local.id, dir);
       return encodeCloudSave(folder, scope, request);
     }
-    return { signal, accountId, kind, profileVersion, check, client, cache, list, inventory, bundleFor };
+    return {
+      game,
+      nativeScope,
+      signal,
+      accountId,
+      kind,
+      profileVersion,
+      check,
+      client,
+      cache,
+      list,
+      inventory,
+      bundleFor,
+    };
   }
 
   const handlers: CloudApi = {
@@ -255,9 +317,13 @@ export function createCloud(
             }),
           );
           hashes = result.hashes;
-          const same = remote.filter((s) => s.worldId === worldId);
+          const same = remote.filter((s) => s.worldId === worldId && !s.incompatible);
           const parents = same.filter((s) => s.state === 'complete');
           const matching = [...parents, ...same].find((s) => s.sha256 === result.sha256 && s.bytes === result.bytes);
+          if (!matching && data.quotaFiles !== null && data.usedFiles + data.reservedFiles >= data.quotaFiles)
+            throw new SaveProblem(
+              'No backup slots left. Review Account storage below. Pending uploads and Trash still occupy slots.',
+            );
           if (!matching && quotaBytes !== null && chargedBytes + reservedBytes + result.bytes > quotaBytes) {
             throw new SaveProblem('There is not enough space. Choose a smaller backup. Trash still reserves space.');
           }
@@ -276,8 +342,15 @@ export function createCloud(
         } else {
           const target = remote.find((s) => s.snapshotId === id);
           if (!target || (action === 'download' && target.state !== 'complete')) throw new SaveProblem(changed);
+          if (action === 'download' && target.incompatible)
+            throw new SaveProblem(
+              'This backup requires a different release or save format. Both copies are unchanged.',
+            );
           worldId = target.worldId;
-          review = { action, ticket, profileId, remote: target, ...(action === 'download' && folder && { folder }) };
+          review =
+            action === 'download'
+              ? { action, ticket, profileId, remote: target, ...(folder && { folder }) }
+              : { action, ticket, profileId, remote: target, after: trashProjection(data, target.bytes) };
         }
         await session.check();
         const profileVersion = action === 'upload' ? await session.profileVersion() : undefined;
@@ -320,7 +393,13 @@ export function createCloud(
           { kind: action === 'delete' ? 'sync' : action, instanceId, signal: session.signal },
           async (control) => {
             const { signal } = control;
-            const { snapshots } = await session.list(signal);
+            const usage = await session.list(signal);
+            const { snapshots } = usage;
+            if (
+              review.action === 'delete' &&
+              JSON.stringify(review.after) !== JSON.stringify(trashProjection(usage, review.remote.bytes))
+            )
+              throw new SaveProblem(changed);
             const worldId =
               review.action === 'upload' ? scopeOf(profileId, kind, review.local).worldId : review.remote.worldId;
             if (saved.revision !== revision(snapshots, worldId)) throw new SaveProblem(changed);
@@ -332,6 +411,12 @@ export function createCloud(
               if (matching?.state === 'complete') throw new SaveProblem('This exact backup is already stored.');
               const input: PrivateFileInput = {
                 ...scopeOf(profileId, kind, local),
+                nativeScope: session.nativeScope,
+                savedAt: local.createdAt,
+                sourceDevice: matching?.sourceDevice ?? (await deviceLabel(cache)),
+                gameVersion: matching
+                  ? matching.gameVersion
+                  : (local.minecraft?.version ?? session.game.openSource?.version ?? null),
                 bytes,
                 sha256,
                 snapshotId: matching?.snapshotId ?? randomUUID(),
@@ -369,6 +454,7 @@ export function createCloud(
               await rm(join(cache, partialName(remote)), { force: true });
               return null;
             }
+            if (remote.nativeScope !== session.nativeScope) throw new SaveProblem(changed);
             return receiveSave(
               cache,
               remote,

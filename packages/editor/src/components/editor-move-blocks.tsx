@@ -194,6 +194,7 @@ export function MoveBlocksDialog({
           </Button>
         ) : null}
         <MovePages
+          label={t('moveBefore')}
           page={page}
           total={matches.length}
           previous={t('movePreviousPage')}

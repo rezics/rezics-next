@@ -40,6 +40,9 @@ use the unfiltered version.
   restores the original pair at the link you followed. **Start a new comparison with this report**
   makes the open report A and lists reports for its benchmark. Returning from a comparison to
   the directory restores the selected report, page and comparison link.
+- **My submissions** in Reports opens the contributor's private list. Match the report ID
+  and time before confirming a withdrawal. An unavailable report can still be withdrawn
+  from here. Never request Subject labels or substitute a partial set of results for it.
 - **Compare releases** on a report or report pair opens two choices from the disclosed results.
   A selected score starts in A. Apply the ordered pair to open a dedicated comparison.
   The Web-only `releaseA` and `releaseB` keys retain the choice. **Change releases** edits
@@ -71,6 +74,8 @@ use the unfiltered version.
 - **Export decision** rechecks every saved row and opens a read-only text preview.
   [Requirement facts](requirement.ts) drive both the editor and [record](decision-text.ts).
   [Review and export](decision-record.tsx) owns the note choice, copy recovery and local file.
+  New evidence for the same sheet replaces the preview from the completed checks. Leave private
+  notes out until chosen again. A change to the saved sheet retires the preview until it closes.
 
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
@@ -140,11 +145,16 @@ no selection, a new order or filter starts with its first result. Changing pages
 both selections. Only the complete ranking and index support numbered jumps.
 
 Reports, Versions and entry evidence keep [opaque page positions](../../../../docs/capabilities/benchmarks.md#continue-a-list)
-in memory for the current reader and query. **Next page** can follow an empty window. If a position
-expires or becomes invalid, **Back to the first page** clears saved positions and rereads page one,
-even if only the other page of a comparison expired.
-Keep the same URL and filters. A selected report retains only its ID and needs a fresh read before
-comparison. A temporary outage still offers retry at that position.
+in memory for the current reader and query. When Reports, Versions or My submissions returns no
+visible rows, Web follows up to three more windows under the same ten-second deadline. A longer gap
+keeps **Next page**. Evidence uses exact page positions to pair results.
+
+An expired or invalid position discards old positions and reads page one once under the same visit,
+URL and filters. This also covers the other page of a comparison. The selected conditions stay
+selected. A pinned report retains only its ID and needs a fresh read. An outage offers retry
+at the current position. A second expiry offers **Back to the first page**.
+A conflicting action on an open item or in My submissions rereads that view once unless the server
+requests a wait. These reads cannot confirm or resend a pending command.
 
 **Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.

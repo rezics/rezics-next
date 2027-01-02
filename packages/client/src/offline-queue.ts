@@ -1,3 +1,5 @@
+import { parseRetryAfterDeadline } from './problem.ts';
+
 /** Single-writer outbox. Supply one durable store per origin, application and command family. */
 export interface QueueStore {
   load(accountId: string): Promise<unknown>;
@@ -114,7 +116,17 @@ export function offlineQueue<T>(
           const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
           if (status === 409) item.status = 'conflict';
           else if (status === 400 || status === 410 || status === 413 || status === 422) item.status = 'blocked';
+          // The server's relative delay starts when the refusal arrives. Persist only the deadline.
           if (item.status !== 'retry') item.retryAt = 0;
+          else if (
+            error &&
+            typeof error === 'object' &&
+            'retryAfter' in error &&
+            typeof error.retryAfter === 'string'
+          ) {
+            const deadline = parseRetryAfterDeadline(error.retryAfter, now());
+            if (deadline !== undefined) item.retryAt = Math.max(item.retryAt, deadline);
+          }
           await store.save(accountId, entries);
           if (status === 401 || status === 403)
             throw new Error('Check the account and device permissions before retrying.');
@@ -122,6 +134,10 @@ export function offlineQueue<T>(
           if (status === 409) throw new Error('The cloud copy changed. Compare both versions before continuing.');
           if (item.status === 'blocked')
             throw new Error('Delivery stopped. Review the cloud copy before queuing again.');
+          if (item.retryAt > now() + 60_000)
+            throw new Error(
+              'Delivery is unconfirmed. Wait until ' + new Date(item.retryAt).toLocaleString() + ' to retry.',
+            );
           throw new Error('Delivery is unconfirmed. Retry the saved change with the same account.');
         }
         entries.splice(position, 1);

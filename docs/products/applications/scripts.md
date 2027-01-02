@@ -57,8 +57,8 @@ before the closing marker. Add the version on its own line. If the
 header has two versions, **Select extra @version** highlights the second
 line. Check which value to keep before deleting it.
 
-If the catalogue changed, choose **Reload catalogue**. This keeps your
-edits and checks what is saved now. Review a changed or missing original
+If the catalogue changed, the editor keeps your draft and checks the current
+release automatically. Review a changed or missing original
 before saving again. To leave without saving, use **Discard draft**.
 
 ## Try a reading-time estimate
@@ -66,7 +66,7 @@ before saving again. To leave without saving, use **Discard draft**.
 1. Open the manager from the toolbar. In **Catalogue**, select **Reading time**,
    version 1.0.0. Inspect the source and requested sites. A script can read private
    page content and act on a site you allow.
-2. Enable **Allow User Scripts** in the extension's browser settings. Reopen the
+2. Enable **Allow User Scripts** in the extension's browser settings. Return to the
    manager, select `en.wikipedia.org` and install the release. Reload an article
    to see the estimate.
 3. Choose **Review update** and compare the installed and proposed versions,

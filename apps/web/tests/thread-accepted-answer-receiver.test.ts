@@ -196,6 +196,7 @@ test('the command binds the Website CSRF and account to the exact native selecti
       expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
       expect(request.cache).toBe('no-store');
       calls.push(await request.json());
+      if (status === 0) throw new TypeError('lost reply');
       return status === 204 ? new Response(null, { status }) : Response.json({}, { status });
     },
   });
@@ -224,4 +225,6 @@ test('the command binds the Website CSRF and account to the exact native selecti
   expect(await send()).toEqual({ state: 'denied' });
   status = 503;
   expect(await send()).toEqual({ state: 'unavailable' });
+  status = 0;
+  expect(await send()).toEqual({ state: 'unavailable', responseLost: true });
 });

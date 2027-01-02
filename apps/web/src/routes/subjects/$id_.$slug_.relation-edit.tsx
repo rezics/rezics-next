@@ -1,3 +1,4 @@
+import { forwardCreditReturn } from '../../features/pages/forward-credit-return';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
@@ -184,6 +185,13 @@ function RelationEditRoute() {
   const publicReturn =
     visit.kind === 'origin' ? visit.origin.returnHref : visit.kind === 'fresh' ? visit.returnHref : undefined;
   const initialSlot = visit.kind === 'legacy' ? requestedSlot(search) : undefined;
+  const source = via && initialSlot?.target ? new URL(via, 'https://rezics.invalid') : undefined;
+  const position = source && source.pathname.split('/')[3] === frame.id && source.pathname.endsWith('/credits')
+    ? forwardCreditReturn(source.hash)
+    : undefined;
+  const initialStatement = position?.context === candidateContext && position.target === initialSlot?.target
+    ? position.statement
+    : undefined;
   const newRelation =
     visit.kind === 'legacy' && !search.target && !search.key && !search.sameAs && !creditHandoff && !relatedWorkHandoff;
   const addArtist = newRelation && search.property === 'schema:contributor';
@@ -232,6 +240,7 @@ function RelationEditRoute() {
               : undefined
           }
           initialSlot={initialSlot}
+          initialStatement={initialStatement}
           {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
           {...(relatedWorkHandoff ? { relatedWorkHandoffToken: relatedWorkHandoff } : {})}
         />

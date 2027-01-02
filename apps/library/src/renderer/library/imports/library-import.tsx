@@ -1,3 +1,4 @@
+import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
 import type {
   LibraryImportDesktopApi,
   LibraryImportGame,
@@ -78,6 +79,12 @@ function GameRow({
         <bdi>{game.name}</bdi>
         {game.steamAppId && <span className="muted ml-2 font-normal">Steam · {game.steamAppId}</span>}
       </h3>
+      {game.otherSteamCopy && (
+        <p className="muted text-sm">
+          The same Steam AppID is linked to “<bdi>{game.otherSteamCopy}</bdi>”. If the game moved,
+          update that installation in Settings. Adding this file creates another copy.
+        </p>
+      )}
       {finished ? (
         <p role="status">
           {status[result.status]} · {result.name}
@@ -153,6 +160,9 @@ export function LibraryImport({
   const [rows, setRows] = useState<Row[]>([]);
   const [page, setPage] = useState(0);
   const [review, setReview] = useState(false);
+  const [batch, setBatch] = useState(1);
+  const [previousAdded, setPreviousAdded] = useState(0);
+  const [continuation, setContinuation] = useState<string>();
   const [scanning, setScanning] = useState(false);
   const [sourcePicker, setSourcePicker] = useState<LibraryImportSource>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -169,7 +179,7 @@ export function LibraryImport({
     ];
   });
   const newGames = selected.filter((item) => !item.existing);
-  const finished = rows.some(
+  const finished = previousAdded > 0 || rows.some(
     ({ result }) => result?.status === 'imported' || (collection && result?.status === 'existing'),
   );
   const added = rows.filter((row) => row.result?.status === 'imported').length;
@@ -197,6 +207,28 @@ export function LibraryImport({
         }
       } finally {
         setScanning(false);
+      }
+    });
+  }
+
+  function nextBatch() {
+    if (!preview?.nextBatch || selected.length) return;
+    const session = request.current;
+    void action.run(async () => {
+      const id = crypto.randomUUID();
+      setContinuation(id);
+      try {
+        const result = await api.continueGameFolderScan(preview.token, id);
+        if (!result || request.current !== session) return;
+        setPreviousAdded((previous) => previous + added);
+        setBatch((number) => number + 1);
+        setSavedNotice('');
+        setPreview(result);
+        setRows(result.games.map((game) => ({ game, name: game.name })));
+        setPage(0);
+        heading.current?.focus();
+      } finally {
+        setContinuation(undefined);
       }
     });
   }
@@ -274,6 +306,8 @@ export function LibraryImport({
     clearArt();
     setSavedNotice('');
     setPreview(undefined);
+    setBatch(1);
+    setPreviousAdded(0);
     setRows([]);
     setReview(false);
   }
@@ -415,6 +449,35 @@ export function LibraryImport({
           <p className="muted text-sm [overflow-wrap:anywhere]">
             <bdi>{preview.root}</bdi>
           </p>
+          {preview.source === 'steam' && (
+            <div className="grid gap-1">
+              <h2>Steam · Batch {batch}{previousAdded > 0 && ' · ' + previousAdded + ' added earlier'}</h2>
+              <p className="muted text-sm">
+                These files open directly. Steam may still be required. A local file does not confirm ownership.
+              </p>
+              {preview.nextBatch && (
+                <div className="actions">
+                  {continuation ? (
+                    <>
+                      <Pending>Reading the next batch…</Pending>
+                      <Button variant="outline" onClick={() => void api.cancelGameFolderScan(continuation)}>
+                        Pause scan
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button disabled={action.pending || !!selected.length} variant="outline" onClick={nextBatch}>
+                        Scan next batch
+                      </Button>
+                      <span className="muted text-sm">
+                        {selected.length ? 'Add or clear your selection first.' : 'Unselected games stay behind.'}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {savedNotice && <p role="status">{savedNotice}</p>}
           {preview.warnings.map((message) => (
             <p key={message} className="text-sm">
@@ -424,7 +487,7 @@ export function LibraryImport({
           {!rows.length ? (
             <p role="status">
               {preview.source === 'steam'
-                ? 'No readable Steam games here. Choose a steamapps folder with appmanifest files.'
+                ? 'No readable Steam games in this batch.'
                 : 'No supported games found. Try a smaller folder or import one executable.'}
             </p>
           ) : (
@@ -444,31 +507,15 @@ export function LibraryImport({
               />
             ))}
           </ul>
-          {rows.length > pageSize && (
-            <nav aria-label="Found games" className="actions">
-              <Button
-                variant="outline"
-                disabled={!page}
-                onClick={() => {
-                  setPage(page - 1);
-                  heading.current?.focus();
-                }}
-              >
-                Previous
-              </Button>
-              Page {page + 1} of {Math.ceil(rows.length / pageSize)}
-              <Button
-                variant="outline"
-                disabled={first + pageSize >= rows.length}
-                onClick={() => {
-                  setPage(page + 1);
-                  heading.current?.focus();
-                }}
-              >
-                Next
-              </Button>
-            </nav>
-          )}
+          <IndexedPageNavigation
+            labels={{ navigation: 'Found games' }}
+            page={page + 1}
+            pages={Math.ceil(rows.length / pageSize)}
+            onPageChange={(target) => {
+              setPage(target - 1);
+              heading.current?.focus();
+            }}
+          />
           <div className="actions">
             {!!rows.length && (
               <Button

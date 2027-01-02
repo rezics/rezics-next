@@ -25,30 +25,35 @@ test('sales coordinates retain eight predecessors, branch after Previous and sta
   const raw = ' +/=😀'.repeat(400);
   windows.stage('next', raw);
   expect(windows.current).toBeUndefined();
-  expect(windows.previous).toBeUndefined();
+  expect(windows.trail.prior).toHaveLength(0);
   expect(windows.staged?.cursor).toBe(raw);
   windows.accept();
-  expect(windows.previous).toEqual({ cursor: undefined });
+  expect(windows.trail).toEqual({ page: 2, prior: [undefined] });
   for (let n = 0; n < 10; n++) {
     windows.stage('next', `page-${n}`);
     windows.accept();
   }
-  windows.stage('previous', windows.previous!.cursor);
+  expect(windows.trail.page).toBe(12);
+  expect(windows.trail.prior).toHaveLength(8);
+  windows.stage('previous', 'page-6');
   expect(windows.current).toBe('page-9');
   windows.accept();
+  expect(windows.trail.page).toBe(9);
+  expect(windows.trail.prior).toEqual(['page-1', 'page-2', 'page-3', 'page-4', 'page-5']);
   windows.stage('next', 'branch+/=');
   windows.accept();
-  for (let n = 0; n < 8; n++) {
-    expect(windows.previous).toBeDefined();
-    windows.stage('previous', windows.previous!.cursor);
+  for (let n = 0; n < 6; n++) {
+    expect(windows.trail.prior.length).toBeGreaterThan(0);
+    windows.stage('previous', windows.trail.prior.at(-1));
     windows.accept();
   }
-  expect(windows.previous).toBeUndefined();
-  windows.stage('restart', undefined);
+  expect(windows.trail.prior).toHaveLength(0);
+  windows.stage('first', undefined);
   expect(windows.current).toBe('page-1');
-  expect(windows.staged).toEqual({ movement: 'restart', cursor: undefined });
+  expect(windows.staged).toEqual({ movement: 'first', cursor: undefined });
   windows.accept();
   expect(windows.current).toBeUndefined();
-  expect(windows.previous).toBeUndefined();
-  expect(new CreatorSalesWindows('direct-later').previous).toBeUndefined();
+  expect(windows.trail.prior).toHaveLength(0);
+  expect(windows.trail.page).toBe(1);
+  expect(new CreatorSalesWindows('direct-later').trail).toEqual({ page: null, prior: [] });
 });

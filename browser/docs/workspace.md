@@ -62,7 +62,7 @@ Choose **Import snapshot from Vault** in the workspace switcher. Select a vault 
 
 ### Follow a shared snapshot
 
-Choose **Follow a Vault snapshot**, enter a name for this device and continue in Vault. This requires a paired REZICS Account. Choose **Find snapshots in this vault** to sync first. Review the selected note's destinations. Choose **Follow current and future destinations** only if you trust its writers. Their changes will replace the list on Home. Following is one-way and local to this profile. To publish your own changes, use the separate revision flow.
+Choose **Follow a Vault snapshot**, enter a name for this device and continue in Vault. This requires a paired REZICS Account. Choose **Find snapshots in this vault** to sync first. Review the selected note's destinations and the profile IDs with current write access. The list includes editors of the whole vault and of this note. Editors can change later. For a one-time copy, cancel and choose **Import snapshot from Vault**. Choose **Follow current and future destinations** only if you trust its writers. Their changes will replace the list on Home. Following is one-way and local to this profile. To publish your own changes, use the separate revision flow.
 
 Keep the unlocked Vault manager visible through a successful sync to receive updates. The manager checks the account, device, profile and local subscription before reading a changed note. It sends only the approved list's random handle and validated destinations to Workspace. A conflict, extra fields or invalid snapshot pauses updates and clears the list until resolved. Deletion or loss of access to the note removes the list on a successful refresh. Open each shared destination explicitly and check the address before continuing.
 

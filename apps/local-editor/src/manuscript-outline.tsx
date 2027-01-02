@@ -1,9 +1,9 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { MoveRequest } from './scene-move.ts';
 import { ArrowUpDown, X } from 'lucide-react';
-import { PassageNavigation } from './passage-navigation.tsx';
 import { useManuscriptList } from './manuscript-list.ts';
 import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
@@ -252,14 +252,18 @@ export function ManuscriptOutline({
           </ol>
           <div className="border-t border-sidebar-border pt-1">
             {matches.length > pageSize ? (
-              <PassageNavigation
-                previous="Previous headings"
-                next="Next headings"
-                onPrevious={!updating && start > 0 ? () => move(start - pageSize) : undefined}
-                onNext={!updating && end < matches.length ? () => move(end) : undefined}
-              >
-                {updating ? 'Updating…' : `${start + 1}–${end} of ${matches.length}`}
-              </PassageNavigation>
+              <>
+                {updating && <span role="status">Updating…</span>}
+                <OffsetPageNavigation
+                  label="Headings"
+                  offset={start}
+                  size={pageSize}
+                  total={matches.length}
+                  onOffsetChange={move}
+                  disabled={updating}
+                  showRange={!updating}
+                />
+              </>
             ) : (
               <p role="status" className="pt-1 text-xs text-muted-foreground">
                 {updating ? 'Updating…' : `${matches.length} heading${matches.length === 1 ? '' : 's'}`}

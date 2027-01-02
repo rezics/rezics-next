@@ -1,5 +1,6 @@
 import type { HostedChapterTarget, HostedChapterLanguages } from './hosted-chapters-model.ts';
 
+export const PREPARATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 export const HOSTED_PUBLICATION_STAGING_STEP_LIMIT = 20;
 export const HOSTED_PUBLICATION_STAGING_BATCH_LIMIT = 1024;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
@@ -29,6 +30,7 @@ export type BeginHostedPublicationStaging = HostedPublicationStagingLocator &
 export type AppendHostedPublicationSelection = HostedPublicationStagingLocator &
   Readonly<{
     batchId: string;
+    expectedInputCount?: string | undefined;
     occurrenceIds: readonly string[];
   }>;
 export type HostedPublicationStagingCheckpoint = Readonly<{

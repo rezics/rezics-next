@@ -1,3 +1,5 @@
+import { useGameText } from './game-text';
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { firstPickerPage, pickerPages } from '@rezics/ui/entity-picker-pages';
@@ -31,6 +33,7 @@ import { ConfirmAction } from './confirm-action';
 import { FabricRequirements } from '../plugins/minecraft/fabric-requirements';
 import { allMods, modInventory, ModDetails, ModFilters } from '../plugins/minecraft/mod-inventory';
 import { MinecraftJarImport } from '../plugins/minecraft/jar-review';
+import { Workshop, WorkshopProvider, Subscribe } from '../plugins/minecraft/workshop';
 import { ModUpdates } from '../plugins/minecraft/mod-updates';
 import { MinecraftModFolderPanel } from '../plugins/minecraft/mod-folder';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
@@ -38,6 +41,8 @@ import { CatalogInstallReview, ModrinthInstallReview } from './package-install-r
 
 export type PackagesApi = Pick<
   DesktopApi,
+  | 'duplicateMinecraft'
+  | 'listInstances'
   | 'listInstalled'
   | 'setPackageEnabled'
   | 'uninstallPackage'
@@ -74,6 +79,7 @@ type PackagesProps = { api: PackagesApi } & (
       running?: boolean;
       target?: string;
       instanceName: string;
+      openCopy?: ((instance: Instance) => void) | undefined;
       resolveLaunchIssue?: ((kind: 'mods') => Promise<void>) | undefined;
       minecraft: Exclude<MinecraftSelection, { loader: 'vanilla' }> & { prepared: boolean };
     }
@@ -83,7 +89,14 @@ type ListedPackage = InstalledPackage &
 
 export function Packages(props: PackagesProps) {
   const { instanceId, minecraft } = props;
-  return <PackageList key={JSON.stringify([instanceId, minecraft?.version, minecraft?.loader])} {...props} />;
+  const list = <PackageList key={JSON.stringify([instanceId, minecraft?.version, minecraft?.loader])} {...props} />;
+  if (instanceId && minecraft?.loader === 'fabric')
+    return (
+      <WorkshopProvider key={instanceId} instanceId={instanceId}>
+        {list}
+      </WorkshopProvider>
+    );
+  return list;
 }
 
 function PackageList(props: PackagesProps) {
@@ -107,9 +120,14 @@ function PackageList(props: PackagesProps) {
   }, [instanceId, reloadFolder, reloadInstalled]);
   useEffect(() => {
     if (!instanceId) return api.onExtensionsChanged(refreshInstalled);
-    return api.onModFolderChanged((changedInstanceId) => {
+    const stop = api.onModFolderChanged((changedInstanceId) => {
       if (changedInstanceId === instanceId) refreshInstalled();
     });
+    window.addEventListener('focus', refreshInstalled);
+    return () => {
+      stop();
+      window.removeEventListener('focus', refreshInstalled);
+    };
   }, [api, instanceId, refreshInstalled]);
   const reorder = useAction();
   const loaded = installed.data ?? [];
@@ -304,9 +322,6 @@ function PackageList(props: PackagesProps) {
           <h2 id="installed-packages" tabIndex={-1}>
             {instanceId ? 'Installed mods' : 'Installed Overlay panels'}
           </h2>
-          <Button variant="ghost" disabled={installed.pending} onClick={refreshInstalled}>
-            Refresh
-          </Button>
         </div>
         {installed.pending && !installed.data && <Pending>Loading installed packages…</Pending>}
         <Failure error={installed.error} retry={refreshInstalled} />
@@ -316,10 +331,29 @@ function PackageList(props: PackagesProps) {
             Overlay shows the first {overlayPanelLimit} usable enabled panels. Move a panel up to show it earlier.
           </p>
         )}
+        {instanceId && minecraft?.loader === 'fabric' && (
+          <Workshop
+            api={api}
+            instanceId={instanceId}
+            name={props.instanceName}
+            game={minecraft}
+            items={loaded}
+            folder={folder.pending || folder.error ? undefined : folder.data}
+            locked={locked}
+            open={props.openCopy}
+            done={installedMod}
+            online={online.visible}
+          />
+        )}
         {instanceId && inventory.total > 0 && <ModFilters inventory={inventory} filter={filter} change={setFilter} />}
         {instanceId && minecraft && target && online.visible && !installed.pending && !installed.error && (
           <ModUpdates
-            key={JSON.stringify(checks.map(({ id, releaseId, enabled }) => [id, releaseId, enabled]))}
+            key={JSON.stringify([
+              instanceId,
+              minecraft.version,
+              minecraft.loader,
+              checks.map(({ id, releaseId, enabled, version }) => [id, releaseId, enabled, version]),
+            ])}
             api={api}
             instanceId={instanceId}
             target={target}
@@ -527,7 +561,7 @@ function InstalledRow({
                 aria-label={instanceId ? 'Versions for ' + item.title : undefined}
                 render={<Button variant="outline" />}
               >
-                Versions
+                {t('Versions', '版本', '版本')}
               </DialogTrigger>
               <DialogContent className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto overscroll-contain sm:max-w-2xl">
                 <DialogTitle className="pe-6 leading-snug wrap-anywhere">
@@ -535,6 +569,7 @@ function InstalledRow({
                 </DialogTitle>
                 {item.source === 'rezics' && (
                   <ReleaseVersions
+                    title={item.title}
                     packageId={item.id}
                     browser={{
                       kind: instanceId ? 'minecraft-mod' : 'overlay-panel',
@@ -747,7 +782,10 @@ function ModStateReview({
 const sourceLabel = { rezics: 'REZICS', modrinth: 'Modrinth', local: 'Local file' } as const;
 const fileIssueLabel = { missing: 'Missing file', damaged: 'Damaged file', unavailable: 'File unavailable' } as const;
 
-type OpenSourceCatalogueApi = Pick<DesktopApi, 'listPackages' | 'listReleases' | 'readInstalledOpenSourceRelease'> &
+type OpenSourceCatalogueApi = Pick<
+  DesktopApi,
+  'listPackages' | 'listReleases' | 'readInstalledOpenSourceRelease' | 'setGameUpdateChannel'
+> &
   OpenSourceReviewApi;
 
 type CatalogBrowserProps =
@@ -779,14 +817,17 @@ export function OpenSourceGames({
   onInstall: (instance: Instance) => void;
   installedRelease?: { instance: Instance; back: () => void };
 }) {
+  const t = useGameText();
   return (
     <section className="stack" aria-labelledby="open-source-games-heading">
-      <h2 id="open-source-games-heading">Open-source games</h2>
+      <h2 id="open-source-games-heading">{t('Open-source games', '开源游戏', '開源遊戲')}</h2>
       {installedRelease ? (
         <InstalledReleaseCatalogue
           key={installedRelease.instance.id}
           api={api}
           instance={installedRelease.instance}
+          copies={instances}
+          setChannel={api.setGameUpdateChannel}
           back={installedRelease.back}
           onInstall={onInstall}
         />
@@ -808,7 +849,8 @@ function VersionGroup({ label, pending, children }: { label: string; pending: bo
   const [expanded, setExpanded] = useState(false);
   // A new search can leave the old page visible until the new results arrive.
   if (pending && expanded) setExpanded(false);
-  const name = 'Versions for ' + label;
+  const t = useGameText();
+  const name = t('Versions for ', '版本列表 · ', '版本清單 · ') + label;
   return (
     <>
       <Button
@@ -834,6 +876,7 @@ function VersionGroup({ label, pending, children }: { label: string; pending: bo
 }
 
 function CatalogBrowser(props: CatalogBrowserProps) {
+  const t = useGameText();
   const { api, kind } = props;
   const [query, setQuery] = useState('');
   const paging = usePaging();
@@ -855,13 +898,21 @@ function CatalogBrowser(props: CatalogBrowserProps) {
       <SearchField
         key={kind}
         search={search}
-        placeholder={catalogSearchLabel[kind]}
+        placeholder={
+          kind === 'native-game'
+            ? t(catalogSearchLabel[kind], '搜索开源游戏', '搜尋開源遊戲')
+            : catalogSearchLabel[kind]
+        }
         suggestions={kind === 'minecraft-mod'}
       />
       {kind === 'minecraft-mod' && packages.pending && !packages.data && <Pending>Searching REZICS…</Pending>}
       <Failure error={packages.error} retry={packages.reload} />
       {!packages.error && packages.data?.items.length === 0 && (
-        <EmptyState density="compact" headingLevel={3} title="No packages found." />
+        <EmptyState
+          density="compact"
+          headingLevel={3}
+          title={t('No packages found.', '没有找到软件包。', '找不到套件。')}
+        />
       )}
       {!packages.error && packages.data && (
         <ul className="rows" aria-busy={packages.pending || undefined}>
@@ -875,12 +926,12 @@ function CatalogBrowser(props: CatalogBrowserProps) {
                     {item.summary && ` · ${item.summary}`}
                   </span>
                   {props.kind === 'minecraft-mod' && props.installed.some(({ id }) => id === item.id) && (
-                    <Badge variant="secondary">Installed here</Badge>
+                    <Badge variant="secondary">{t('Installed here', '已在此安装', '已於此處安裝')}</Badge>
                   )}
                 </div>
               </div>
               <VersionGroup pending={packages.pending} label={item.title}>
-                <ReleaseVersions browser={props} packageId={item.id} />
+                <ReleaseVersions browser={props} packageId={item.id} title={item.title} />
               </VersionGroup>
             </li>
           ))}
@@ -895,7 +946,16 @@ function CatalogBrowser(props: CatalogBrowserProps) {
   );
 }
 
-function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps; packageId: string }) {
+function ReleaseVersions({
+  browser,
+  packageId,
+  title,
+}: {
+  browser: CatalogBrowserProps;
+  packageId: string;
+  title: string;
+}) {
+  const t = useGameText();
   const { api } = browser;
   const locked = browser.kind === 'native-game' ? false : browser.locked;
   const installedReleaseIds = new Set(
@@ -927,7 +987,13 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
   return (
     <div className="version-list">
       <Failure error={releases.error} retry={releases.reload} />
-      {page?.items.length === 0 && <EmptyState density="compact" headingLevel={4} title="No releases available." />}
+      {page?.items.length === 0 && (
+        <EmptyState
+          density="compact"
+          headingLevel={4}
+          title={t('No releases available.', '没有可用版本。', '沒有可用版本。')}
+        />
+      )}
       {page && (
         <ul className="rows" aria-busy={releases.pending || undefined}>
           {items.map((release) => {
@@ -942,10 +1008,39 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
               <li key={release.id} className="row-item">
                 <div className="row-content">
                   <div className="row-text">
-                    <strong>{release.version}</strong>
+                    <strong>
+                      {release.version}
+                      {'artifacts' in release &&
+                        ' · ' +
+                          (release.channel === 'test'
+                            ? t('test', '测试', '測試')
+                            : release.channel === 'preview'
+                              ? t('preview', '预览', '預覽')
+                              : t('stable', '稳定', '穩定'))}
+                    </strong>
+                    {'artifacts' in release && release.changes && (
+                      <span className="wrap-anywhere">{release.changes}</span>
+                    )}
                     <span className="muted">{requirements(release)}</span>
                     {peers.has(release.id) && (
                       <Identifier value={release.id} label="Release" peers={peers.get(release.id)} />
+                    )}
+                    {browser.kind === 'minecraft-mod' && release.compatibility.kind === 'minecraft-mod' && (
+                      <>
+                        {release.compatibility.workshop ? (
+                          <>
+                            <span className="muted">
+                              Licence · <bdi>{release.compatibility.workshop.license}</bdi>
+                            </span>
+                            <span>
+                              Changes · <bdi>{release.compatibility.workshop.changes}</bdi>
+                            </span>
+                          </>
+                        ) : (
+                          <span className="muted">Licence and changes not provided</span>
+                        )}
+                        {!incompatible && <Subscribe title={title} release={release} />}
+                      </>
                     )}
                     {browser.kind === 'minecraft-mod' && release.requires.length > 0 && (
                       <span className="muted">Required releases · {release.requires.length}</span>
@@ -972,7 +1067,11 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                     }
                     onClick={() => setSelected(release.id)}
                   >
-                    {installed ? 'Installed' : incompatible ? 'Incompatible' : 'Review install'}
+                    {installed
+                      ? t('Installed', '已安装', '已安裝')
+                      : incompatible
+                        ? t('Incompatible', '不兼容', '不相容')
+                        : t('Review install', '查看安装', '檢視安裝')}
                   </Button>
                 </div>
                 {selected === release.id &&
@@ -1032,15 +1131,13 @@ function requirements(release: CatalogRelease): string {
     : `Minecraft ${target.gameVersion} · Fabric`;
 }
 
-function ModrinthPager({
-  kind,
+function ModrinthProjectsPager({
   status,
   previous,
   next,
   first,
   disabled,
 }: {
-  kind: 'projects' | 'versions';
   status: string;
   previous: (() => void) | undefined;
   next: (() => void) | undefined;
@@ -1056,7 +1153,7 @@ function ModrinthPager({
   return (
     <nav
       className="actions"
-      aria-label={'Modrinth ' + kind}
+      aria-label="Modrinth projects"
       onKeyDown={(event) => {
         const action = event.key === 'PageDown' ? next : event.key === 'PageUp' ? previous : undefined;
         if (disabled || !action) return;
@@ -1068,10 +1165,10 @@ function ModrinthPager({
         {status}
       </span>
       <Button size="sm" variant="outline" disabled={disabled || !previous} onClick={() => move(previous)}>
-        {first ? 'First' : 'Previous'} {kind}
+        {first ? 'First' : 'Previous'} projects
       </Button>
       <Button size="sm" variant="outline" disabled={disabled || !next} onClick={() => move(next)}>
-        Next {kind}
+        Next projects
       </Button>
     </nav>
   );
@@ -1118,8 +1215,7 @@ function ModrinthBrowser({
         }}
       />
       {paged && (
-        <ModrinthPager
-          kind="projects"
+        <ModrinthProjectsPager
           status={'Page ' + position.number}
           previous={previous && (() => move(previous))}
           next={following && (() => move(following))}
@@ -1289,13 +1385,15 @@ function ModrinthVersions({
           )}
         </div>
       )}
-      {releases && releases.length > versionsPerPage && (
-        <ModrinthPager
-          kind="versions"
-          status={`${start + 1}–${Math.min(end, releases.length)} of ${releases.length}`}
-          previous={previous}
-          next={next}
+      {releases && (
+        <OffsetPageNavigation
+          label="Modrinth versions"
+          offset={start}
+          size={versionsPerPage}
+          total={releases.length}
+          onOffsetChange={setStart}
           disabled={!!selected}
+          pageKeys
         />
       )}
       {releases?.length === 0 && (
@@ -1386,6 +1484,7 @@ function SearchField({
   search: (query: string) => void;
   suggestions?: boolean;
 }) {
+  const t = useGameText();
   const fieldId = useId();
   const [query, setQuery] = useState('');
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -1409,7 +1508,7 @@ function SearchField({
           />
         </Field>
         <Button variant="outline" type="submit">
-          <Search aria-hidden="true" data-icon="inline-start" /> Search
+          <Search aria-hidden="true" data-icon="inline-start" /> {t('Search', '搜索', '搜尋')}
         </Button>
       </FieldGroup>
       {suggestions && (

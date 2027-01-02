@@ -80,7 +80,9 @@ both the records and their issues.
 
 ## Review the saves replaced by a restore
 
-In **Save history**, choose **Preview replaced saves** on the current restore receipt to review the
+In **Save history** or **Cloud saves**, choose **Preview replaced saves** on the current restore receipt.
+After a restart, open **Task Hub → Recent tasks** and choose that action on the completed restore.
+Dismissing a task clears its receipt and leaves local backups in place. Review the
 **Before restore** copy for that operation. When backups look alike, match the short reference on
 the receipt, in the history and in the preview. Recheck the destinations and shared installations
 before confirming another restore. Cancel leaves the saves unchanged.
@@ -204,7 +206,16 @@ keep independent histories. Signing in and closing a game never transfer a save.
 3. On the receiving device, link the intended installation to the same profile. Choose the generation by
    world, date, size and checksum. When the world is missing from both local saves and history, its short
    identifier appears until the verified download supplies the folder name. Download each diverging
-   variant separately to keep both in Save history.
+   variant separately to keep both in Save history. Compare the device identifier, game version
+   when known and shared ancestor before restoring. **Backup made** is the client snapshot time.
+   **Upload started** is the server reservation time. An older offline backup can arrive later.
+
+   New uploads reserve one account slot and the entire archive size. Account storage separates
+   pending transfers from Trash. **All account backups** includes missing games. To keep a copy before
+   removal, download the exact generation through its linked game and choose **Export**.
+   Review the resulting slot count and retained bytes. A changed projection stops removal.
+   Trash reserves a slot and the full size even for a discounted backup. Clearing ends recovery
+   immediately. Slots and bytes return when permanent removal finishes.
 4. **Download to Save history** imports a new local backup labeled with the cloud generation. Live saves
    stay unchanged. Choose **Preview restore** to inspect the world, version risk, current saves and
    replacement, or map visual novel folders. The [local restore](#interrupted-restores) checks the
@@ -212,7 +223,26 @@ keep independent histories. Signing in and closing a game never transfer a save.
 5. Review deletion for the exact cloud generation. This also lets you cancel an unfinished upload or
    finish an interrupted deletion. Other generations and local backups remain independently recoverable.
 
-### Imported local games
+### Publisher-declared native saves
+
+**Cloud saves** starts in local-only mode for each managed game. Check the publisher's directory
+and format before play or after exit. Link the same game profile, then choose **Check private backups**
+for this visit. **Use local saves only** closes that review. Nothing uploads at launch or exit.
+Local history and offline restore remain available when disconnected.
+
+Portable native backups require the same package, release, version and declared format.
+The offline export manifest and private archive contain the same scope digest. Import checks it
+before adding history, then restore checks it again. A local-only build can still export for
+recovery with its exact build. A manually selected folder cannot receive a managed backup.
+Changing update channels leaves saves in place. Each installed release keeps separate history.
+A change to a published save declaration requires review even if the executable is identical.
+Moving the same managed installation keeps earlier eligible snapshots and creates the declared
+folder even before first play. A move expires an open folder review. The Linux and Windows directories may differ. Only the declared directory travels. Other scopes
+remain visible but unavailable for transfer. The archive repeats the scope so a mismatch stops
+before import. Re-check the exact receiving folder before confirming. Imported-game file rules
+below also apply to managed backups.
+
+## Imported local games
 
 1. In the imported game's **Settings**, select an existing **Save folder** used only by this
    installation. For cloud transfer, explicitly select the folder even when the game already uses
@@ -232,7 +262,7 @@ keep independent histories. Signing in and closing a game never transfer a save.
 A local fingerprint ties each eligible backup to the installation, executable, working directory and
 chosen save path. It stays out of portable files. Transfer and restore also check for overlaps with
 other installed games’ configured save folders. Earlier snapshots without this record, default-folder
-backups, ordinary portable imports and managed package installs stay local. A cloud download carries a
+backups and ordinary portable imports stay local. A cloud download carries a
 distinct `local-save` header because visual novels can also have a manually selected folder.
 
 The [file checks](../../../packages/launcher-core/src/local-cloud-save.ts) accept one nonempty save tree,
@@ -248,7 +278,7 @@ contents at cloud review. A ZIP-based save, including a Ren'Py slot with a ZIP s
 local because Launcher cannot inspect its contents. A link, program, hidden entry, suspected
 credential or unrecognized file blocks the whole copy. These checks cannot identify all private data in game files.
 Only confirm saves you trust. The same restrictions protect existing files at restore. Keep unsupported
-games in local Save history. **Show all backups** still allows removal and profile recovery independently
+games in local Save history. **All account backups** still allows removal and profile recovery independently
 of the local folder.
 
 ### Integrity and interruption
@@ -256,7 +286,7 @@ of the local folder.
 The desktop authorizes each transfer in Main and checks the account, current installation binding and
 reviewed generation list for that save scope. A changed list requires a new review. Concurrent children
 of the same generation remain separate. Tasks reports transfer progress and cancellation. After an
-interruption or lost response, refresh and review the same copy again. A completed upload may already
+interruption or lost response, check the updated list and review the same copy again. A completed upload may already
 be visible. Retry an upload from the unchanged local snapshot to resume the matching reservation. If
 the local snapshot was lost, discard the incomplete reservation and use a completed generation.
 

@@ -85,7 +85,7 @@ function detail(owner = 'A', at = address, revision = 7): Extract<ProgressDetail
         startedAt: stamp,
         completedAt: null,
         units: [`${owner}:sparse~9`],
-        unitsNext: 'next-units',
+        unitsNext: at.units === 'next-units' ? 'third-units' : 'next-units',
         changes: [
           {
             id: 'change',
@@ -99,7 +99,7 @@ function detail(owner = 'A', at = address, revision = 7): Extract<ProgressDetail
             remove: [],
           },
         ],
-        changesNext: 'next-changes',
+        changesNext: at.changes === 'next-changes' ? 'third-changes' : 'next-changes',
       },
     },
     logs: {
@@ -887,13 +887,20 @@ test('routed detail traverses independent native windows, retries an exact faile
         exact: true,
       }),
     );
-  const move = async (section: 'changes' | 'units', label: string) =>
+  const move = async (section: 'changes' | 'units', direction: 'prev' | 'next' | 'first') =>
     act(async () => {
       await h.body.getByRole('region', {
         name: section === 'changes' ? m.library_progress_changes() : m.library_progress_units(),
         exact: true,
       });
-      await userEvent.setup({ document }).click(region(section).getByRole('link', { name: label, exact: true }));
+      await userEvent.setup({ document }).click(
+        region(section).getByRole('link', {
+          name: (name, link) =>
+            direction === 'first'
+              ? name.startsWith(m.library_collections_first_page())
+              : link.getAttribute('rel') === direction,
+        }),
+      );
     });
   const admit = async (empty = false) => {
     const at = h.reads.at(-1)!.data;
@@ -910,8 +917,10 @@ test('routed detail traverses independent native windows, retries an exact faile
   };
   try {
     for (const section of ['changes', 'units'] as const) {
-      expect(region(section).queryByRole('link', { name: m.library_window_previous() })).toBeNull();
-      await move(section, m.library_progress_more());
+      expect(
+        region(section).queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' }),
+      ).toBeNull();
+      await move(section, 'next');
       const target = {
         ...address,
         [section]: `next-${section}`,
@@ -919,26 +928,32 @@ test('routed detail traverses independent native windows, retries an exact faile
       };
       expect(h.reads.at(-1)!.data).toEqual(target);
       await admit(true); // An empty page with native next remains traversable.
-      await move(section, m.library_progress_more());
+      await move(section, 'next');
       await admit(true);
-      expect(region(section).queryByRole('link', { name: m.library_progress_more() })).toBeNull();
-      expect(region(section).getByRole('link', { name: m.library_window_previous() })).toBeTruthy();
+      expect(
+        region(section).queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' }),
+      ).toBeNull();
+      expect(
+        region(section).getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' }),
+      ).toBeTruthy();
     }
     expect(h.loaders()).toBe(1);
     const units = h.router.state.location.search.units;
-    await move('changes', m.library_window_previous());
+    await move('changes', 'prev');
     const failed = { ...h.reads.at(-1)!.data };
     await settle(() => h.reads.at(-1)!.work.reject(new Error('native page failed')));
     await h.click(m.library_progress_retry());
     expect(h.reads.at(-1)!.data).toEqual(failed);
     await admit();
-    await move('changes', m.library_window_previous());
+    await move('changes', 'prev');
     expect(h.reads.at(-1)!.data.changes).toBe(address.changes);
     expect(h.reads.at(-1)!.data.units).toBe(units);
     await admit();
-    expect(region('changes').queryByRole('link', { name: m.library_window_previous() })).toBeNull();
+    expect(
+      region('changes').queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' }),
+    ).toBeNull();
     expect(region('changes').getByText('A:history')).toBeTruthy();
-    await move('units', m.library_collections_first_page());
+    await move('units', 'first');
     expect(h.reads.at(-1)!.data).toEqual({ ...address, units: undefined });
     await admit();
     expect(h.router.state.location.hash).toBe('facts');
@@ -1041,7 +1056,7 @@ test('a native section restart clears only its predecessors; replacement retires
             name: section === 'changes' ? m.library_progress_changes() : m.library_progress_units(),
             exact: true,
           }),
-        ).getByRole('link', { name: m.library_progress_more() }),
+        ).getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' }),
       ),
     );
   try {
@@ -1052,11 +1067,11 @@ test('a native section restart clears only its predecessors; replacement retires
     delete restarted.progress.changesCursor;
     await h.resolveRead(restarted);
     const changes = within(h.body.getByRole('region', { name: m.library_progress_changes(), exact: true }));
-    expect(changes.queryByRole('link', { name: m.library_window_previous() })).toBeNull();
-    expect(changes.getByRole('status').textContent).toBe(m.library_progress_history_restarted());
+    expect(changes.queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' })).toBeNull();
+    expect(changes.getByText(m.library_progress_history_restarted(), { selector: '[role=status]' })).toBeTruthy();
     expect(
       within(h.body.getByRole('region', { name: m.library_progress_units(), exact: true })).getByRole('link', {
-        name: m.library_window_previous(),
+        name: (_, link) => link.getAttribute('rel') === 'prev',
       }),
     ).toBeTruthy();
     await h.record();
@@ -1076,7 +1091,7 @@ test('a native section restart clears only its predecessors; replacement retires
     await settle(() => late.work.resolve(detail('A', late.data)));
     h.absent();
     await h.resolveRead(detail('B', h.reads.at(-1)!.data));
-    expect(h.body.queryByRole('link', { name: m.library_window_previous() })).toBeNull();
+    expect(h.body.queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' })).toBeNull();
   } finally {
     await h.close();
   }
@@ -1089,7 +1104,7 @@ test('Stay cancels history movement and cannot lend coordinates or focus to a la
     const before = h.reads.length;
     await act(async () => {
       within(h.body.getByRole('region', { name: m.library_progress_changes(), exact: true }))
-        .getByRole('link', { name: m.library_progress_more() })
+        .getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' })
         .focus();
       await userEvent.setup({ document }).keyboard('{Enter}');
     });
@@ -1108,7 +1123,7 @@ test('Stay cancels history movement and cannot lend coordinates or focus to a la
       }),
     );
     await h.resolveRead(detail('A', h.reads.at(-1)!.data));
-    expect(h.body.queryByRole('link', { name: m.library_window_previous() })).toBeNull();
+    expect(h.body.queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' })).toBeNull();
     expect(document.activeElement?.hasAttribute('data-progress-history-heading')).toBe(false);
   } finally {
     await h.close();
@@ -1120,7 +1135,9 @@ test('equal route replacement retires a staged read and its predecessor coordina
   try {
     const changes = () => within(h.body.getByRole('region', { name: m.library_progress_changes(), exact: true }));
     await act(async () =>
-      userEvent.setup({ document }).click(changes().getByRole('link', { name: m.library_progress_more() })),
+      userEvent
+        .setup({ document })
+        .click(changes().getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' })),
     );
     const late = h.reads.at(-1)!;
     await act(async () =>
@@ -1134,7 +1151,7 @@ test('equal route replacement retires a staged read and its predecessor coordina
     await settle(() => late.work.resolve(detail('A', late.data)));
     expect(h.host.textContent).not.toContain('A:history');
     await h.resolveRead(detail('A', h.reads.at(-1)!.data));
-    expect(changes().queryByRole('link', { name: m.library_window_previous() })).toBeNull();
+    expect(changes().queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' })).toBeNull();
   } finally {
     await h.close();
   }
@@ -1146,7 +1163,9 @@ test('keyboard history movement focuses its admitted heading once and independen
     const section = () => h.body.getByRole('region', { name: m.library_progress_changes(), exact: true });
     const enter = async () =>
       act(async () => {
-        within(section()).getByRole('link', { name: m.library_progress_more() }).focus();
+        within(section())
+          .getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' })
+          .focus();
         await userEvent.setup({ document }).keyboard('{Enter}');
       });
     await enter();

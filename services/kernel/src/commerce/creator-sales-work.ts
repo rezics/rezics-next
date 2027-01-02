@@ -449,7 +449,7 @@ export async function retryCreatorSaleAdmission(
                   event_id AS "eventId",event_type AS type
            FROM commerce.creator_sale_admission_recovery
            WHERE partition_no=$1 AND retry_at<=now()
-           ORDER BY retry_at,position,event_seq LIMIT 1 FOR UPDATE SKIP LOCKED`,
+           ORDER BY retry_at,creator_sale_admission_recovery.position,event_seq LIMIT 1 FOR UPDATE SKIP LOCKED`,
           [partition],
         )
       ).rows[0];
@@ -963,7 +963,7 @@ export async function bootstrapCreatorSalesIntentsHome(
                     source_revision: number | null;
                   }>(
                     `SELECT route,order_id,position::text,event_seq,epoch::text,event_id,source_revision FROM commerce.creator_sale_receipt
-             WHERE partition_no=$1 AND (position,event_seq)>($2::bigint,$3) ORDER BY position,event_seq LIMIT 1`,
+             WHERE partition_no=$1 AND (position,event_seq)>($2::bigint,$3) ORDER BY creator_sale_receipt.position,event_seq LIMIT 1`,
                     [partition, frontier.receipt_after_position, frontier.receipt_after_event],
                   )
                 ).rows[0];

@@ -1,3 +1,4 @@
+import { usePublicationChecks } from '../use-publication-checks';
 import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
@@ -14,9 +15,11 @@ import { GovernanceReturn, GovernanceLoading } from './governance-return';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { FormEvent } from 'react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import type { MemberAddress } from './source';
+import type { MemberAddress, MemberSelectionAddress } from './source';
+import { MemberStanding } from './standing';
 import { RealmMembersVisit } from './visit';
 import { boundedRealmMemberPage, type MemberIdentity, type RealmMembersSource } from './source';
 import { PendingAdmissions } from '../admissions/queue';
@@ -122,6 +125,7 @@ function MembersView({
     from: Element | null;
   } | null>(null);
   const movementFocus = useRef<{ visit: RealmMembersVisit; address: MemberAddress; from: Element | null } | null>(null);
+  const [uncertain, setUncertain] = useState<MemberSelectionAddress | null>(null);
   const [refreshBlocks, setRefreshBlocks] = useState(0);
   const readbackFocus = useRef<RealmMembersVisit | null>(null);
   const selectedAddress = snapshot.selection?.address;
@@ -135,8 +139,8 @@ function MembersView({
     const owner = readbackFocus.current;
     if (!owner || (owner === visit && snapshot.selection?.read.kind === 'loading')) return;
     readbackFocus.current = null;
-    if (owner === visit && !snapshot.selection && visit.isCurrent() && document.activeElement === document.body) {
-      heading.current?.focus();
+    if (owner === visit && visit.isCurrent() && document.activeElement === document.body) {
+      (snapshot.selection ? inspection : heading).current?.focus();
     }
   }, [snapshot, visit]);
   useLayoutEffect(() => {
@@ -167,8 +171,7 @@ function MembersView({
     if (
       snapshot.read.kind !== 'ready' ||
       snapshot.address.realmId !== request.address.realmId ||
-      snapshot.address.cursor !== request.address.cursor ||
-      !visit.isAcceptedAddress(request.address) ||
+      !visit.isAcceptedAddress(snapshot.address) ||
       (document.activeElement !== request.from && document.activeElement !== document.body)
     )
       return;
@@ -243,6 +246,33 @@ function MembersView({
   );
   const refreshBlocked =
     refreshBlocks > 0 || snapshot.removing || (removal?.kind === 'accepted' && removal.status !== 'ended');
+
+  const adding = usePublicationChecks(
+    addition,
+    !!addition &&
+      selection?.address === addition &&
+      (selected?.kind === 'preparing' ||
+        (selected?.kind === 'ready' && (selected.membership === 'none' || selected.membership === 'pending'))) &&
+      !refreshBlocked,
+    () => {
+      if (!visit.isCurrent() || visit.snapshot() !== snapshot) return;
+      readbackFocus.current = visit;
+      if (selected?.kind === 'preparing') void visit.retrySelected();
+      else void visit.refreshSelected();
+    },
+  );
+  const removing = usePublicationChecks(
+    removal?.kind === 'accepted' ? removal.receipt : undefined,
+    removal?.kind === 'accepted' &&
+      removal.status === 'pending' &&
+      !selection &&
+      !snapshot.moving &&
+      read.kind === 'ready' &&
+      read.page.authority === removal.authority,
+    () => {
+      if (visit.isCurrent() && visit.snapshot() === snapshot) void visit.checkRemoval();
+    },
+  );
 
   function readAccountAgain() {
     if (!selection || !visit.isCurrent() || visit.snapshot().selection !== selection) return;
@@ -386,7 +416,7 @@ function MembersView({
               <ManagementReference>{removal.receipt.workflowId}</ManagementReference>
             </ManagementField>
           </dl>
-          {removal.status !== 'ended' && !selection && read.kind === 'ready' ? (
+          {!removing && removal.status !== 'ended' && !selection && read.kind === 'ready' ? (
             <Button
               className="ui-control"
               variant="outline"
@@ -426,7 +456,7 @@ function MembersView({
             realmId,
             current: () => visit.isCurrent() && visit.snapshot().read === read && !visit.snapshot().selection,
           }}
-          checkMembership={(accountId) => void visit.inspectAccount(accountId)}
+          checkMembership={visit.checkApproval}
         />
       )}
       {read.kind === 'ready' && !selection ? (
@@ -490,18 +520,22 @@ function MembersView({
                     <Identity identity={selected.identity} peers={peers} />
                     {!refreshBlocks && <MemberReferences accountId={selected.identity.accountId} realmId={realmId} />}
                   </div>
-                  {!pendingAddition && (
-                    <p className="block text-sm font-medium leading-5">
-                      {selected.membership === 'current'
-                        ? m.realm_members_current()
-                        : selected.membership === 'pending'
-                          ? m.realm_members_pending()
-                          : selected.advice.add === 'another-manager'
-                            ? m.realm_members_self_protected()
-                            : selected.membership === 'none'
-                              ? m.realm_members_nonmember()
-                              : m.realm_members_actions_unavailable()}
-                    </p>
+                  {uncertain === selection.address ? (
+                    <MemberStanding accountId={uncertain.accountId} read={visit.readMembership} />
+                  ) : (
+                    !pendingAddition && (
+                      <p className="block text-sm font-medium leading-5">
+                        {selected.membership === 'current'
+                          ? m.realm_members_current()
+                          : selected.membership === 'pending'
+                            ? m.realm_members_pending()
+                            : selected.advice.add === 'another-manager'
+                              ? m.realm_members_self_protected()
+                              : selected.membership === 'none'
+                                ? m.realm_members_nonmember()
+                                : m.realm_members_actions_unavailable()}
+                      </p>
+                    )
                   )}
                 </div>
               ) : null}
@@ -517,7 +551,7 @@ function MembersView({
               )}
             </div>
             <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-              {selected.kind === 'ready' ? (
+              {(selected.kind === 'ready' || selected.kind === 'preparing') && !adding ? (
                 <Button
                   variant="outline"
                   className="ui-control text-start"
@@ -538,7 +572,7 @@ function MembersView({
             </div>
           </header>
           <div className="min-w-0 space-y-5">
-            {selected.kind !== 'ready' && !checkFailed && (
+            {selected.kind !== 'ready' && selected.kind !== 'preparing' && !checkFailed && (
               <ManagementNotice>
                 {selected.kind === 'loading'
                   ? m.realm_members_loading()
@@ -561,6 +595,7 @@ function MembersView({
                   selected.membership === 'none' &&
                   selected.advice.add === 'available' ? (
                     <MemberAddition
+                      setUncertain={setUncertain}
                       key={JSON.stringify([selection.address, selected.membershipEpisode])}
                       realmLabel={read.page.realm.label}
                       selected={selected}
@@ -575,6 +610,7 @@ function MembersView({
                   <div className="min-w-0 space-y-4">
                     {canRemove ? (
                       <MemberRemoval
+                        setUncertain={setUncertain}
                         key={JSON.stringify([selection.address, selected.membershipEpisode])}
                         address={selection.address}
                         selected={selected}
@@ -663,43 +699,18 @@ function MembersView({
           ) : (
             <p role="status">{read.page.next !== null ? m.realm_members_sparse() : m.realm_members_empty()}</p>
           )}
-          {visit.canPrevious() || visit.canFirst() || read.page.next !== null ? (
-            <nav aria-label={m.realm_members_heading()} className="flex flex-wrap items-center gap-2 border-t pt-4">
-              {visit.canPrevious() ? (
-                <Button
-                  variant="outline"
-                  className="ui-control text-start"
-                  disabled={checkingRemoval}
-                  aria-disabled={snapshot.moving}
-                  onClick={() => movePage(visit.previousAddress(), visit.previous)}
-                >
-                  {m.realm_members_previous()}
-                </Button>
-              ) : null}
-              {visit.canFirst() ? (
-                <Button
-                  variant="outline"
-                  className="ui-control text-start"
-                  disabled={checkingRemoval}
-                  aria-disabled={snapshot.moving}
-                  onClick={() => movePage(visit.firstAddress(), visit.first)}
-                >
-                  {m.realm_members_first()}
-                </Button>
-              ) : null}
-              {read.page.next !== null ? (
-                <Button
-                  variant="outline"
-                  className="ui-control text-start"
-                  disabled={checkingRemoval}
-                  aria-disabled={snapshot.moving}
-                  onClick={() => movePage(visit.moreAddress(), visit.more)}
-                >
-                  {m.realm_members_more()}
-                </Button>
-              ) : null}
-            </nav>
-          ) : null}
+          <VisitedPageNavigation
+            current={snapshot.address.cursor ?? undefined}
+            offered={read.page.next}
+            section={m.realm_members_heading()}
+            busy={checkingRemoval || !!snapshot.moving}
+            trail={visit.trail}
+            onSelect={(target, move) => {
+              if (move === 'first') movePage(visit.firstAddress(), visit.first);
+              else if (move === 'previous') movePage(visit.previousAddress(target), () => visit.previous(target));
+              else movePage(visit.moreAddress(), visit.more);
+            }}
+          />
         </section>
       ) : (
         <section aria-labelledby={id} className="space-y-4 border-t pt-5">

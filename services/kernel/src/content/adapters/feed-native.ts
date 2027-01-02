@@ -10,7 +10,7 @@ import {
   type PostEntry,
   type ThreadView,
 } from '../reads.ts';
-import { createFeedActivityStore, type ActivityRef } from '../feed-activity.ts';
+import { createFeedActivityStore, feedEventKey, type ActivityRef } from '../feed-activity.ts';
 import { feedRoute, type FeedActivityTarget } from '../feed-activity-target.ts';
 import { createConversationActivityBatch } from '../conversation-activity.ts';
 import {
@@ -607,14 +607,15 @@ export function createNativeFeedPorts(
           actor,
           input.deadline,
         );
-        const candidates = hydrated.map(({ item }) => {
-          if (!item || !currentSupport.has(item.id)) return { item: null };
+        const candidates = hydrated.map(({ item }, index) => {
+          const followingEvent = feedEventKey(page.activities[index]!.source);
+          if (!item || !currentSupport.has(item.id)) return { item: null, followingEvent };
           if (item.key.owner === 'content' && 'createdAt' in item.summary) {
             const authorId = authorIds.get(item.id);
             const author = authorId ? feedAuthor(accounts.get(authorId)) : undefined;
             if (author) item.summary = { ...item.summary, author };
           }
-          return { item, ...followingQuestionWitness(item, contextSources.get(item.id)?.thread) };
+          return { item, followingEvent, ...followingQuestionWitness(item, contextSources.get(item.id)?.thread) };
         });
         return { candidates, next: page.next ?? false };
       },

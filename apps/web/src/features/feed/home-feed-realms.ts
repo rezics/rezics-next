@@ -119,6 +119,17 @@ export function createHomeRealmSelection(
       };
       emit();
     },
+    editAddress: () => {
+      if (!attempted?.address && snapshot.status !== 'invalid') return;
+      retire();
+      attempted = snapshot.selected ? { realmId: snapshot.selected.realmId } : undefined;
+      snapshot = {
+        ...snapshot,
+        candidate: undefined,
+        status: snapshot.selected && !snapshot.available ? 'unavailable' : 'idle',
+      };
+      emit();
+    },
     lookup: (value: string, origin: string) => {
       let address: string;
       try {

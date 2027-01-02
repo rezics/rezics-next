@@ -12,6 +12,7 @@ import {
   Wrench,
   BookOpen,
   Boxes,
+  CalendarDays,
   Clapperboard,
   CodeXml,
   Compass,
@@ -32,6 +33,7 @@ import {
 } from 'lucide-react';
 import { assetCodeLabel, browseAssetKinds } from '../features/catalogue/asset-codes';
 import { useOperation } from '../kernel/exposure';
+import { useAdvancedSearch } from '../search/advanced-admission';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchPageHref } from '../search/search-address';
@@ -106,6 +108,7 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
   const locale = getLocale();
   const music = useOperation('music.view');
   const about = useOperation('subject.search_about');
+  const events = useAdvancedSearch();
   const root = '/' + locale;
   const search = (type: string, query?: Record<string, string>) =>
     searchPageHref(locale, new URLSearchParams({ type, ...query }));
@@ -194,6 +197,7 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
             },
             { title: m.board_directory_discussion(), icon: MessagesSquare, href: root + '/discussions' },
             { title: m.following_kind_collection(), icon: Folders, href: root + '/collections' },
+            ...(events ? [{ title: m.event_title(), icon: CalendarDays, href: root + '/search/events' }] : []),
             ...(about ? [{ title: m.search_about_title(), icon: BookOpen, href: root + '/search/about' }] : []),
             { title: m.wikidesk_title(), icon: LibraryBig, href: root + '/catalogue' },
           ]}

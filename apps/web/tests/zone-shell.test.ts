@@ -334,6 +334,11 @@ test(
 test(
   'a Zone that becomes unreadable during continuation renders the not-found page without partial content',
   async () => {
+    const response = await fetch(`${await site()}/en/zones/${revokedZoneId}`);
+    expect(response.headers.get('retry-after')).toBe('2');
+    const initial = await response.text();
+    expect(initial).toContain('cursor-1');
+    expect(initial).not.toContain('cursor-5');
     const page = await open(`/en/zones/${revokedZoneId}`);
     expect(await page.getByRole('heading', { name: 'Preparing this Zone page' }).count()).toBe(1);
     expect(await page.locator('[data-zone-shell]').count()).toBe(0);

@@ -220,7 +220,9 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     );
   };
   const button = (label: string) =>
-    [...window.document.querySelectorAll('button')].find((node) => node.textContent === label)!;
+    [...window.document.querySelectorAll('button')].find(
+      (node) => node.textContent === label || node.getAttribute('aria-label')?.split(' · ').includes(label),
+    )!;
   const trigger = () => button(m.library_type_action({ type: m.library_types_all() }));
   const click = async (node: { click(): void }) => {
     await act(async () => node.click());
@@ -268,7 +270,7 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     expect(window.document.body.textContent).toContain(m.library_type_unnamed_option({ position: 1 }));
     expect(window.document.body.textContent).toContain(m.library_type_name_unavailable());
     expect(window.document.body.textContent).not.toContain('804');
-    const firstNext = button(m.library_types_next());
+    const firstNext = button(m.library_window_number({ page: 2 }));
     await act(async () => {
       firstNext.click();
       firstNext.click();
@@ -294,10 +296,10 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
       size: 'l',
       columns: 'title,type',
     });
-    await click(button(m.library_types_next()));
+    await click(button(m.library_window_number({ page: 3 })));
     await complete(3, ['schema:VideoGame']);
-    expect(button(m.library_types_next())).toBeUndefined();
-    const previous = button(m.library_collections_previous());
+    expect(button(m.library_window_number({ page: 4 }))).toBeUndefined();
+    const previous = button(m.library_window_number({ page: 2 }));
     await act(async () => {
       previous.click();
       previous.click();
@@ -309,13 +311,13 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     expect(new URL(reads[5]!.request.url).searchParams.get('cursor')).toBe('signed/types+next');
     await complete(5, ['schema:Movie'], 'third');
     expect(window.document.activeElement?.textContent).toBe(m.library_types_heading());
-    await click(button(m.library_collections_previous()));
+    await click(button(m.library_window_number({ page: 1 })));
     expect(new URL(reads[6]!.request.url).searchParams.has('cursor')).toBe(false);
     await complete(6, ['schema:Book'], 'signed/types+next');
-    expect(button(m.library_collections_previous())).toBeUndefined();
-    await click(button(m.library_types_next()));
+    expect(button(m.library_window_number({ page: 1 }))).toBeUndefined();
+    await click(button(m.library_window_number({ page: 2 })));
     await complete(7, ['schema:Movie']);
-    await click(button(m.library_types_first()));
+    await click(button(m.library_window_number({ page: 1 })));
     expect(new URL(reads[8]!.request.url).searchParams.has('cursor')).toBe(false);
     await complete(8, [], null, 503);
     await click(button(m.library_types_retry()));
@@ -326,7 +328,7 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     await click(button(m.action_cancel()));
     await click(trigger());
     expect(reads).toHaveLength(10);
-    const oldNext = button(m.library_types_next());
+    const oldNext = button(m.library_window_number({ page: 2 }));
     await act(async () => {
       admit([]);
       oldNext.click();
@@ -338,7 +340,7 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     expect(window.document.body.textContent).not.toContain('Book');
     await begin();
     await complete(10, ['schema:Book'], 'A-next');
-    const viewerNext = button(m.library_types_next());
+    const viewerNext = button(m.library_window_number({ page: 2 }));
     await act(async () => {
       observe(B);
       observe(A);
@@ -369,13 +371,13 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     expect(reads).toHaveLength(14);
     await complete(13, ['schema:Movie'], 'B-next');
     expect(window.document.body.textContent).toContain('Film');
-    await click(button(m.library_types_next()));
+    await click(button(m.library_window_number({ page: 2 })));
     expect(reads).toHaveLength(15);
     await complete(pendingA, ['schema:Book'], 'obsolete-A');
     expect(window.document.body.textContent).toContain(m.library_types_loading());
     expect(window.document.body.textContent).not.toContain('Book');
     await complete(14, ['schema:Movie'], 'B-next-again');
-    const bNext = retained(button(m.library_types_next()));
+    const bNext = retained(button(m.library_window_number({ page: 3 })));
     await act(async () => aTrigger());
     expect(reads).toHaveLength(15);
 

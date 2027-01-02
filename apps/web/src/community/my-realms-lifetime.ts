@@ -4,6 +4,8 @@ import { useRouter } from '@tanstack/react-router';
 import { getLocale } from '../paraglide/runtime.js';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { MyRealmsPage, MyRealmsReaderOrigin } from './realm-page-model';
+import type { SparseTurn } from '../search/use-sparse-navigation';
+import { startTrail, advanceTrail, type PageTrail } from '../search/visited-pages';
 import { myRealmsSourceFor } from './my-realms-navigation';
 
 export type { MyRealmsSessionSource };
@@ -44,8 +46,8 @@ export type MyRealmsVisit = {
 type CacheQuery = object;
 
 type TaggedPage = { callerId: string; sourceRevision: number; query: CacheQuery };
-export type MyRealmsMovement = 'next' | 'previous' | 'first';
-export type MyRealmsNavigation = { previous?: string | null; first: boolean };
+export type MyRealmsMovement = 'next' | 'previous' | 'first' | 'replace';
+export type MyRealmsNavigation = { current: string | undefined; trail: PageTrail; turn?: SparseTurn };
 export type MyRealmsViewOwner = {
   readonly visit: MyRealmsVisit;
   readonly ready: boolean;
@@ -59,7 +61,8 @@ type InventoryNavigation = {
   locale: string;
   credentialMode: ReadCredentialMode;
   current: string | null;
-  predecessors: (string | null)[];
+  trail: PageTrail;
+  turn: SparseTurn;
   staged?: { kind: MyRealmsMovement; target: string | null };
 };
 type ContinuationFocus = {
@@ -275,17 +278,23 @@ class MyRealmsSessionSource {
       locale: input.locale,
       credentialMode: input.credentialMode,
       current: input.cursor ?? null,
-      predecessors: [],
+      trail: startTrail(input.cursor),
+      turn: {},
     };
   }
 
   navigationFor(caller: MyRealmsCaller): MyRealmsNavigation {
     const navigation = this.navigation;
+    const current = caller.visit.cursor ?? undefined;
     return {
-      ...(navigation?.ownerId === caller.visit.id && navigation.predecessors.length
-        ? { previous: navigation.predecessors.at(-1)! }
+      current,
+      ...(navigation?.ownerId === caller.visit.id && navigation.current === caller.visit.cursor
+        ? { turn: navigation.turn }
         : {}),
-      first: caller.visit.cursor !== null,
+      trail:
+        navigation?.ownerId === caller.visit.id && navigation.current === caller.visit.cursor
+          ? navigation.trail
+          : startTrail(current),
     };
   }
 
@@ -299,6 +308,9 @@ class MyRealmsSessionSource {
       });
     const navigation = this.navigation!;
     navigation.staged = { kind, target };
+    if (kind === 'replace') {
+      if (this.continuationFocus?.callerId === caller.visit.id) this.continuationFocus.cursor = target;
+    } else navigation.turn = {};
     if (trigger) {
       const document = trigger.ownerDocument;
       const focus: ContinuationFocus = {
@@ -325,9 +337,13 @@ class MyRealmsSessionSource {
     if (navigation?.ownerId !== caller.visit.id) return;
     const staged = navigation.staged;
     if (!staged) return;
-    if (staged.kind === 'next') navigation.predecessors = [...navigation.predecessors, navigation.current].slice(-8);
-    else if (staged.kind === 'previous') navigation.predecessors.pop();
-    else navigation.predecessors = [];
+    if (staged.kind !== 'replace')
+      navigation.trail = advanceTrail(
+        navigation.trail,
+        navigation.current ?? undefined,
+        staged.target ?? undefined,
+        staged.kind,
+      );
     navigation.current = staged.target;
     delete navigation.staged;
   }
@@ -539,6 +555,11 @@ export class MyRealmsCaller {
 
   static adopt(client: QueryClient, visit: MyRealmsVisit) {
     const source = sourceFor(client);
+    source.prepareNavigation(visit.id, {
+      cursor: visit.cursor ?? undefined,
+      locale: visit.locale,
+      credentialMode: visit.credentialMode,
+    });
     const visitGeneration = source.beginVisit();
     const caller = new MyRealmsCaller(source, visit, sessionFrom(client), {
       adopted: true,

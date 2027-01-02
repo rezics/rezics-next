@@ -120,7 +120,7 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
       await act(async () => buttons(label)[0]!.click());
       await act(async () => reads.at(-1)!.resolve(result));
     };
-    await act(async () => buttons(m.bulk_operation_more())[0]!.click());
+    await act(async () => buttons('2')[0]!.click());
     expect(host.textContent).toContain('no-evidence');
     expect(host.textContent).toContain(m.bulk_operation_loading());
     expect(buttons(m.editor_undo())).toHaveLength(2);
@@ -128,11 +128,11 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     expect(preparations).toHaveLength(0);
     await act(async () => reads.at(-1)!.resolve({ ...ready, page: { outcomes: [rows[1]!], next: 'third' } }));
     expect(reads.at(-1)!.data.cursor).toBe('second');
-    await move(m.bulk_operation_more(), { ...ready, page: { outcomes: [rows[2]!], next: null } });
+    await move('3', { ...ready, page: { outcomes: [rows[2]!], next: null } });
     expect(reads.at(-1)!.data.cursor).toBe('third');
     expect(host.textContent).toContain(m.library_bulk_undo_expired());
-    expect(buttons(m.library_window_previous())[0]!.disabled).toBe(false);
-    await move(m.library_window_previous(), { state: 'unavailable' });
+    expect(buttons('2')[0]!.disabled).toBe(false);
+    await move('2', { state: 'unavailable' });
     expect(host.textContent).toContain(m.library_bulk_undo_expired());
     expect(host.textContent).not.toContain(m.bulk_operation_unavailable());
     expect(host.textContent).toContain(m.rwshelfoperation_read_retry());
@@ -142,7 +142,7 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     expect(reads.at(-1)!.data.cursor).toBe('second');
     currentDeletion = { ...currentDeletion, revision: 19 };
     const revisited = [{ ...rows[0]!, deletion: currentDeletion }, ...rows.slice(1)];
-    await move(m.library_window_previous(), { ...ready, page: { outcomes: revisited, next: 'replacement-next' } });
+    await move('1', { ...ready, page: { outcomes: revisited, next: 'replacement-next' } });
     expect(reads.at(-1)!.data).not.toHaveProperty('cursor');
     expect(host.textContent).toContain(m.library_bulk_undo_expired());
     await act(async () => buttons(m.editor_undo())[0]!.click());
@@ -150,7 +150,7 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     expect(sends).toHaveLength(1);
     expect(sends[0]!.data).toMatchObject({ subjectId: 'one', ...currentDeletion });
     expect(preparations[0]!.data).toMatchObject({ id, ordinal: '0', subjectId: 'one' });
-    await move(m.bulk_operation_more(), { ...ready, page: { outcomes: [], next: null } });
+    await move('2', { ...ready, page: { outcomes: [], next: null } });
     expect(reads.at(-1)!.data.cursor).toBe('replacement-next');
     await move(m.managed_refresh(), { ...ready, page: { outcomes: [], next: null } });
     expect(reads.at(-1)!.data.cursor).toBe('replacement-next');
@@ -186,9 +186,9 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     expect(host.querySelector(`a[href="/en/library/operations/${id}"]`)).not.toBeNull();
     await move(m.managed_refresh(), { ...ready, page: { outcomes: [], next: null } });
     expect(host.textContent).toContain(m.library_bulk_undo_restored());
-    await move(m.library_window_first(), ready);
+    await move('1', ready);
     expect(reads.at(-1)!.data).not.toHaveProperty('cursor');
-    expect(buttons(m.library_window_previous())[0]!.disabled).toBe(true);
+    expect(host.querySelector('nav [aria-current="page"]')).toBeNull();
     // An equal native admission replacement retires evidence coordinates, not command receipts.
     await act(async () => expose([...readsAllowed, 'library_entry.restore']));
     expect(host.textContent).not.toContain('no-evidence');

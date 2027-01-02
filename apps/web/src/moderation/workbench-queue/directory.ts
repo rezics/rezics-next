@@ -4,7 +4,7 @@ import type { WorkbenchQueueKind } from './scope';
 /** Installed response vocabulary; memberships and readable Boards supply no open advice. */
 export type ModerationDirectoryPage = NonNullable<
   Awaited<ReturnType<KernelClient['me']['moderation-directory']['get']>>['data']
->;
+> & { rejectedCursor?: true };
 export type ModerationDirectoryItem = Extract<ModerationDirectoryPage, { state: 'ready' }>['items'][number];
 
 export type ModerationDirectoryInput = { cursor?: string; realmId?: string; limit: 20 };
@@ -66,6 +66,8 @@ export function moderationDirectoryPage(value: unknown, now = Date.now()): Moder
   const unavailable: ModerationDirectoryPage = { state: 'unavailable', items: [], next: null };
   if (!object(value)) return unavailable;
   if (value.state !== 'ready') {
+    if (value.state === 'stale' && value.rejectedCursor === true)
+      return { state: 'stale', items: [], next: null, rejectedCursor: true };
     return ['preparing', 'unavailable', 'denied', 'stale'].includes(String(value.state))
       ? { state: value.state as 'preparing' | 'unavailable' | 'denied' | 'stale', items: [], next: null }
       : unavailable;

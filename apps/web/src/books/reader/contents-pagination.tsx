@@ -1,76 +1,66 @@
-import { Button } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
-import type { MouseEventHandler } from 'react';
+import { IndexedPageNavigation, PageButton } from '@rezics/ui/page-navigation';
+import { useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { Locale } from '../../paraglide/runtime.js';
+import { BOOK_OUTLINE_WINDOW_SIZE } from './outline-state';
 
-type PageAction = {
-  kind: 'previous' | 'first' | 'retry' | 'more';
-  onClick: MouseEventHandler<HTMLElement>;
-} & ({ href: string } | { disabled?: boolean; branchResult?: boolean });
-
-const chapterLabels = {
-  previous: m.book_reader_previous_page,
-  first: m.book_reader_first_page,
-  retry: m.book_reader_retry,
-  more: m.book_reader_more,
-};
-const publicationLabels = {
-  previous: m.book_reader_catalogues_previous,
-  first: m.book_reader_catalogues_first,
-  retry: m.book_reader_retry,
-  more: m.book_reader_catalogues_more,
-};
-const control = 'ui-control-sm text-start';
-
+/** Numbers address already revealed rows. An opaque continuation may append no rows at all. */
 export function ContentsPagination({
-  actions,
   locale,
-  publications = false,
-  className,
-  label,
+  title,
+  start,
+  length,
+  footer = false,
+  busy,
+  showWindow,
+  read,
+  retry,
 }: {
-  actions: readonly (PageAction | false | null)[];
-  locale: Locale;
-  publications?: boolean;
-  className?: string;
-  label?: string;
+  locale: string;
+  title: string;
+  start: number;
+  length: number;
+  footer?: boolean;
+  busy: boolean;
+  showWindow: (start: number, keyboard: boolean) => void;
+  read?: ((keyboard: boolean) => void) | undefined;
+  retry?: boolean;
 }) {
-  if (!actions.some(Boolean)) return null;
-  const labels = publications ? publicationLabels : chapterLabels;
-  const Region = label ? 'nav' : 'div';
+  const keyboard = useRef(false);
+  const options = { locale: locale as never };
+  const pages = Math.ceil(length / BOOK_OUTLINE_WINDOW_SIZE);
+  const continuation = read && (
+    <PageButton
+      disabled={busy}
+      data-branch-result
+      direction={retry ? undefined : 'next'}
+      onClick={(event) => read(event.detail === 0)}
+    >
+      {retry ? m.book_reader_retry({}, options) : m.book_reader_more({}, options)}
+    </PageButton>
+  );
+  if (pages < 2) return continuation ? <div>{continuation}</div> : null;
   return (
-    <Region aria-label={label} className={cn('flex min-w-0 flex-wrap items-center gap-2', className)}>
-      {actions.map((action) => {
-        if (!action) return null;
-        const label = labels[action.kind]({}, { locale });
-        return 'href' in action ? (
-          <a
-            key={action.kind}
-            href={action.href}
-            className={cn(
-              control,
-              'inline-flex items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring',
-            )}
-            onClick={action.onClick}
-          >
-            {label}
-          </a>
-        ) : (
-          <Button
-            key={action.kind}
-            type="button"
-            size="sm"
-            className={control}
-            variant={action.kind === 'previous' || action.kind === 'first' ? 'ghost' : 'outline'}
-            data-branch-result={action.branchResult || undefined}
-            disabled={action.disabled}
-            onClick={action.onClick}
-          >
-            {label}
-          </Button>
-        );
-      })}
-    </Region>
+    <div
+      onKeyDownCapture={() => {
+        keyboard.current = true;
+      }}
+      onClickCapture={(event) => {
+        keyboard.current = event.detail === 0;
+      }}
+    >
+      <IndexedPageNavigation
+        locale={locale}
+        labels={{
+          navigation: footer ? [title, m.rwshelfspot_page_links({}, options)].join(' · ') : title,
+          page: (page) => m.library_window_number({ page }, options),
+        }}
+        page={1 + Math.floor(start / BOOK_OUTLINE_WINDOW_SIZE)}
+        pages={pages}
+        disabled={busy}
+        pageKeys
+        onPageChange={(page) => showWindow((page - 1) * BOOK_OUTLINE_WINDOW_SIZE, keyboard.current)}
+        continuation={continuation}
+      />
+    </div>
   );
 }

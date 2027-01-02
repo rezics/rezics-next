@@ -9,6 +9,10 @@ export function readPageFont() {
   );
 }
 
+export function readPageFontLicense() {
+  return readFileSync(new URL(import.meta.resolve('@fontsource-variable/manrope/LICENSE')), 'utf8');
+}
+
 // Keep pages without the application bundle on the same declarations as Web.
 export function pageTheme(mode) {
   const names = new Set([
@@ -62,7 +66,7 @@ export function pageTheme(mode) {
 // Keep the Android fallback self-contained. Desktop serves just the packaged face.
 export function nativePageStyles(font) {
   const source = font === 'inline' ? 'data:font/woff2;base64,' + readPageFont().toString('base64') : 'manrope.woff2';
-  const license = readFileSync(new URL(import.meta.resolve('@fontsource-variable/manrope/LICENSE')), 'utf8');
+  const license = readPageFontLicense();
   return [
     '/* ' + license + ' */',
     '@font-face{font-family:"Manrope Variable";font-weight:200 800;font-display:swap;src:url("' +

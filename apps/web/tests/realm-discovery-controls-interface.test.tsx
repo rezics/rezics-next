@@ -52,12 +52,12 @@ test('installed discovery retains rows through an actual page failure and retrie
   expect(calls).toHaveLength(2);
   expect(html()).toContain(card.name);
   expect(html()).toContain('aria-busy="true"');
-  expect(html()).toContain('disabled=""');
+  expect(html()).toContain('aria-disabled="true"');
   failed.resolve(Response.json({ code: 'dependency_unavailable' }, { status: 503 }));
   await request;
   expect(html()).toContain(card.name);
   expect(html()).toContain(m.realm_discovery_retry());
-  expect(html()).not.toContain(m.realm_discovery_continue());
+  expect(html()).not.toContain(m.library_window_number({ page: 2 }));
   await page.next();
   expect(calls).toHaveLength(2);
   const retry = page.retry();
@@ -66,7 +66,7 @@ test('installed discovery retains rows through an actual page failure and retrie
   expect(html().match(/data-slot="realm-discovery-title"/gu)).toHaveLength(1);
   await page.next();
   expect(html()).toContain(card.name);
-  expect(html()).not.toContain(m.realm_discovery_continue());
+  expect(html()).not.toContain(m.library_window_number({ page: 2 }));
   expect(calls.map((url) => url.searchParams.get('cursor'))).toEqual([null, cursor, cursor]);
   page.dispose();
 });

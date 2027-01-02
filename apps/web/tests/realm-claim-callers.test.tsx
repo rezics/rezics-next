@@ -448,7 +448,9 @@ test('uncertain review retry preserves the original command after its row leaves
   await settle(original, { kind: 'unavailable' });
   expect(host.textContent).toContain(m.realm_review_uncertain());
 
-  await click(m.realm_review_inspect_original());
+  await act(async () => {
+    await tick();
+  });
   expect(reviewReads[1]!.input).toEqual({ realmId, inspectRequestId: requestId });
   await settle(reviewReads[1]!, reviewPage([], null));
   expect(approvals).toHaveLength(1);
@@ -467,7 +469,9 @@ test('a retired uncertain retry read cannot launch the original approval', async
   await settle(reviewReads[0]!, reviewPage());
   await click(m.realm_review_confirm());
   await settle(approvals[0]!, { kind: 'unavailable' });
-  await click(m.realm_review_inspect_original());
+  await act(async () => {
+    await tick();
+  });
   expect(reviewReads).toHaveLength(2);
 
   await act(async () => {
@@ -579,8 +583,9 @@ test('review panel rejects an obsolete Realm loader page and fences a queued rea
 test('sparse review continuation advances by one exact opaque cursor', async () => {
   const cursor = 'signed.cursor+/keep?realm=exact&part=%2F';
   await mountReview(reviewPage([], cursor));
-  expect(reviewReads).toHaveLength(0);
-  await click(m.realm_review_next());
+  await act(async () => {
+    await tick();
+  });
   expect(reviewReads).toHaveLength(1);
   expect(reviewReads[0]!.input).toEqual({ realmId, cursor });
   await settle(reviewReads[0]!, reviewPage());
@@ -628,7 +633,11 @@ for (const kind of ['request', 'review'] as const) {
     siblingDirty = true;
     await depart();
     await click(m.thread_authoring_stay());
-    await click(kind === 'request' ? m.realm_claim_retry() : m.realm_review_inspect_original());
+    if (kind === 'request') await click(m.realm_claim_retry());
+    else
+      await act(async () => {
+        await tick();
+      });
     if (kind === 'review') {
       await settle(reviewReads[2]!, reviewPage([]));
       await click(m.realm_review_retry());

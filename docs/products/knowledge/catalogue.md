@@ -37,7 +37,7 @@ The same chapter can appear in two editions at different positions. For a quotat
 edition and page number with the passage. To add a missing part, start from the parent entry
 and use the [Wiki](wiki.md).
 
-In the sample book, [compare three appearances of one essay](https://storybook.rezics.com/?path=/story/book-works-the-lantern-ships--harbour-lanterns).
+In the sample book, [compare three appearances of one essay](https://storybook.rezics.dev/?path=/story/book-works-the-lantern-ships--harbour-lanterns).
 Which position would you cite for the opening?
 
 ## Check a character’s details

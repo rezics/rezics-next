@@ -20,11 +20,13 @@ occurrence brings its mapping into focus if the reader has kept focus on the sel
 is inferred from a sparse page.
 
 Choose a current work or edition from the catalogue, or enter its exact ID. A search string and an archived ID
-are never current destinations. Replacing the destination clears the loaded profile, selected units, review and
-consent. The confirmation and result identify the destination of the reviewed or acknowledged Session.
+are never current destinations. Load profile choices once for the selected or exact destination and offer
+an explicit retry if that read failed. Replacing the destination clears the loaded profile, selected units
+and review. The confirmation and result identify the destination of the reviewed or acknowledged Session.
 
-One occurrence, review and confirmation creates one Session. Recovery reads the actual native result after apply;
-recoverable replies hide facts until original checkpoint reconciliation. Put the original retry or the result
+**Confirm and create one private Session** applies just the current reviewed occurrence once.
+Recovery reads the actual native result after apply and offers a read retry on failure.
+Recoverable replies hide facts until original checkpoint reconciliation. Put the original retry or the result
 and restored-session link before occurrence selection in both reading and keyboard order. Keep the submitted
 review available for inspection. Selecting an occurrence starts a new mapping rather than editing a receipt. Cancellation and Trash preserve
 accepted Sessions. Confirm the move before dispatch and release the reusable in-memory copy immediately.

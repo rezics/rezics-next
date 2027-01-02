@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { Pool, type PoolClient } from 'pg';
 import { installDbosSchema, migrateExisting } from '../../scripts/migrations.ts';
+import { openNativeErasure } from '../../src/access/erasure-native.ts';
 import { encodeLocator, type HistoryBarrier } from '../../src/history/contract/index.ts';
 import { newId } from '../../src/route/route.ts';
 import { lockHistorySdkCoverage } from '../../src/work/adapters/history-coverage.ts';
@@ -150,11 +151,7 @@ test('an open source is charged to each real role until admission of the matchin
 test('the real retention timer and opaque erasure turn bind, but a later checkpoint is still observed', async () => {
   await isolated(async (db, work) => {
     const barrier = await erasure(db);
-    const progress = newId(route);
-    await db.query(
-      'INSERT INTO access.erasure_native_progress(route,account_id,progress_id) VALUES($1,$2,$3)',
-      [route, barrier.accountId, progress],
-    );
+    const progress = await openNativeErasure(db, barrier.accountId);
     const workflowID = `erasure:${progress}`;
     await work.enqueue({ workflowID, workflowName: 'access.erasure', queueName: 'maintenance' }, progress);
     await db.query(

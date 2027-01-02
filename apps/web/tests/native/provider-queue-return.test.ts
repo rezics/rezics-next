@@ -59,7 +59,7 @@ async function waitForRows(page: Page): Promise<void> {
   const deadline = Date.now() + 240_000;
   while (Date.now() < deadline) {
     if ((await page.getByRole('checkbox').count()) > 0) return;
-    for (const label of [m.prq_prepare(), m.prq_continue(), m.prq_retry()]) {
+    for (const label of [m.prq_prepare(), m.search_collection_check_start(), m.prq_retry()]) {
       const button = page.getByRole('button', { name: label, exact: true });
       if ((await button.count()) && (await button.isEnabled())) {
         await button.click();
@@ -115,7 +115,7 @@ nativeTest(
     const book = current.books.find((entry) => entry.id === target.subject)!;
     expect(book).toBeDefined();
 
-    await page.getByRole('button', { name: m.prq_next(), exact: true }).click();
+    await page.getByRole('button', { name: m.library_window_number({ page: 2 }), exact: true }).click();
     await page.getByText(book.title, { exact: true }).waitFor();
     await page.getByRole('link', { name: m.prq_open_candidate(), exact: true }).first().click();
     await page.waitForURL(/\/edit\?/);
@@ -130,7 +130,7 @@ nativeTest(
     await item.waitFor({ state: 'visible' });
     await review.getByRole('button', { name: m.candidate_accept(), exact: true }).click();
     await review.getByRole('button', { name: m.candidate_accept(), exact: true }).last().click();
-    await page.getByRole('button', { name: m.candidate_reload(), exact: true }).waitFor();
+    await review.getByText(m.context_accepted(), { exact: true }).waitFor();
 
     const candidateRead = await current.stack.kernel(
       `/v1/subjects/${target.subject}/candidates?${new URLSearchParams({
@@ -145,7 +145,6 @@ nativeTest(
     const candidates = (await candidateRead.json()) as { candidates: { id: string; decision: string | null }[] };
     expect(candidates.candidates.find((entry) => entry.id === target.candidate.id)?.decision).toBe('accepted');
 
-    await page.getByRole('button', { name: m.candidate_reload(), exact: true }).click();
     await item.waitFor({ state: 'visible' });
     const choice = review.locator(`[data-candidate-choice]:has(#include-${target.candidate.id})`).getByRole('checkbox');
     await choice.waitFor({ state: 'visible' });
@@ -272,7 +271,6 @@ nativeTest(
 
     await concurrentReview.getByRole('button', { name: m.candidate_adopt(), exact: true }).last().click();
     await concurrentReview.getByRole('alert').getByText(m.candidate_draft_stale(), { exact: true }).waitFor();
-    await concurrentReview.getByRole('alert').getByRole('button', { name: m.candidate_reload(), exact: true }).click();
     const refreshedSelection = concurrentReview.locator('[data-candidate-panel="current"]');
     await refreshedSelection.getByText(selectedLanguage, { exact: true }).waitFor();
     await refreshedSelection.locator(`a[href="${sourceReference}"]`).waitFor({ state: 'visible' });

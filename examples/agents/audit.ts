@@ -62,6 +62,7 @@ function build(topics: readonly Topic[], profile: Profile | 'start', scopes: Sco
     fetch: offline as typeof fetch,
     ...(profile === 'account' && {
       ...elevated,
+      host: { authorize: () => false },
       accountId,
       token: offline,
       allowLibraryExport: topics.some((topic) => topic === 'library'),

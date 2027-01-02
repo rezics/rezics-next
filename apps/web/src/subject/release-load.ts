@@ -1,8 +1,9 @@
 import { pickText } from '@rezics/composition';
 import { notFound, redirect } from '@tanstack/react-router';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { gameTypes } from '../features/catalogue/contract/media-types';
 import { candidateContext } from '../features/catalogue/candidate-context';
-import { projectReleaseHref, readProjectRelease } from '../open-source-market/project-release-data';
+import { projectBuildsHref, readProjectBuilds } from '../open-source-market/project-release-data';
 import { m } from '../paraglide/messages.js';
 import type { canonicalReleaseInput } from './release-address';
 import { canonicalRedirect, subjectHref } from './subject-href';
@@ -48,23 +49,18 @@ export async function loadCanonicalRelease({ data }: { data: ReturnType<typeof c
             pickText(current.data.subject.labels, data.locale).text ||
             m.subject_value_unlabelled({}, { locale: data.locale as never }),
         };
-  if (!data.launcher || data.context !== candidateContext) return { id, identity };
-  // Distribution uses a separate anonymous client after the Global Subject is canonical.
+  if (data.context !== candidateContext || !gameTypes.some((game) => game === type)) return { id, identity };
+  if (!data.launcher) return { id, identity, buildsHref: projectBuildsHref(canonical) };
+  // The same anonymous distribution read serves guests and signed-in readers.
   const { kernelClient } = await import('../kernel/client');
-  const selected = await readProjectRelease(kernelClient(data.locale), id, data.launcher, getRequest().signal);
-  const alternatives =
-    selected?.state === 'unavailable'
-      ? selected.alternatives.map(({ ref, version }) => ({
-          id: ref.releaseId,
-          href: projectReleaseHref(canonical, ref, data.search, data.hash),
-          version,
-        }))
-      : [];
+  const builds = await readProjectBuilds(kernelClient(data.locale), id, data.launcher, getRequest().signal);
   return {
     id,
-    identity,
-    projectRelease: selected?.state === 'published' ? selected.data : undefined,
-    alternatives,
+    canonical,
+    label:
+      pickText(current.data.subject.labels, data.locale).text ||
+      m.subject_value_unlabelled({}, { locale: data.locale as never }),
+    builds,
     type,
   };
 }

@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
@@ -103,7 +104,7 @@ export function ChapterQueue({
     return Math.max(0, index - (index % 2));
   });
   const move = (offset: number) => {
-    setStart(start + offset);
+    setStart(offset);
     list.current?.focus();
     list.current?.scrollIntoView({ block: 'start' });
   };
@@ -247,21 +248,14 @@ export function ChapterQueue({
             {(items.length > 2 || review) && (
               <div className="flex flex-wrap items-center gap-2">
                 {review}
-                {start > 0 && (
-                  <Button {...control} onClick={() => move(-2)}>
-                    {m.chapterqueue_previous({}, options)}
-                  </Button>
-                )}
-                {items.length > 2 && (
-                  <span className="text-muted-foreground tabular-nums">
-                    {start + 1}–{Math.min(items.length, start + 2)} / {items.length}
-                  </span>
-                )}
-                {start + 2 < items.length && (
-                  <Button {...control} onClick={() => move(2)}>
-                    {m.chapterqueue_more({}, options)}
-                  </Button>
-                )}
+                <OffsetPageNavigation
+                  locale={props.locale}
+                  label={m.chapterqueue_title({}, options)}
+                  offset={start}
+                  size={2}
+                  total={items.length}
+                  onOffsetChange={move}
+                />
               </div>
             )}
           </>

@@ -14,19 +14,8 @@ import { TooltipProvider } from '@rezics/ui/shadcn/tooltip';
 import type { Editor } from '@tiptap/core';
 import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import { BubbleMenu } from '@tiptap/react/menus';
-import {
-  Bold,
-  ChevronDown,
-  Code,
-  Ellipsis,
-  EyeOff,
-  Italic,
-  Link,
-  Strikethrough,
-  Subscript,
-  Superscript,
-  Underline,
-} from 'lucide-react';
+import { ChevronDown, Ellipsis } from 'lucide-react';
+import { commandIcons } from './editor-upstream/reactjs-tiptap-editor/command-list.tsx';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useCommandState, type EditorCommand } from './editor-commands.ts';
 import { editorCommandLabel, type RichTextEditorLabels } from './editor-labels.ts';
@@ -36,17 +25,6 @@ import { ActionButton } from './editor-upstream/reactjs-tiptap-editor/action-but
 import type { EditorProductCommand } from './editor-command-palette.tsx';
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
 
-const markIcons = {
-  bold: Bold,
-  italic: Italic,
-  link: Link,
-  underline: Underline,
-  strike: Strikethrough,
-  superscript: Superscript,
-  subscript: Subscript,
-  code: Code,
-  spoiler: EyeOff,
-};
 const primaryMarks = ['bold', 'italic', 'link'];
 
 /**
@@ -167,7 +145,7 @@ export function SelectionMenu({
           onKeyDown={moveFocus}
         >
           {marks.map(({ command, active }) => {
-            const Icon = markIcons[command.id as keyof typeof markIcons];
+            const Icon = commandIcons[command.id as keyof typeof commandIcons];
             return (
               <ActionButton
                 key={command.id}
@@ -222,7 +200,7 @@ export function SelectionMenu({
               >
                 <DropdownMenuGroup>
                   {additionalMarks.map(({ command, active }) => {
-                    const Icon = markIcons[command.id as keyof typeof markIcons];
+                    const Icon = commandIcons[command.id as keyof typeof commandIcons];
                     const label = editorCommandLabel(labels, command.label);
                     if (!command.active)
                       return (

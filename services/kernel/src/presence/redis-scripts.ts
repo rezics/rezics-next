@@ -119,3 +119,20 @@ redis.call('INCR', KEYS[1])
 if spent == 0 then redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
 return 0
 `);
+
+// A private, single-recipient lease. Comparing the entire record prevents a delayed action
+// from cancelling or revealing a replacement. A terminal status never extends its lifetime.
+export const changeInvitation = script<[string, number]>(`
+local raw = redis.call('GET', KEYS[1]) or ''
+if ARGV[1] == 'change' then
+  if raw ~= ARGV[2] then return {'',0} end
+  if ARGV[3] == 'offer' then
+    redis.call('SET',KEYS[1],ARGV[4],'PX',300000)
+  else
+    if raw == '' then return {'',0} end
+    redis.call('SET',KEYS[1],ARGV[4],'KEEPTTL')
+  end
+  raw = ARGV[4]
+end
+return {raw,redis.call('PTTL',KEYS[1])}
+`);

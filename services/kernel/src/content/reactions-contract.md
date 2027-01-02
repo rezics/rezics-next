@@ -198,7 +198,14 @@ deadline closes the window at the authoritative attempt time. Polls, options, ba
 the thread home. Cast and close take conflicting native locks. A ballot changes at most two counter shards
 in the same transaction. Reading a tally examines at most sixteen options and 512 shard counters.
 
-Account erasure pages through actor-home custody keys and removes each ballot and its count at the poll home.
+[Account erasure](community-poll-erasure.ts) waits for admitted writes before removing each ballot and
+its count at the poll home. Once the actor's custody keys are exhausted, [source recovery](account-erasure-poll-recover.sql)
+seeks up to 50 ballots by account, route and thread, including withdrawn choices. It locks placement before
+reading that range. With incomplete coverage the active account partition can drain its own 16 routes.
+A full page resumes immediately. A short or empty local page retries after one minute. Only a covered
+scan can finish this phase. [The recovery case](../../test/content/community-poll-erasure.test.ts)
+keeps a foreign ballot pending through the local drain.
+
 The private choice stays in the ballot row. History applies its native minimization rules to the ballot receipt
 and event. Permanent opening erasure clears the question and option targets. Restorable deletion preserves the
 poll for a later authorized restore.

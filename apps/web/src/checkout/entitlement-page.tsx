@@ -70,6 +70,7 @@ export function EntitlementPage({
   page,
   locale,
   retry,
+  preparing = false,
   history = {},
   onOpenReader,
   viewerId,
@@ -77,6 +78,7 @@ export function EntitlementPage({
   page: BuyerEntitlementPage;
   locale: string;
   retry?: () => void;
+  preparing?: boolean;
   history?: PurchaseHistoryPosition | undefined;
   viewerId?: string;
   onOpenReader?: (editionId: string, href: string) => boolean;
@@ -93,7 +95,13 @@ export function EntitlementPage({
   if (page.kind !== 'ready')
     return (
       <BuyerRecord {...header}>
-        <EntitlementsState kind={page.kind} locale={locale} history={history} {...(retry ? { retry } : {})} />
+        <EntitlementsState
+          preparing={preparing}
+          kind={page.kind}
+          locale={locale}
+          history={history}
+          {...(retry ? { retry } : {})}
+        />
       </BuyerRecord>
     );
   const record = page.data;

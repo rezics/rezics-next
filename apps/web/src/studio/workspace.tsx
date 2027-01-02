@@ -1,4 +1,6 @@
-import { ResourceDetailsDialog } from '../resource-details';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, type CursorPage } from '../search/visited-pages';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
 import { fullDateTime } from '../threads/byline-time';
 import {
   useCallback,
@@ -20,6 +22,8 @@ import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
 import { cn } from '@rezics/ui/utils';
 import { Eye, History, PenLine, X } from 'lucide-react';
 import { WritingTitle, ScrolledTitle } from './writing-title';
+import { DraftPanel, useDraftTools } from '../editor/draft-tools';
+import { writingControlsCopy } from './writing-controls-copy';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { uploadDraftImage } from '../threads/studio-image-upload';
@@ -203,11 +207,15 @@ function StudioWorkbenchVisit({
   const [focusHistory, setFocusHistory] = useState(false);
   const [draftFilter, setDraftFilter] = useState('');
   const writingCanvas = useRef<HTMLElement>(null);
+  const writingSurface = useRef<HTMLDivElement>(null);
   const revealPublication = useRef<(() => void) | null>(null);
   const previewCanvas = useRef<HTMLDivElement>(null);
   const focusPreview = useRef(false);
   const appendOutlineBlocks = useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
+  const draftListHeading = useRef<HTMLHeadingElement>(null);
+  const retryDraftPage = useRef<HTMLButtonElement>(null);
+  const draftPageFocus = useRef<{ pages: CursorPage[]; trigger: HTMLButtonElement } | null>(null);
   const enterCreation = startCreating && input.canCreateDraft && !input.initialSelection;
   const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>(enterCreation ? 'create' : 'document');
   const [creationVisited, setCreationVisited] = useState(enterCreation);
@@ -231,7 +239,9 @@ function StudioWorkbenchVisit({
     setFocusCanvas(true);
   }, []);
   const [discard, setDiscard] = useState(false);
-  const [reviewingConflict, setReviewingConflict] = useState<string | null>(null);
+  const [closedConflict, closeConflict] = useState<string | null>(null);
+  const conflictHeading = useRef<HTMLHeadingElement>(null);
+  const conflictFocus = usePageResultFocus(controller);
   const conflictButton = useRef<HTMLButtonElement>(null);
   const [nativeDraftRisk, setNativeDraftRisk] = useState(false);
   const [nativeCreationPending, setNativeCreationPending] = useState(false);
@@ -320,8 +330,18 @@ function StudioWorkbenchVisit({
     : draftDocuments;
   const editorGeneration = selected?.editorGeneration ?? 0;
   const conflictKey = selected?.conflicted && canvas === 'document' ? `${postId}:${editorGeneration}` : null;
-  const conflictOpen = conflictKey !== null && reviewingConflict === conflictKey;
-  const authoringSelection = useAuthoringSelection(writingCanvas, `${postId}:${editorGeneration}`);
+  const conflictOpen = conflictKey !== null && closedConflict !== conflictKey && view === 'write' && !historyOpen;
+  useLayoutEffect(() => {
+    conflictFocus.settle(
+      conflictOpen ? conflictHeading.current : conflictKey ? conflictButton.current : editorHeading.current,
+    );
+  }, [conflictOpen, conflictKey]);
+  const authoringSelection = useAuthoringSelection(writingSurface, `${postId}:${editorGeneration}`);
+  const [deviceNotice, setDeviceNotice] = useState<string | null>(null);
+  const tools = useDraftTools(copy.draftActions, `${postId}:${editorGeneration}`, () => {
+    if (readOnlyTitle.current) readOnlyTitle.current.focus();
+    else authoringSelection.restore();
+  });
   const editorCurrent = () => postId !== null && controller.isEditorCurrent(postId, editorGeneration);
   const draftDeviceAccount = port.draftDeviceAccount?.();
   const draftDeviceIdentity =
@@ -339,10 +359,20 @@ function StudioWorkbenchVisit({
       live.source.permissions.edit
     );
   };
-  const editPosition = useDraftEditPosition(draftDeviceIdentity, draftDeviceCurrent);
+  const editPosition = useDraftEditPosition(
+    draftDeviceIdentity,
+    draftDeviceCurrent,
+    () =>
+      canvas === 'document' &&
+      view === 'write' &&
+      !historyOpen &&
+      !blocked &&
+      !selected?.dirty &&
+      !selected?.conflicted &&
+      editorCurrent() &&
+      visibleWorkbenchTarget(writingCanvas.current),
+  );
   const wordTarget = useDraftWordTarget(draftDeviceIdentity, draftDeviceCurrent);
-  const positionVisit = draftDeviceIdentity ? JSON.stringify([draftDeviceAccount, postId, editorGeneration]) : null;
-  const [positionUnavailable, setPositionUnavailable] = useState<string | null>(null);
   const uploadThreadId =
     input.nativeDrafts && selected?.source.permissions.edit ? selected.source.native?.threadId : null;
   const upload =
@@ -503,6 +533,22 @@ function StudioWorkbenchVisit({
     },
     [navigationFocus],
   );
+
+  function loadDraftPage(pages: CursorPage[], trigger: HTMLButtonElement, keyboard: boolean) {
+    if (blocked || !controller.current() || controller.snapshot().documentPages !== state.documentPages) return;
+    draftPageFocus.current = keyboard ? { pages, trigger } : null;
+    void controller.loadDocuments(pages);
+  }
+  useLayoutEffect(() => {
+    const pending = draftPageFocus.current;
+    if (!pending || state.operation) return;
+    if (state.documentPages !== pending.pages && state.failedDocumentPages !== pending.pages) return;
+    draftPageFocus.current = null;
+    const active = pending.trigger.ownerDocument.activeElement;
+    if (active !== pending.trigger && active !== pending.trigger.ownerDocument.body) return;
+    if (state.documentPages === pending.pages) revealNavigationFocus(draftListHeading.current)?.focus();
+    else if (state.failedDocumentPages === pending.pages) navigationFocus(retryDraftPage.current)?.focus();
+  }, [state.documentPages, state.failedDocumentPages, state.operation, navigationFocus, revealNavigationFocus]);
 
   useEffect(() => {
     const closeController = controller.connect();
@@ -791,6 +837,11 @@ function StudioWorkbenchVisit({
   if (!port.isCurrent()) return <p role="status">{m.studio_workspace_ended({}, { locale: getLocale() })}</p>;
   return (
     <section
+      data-book-tools={
+        manuscriptHref && !selected && !state.issue && !state.operation && !state.review && !state.published
+          ? ''
+          : undefined
+      }
       className={discussion ? 'studio-workspace studio-discussion' : 'studio-workspace'}
       aria-label={m.studio_workspace_region({ title: workTitle }, options)}
     >
@@ -860,7 +911,8 @@ function StudioWorkbenchVisit({
               {m.studio_release_region({}, options)}
             </Button>
           ) : null}
-          {creatingDiscussion && (selected || draftDocuments.length || state.documents.nextCursor) ? (
+          {creatingDiscussion &&
+          (selected || draftDocuments.length || state.documents.nextCursor || state.documentPages.at(-1)?.cursor) ? (
             <Button
               type="button"
               variant="ghost"
@@ -940,11 +992,6 @@ function StudioWorkbenchVisit({
                 onClick={() => void controller.retry()}
               >
                 {m.studio_workspace_retry({}, options)}
-              </Button>
-            ) : null}
-            {!unresolved && state.failedDocumentCursor ? (
-              <Button className="ui-control" type="button" variant="outline" onClick={() => void controller.retry()}>
-                {m.own_drafts_retry({}, { locale: getLocale() })}
               </Button>
             ) : null}
           </div>
@@ -1045,7 +1092,7 @@ function StudioWorkbenchVisit({
           ) : null}
           {!chapterOnly ? (
             <section aria-label={draftHeading} className="studio-stack">
-              <h2>{draftHeading}</h2>
+              <h2 ref={draftListHeading} tabIndex={-1}>{draftHeading}</h2>
               {input.profile.kind === 'book' && !manuscriptHref ? (
                 <p className="studio-help">{m.studio_workspace_book_drafts_help({}, options)}</p>
               ) : null}
@@ -1081,17 +1128,25 @@ function StudioWorkbenchVisit({
                 ) : (
                   <p>{m.studio_workspace_empty_page({}, options)}</p>
                 ))}
-              {state.documents.nextCursor ? (
+              <VisitedPageNavigation
+                section={draftHeading}
+                busy={blocked}
+                locale={locale}
+                {...cursorPageNavigation(state.documentPages, state.documents.nextCursor, loadDraftPage)}
+              />
+              {state.failedDocumentPages ? (
                 <Button
-                  className="ui-control"
+                  ref={retryDraftPage}
                   type="button"
                   variant="outline"
+                  className="ui-control"
                   disabled={blocked}
-                  onClick={() => void controller.loadDocuments()}
+                  onClick={(event) => {
+                    if (state.failedDocumentPages)
+                      loadDraftPage(state.failedDocumentPages, event.currentTarget, !event.detail);
+                  }}
                 >
-                  {controller.failedPageCursor() === state.documents.nextCursor
-                    ? m.own_drafts_retry({}, { locale: getLocale() })
-                    : m.studio_workspace_next({}, options)}
+                  {m.own_drafts_retry({}, options)}
                 </Button>
               ) : null}
             </section>
@@ -1203,332 +1258,339 @@ function StudioWorkbenchVisit({
                   : null
               }
             >
-              <ActionBar
-                label={documentTitle}
-                className="studio-document-toolbar py-1! has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring"
-              >
-                {view === 'write' && !historyOpen && !readOnlyDocument ? (
-                  <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
-                ) : null}
-                <div className="min-w-0 flex-[1_0_6rem]">
-                  <h2 ref={editorHeading} tabIndex={-1} className={historyOpen ? 'studio-toolbar-current' : 'sr-only'}>
-                    {documentTitle}
-                  </h2>
-                  {!selected.source.permissions.edit && !publishedDiscussion ? (
-                    <p role="status">{m.studio_workspace_readonly({}, options)}</p>
+              <div className="studio-document-toolbar">
+                <ActionBar label={documentTitle} className="py-1!">
+                  {view === 'write' && !historyOpen && !readOnlyDocument ? (
+                    <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
                   ) : null}
-                  <p className="studio-help" role="status">
-                    {state.operation === 'save' ? (
-                      m.studio_workspace_saving({}, options)
-                    ) : selected.conflicted ? (
-                      conflictCopy.retained
-                    ) : unresolved && state.issue ? (
-                      workspaceFailureMessage(state.issue.kind, locale)
-                    ) : selected.invalid ? (
-                      m.studio_workspace_snapshot_error({}, options)
-                    ) : selected.uploading ? (
-                      m.studio_workspace_upload_pending({}, options)
-                    ) : selected.snapshotPending ? (
-                      m.studio_workspace_snapshot_pending({}, options)
-                    ) : selected.dirty ? (
-                      m.studio_workspace_unsaved({}, options)
-                    ) : publishedDiscussion ? (
-                      m.studio_workspace_published_document({}, options)
-                    ) : (
-                      <span className="max-sm:text-xs">
-                        {m.studio_workspace_saved({}, options)}{' '}
-                        <ActivityTime value={selected.source.revision.savedAt} locale={locale} inspect />
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-1">
-                  <div
-                    role="group"
-                    className="flex min-w-0 flex-wrap items-center gap-1"
-                    aria-label={m.studio_workspace_views({}, options)}
-                  >
-                    {!historyOpen ? (
+                  <div className="min-w-0 flex-[1_0_6rem]">
+                    <h2
+                      ref={editorHeading}
+                      tabIndex={-1}
+                      className={historyOpen ? 'studio-toolbar-current' : 'sr-only'}
+                    >
+                      {documentTitle}
+                    </h2>
+                    {!selected.source.permissions.edit && !publishedDiscussion ? (
+                      <p role="status">{m.studio_workspace_readonly({}, options)}</p>
+                    ) : null}
+                    <p className="studio-help" role="status">
+                      {state.operation === 'save' ? (
+                        m.studio_workspace_saving({}, options)
+                      ) : selected.conflicted ? (
+                        conflictOpen ? (
+                          m.studio_workspace_unsaved({}, options)
+                        ) : (
+                          conflictCopy.retained
+                        )
+                      ) : unresolved && state.issue ? (
+                        workspaceFailureMessage(state.issue.kind, locale)
+                      ) : selected.invalid ? (
+                        m.studio_workspace_snapshot_error({}, options)
+                      ) : selected.uploading ? (
+                        m.studio_workspace_upload_pending({}, options)
+                      ) : selected.snapshotPending ? (
+                        m.studio_workspace_snapshot_pending({}, options)
+                      ) : deviceNotice && view === 'write' && !historyOpen && !tools.panel.open ? (
+                        <button type="button" className="text-start underline underline-offset-2" onClick={tools.show}>
+                          {deviceNotice}
+                        </button>
+                      ) : selected.dirty ? (
+                        m.studio_workspace_unsaved({}, options)
+                      ) : publishedDiscussion ? (
+                        m.studio_workspace_published_document({}, options)
+                      ) : (
+                        <span className="max-sm:text-xs">
+                          {m.studio_workspace_saved({}, options)}{' '}
+                          <ActivityTime value={selected.source.revision.savedAt} locale={locale} inspect />
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap items-center gap-1">
+                    <div
+                      role="group"
+                      className="flex min-w-0 flex-wrap items-center gap-1"
+                      aria-label={m.studio_workspace_views({}, options)}
+                    >
+                      {!historyOpen ? (
+                        <ToolbarButton
+                          className="max-sm:min-h-11 max-sm:min-w-11"
+                          icon={view === 'write' ? <Eye /> : readOnlyDocument ? <X /> : <PenLine />}
+                          compact
+                          label={previewAction}
+                          key="preview"
+                          type="button"
+                          aria-controls={`${id}-canvas`}
+                          disabled={view === 'write' && Boolean(selected.snapshotPending || selected.uploading)}
+                          onClick={() => {
+                            if (view === 'preview') return closePreview();
+                            focusPreview.current = true;
+                            setView('preview');
+                          }}
+                        />
+                      ) : null}
+                      {!historyOpen && view === 'write' ? <TrialActions /> : null}
                       <ToolbarButton
                         className="max-sm:min-h-11 max-sm:min-w-11"
-                        icon={view === 'write' ? <Eye /> : readOnlyDocument ? <X /> : <PenLine />}
+                        icon={historyOpen ? <X /> : <History />}
                         compact
-                        label={previewAction}
-                        key="preview"
+                        label={historyOpen ? copy.closeHistory : m.studio_workspace_versions({}, options)}
+                        key="history"
                         type="button"
-                        aria-controls={`${id}-canvas`}
-                        disabled={view === 'write' && Boolean(selected.snapshotPending || selected.uploading)}
-                        onClick={() => {
-                          if (view === 'preview') return closePreview();
-                          focusPreview.current = true;
-                          setView('preview');
-                        }}
+                        variant="ghost"
+                        aria-expanded={historyOpen}
+                        aria-controls={`${id}-history`}
+                        disabled={!historyOpen && (blocked || selected.snapshotPending || selected.uploading)}
+                        onClick={(event) =>
+                          historyOpen
+                            ? closeHistory()
+                            : showHistory(event.detail === 0 && document.activeElement === event.currentTarget)
+                        }
                       />
+                    </div>
+                    {!historyOpen && view === 'write' ? tools.trigger : null}
+                    {conflictKey && !conflictOpen && !historyOpen && view === 'write' ? (
+                      <Button
+                        className="ui-control"
+                        ref={conflictButton}
+                        type="button"
+                        variant="outline"
+                        onClick={(event) => {
+                          conflictFocus.capture(event.currentTarget);
+                          closeConflict(null);
+                        }}
+                      >
+                        {conflictCopy.review}
+                      </Button>
                     ) : null}
-                    {!historyOpen && view === 'write' ? <TrialActions /> : null}
-                    <ToolbarButton
-                      className="max-sm:min-h-11 max-sm:min-w-11"
-                      icon={historyOpen ? <X /> : <History />}
-                      compact
-                      label={historyOpen ? copy.closeHistory : m.studio_workspace_versions({}, options)}
-                      key="history"
-                      type="button"
-                      variant="ghost"
-                      aria-expanded={historyOpen}
-                      aria-controls={`${id}-history`}
-                      disabled={!historyOpen && (blocked || selected.snapshotPending || selected.uploading)}
-                      onClick={(event) =>
-                        historyOpen
-                          ? closeHistory()
-                          : showHistory(event.detail === 0 && document.activeElement === event.currentTarget)
-                      }
-                    />
+                    {!readOnlyDocument && !selected.conflicted ? (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        disabled={
+                          !selected.source.permissions.edit ||
+                          state.deviceNativeBlocked ||
+                          Boolean(state.operation) ||
+                          (unresolved && state.issue?.kind !== 'uncertain' && state.issue?.kind !== 'unavailable') ||
+                          selected.snapshotPending ||
+                          selected.invalid ||
+                          selected.uploading ||
+                          !selected.title.trim() ||
+                          (!selected.dirty && !unresolved)
+                        }
+                        onClick={() => void controller.save()}
+                      >
+                        {m.studio_workspace_save({}, options)}
+                      </Button>
+                    ) : null}
                   </div>
-                  {conflictKey ? (
-                    <Button
-                      className="ui-control"
-                      ref={conflictButton}
-                      type="button"
-                      variant="outline"
-                      aria-haspopup="dialog"
-                      aria-expanded={conflictOpen}
-                      onClick={() => setReviewingConflict(conflictOpen ? null : conflictKey)}
-                    >
-                      {conflictCopy.review}
-                    </Button>
-                  ) : null}
-                  {!readOnlyDocument ? (
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      disabled={
-                        !selected.source.permissions.edit ||
-                        state.deviceNativeBlocked ||
-                        selected.conflicted ||
-                        Boolean(state.operation) ||
-                        (unresolved && state.issue?.kind !== 'uncertain' && state.issue?.kind !== 'unavailable') ||
-                        selected.snapshotPending ||
-                        selected.invalid ||
-                        selected.uploading ||
-                        !selected.title.trim() ||
-                        (!selected.dirty && !unresolved)
-                      }
-                      onClick={() => void controller.save()}
-                    >
-                      {m.studio_workspace_save({}, options)}
-                    </Button>
-                  ) : null}
-                </div>
-              </ActionBar>
-              <ResourceDetailsDialog
-                label={conflictCopy.review}
-                triggerRef={conflictButton}
-                locale={locale}
-                open={conflictOpen}
-                onOpenChange={(open) => {
-                  if (!open) setReviewingConflict(null);
-                }}
-              >
-                {conflictOpen ? (
-                  <StudioRevisionConflict
-                    key={conflictKey}
-                    controller={controller}
-                    selected={selected}
-                    onCancel={() => {
-                      setReviewingConflict(null);
-                    }}
-                  />
-                ) : null}
-              </ResourceDetailsDialog>
+                </ActionBar>
+                <div hidden={view !== 'write' || historyOpen}>{tools.ribbon}</div>
+              </div>
               {/* Visibility never replaces the editor, its selection, undo or upload owners. */}
               <section
                 id={`${id}-canvas`}
                 ref={writingCanvas}
                 hidden={view !== 'write' || historyOpen}
-                onBlurCapture={(event) => authoringSelection.remember(event.target)}
                 aria-label={m.studio_workspace_write_region({}, options)}
                 className={
                   postBook ? 'studio-writing-canvas studio-stack gap-2!' : 'studio-writing-canvas studio-stack'
                 }
               >
-                {readOnlyDocument ? (
-                  <p ref={readOnlyTitle} tabIndex={-1} className="text-xl font-semibold">
-                    {documentTitle}
-                  </p>
-                ) : (
-                  <WritingTitle
-                    data-studio-title="true"
-                    label={m.studio_workspace_title({}, options)}
-                    id={`${id}-title`}
-                    value={selected.title}
-                    disabled={
-                      !selected.source.permissions.edit ||
-                      nativeCreationPending ||
-                      startingBook ||
-                      state.operation === 'publish' ||
-                      state.operation === 'withdraw' ||
-                      pendingDraftBlock ||
-                      (unresolved && Boolean(state.review))
-                    }
-                    onTitle={(title) => controller.changeTitle(title)}
-                  />
-                )}
-                {selected.source.native && controller.canEditBookCatalogueSubjects() ? (
-                  <BookCatalogueSubjects
-                    key={`book-catalogue-subjects:${postId}:${editorGeneration}`}
-                    subjectIds={selected.source.native.subjectIds}
-                    disabled={
-                      blocked ||
-                      selected.conflicted ||
-                      selected.snapshotPending ||
-                      selected.invalid ||
-                      selected.uploading ||
-                      state.deviceNativeBlocked ||
-                      state.deviceAutosaveSuspended
-                    }
-                    save={controller.saveBookCatalogueSubjects}
-                  />
-                ) : null}
-                {draftDeviceIdentity && editPosition.hasPosition ? (
-                  <div className="studio-action-row">
-                    <Button
-                      className="ui-control-sm"
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={blocked}
-                      onClick={() => {
-                        if (!editorCurrent() || !visibleWorkbenchTarget(writingCanvas.current)) return;
-                        setPositionUnavailable(editPosition.resume() ? null : positionVisit);
-                      }}
-                    >
-                      {m.studio_workspace_resume_editing({}, options)}
-                    </Button>
-                    {positionUnavailable === positionVisit ? (
-                      <p role="status">{m.studio_workspace_edit_position_unavailable({}, options)}</p>
+                <div className="editor-draft-layout">
+                  <DraftPanel {...tools.panel}>
+                    {selected.source.native && controller.canEditBookCatalogueSubjects() ? (
+                      <BookCatalogueSubjects
+                        key={`book-catalogue-subjects:${postId}:${editorGeneration}`}
+                        subjectIds={selected.source.native.subjectIds}
+                        disabled={
+                          blocked ||
+                          selected.conflicted ||
+                          selected.snapshotPending ||
+                          selected.invalid ||
+                          selected.uploading ||
+                          state.deviceNativeBlocked ||
+                          state.deviceAutosaveSuspended
+                        }
+                        save={controller.saveBookCatalogueSubjects}
+                      />
                     ) : null}
-                  </div>
-                ) : null}
-                <RichTextEditor
-                  {...extensions}
-                  {...editorPresentation}
-                  {...(upload ? { upload } : {})}
-                  labels={editorLabels}
-                  lang={language}
-                  key={`${postId}:${selected.editorGeneration}`}
-                  value={selected.body}
-                  appendBlocksRef={appendOutlineBlocks}
-                  label={
-                    input.profile.kind === 'book'
-                      ? m.studio_workspace_chapter_document({}, options)
-                      : m.studio_workspace_article_document({}, options)
-                  }
-                  className="studio-rich-text"
-                  toolbar="auto"
-                  readOnly={!selected.source.permissions.edit || startingBook}
-                  disabled={
-                    nativeCreationPending ||
-                    startingBook ||
-                    state.operation === 'publish' ||
-                    state.operation === 'withdraw' ||
-                    pendingDraftBlock ||
-                    (unresolved && Boolean(state.review))
-                  }
-                  {...(draftDeviceIdentity
-                    ? {
-                        onEditPosition: editPosition.record,
-                        editPositionRef: editPosition.restoreRef,
-                        outlineWordTarget: editorWordTarget(wordTarget, locale),
-                      }
-                    : {})}
-                  onChange={(body) => {
-                    if (editorCurrent()) controller.changeBody(body);
-                  }}
-                  onSnapshotPending={() => {
-                    if (editorCurrent()) controller.snapshotPending();
-                  }}
-                  onSnapshotError={() => {
-                    if (editorCurrent()) controller.snapshotError();
-                  }}
-                  onUploadState={(uploadState) => {
-                    if (editorCurrent()) controller.uploadState(uploadState !== 'ready');
-                  }}
-                  onSave={() => {
-                    if (editorCurrent()) void controller.save();
-                  }}
-                />
-                {canImportOutline ? (
-                  <BookOutlineImport
-                    key={`outline:${postId}:${editorGeneration}`}
-                    body={selected.body}
-                    disabled={
-                      canvas !== 'document' ||
-                      blocked ||
-                      nativeCreationPending ||
-                      selected.conflicted ||
-                      selected.snapshotPending ||
-                      selected.invalid ||
-                      selected.uploading
-                    }
-                    apply={importOutline}
-                  />
-                ) : null}
-                {deviceDraftViewer ? (
-                  <DeviceDraftControl controller={controller} viewer={deviceDraftViewer} selected={selected} />
-                ) : null}
-                <WorkbenchRegion title={copy.draftActions} attention={discard || selected.dirty}>
-                  <ExactVersionDetails exact={selected.source.revision.exact} />
-                  <div className="studio-action-row">
-                    {discard ? (
-                      <>
-                        <p>{m.studio_workspace_discard_prompt({}, options)}</p>
-                        <Button
-                          className="ui-control"
-                          type="button"
-                          variant="destructive"
-                          disabled={blocked || selected.uploading}
-                          onClick={() => {
-                            controller.discard();
-                            setDiscard(false);
-                          }}
-                        >
-                          {m.studio_workspace_discard({}, options)}
-                        </Button>
+                    {canImportOutline ? (
+                      <BookOutlineImport
+                        key={`outline:${postId}:${editorGeneration}`}
+                        body={selected.body}
+                        disabled={
+                          canvas !== 'document' ||
+                          blocked ||
+                          nativeCreationPending ||
+                          selected.conflicted ||
+                          selected.snapshotPending ||
+                          selected.invalid ||
+                          selected.uploading
+                        }
+                        apply={importOutline}
+                      />
+                    ) : null}
+                    {deviceDraftViewer ? (
+                      <DeviceDraftControl
+                        controller={controller}
+                        viewer={deviceDraftViewer}
+                        selected={selected}
+                        onNotice={setDeviceNotice}
+                      />
+                    ) : null}
+                    <ExactVersionDetails exact={selected.source.revision.exact} />
+                    <div className="studio-action-row">
+                      {discard ? (
+                        <>
+                          <p>{m.studio_workspace_discard_prompt({}, options)}</p>
+                          <Button
+                            className="ui-control"
+                            type="button"
+                            variant="destructive"
+                            disabled={blocked || selected.uploading}
+                            onClick={() => {
+                              controller.discard();
+                              if (selected.conflicted) void controller.open(selected.source.revision.exact.postId);
+                              setDiscard(false);
+                            }}
+                          >
+                            {m.studio_workspace_discard({}, options)}
+                          </Button>
+                          <Button
+                            className="ui-control"
+                            type="button"
+                            variant="outline"
+                            onClick={() => setDiscard(false)}
+                          >
+                            {m.studio_workspace_keep_changes({}, options)}
+                          </Button>
+                        </>
+                      ) : (
                         <Button
                           className="ui-control"
                           type="button"
                           variant="outline"
-                          onClick={() => setDiscard(false)}
+                          disabled={blocked || !selected.dirty || selected.uploading}
+                          onClick={() => setDiscard(true)}
                         >
-                          {m.studio_workspace_keep_changes({}, options)}
+                          {m.studio_workspace_discard_review({}, options)}
                         </Button>
-                      </>
-                    ) : (
-                      <Button
-                        className="ui-control"
-                        type="button"
-                        variant="outline"
-                        disabled={blocked || !selected.dirty || selected.uploading}
-                        onClick={() => setDiscard(true)}
-                      >
-                        {m.studio_workspace_discard_review({}, options)}
-                      </Button>
+                      )}
+                      {!selected.dirty && !selected.conflicted && (
+                        <Button
+                          className="ui-control"
+                          type="button"
+                          variant="outline"
+                          disabled={blocked || selected.snapshotPending || selected.uploading}
+                          onClick={() => void controller.open(selected.source.revision.exact.postId)}
+                        >
+                          {m.studio_workspace_reload({}, options)}
+                        </Button>
+                      )}
+                    </div>
+                  </DraftPanel>
+                  <div
+                    ref={writingSurface}
+                    className="editor-draft-page studio-stack"
+                    onBlurCapture={(event) => authoringSelection.remember(event.target)}
+                  >
+                    {conflictOpen && (
+                      <StudioRevisionConflict
+                        key={`review:${conflictKey}`}
+                        controller={controller}
+                        selected={selected}
+                        heading={conflictHeading}
+                        onCancel={() => {
+                          if (document.activeElement instanceof HTMLElement)
+                            conflictFocus.capture(document.activeElement);
+                          closeConflict(conflictKey);
+                        }}
+                        onResolve={() => {
+                          if (document.activeElement instanceof HTMLElement)
+                            conflictFocus.capture(document.activeElement);
+                        }}
+                      />
                     )}
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant="outline"
-                      disabled={blocked || selected.dirty || selected.snapshotPending || selected.uploading}
-                      onClick={() => void controller.open(selected.source.revision.exact.postId)}
-                    >
-                      {m.studio_workspace_reload({}, options)}
-                    </Button>
+                    {readOnlyDocument ? (
+                      <p ref={readOnlyTitle} tabIndex={-1} className="text-xl font-semibold">
+                        {documentTitle}
+                      </p>
+                    ) : (
+                      <WritingTitle
+                        data-studio-title="true"
+                        label={m.studio_workspace_title({}, options)}
+                        id={`${id}-title`}
+                        value={selected.title}
+                        disabled={
+                          !selected.source.permissions.edit ||
+                          nativeCreationPending ||
+                          startingBook ||
+                          state.operation === 'publish' ||
+                          state.operation === 'withdraw' ||
+                          pendingDraftBlock ||
+                          (unresolved && Boolean(state.review))
+                        }
+                        onTitle={(title) => controller.changeTitle(title)}
+                      />
+                    )}
+                    <RichTextEditor
+                      {...extensions}
+                      {...editorPresentation}
+                      {...(upload ? { upload } : {})}
+                      labels={editorLabels}
+                      lang={language}
+                      key={`${postId}:${selected.editorGeneration}`}
+                      value={selected.body}
+                      appendBlocksRef={appendOutlineBlocks}
+                      label={
+                        input.profile.kind === 'book'
+                          ? m.studio_workspace_chapter_document({}, options)
+                          : m.studio_workspace_article_document({}, options)
+                      }
+                      className="studio-rich-text"
+                      toolbar="always"
+                      toolbarHost={tools.toolbarHost}
+                      placeholder={writingControlsCopy(locale).placeholder}
+                      readOnly={!selected.source.permissions.edit || startingBook}
+                      disabled={
+                        nativeCreationPending ||
+                        startingBook ||
+                        state.operation === 'publish' ||
+                        state.operation === 'withdraw' ||
+                        pendingDraftBlock ||
+                        (unresolved && Boolean(state.review))
+                      }
+                      {...(draftDeviceIdentity
+                        ? {
+                            onEditPosition: editPosition.record,
+                            editPositionRef: editPosition.attach,
+                            outlineWordTarget: editorWordTarget(wordTarget, locale),
+                          }
+                        : {})}
+                      onChange={(body) => {
+                        if (editorCurrent()) controller.changeBody(body);
+                      }}
+                      onSnapshotPending={() => {
+                        if (editorCurrent()) controller.snapshotPending();
+                      }}
+                      onSnapshotError={() => {
+                        if (editorCurrent()) controller.snapshotError();
+                      }}
+                      onUploadState={(uploadState) => {
+                        if (editorCurrent()) controller.uploadState(uploadState !== 'ready');
+                      }}
+                      onSave={() => {
+                        if (editorCurrent()) void controller.save();
+                      }}
+                    />
                   </div>
-                </WorkbenchRegion>
+                </div>
               </section>
               {canvas === 'document' && view === 'preview' && !historyOpen ? (
                 <div
-                  className="outline-offset-4"
+                  className="outline-hidden"
                   ref={previewCanvas}
                   tabIndex={-1}
                   onKeyDown={(event) => {

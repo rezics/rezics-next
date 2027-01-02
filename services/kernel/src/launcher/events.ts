@@ -12,6 +12,10 @@ export function launcherEvents() {
 
   const report = Type.Object({ reportId: Type.String() }, { additionalProperties: false });
   return {
+    'com.rezics.launcher.studio.changed.v1': Type.Object(
+      { decisionId: Type.String() },
+      { additionalProperties: false },
+    ),
     'com.rezics.launcher.release.submitted.v1': release,
     'com.rezics.launcher.release.revoked.v1': release,
     'com.rezics.launcher.report.created.v1': report,

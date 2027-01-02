@@ -1,3 +1,4 @@
+import { nextCursorPage } from '../src/search/visited-pages';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient } from '@tanstack/react-query';
@@ -7,9 +8,10 @@ import { createAppealResolutionIntent } from '../src/moderation/appeal-resolutio
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { manuscriptAppealInput, readManuscriptAppeals } = await import('../src/moderation/manuscript-appeal-read');
+const { manuscriptAppealInput, readManuscriptAppeals, manuscriptAppealReadKey } =
+  await import('../src/moderation/manuscript-appeal-read');
 const { manuscriptAppealVisit } = await import('../src/moderation/manuscript-appeal-visit');
-const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
+const { privateReaderFingerprint, privateReaderHeaders } = await import('../src/moderation/private-reader-origin');
 const { readModerationAppealPage } = await import('../src/moderation/appeals-read');
 const { sendModerationAppealResolution } = await import('../src/moderation/actions');
 const { AppealReviewDetail } = await import('../src/moderation/workbench-appeal');
@@ -250,16 +252,18 @@ function startVisit(visit: ReturnType<typeof manuscriptAppealVisit>) {
   });
   return { stop: visit.start(), ready };
 }
-test('sparse paging, exact inspection and return retain the report and re-read only the captured cursor', async () => {
+test('an empty page advances automatically and inspection and return use the visible page’s exact cursor', async () => {
   const cache = new QueryClient();
   cache.setQueryData(['session'], session);
   const inputs: ManuscriptAppealInput[] = [];
+  const guards: (HeadersInit | undefined)[] = [];
   const locks: boolean[] = [];
   const visit = manuscriptAppealVisit(
     cache,
     { reportId, documentId, readerOrigin, onUnresolvedChange: (locked) => locks.push(locked) },
-    async (input) => {
+    async (input, _signal, headers) => {
       inputs.push(input);
+      guards.push(headers);
       if (input.selection) return inspect(exact).then((page) => ({ ...page, cursor: input.cursor ?? null }));
       return {
         documentId,
@@ -273,7 +277,8 @@ test('sparse paging, exact inspection and return retain the report and re-read o
   );
   const { ready, stop } = startVisit(visit);
   await ready;
-  await visit.next();
+  expect(visit.snapshot().address).toEqual({ documentId, cursor: 'after' });
+  expect(visit.snapshot().pages).toHaveLength(1);
   await visit.inspect(reportId);
   expect(inputs).toHaveLength(2);
   await visit.inspect(selection.id);
@@ -284,18 +289,59 @@ test('sparse paging, exact inspection and return retain the report and re-read o
   await visit.queue();
   await visit.restart();
   expect(inputs).toHaveLength(3);
+  const rejected = { outcome: 'reverse' as const, statement: 'Keep this correction.' };
+  await visit.afterConflict(generation, rejected);
+  expect(inputs).toHaveLength(3);
   visit.lock(generation, false);
+  await visit.afterConflict(generation, rejected);
+  expect(guards).toEqual(
+    await Promise.all(inputs.map((input) => privateReaderHeaders(readerOrigin, manuscriptAppealReadKey(input)))),
+  );
+  expect(visit.snapshot().conflict?.attempt).toEqual(rejected);
+  expect(visit.snapshot().locked).toBe(true);
+  await visit.afterConflict(generation, rejected);
+  visit.lock(visit.snapshot().generation, false);
   await visit.queue();
+  expect(visit.snapshot().pages.at(-1)?.page).toBe(1);
   expect(inputs).toEqual([
     { documentId },
     { documentId, cursor: 'after' },
+    { documentId, cursor: 'after', selection },
     { documentId, cursor: 'after', selection },
     { documentId, cursor: 'after' },
   ]);
   expect(visit.canCommand(generation)).toBe(false);
   visit.lock(generation, true);
-  expect(locks).toEqual([true, false]);
+  expect(locks).toEqual([true, false, true, false]);
   stop();
+});
+
+test('a later expired list address restarts once, without overriding a wait or following the rejected cursor again', async () => {
+  for (const mode of ['restart', 'wait', 'repeat']) {
+    const cache = new QueryClient();
+    cache.setQueryData(['session'], session);
+    const cursors: (string | null)[] = [];
+    const visit = manuscriptAppealVisit(
+      cache,
+      { reportId, documentId, readerOrigin },
+      async (input, _signal, headers) => {
+        expect(headers).toEqual(await privateReaderHeaders(readerOrigin, manuscriptAppealReadKey(input)));
+        const cursor = input.cursor ?? null;
+        const address = { documentId, readerOrigin, cursor };
+        cursors.push(cursor);
+        if (cursor) return { ...address, state: 'stale', ...(mode === 'wait' ? { wait: true as const } : {}) };
+        const empty = mode === 'repeat' && cursors.length > 1;
+        return { ...address, state: 'ready', appeals: empty ? [] : [{ ...selection, createdAt }], next: 'expired' };
+      },
+    );
+    const { ready, stop } = startVisit(visit);
+    await ready;
+    await visit.turn(visit.snapshot().generation, nextCursorPage(visit.snapshot().pages, 'expired')!);
+    expect(cursors).toEqual(mode === 'wait' ? [null, 'expired'] : [null, 'expired', null]);
+    expect(visit.snapshot().page.state).toBe(mode === 'restart' ? 'ready' : 'stale');
+    expect(!!visit.snapshot().restarted).toBe(mode === 'restart');
+    stop();
+  }
 });
 
 test('replacement closes a selected or delayed review permanently, including the same account returning', async () => {
@@ -304,13 +350,13 @@ test('replacement closes a selected or delayed review permanently, including the
     cache.setQueryData(['session'], session);
     const response = Promise.withResolvers<ManuscriptAppealRead>();
     const locks: boolean[] = [];
-    let original: AbortSignal | undefined;
+    const original = Promise.withResolvers<AbortSignal>();
     const visit = manuscriptAppealVisit(
       cache,
       { reportId, documentId, readerOrigin, onUnresolvedChange: (value) => locks.push(value) },
       async (input, signal) => {
         if (input.selection) {
-          original = signal;
+          original.resolve(signal);
           return response.promise;
         }
         return {
@@ -326,6 +372,7 @@ test('replacement closes a selected or delayed review permanently, including the
     const { ready, stop } = startVisit(visit);
     await ready;
     const loading = visit.inspect(selection.id);
+    const signal = await original.promise;
     const generation = visit.snapshot().generation;
     if (!delayed) {
       response.resolve(await inspect(exact));
@@ -335,7 +382,7 @@ test('replacement closes a selected or delayed review permanently, including the
     }
     cache.setQueryData(['session'], { ...session, csrfToken: 'changed' });
     cache.setQueryData(['session'], session);
-    expect(original?.aborted).toBe(true);
+    expect(signal.aborted).toBe(true);
     if (delayed) response.resolve(await inspect(exact));
     await loading;
     await visit.refresh();

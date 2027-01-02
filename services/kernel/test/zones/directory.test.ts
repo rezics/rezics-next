@@ -86,7 +86,7 @@ test('the public directory follows current native Zone disclosure and resumes in
     'operator',
     'POST',
     `/v1/zones/${first.id}:takedown`,
-    { pointers: ['/labels/en', '/primaryLanguage', '/introductions/en'] },
+    { pointers: ['/labels/en', '/primaryLanguage', '/introductions/en', '/pages/0/document/content/0/props/text'] },
     fixture.conditional(first.revision),
   );
   expect(redaction.status, JSON.stringify(redaction.body)).toBe(200);
@@ -111,6 +111,7 @@ test('the public directory follows current native Zone disclosure and resumes in
     const target = await fixture.read(id);
     expect(target.status).toBe(200);
     expect(target.body.reads).toEqual({});
+    if (id === first.id) expect(target.body.document.content[0].props.text).toBe('');
   }
   for (const hidden of [privateRoom, withdrawn, deleted]) expect((await fixture.read(hidden.id)).status).toBe(404);
   expect((await fixture.read(unlisted.id)).status).toBe(200);
@@ -140,7 +141,40 @@ test('the public directory follows current native Zone disclosure and resumes in
 
   const toHide = [first, second, third].find(({ id }) => id === expected[1])!;
   const current = await fixture.configuration(toHide.id);
-  await publish(current.body.zone, 'private');
+  const body = { pointers: ['/pages/0/document/content/0/type'] };
+  const withheld = await fixture.call(
+    'operator',
+    'POST',
+    `/v1/zones/${toHide.id}:takedown`,
+    body,
+    fixture.conditional(current.body.zone.revision),
+  );
+  expect(withheld.status, JSON.stringify(withheld.body)).toBe(200);
+  expect((await fixture.read(toHide.id)).status).toBe(404);
+  expect((await list(24)).zones.map(({ id }) => id)).toEqual([expected[0]!, expected[2]!]);
+  const skipped = await list(1, beforeSecond);
+  expect(skipped.zones).toEqual([]);
+  expect(skipped.next).toBeString();
+  const remaining: string[] = [];
+  for (let position = skipped.next, turn = 0; position && turn < 8; turn++) {
+    const page = await list(1, position);
+    remaining.push(...page.zones.map(({ id }) => id));
+    position = page.next;
+  }
+  expect(remaining).toEqual([expected[2]!]);
+  expect((await fixture.read(expected[2]!)).status).toBe(200);
+
+  const released = await fixture.call(
+    'operator',
+    'POST',
+    `/v1/zones/${toHide.id}:releaseTakedown`,
+    body,
+    fixture.conditional(withheld.body.zone.revision),
+  );
+  expect(released.status, JSON.stringify(released.body)).toBe(200);
+  expect((await fixture.read(toHide.id)).status).toBe(200);
+  expect((await list(1, beforeSecond)).zones.map(({ id }) => id)).toEqual([toHide.id]);
+  await publish(released.body.zone, 'private');
   const resumed = await list(1, beforeSecond);
   expect(resumed.zones.every(({ id }) => id > expected[1]!)).toBe(true);
   expect((await list(24)).zones.map(({ id }) => id)).toEqual([expected[0]!, expected[2]!]);

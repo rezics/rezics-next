@@ -79,16 +79,18 @@ export async function readIsbnEditions(
           return new Set(ids.filter((id) => result[id]?.allowed === true));
         };
 
-        const { rows: keys } = await client.query<{ route: number; id: string; release: string | null }>(readKeys.sql, [
-          isbn,
-          MAX_ISBN_EDITIONS + 1,
-        ]);
+        const rows = await readKeys.run(client, { isbn, key_limit: MAX_ISBN_EDITIONS + 1 });
+        const [first] = rows;
+        if (!first) return { complete: false, editions: [] };
+        if (rows.length === 1 && first.id === null && first.route === null) return { complete: true, editions: [] };
+        const keys = rows.map(({ id, route, release }) => {
+          if (id === null || route === null || routeOf(id) !== route)
+            throw new Error('ISBN lookup returned an unroutable Subject');
+          return { id, release };
+        });
         let complete = keys.length <= MAX_ISBN_EDITIONS;
         const window = keys.slice(0, MAX_ISBN_EDITIONS);
-        const ids = window.map(({ route, id }) => {
-          if (routeOf(id) !== route) throw new Error('ISBN lookup returned an unroutable Subject');
-          return id;
-        });
+        const ids = window.map(({ id }) => id);
         const types = await readItemTypes(client, ids);
         const readable = await allowed(ids.filter((id) => types.get(id) === EDITION));
         const releases = new Map<string, Release | null>([[active.digest, active.release]]);

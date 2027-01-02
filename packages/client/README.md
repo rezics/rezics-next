@@ -36,6 +36,9 @@ The CLI and MCP expose this projection under `error`. Private details and extens
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
 
+The [Pages and Blogs client](blog.md) uses the same viewer for a publisher’s desk, article revisions,
+publication, classification, comments and subscriptions. Use an anonymous client for a public build.
+
 Use the [Drive client](src/drive.ts) to resume an upload after verifying the local file, stream a selected
 version or inspect ownership totals. [Drive commands](../../services/kernel/src/content/files/README.md)
 cover storage policy, transfer, review, synchronization and guest downloads.
@@ -360,6 +363,31 @@ Each check sends at most one POST. Stop by withholding checks. If the host reply
 and no live handle remains, restart from the first page. Unfinished positions expire
 after five minutes idle and native cursors after 15 minutes at most. After expiry, eviction,
 denial or a lost session, discard the handle. Reopen without a cursor only under current access.
+
+## Read an event timeline
+
+The Subjects tool `subject_search_events` and [searchEvents](src/event-search.ts) use
+`subject.search` with `representation: 'events-v1'`. Pass `language` and optional `collectionId`
+to the agent, or `languages` and a Collection filter to the SDK.
+
+```ts
+import { searchEvents } from '@rezics/client/event-search';
+
+const page = await searchEvents(client, {
+  languages: ['en'],
+  filter: { collection: { id: collectionId } },
+  events: {
+    axis: 'calendar',
+    range: { gte: '1993', lte: '1995-05' },
+    relations: [{ property: 'wdt:P710', in: [participantId], role: authorRoleId }],
+  },
+});
+```
+
+Pass the same arguments and `cursor: page.next` for a continuation. A preparing page carries no
+results. An empty ready page can have a continuation. Only a null position ends the visit.
+Discard positions when the selection or reader changes. [Event criteria](../filter/README.md#event-timelines)
+describe the separate work clock and inclusive progress gate.
 
 ## Find Subjects by About text
 

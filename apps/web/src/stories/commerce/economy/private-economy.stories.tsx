@@ -239,9 +239,11 @@ function spotFixture(
   canPlace = false,
   fills = spot.selected.fills,
   trades?: typeof spot.selected.trades.trades,
+  settling = false,
 ) {
   return () => {
     let reads = 0;
+    let fillReads = 0;
     return preparePrivateRoute(async (path, request) => {
       if (path === '/v1/viewerActions' && request.method === 'POST') {
         const resource = { type: 'access.account', id: storyViewerId };
@@ -280,7 +282,19 @@ function spotFixture(
         return Response.json(quote);
       }
       if (path === selected + '/orders/' + order.orderId) return Response.json(order);
-      if (path === selected + '/orders/' + order.orderId + '/fills') return Response.json(fills);
+      if (path === selected + '/orders/' + order.orderId + '/fills') {
+        if (!settling) return Response.json(fills);
+        const initial = {
+          next: null,
+          fills: fills.fills.map(({ settledAt: _time, statementOperations: _legs, ...terms }) => ({
+            ...terms,
+            status: 'pending',
+          })),
+        };
+        return Response.json(fillReads++ ? fills : initial, {
+          headers: { 'rezics-spot-fills-revision': 'a'.repeat(64) },
+        });
+      }
     });
   };
 }
@@ -299,7 +313,7 @@ const matchedFills = {
     },
   })),
 };
-const samePriceFills = spotFixture(spot.selected.quote, false, matchedFills);
+const samePriceFills = spotFixture(spot.selected.quote, false, matchedFills, undefined, true);
 const spotPath = `/economy/market?instrument=${instrument.instrumentId}`;
 
 const tradeHistory = spotFixture(
@@ -343,6 +357,8 @@ export const SamePriceFills: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.economy_your_fills());
+    await expect(canvas.getAllByText(m.economy_settlement_pending())).toHaveLength(2);
+    await waitFor(() => expect(canvas.queryByText(m.economy_settlement_pending())).toBeNull(), { timeout: 8000 });
     for (const leg of ['base', 'quote'] as const) {
       const asset = leg === 'base' ? instrument.baseAssetId : instrument.quoteAssetId;
       const ids = matchedFills.fills.map((fill) => fill.statementOperations[leg]);
@@ -794,7 +810,9 @@ export const ItemPurchaseReview: Story = {
 
     const receipt = within(await canvas.findByRole('region', { name: m.economy_selected_trade() }));
     await expect(receipt.getByText(shortenIdentifier(sellerTradeId))).toBeVisible();
-    await expect(receipt.getByText(m.economy_completed_item())).toBeVisible();
+    await expect(receipt.getByText(m.economy_delivering_item())).toBeVisible();
+    await expect(await receipt.findByText(m.economy_completed_item(), {}, { timeout: 8000 })).toBeVisible();
+    await expect(canvas.getAllByText(m.economy_completed_item())).toHaveLength(2);
     await expect(itemPurchaseAttempts()).toEqual([
       { listingId: sellerListingId, key: expect.stringMatching(/^"[a-f0-9-]{36}"$/), body: { revision: '1' } },
     ]);

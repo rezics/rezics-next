@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 import type { CollectionVisibility } from './ports/library';
 import type {
   CollectionVisibilityWrite,
@@ -92,6 +93,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
     private ambient: SettingsAmbient,
     isCurrent: () => boolean = () => true,
     private canWrite: () => boolean = isCurrent,
+    private canRead: () => boolean = isCurrent,
   ) {
     super(
       {
@@ -296,6 +298,9 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
                 nativeFailure: answer.failure,
               },
         );
+        if (answer.reason === 'conflict' || (answer.reason === 'unavailable' && !answer.failure)) {
+          await this.checkAfterWrite(generation);
+        }
         return;
       }
       const receipt = answer.collection;
@@ -305,7 +310,12 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         receipt.revision !== attempt.revision + 1 ||
         receipt.visibility !== attempt.visibility
       ) {
-        this.update({ phase: this.state.receipt ? 'readback' : 'uncertain', failure: 'unavailable' });
+        this.update({
+          phase: this.state.receipt ? 'readback' : 'uncertain',
+          failure: 'unavailable',
+          outcomeUnknown: !this.state.receipt,
+        });
+        await this.checkAfterWrite(generation);
         return;
       }
       if (!recovering) {
@@ -325,7 +335,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
       // A replay receipt is historical. Read current native state without replacing a later draft.
       const originalReceipt = { id: receipt.id, revision: receipt.revision, visibility: receipt.visibility };
       this.commandRetryAt = 0;
-      const readWaiting = this.currentReadWaiting();
+      const readWaiting = this.currentReadWaiting() || !this.canRead();
       this.update({
         desired: this.state.intent ?? receipt.visibility,
         phase: readWaiting ? 'readback' : 'reloading',
@@ -387,11 +397,17 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
           nativeFailure,
           outcomeUnknown: this.state.receipt ? false : true,
         });
+        if (!nativeFailure) await this.checkAfterWrite(generation);
       }
     }
   }
+  private async checkAfterWrite(generation: number) {
+    // Never follow a failed read or replay the command. Check only the original row, under live owner advice.
+    if (!this.live() || this.generation !== generation || this.state.receipt || this.commandWaiting()) return;
+    await this.reload();
+  }
   async reload() {
-    if (!this.live() || this.currentReadWaiting()) return;
+    if (!this.live() || !this.canRead() || this.currentReadWaiting()) return;
     const current = this.state.current ?? this.withheldVersion;
     const attempt = this.state.attempt;
     const collectionId = this.collectionId;
@@ -474,7 +490,10 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
   }
 }
 
-type PageState = {
+type PageAddress = { cursor: string | null; trail: PageTrail };
+type PageRequest = PageAddress & { replace: boolean };
+const firstAddress = (): PageAddress => ({ cursor: null, trail: startTrail(undefined) });
+type PageState = PageAddress & {
   collections: OwnedCollection[];
   next: string | null;
   window: number;
@@ -489,14 +508,25 @@ export type CollectionPrivacyPageRead = (cursor: string | null) => Promise<Colle
 
 export class CollectionPrivacyPager extends Observable<PageState> {
   private rows = new Set<() => boolean>();
-  private failedRequest: { cursor: string | null; replace: boolean } | null = null;
+  private failedRequest: PageRequest | null = null;
   private retryWait = 0;
   constructor(
     private read: CollectionPrivacyPageRead,
     private ambient: SettingsAmbient,
     isCurrent: () => boolean = () => true,
   ) {
-    super({ collections: [], next: null, window: 0, loaded: false, loading: false, failure: null }, isCurrent);
+    super(
+      {
+        ...firstAddress(),
+        collections: [],
+        next: null,
+        window: 0,
+        loaded: false,
+        loading: false,
+        failure: null,
+      },
+      isCurrent,
+    );
   }
   retryDeadline = () => this.retryWait;
   restartDeadline = () => this.retryWait;
@@ -507,6 +537,7 @@ export class CollectionPrivacyPager extends Observable<PageState> {
   };
   override dispose = () => {
     this.state = {
+      ...firstAddress(),
       collections: [],
       next: null,
       window: 0,
@@ -541,17 +572,30 @@ export class CollectionPrivacyPager extends Observable<PageState> {
   };
   private hasUnresolvedRows = () => [...this.rows].some((needsDecision) => needsDecision());
   retryReplacesRows = () => this.failedRequest !== null && this.state.collections.length > 0;
-  retryStartsAtFirstPage = () => this.failedRequest?.cursor === null;
+  retryAdvances = () => this.state.next !== null && this.failedRequest?.cursor === this.state.next;
   async load() {
     if (!this.live()) return;
-    if (this.state.loaded && this.state.next === null && !this.failedRequest) return;
-    await this.requestPage(this.failedRequest ?? { cursor: this.state.next, replace: false });
+    if (this.failedRequest) return this.requestPage(this.failedRequest);
+    if (!this.state.loaded) return this.requestPage({ ...firstAddress(), replace: false });
+    if (this.state.next !== null) return this.turn(this.state.window, this.state.next, 'next');
+  }
+  async turn(from: number, target: string | undefined, move: PageMove) {
+    if (!this.live() || this.state.window !== from || this.state.failure || !this.state.loaded) return;
+    const { cursor, trail, next } = this.state;
+    if (move === 'first' && target !== undefined) return;
+    if (move === 'next' && (target !== next || cursor === target || trail.prior.includes(target))) return;
+    if (move === 'previous' && !trail.prior.includes(target)) return;
+    await this.requestPage({
+      cursor: target ?? null,
+      trail: advanceTrail(trail, cursor ?? undefined, target, move),
+      replace: false,
+    });
   }
   async restart() {
     if (!this.live()) return;
-    await this.requestPage({ cursor: null, replace: true });
+    await this.requestPage({ ...firstAddress(), replace: true });
   }
-  private async requestPage(request: { cursor: string | null; replace: boolean }) {
+  private async requestPage(request: PageRequest) {
     if (!this.live() || this.waitingFor()) return;
     if (this.state.loading || this.hasUnresolvedRows()) return;
     const generation = ++this.generation;
@@ -573,6 +617,7 @@ export class CollectionPrivacyPager extends Observable<PageState> {
               {
                 failure: read.reason,
                 nativeFailure: read.failure,
+                ...firstAddress(),
                 collections: [],
                 next: null,
                 window: this.state.window + 1,
@@ -592,6 +637,8 @@ export class CollectionPrivacyPager extends Observable<PageState> {
       const rows = new Map<string, OwnedCollection>();
       for (const row of read.value.collections.slice(0, 20)) if (!rows.has(row.id)) rows.set(row.id, row);
       this.update({
+        cursor: request.cursor,
+        trail: request.trail,
         collections: [...rows.values()],
         next: read.value.next,
         window: this.state.window + 1,

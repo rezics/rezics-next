@@ -100,7 +100,10 @@ the full name on the link. Put the entry menu and selection in opposite bottom c
 On covers narrower than 88px, move selection to the top corner so the two 44px targets stay separate.
 Keep the primary link independent of both controls. On a phone the list leaves dates to the
 [shelf record](#inspect-a-shelf-record).
-The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
+The summary reads again when Entry-list admission arrives or its dispatch credentials change.
+After a saved state, removal or undo, immediately discard any earlier count response. Coalesce newly
+acknowledged bulk outcomes into one fresh count read after 200 visible online milliseconds.
+Keep a retry for an unavailable count or dependency. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. Leave site search global, omit shelf filters and show one
 **Browse** action alongside imports admitted for their registered preview operations. Browse opens the public
@@ -138,7 +141,8 @@ for a [CSV inventory](#download-a-shelf-inventory). Recheck each selected page a
 ### Filter private dates
 
 Use the [native private date page](../../../../../services/kernel/src/library/shelf-contract.md#http) when eligible.
-The selector offers every addressable page above the works, with another control after long pages.
+Use [numbered links](../../../../../docs/design/lists.md#moving-through-a-list) by the heading and again after long pages.
+Either ellipsis opens the same jump. A successful move focuses Tracked entries and preserves the effective order.
 A larger shelf shows its full tracked page count and the jump limit, then continues by opaque cursor.
 A page outside the current range offers the nearest selectable end and a first-page link. A sparse FULL
 page names the omission and keeps its page position. Label shelves, title, score, priority and uncounted
@@ -190,8 +194,9 @@ empty text and later cleared values. Retirement applies to the session and remai
 ### Check chapter releases from a shelf record
 
 For a disclosed `bf:Instance`, the reader can expand **Chapters since I added this edition** in the
-tracked shelf record. Check only the exact Subject on the current entry. Ask for one page of two
-associated publications per action. Keep the continuation even on a page without a qualifying chapter.
+tracked shelf record. Check only the exact Subject on the current entry. Read up to four pages of two
+associated publications per action. Continue until a page has a qualifying chapter or the list ends.
+Keep the last cursor and offer another turn if all four pages are empty.
 Retry the interrupted page with its original cursor. A refused read clears its links.
 
 Show at most the latest disclosed chapter per publication. Compare its
@@ -216,8 +221,9 @@ The [Catalogue reader](../../features/catalogue/recent-subject-changes.ts) autho
 window on each request. Use its current public Subject to reconstruct each exact revision link.
 Keep the upper bound from the first page. A later head offers a fresh check.
 
-Follow the opaque continuation through empty pages and keep the most recent 15 loaded rows in this
-disclosure. A temporary failure retains the same cursor. A repeated cursor, changed identity, regressing
+Opening this disclosure reads the latest revisions. Reapply local lower-bound edits to that first turn.
+A fresh check discards it. Follow the opaque continuation through empty pages, up to four pages per
+turn, and keep the most recent 15 loaded rows in this disclosure. A temporary failure retains the same cursor. A repeated cursor, changed identity, regressing
 head or refused read retires the result. Opening an exact revision preserves the shelf tab.
 In the [shelf example](../../stories/library/shelf/entry-chapters.stories.tsx), choose the 2023 edition,
 enter 6 and retry the interrupted page. Revision 9 is missing. The 1998 edition has no available history.
@@ -318,12 +324,10 @@ the existing application defaults. Layouts use an exact absolute-IRI type scope 
 otherwise use `all`. Settings edits `all` and individual admitted types. Grid sizes map `small`/`medium`/`large` to the current `s`/`m`/`l`
 controls. `last_activity`, `added` and `finished` map to the currently admitted native Library date orders. Saved
 `title` is available in Settings in both directions and uses the native localized title order and its
-explicit bounded preparation step. An acknowledged
-step triggers the current native page read. If the page still needs preparation, the owner can start a new step
-or retry the page. Priority order is selectable for a visit but is not a saved preference.
+[bounded preparation](../../../../../docs/capabilities/library/visits.md#personal-shelf-ordering). Priority order is selectable for a visit but is not a saved preference.
 Saved `rating` maps losslessly to the `personalScore` address and direction for each state, including `all`, and is an
 offered Settings choice. Native preparation or Content currentness can still refuse a visit: preparation uses the
-bounded score-installation step; currentness keeps date-order recovery. Release-date and progress orders remain saved and
+same bounded sequence of score installation steps; currentness keeps date-order recovery. Release-date and progress orders remain saved and
 are described as unavailable. The table maps the
 currently supplied cover, title, type, status, active progress, added, finished and last-activity fields. Unsupported
 creator, rating and started columns remain in the native preference array and never appear as Library controls.

@@ -395,6 +395,20 @@ test('private market trades a separately eligible published release and recovers
   const delivered = await deliver();
   expect(delivered).toMatchObject({ kind: 'ok', value: { observedGeneration: 2n } });
   expect(await deliver()).toEqual(delivered);
+  const exactCopy = inventoryPath + '?itemId=' + encodeURIComponent(registration.itemId);
+  expect(await (await request(exactCopy, sellerInventory)).json()).toEqual({ items: [], next: null });
+  expect(await (await request(exactCopy, buyerInventory)).json()).toEqual({
+    items: [
+      {
+        ...copy,
+        generation: '2',
+        listingId: null,
+        reserved: false,
+        transfers: [{ generation: '2', received: true, decidedAt: expect.any(String) }],
+      },
+    ],
+    next: null,
+  });
   expect(await (await request(inventoryPath, sellerInventory)).json()).toEqual({ items: [], next: null });
   expect(await (await request(inventoryPath, buyerInventory)).json()).toEqual({
     items: [{ ...copy, generation: '2', listingId: null, reserved: false }],
@@ -701,6 +715,11 @@ test('Inventory seeks only the holder’s copies and rechecks grant, scope and c
   expect(next).toBeString();
   const query = `?limit=1&cursor=${encodeURIComponent(next)}`;
   const continuation = inventoryPath + query;
+  expect((await request(continuation + '&itemId=copy-b', token)).status).toBe(400);
+  expect(await (await request(inventoryPath + '?itemId=copy-b', token)).json()).toEqual({
+    items: [{ ...copy, itemId: second.itemId, marketable: true, reserved: true, transfers: [] }],
+    next: null,
+  });
   expect(await (await request(continuation, token)).json()).toEqual({
     items: [{ ...copy, itemId: second.itemId, reserved: true, marketable: true }],
     next: null,

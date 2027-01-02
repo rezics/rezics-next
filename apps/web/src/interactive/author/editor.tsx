@@ -1,6 +1,7 @@
 import { downloadInteractiveSource, uploadInteractive } from '@rezics/client/interactive-post';
-import { buildInteractiveWeb, InteractiveWebError, type InteractiveWebPackage } from '@rezics/interactive-web';
+import { InteractiveWebError } from '@rezics/interactive-web';
 import type { InteractiveRequest, InteractiveResponse, InteractiveUpload } from '@rezics/operations/interactive-post';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -10,13 +11,18 @@ import { useId, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import type { CursorHistory } from '../../search/visited-pages';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { callInteractive } from '../client';
 import { InteractiveClient } from '../context';
 import { InteractivePlayer } from '../player';
+import { status } from '../review/session';
 import { stateTitle } from '../review/state';
 import { canResume, targetKey, type AuthorSelection } from './model';
-import { blankCode, buildInput, importWorkspace, restoreWorkspace, type Workspace } from './source';
+import { readSubmission, usePendingReview } from './review-status';
+import { useLocalPackage } from './use-local-package';
+import { blankCode, importWorkspace, restoreWorkspace, type Workspace } from './source';
 import { Choice, SourceEditor } from './source-editor';
 
 export type EditorProps = {
@@ -101,16 +107,25 @@ export function InteractiveEditor(props: EditorProps) {
   const { perform, failure, job, disabled, pause } = useAuthorRequest(props);
   const [source, setSource] = useState<Workspace>(() => blankCode());
   const [editing, setEditing] = useState(false);
-  const [prepared, setPrepared] = useState<{ build: InteractiveWebPackage; key: string }>();
   const [upload, setUpload] = useState<InteractiveUpload>();
+  const {
+    prepared,
+    error: packageError,
+    checking,
+    prepare,
+    fallback,
+  } = useLocalPackage(props.signal, disabled || pending || !!sealed, upload);
   const [sent, setSent] = useState(0);
   const [history, setHistory] = useState<InteractiveResponse['uploads']>();
+  const previous = useRef<CursorHistory | undefined>(undefined);
+  const retryUploads = useRef<string | undefined>(undefined);
   const [confirmed, setConfirmed] = useState<string>();
   const [withdrawVersion, setWithdrawVersion] = useState<number>();
   const attempt = useRef<{ fingerprint: string; key: string } | undefined>(undefined);
   const confirmationId = useId();
   const current = useRef(props);
   current.current = props;
+  const watch = usePendingReview(props, call, disabled || pending || withdrawVersion !== undefined);
   const version = review?.summary;
   const changed = review && review.fingerprint !== fingerprint;
   const held = version?.state === 'pending' || version?.state === 'approved';
@@ -127,21 +142,11 @@ export function InteractiveEditor(props: EditorProps) {
 
   function write(source: Workspace) {
     setSource(source);
-    setPrepared(undefined);
+    prepare(source);
     setConfirmed(undefined);
     setHistory(undefined);
+    retryUploads.current = undefined;
     update({ ...selection, sealed: undefined, review: undefined });
-  }
-
-  async function check(next: Workspace, signal: AbortSignal) {
-    const build = await buildInteractiveWeb(buildInput(next));
-    signal.throwIfAborted();
-    if (
-      upload &&
-      (build.manifest.source.sha256 !== upload.source.sha256 || build.manifest.output.sha256 !== upload.output.sha256)
-    )
-      throw new InteractiveWebError('invalid_source', 'index.html', m.interactive_author_reselect());
-    setPrepared({ build, key: crypto.randomUUID() });
   }
 
   function importSource(files: File[], folder: boolean) {
@@ -149,7 +154,6 @@ export function InteractiveEditor(props: EditorProps) {
       const next = await importWorkspace(files, folder, signal);
       signal.throwIfAborted();
       write(next);
-      await check(next, signal);
     });
   }
 
@@ -175,7 +179,7 @@ export function InteractiveEditor(props: EditorProps) {
 
   function selectSealed(receipt: InteractiveUpload) {
     setUpload(undefined);
-    setPrepared(undefined);
+    prepare();
     setSource(blankCode());
     setSent(0);
     setEditing(false);
@@ -200,18 +204,33 @@ export function InteractiveEditor(props: EditorProps) {
       if (cancelled.state !== 'cancelled') throw new Error('Upload still active');
       setUpload(undefined);
       setSent(0);
-      setPrepared(undefined);
+      prepare();
     });
   }
 
   function viewUploads(cursor?: string) {
     void perform('read', async (signal) => {
-      const result = await call('uploads', cursor ? { cursor } : {}, { signal });
-      signal.throwIfAborted();
-      setHistory({
-        ...result,
-        items: result.items.filter((item) => item.state !== 'cancelled' && canResume(target, item.target)),
+      const from = retryUploads.current ?? cursor;
+      const result = await readSparseWindows({
+        cursor: from ?? null,
+        signal,
+        current: props.current,
+        history: from ? previous.current : undefined,
+        read: async (address, signal) => {
+          retryUploads.current = address ?? undefined;
+          const result = await call('uploads', address ? { cursor: address } : {}, { signal });
+          return {
+            ...result,
+            items: result.items.filter((item) => item.state !== 'cancelled' && canResume(target, item.target)),
+          };
+        },
+        next: (result) => (result.items.length ? null : result.next),
       });
+      signal.throwIfAborted();
+      previous.current = result.history;
+      retryUploads.current = undefined;
+      setHistory({ ...result.value, next: result.reason === 'cycle' ? null : result.value.next });
+      if (result.reason === 'cycle') throw new Error('Repeated upload page');
     });
   }
 
@@ -226,7 +245,7 @@ export function InteractiveEditor(props: EditorProps) {
         props.replaceOpeningKey(active.target.idempotencyKey);
       }
       setHistory(undefined);
-      setPrepared(undefined);
+      prepare();
       if (active.state === 'sealed') selectSealed(active);
       else {
         setUpload(active);
@@ -271,14 +290,19 @@ export function InteractiveEditor(props: EditorProps) {
     if (!review || !held || withdrawVersion !== review.summary.version) return;
     void perform('review', async (signal) => {
       const { approvalId, version } = review.summary;
-      const summary = await call(
-        'withdraw',
-        { approvalId, expectedVersion: version },
-        {
-          signal,
-          idempotencyKey: approvalId + '-withdraw-' + version,
-        },
-      );
+      let summary;
+      try {
+        summary = await call(
+          'withdraw',
+          { approvalId, expectedVersion: version },
+          { signal, idempotencyKey: approvalId + '-withdraw-' + version },
+        );
+      } catch (error) {
+        if (![409, 412].includes(status(error))) throw error;
+        await nextVisibleRead(signal);
+        if (!props.current()) return;
+        summary = await readSubmission(call, review.summary, signal);
+      }
       signal.throwIfAborted();
       setWithdrawVersion(undefined);
       setConfirmed(undefined);
@@ -289,13 +313,9 @@ export function InteractiveEditor(props: EditorProps) {
   function refresh() {
     if (!review) return;
     void perform('review', async (signal) => {
-      const summary = await call('inspect', { role: 'author', approvalId: review.summary.approvalId }, { signal });
+      const summary = await readSubmission(call, review.summary, signal);
       signal.throwIfAborted();
-      if (
-        summary.approvalId !== review.summary.approvalId ||
-        summary.packageVersionId !== selection.sealed?.packageVersionId
-      )
-        throw new Error('Unexpected submission');
+      watch.restart();
       setWithdrawVersion(undefined);
       update({ ...selection, review: { ...review, summary } });
     });
@@ -315,7 +335,13 @@ export function InteractiveEditor(props: EditorProps) {
       ) : null}
       {!sealed && (
         <>
-          {upload && !prepared && <p role="status">{m.interactive_author_reselect()}</p>}
+          {packageError && (
+            <p role="alert" className="text-destructive">
+              {packageError}
+            </p>
+          )}
+          {checking && <p role="status">{m.interactive_author_loading()}</p>}
+          {upload && !prepared && !checking && !packageError && <p role="status">{m.interactive_author_reselect()}</p>}
           {prepared && (
             <p role="status" className="font-medium tabular-nums">
               {sizes(prepared.build.manifest)}
@@ -326,16 +352,16 @@ export function InteractiveEditor(props: EditorProps) {
               <Button type="button" className="ui-control" disabled={disabled} onClick={send}>
                 {upload ? m.interactive_author_resume() : m.interactive_author_upload()}
               </Button>
-            ) : (
+            ) : fallback ? (
               <Button
                 type="button"
                 className="ui-control"
                 disabled={disabled}
-                onClick={() => void perform('check', (signal) => check(source, signal))}
+                onClick={() => void perform('check', fallback)}
               >
                 {m.interactive_author_check()}
               </Button>
-            )}
+            ) : null}
             {job === 'upload' ? (
               <Button type="button" variant="outline" className="ui-control" onClick={pause}>
                 {m.interactive_author_pause()}
@@ -478,9 +504,12 @@ export function InteractiveEditor(props: EditorProps) {
               <span className="font-medium">
                 {changed ? m.interactive_author_changed() : stateTitle(version.state)}
               </span>
-              <Button type="button" variant="outline" className="ui-control" disabled={disabled} onClick={refresh}>
-                <RefreshCw aria-hidden="true" /> {m.interactive_author_refresh()}
-              </Button>
+              {watch.failed && <span role="alert">{m.studio_interactive_read_error()}</span>}
+              {!watch.active && !withdrawVersion && !job && (
+                <Button type="button" variant="outline" className="ui-control" disabled={disabled} onClick={refresh}>
+                  <RefreshCw aria-hidden="true" /> {m.interactive_author_refresh()}
+                </Button>
+              )}
               {held && (
                 <Button
                   type="button"

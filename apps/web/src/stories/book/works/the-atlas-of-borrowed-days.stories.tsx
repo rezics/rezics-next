@@ -65,6 +65,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 type Context = { canvasElement: HTMLElement };
+function nativePage(page: number) {
+  return { name: (name: string) => name.includes(m.library_window_number({ page })) };
+}
 function linkHref(link: HTMLElement) {
   const href = link.getAttribute('href');
   if (!href) throw new Error('Expected a destination on the Book link');
@@ -482,11 +485,11 @@ export const EditionCrossPage: Story = {
   play: async ({ canvasElement, canvas }) => {
     await atView({ canvasElement }, 'editions');
     await chooseEdition(canvasElement, bookEditions[2]!.id);
-    const next = await canvas.findByRole('link', { name: m.search_window_next() });
+    const next = await canvas.findByRole('link', nativePage(2));
     await expect(linkHref(next)).not.toContain(bookEditions[2]!.id);
     await userEvent.click(next);
     await chooseEdition(canvasElement, atlasEditions[0].id);
-    await expect(canvas.getByRole('link', { name: m.search_window_previous() })).toBeVisible();
+    await expect(canvas.getByRole('link', nativePage(1))).toBeVisible();
     await expect(
       canvas.getByRole('button', { name: m.literary_edition_selection({ count: 2, maximum: 3 }) }),
     ).toBeEnabled();
@@ -573,7 +576,7 @@ export const EditionReadingReturn: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByText(m.literary_edition_choose()));
-    await userEvent.click(await canvas.findByRole('link', { name: m.search_window_next() }));
+    await userEvent.click(await canvas.findByRole('link', nativePage(2)));
     const row = async (description: string) => {
       const detail = await canvas.findByText(description);
       return within(detail.closest('li')!);
@@ -642,7 +645,7 @@ export const EditionOverviewReturn: Story = {
   tags: ['!dev', 'interaction'],
   render: () => <BookStory state="edition-reading" view="editions" member={false} />,
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('link', { name: m.search_window_next() }));
+    await userEvent.click(await canvas.findByRole('link', nativePage(2)));
     const serial = within((await canvas.findByText('Web serial')).closest('li')!);
     await userEvent.click(serial.getByRole('link', { name: book.label + ' · Web serial' }));
     const read = await canvas.findByRole('link', { name: m.book_subject_read() });
@@ -958,7 +961,7 @@ export const EditionsPaginationInteraction: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: bookEditions[2]!.labels.en! })).toBeVisible();
-    const next = await canvas.findByRole('link', { name: m.search_window_next() });
+    const next = await canvas.findByRole('link', nativePage(2));
     const cursor = new URL(linkHref(next), window.location.origin).searchParams.get('cursor');
     await expect(cursor).toMatch(/^book-window-/);
     await userEvent.click(next);
@@ -974,7 +977,7 @@ export const EditionsComparisonInteraction: Story = {
   play: async (context) => {
     await atView(context, 'editions');
     const canvas = within(context.canvasElement);
-    const next = await canvas.findByRole('link', { name: m.search_window_next() });
+    const next = await canvas.findByRole('link', nativePage(2));
     const cursor = new URL(linkHref(next), window.location.origin).searchParams.get('cursor');
     await expect(cursor).toMatch(/^book-window-/);
     await userEvent.click(next);

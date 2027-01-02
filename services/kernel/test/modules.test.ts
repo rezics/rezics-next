@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
 import { migrate, schemaDump, schemaDumps } from '../scripts/database.ts';
-import { migratePlatform } from '../scripts/migrations.ts';
+import { migratePlatform, migrationLedger } from '../scripts/migrations.ts';
 import selfRead from '../src/access/permission-self-read.sql';
 import { closeDatabaseResources, dropTestDatabase } from './support/drop-test-database.ts';
 
@@ -71,8 +71,12 @@ test(
     const pool = new pg.Pool({ connectionString: target.href, max: 1 });
     await admin.query(`CREATE DATABASE ${platform}`);
     try {
+      const before = await migrationLedger(target.href, 'platform');
+      expect(before.applied).toBe(0);
+      expect(before.expected).toBeGreaterThan(0);
       for (let pass = 0; pass < 2; pass++) {
         await migratePlatform(target.href);
+        expect(await migrationLedger(target.href, 'platform')).toEqual({ ...before, applied: before.expected });
         const marker = await pool.query(`SELECT singleton FROM platform_control.installation
           WHERE transferred_at IS NULL AND to_regclass('semantic.subject') IS NULL`);
         expect(marker.rows).toEqual([{ singleton: true }]);

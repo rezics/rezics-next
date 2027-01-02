@@ -167,12 +167,24 @@ Budget one endpoint read per ordinary positive forward page with local targets a
 per 100 distinct non-date addresses. A check probes up to 100 members in each direction and
 200 distinct revision heads. A newer head can cost one further batch of endpoint reads plus
 label rows. Only mismatches need receiving writes, at most two holder updates and one target
-update per pair. For D live inbound rows, visibility restoration adds max(1, ceil(D/100))
+update per pair. For D live inbound rows, hiding or restoring the target adds max(1, ceil(D/100))
 target pages on a fixed cut, with up to 101 reads and 100 exact forward probes per page.
+Each exact installation check can also probe the target's security revision.
+For a visibility page or late installations after a security change, add one
+maintenance command per distinct holder home, at most 100 per page.
 A lost reply after enqueue can repeat that page and its remaining suffix. Membership counts
 are unchanged throughout key repair.
 
 ### Receiver ownership
+
+Semantic owns the [holder refresh](../events.ts) for [credited Search](../../search/docs/works-and-credits.md).
+Route one bounded group of at most 100 distinct Global holders to each holder home.
+Keep only their UUIDs in `data.subjects`. Leave the envelope subject absent so the
+[technical writer](../../history/contract/technical-events.ts) records zero account roles.
+This event has no locator or inverse delivery of its own. Subject and Discovery both
+reject a malformed group or a foreign address before writing. They re-read current
+Source independently. A replay may advance a position but cannot add a second
+membership or a second search identity.
 
 Each inbound receiving command [reads the latest redirect heads](../read-link-redirects.sql) once for
 the distinct targets in its page of at most 100 changes. A null head restores the original target.

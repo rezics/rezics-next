@@ -194,6 +194,10 @@ export class Workbench {
     return () => this.revocationObservers.delete(notify);
   }
 
+  onActivityChanged(notify: () => void) {
+    return this.activity.onChange(notify);
+  }
+
   listActivity() {
     return this.activity.list();
   }
@@ -535,7 +539,13 @@ export class Workbench {
         });
       }
       await checkSnapshot();
-      return { files, game: access.loader.game, owner: access.owner.manifest.id, revision: view.revision };
+      return {
+        files,
+        orderable: view.orderable,
+        game: access.loader.game,
+        owner: access.owner.manifest.id,
+        revision: view.revision,
+      };
     });
   }
 

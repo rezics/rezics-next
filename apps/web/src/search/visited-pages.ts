@@ -32,16 +32,46 @@ export function rememberCursor(history: CursorHistory | undefined, cursor: strin
 }
 
 /** Replacing page readers can walk back, then use the same forward cursor again. */
-export type CursorPage = Readonly<{ cursor?: string; checkpoint?: CursorCheckpoint }>;
+export type CursorPage = Readonly<{ cursor?: string; checkpoint?: CursorCheckpoint; page?: number }>;
 
 export function firstCursorPage(cursor?: string): CursorPage[] {
   return [cursor ? { cursor, checkpoint: advanceCheckpoint(undefined, cursor) } : {}];
 }
 
 export function nextCursorPage(pages: readonly CursorPage[], cursor: string): CursorPage[] | undefined {
-  const checkpoint = pages.at(-1)?.checkpoint;
+  const current = pages.at(-1);
+  const checkpoint = current?.checkpoint;
   if (checkpoint?.anchor === cursor || pages.some((page) => page.cursor === cursor)) return;
-  return [...pages.slice(-8), { cursor, checkpoint: advanceCheckpoint(checkpoint, cursor) }];
+  const page = current?.cursor ? current.page : 1;
+  return [
+    ...pages.slice(-8),
+    { cursor, checkpoint: advanceCheckpoint(checkpoint, cursor), ...(page === undefined ? {} : { page: page + 1 }) },
+  ];
+}
+
+/** A clipped address keeps its original rank. Deep links stay unnumbered until restart. */
+export function cursorPageNavigation(
+  pages: readonly CursorPage[],
+  offered: string | null | undefined,
+  select: (pages: CursorPage[], trigger: HTMLButtonElement, keyboard: boolean) => void,
+) {
+  const current = pages.at(-1);
+  const prior = pages.slice(0, -1).map((page) => page.cursor);
+  const forward = offered ? nextCursorPage(pages, offered) : undefined;
+  return {
+    current: current?.cursor,
+    offered: forward ? offered : null,
+    trail: { page: current?.cursor ? (current.page ?? null) : 1, prior },
+    onSelect(target: string | undefined, move: PageMove, trigger: HTMLButtonElement, keyboard = false) {
+      if (move === 'first') return select(firstCursorPage(), trigger, keyboard);
+      if (move === 'next') {
+        if (forward && target === offered) select(forward, trigger, keyboard);
+        return;
+      }
+      const index = prior.lastIndexOf(target);
+      if (index >= 0) select(pages.slice(0, index + 1), trigger, keyboard);
+    },
+  };
 }
 
 export function startTrail(cursor: Cursor, returning?: number | null): PageTrail {

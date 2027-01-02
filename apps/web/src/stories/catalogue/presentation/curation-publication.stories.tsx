@@ -47,6 +47,7 @@ function PublicationStory({ scenario }: { scenario: Scenario }) {
   const transport = useMemo((): CurationEditorTransport => {
     let request = 0;
     let digest = profileDigest(initialProfile);
+    let active = opening(initialProfile, 7);
     const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const wire = input instanceof Request ? input : new Request(String(input), init);
       const body = (await wire.json()) as { profile?: PresentationProfile; expected_head?: number };
@@ -74,12 +75,14 @@ function PublicationStory({ scenario }: { scenario: Scenario }) {
             : publish
               ? { digest }
               : { digest, head: body.expected_head! + 1 };
+      if (status === 409) active = opening(initialProfile, 9);
+      if (status === 200 && !publish) active = opening(editedProfile, body.expected_head! + 1);
       return new Response(JSON.stringify(result), { status, headers: { 'content-type': 'application/json' } });
     }) as typeof globalThis.fetch;
     const client = createKernelClient('https://kernel.invalid', { fetch });
     const authorization = 'Bearer story-session';
     const read = async () => {
-      const current = opening(initialProfile, scenario === 'current-head-conflict' && request >= 2 ? 9 : 7);
+      const current = active;
       if (scenario === 'revoked-replay' && request > 2)
         return { ...current, advice: { ...current.advice, activate: 'denied' as const } };
       return current;
@@ -151,6 +154,7 @@ async function retry(canvasElement: HTMLElement, name: string) {
 async function expectPublished(canvasElement: HTMLElement, head: number) {
   const canvas = within(canvasElement);
   await expect(await canvas.findByText(m.presentation_editor_published())).toBeVisible();
+  await waitFor(() => expect(canvas.getAllByText(m.curation_advice_allowed())).toHaveLength(2));
   const receipt = await openResourceDetails(
     canvas.getByRole('region', { name: m.presentation_editor_publication_details() }),
     m.presentation_editor_publication_details(),
@@ -194,7 +198,6 @@ export const CurrentHeadConflict: Story = {
     );
     await userEvent.click(canvas.getByRole('button', { name: m.curation_reconcile() }));
     await canvas.findByText(m.curation_reconciled());
-    await userEvent.click(await canvas.findByRole('button', { name: m.curation_advice_refresh() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.curation_publish() })).toBeEnabled());
     await submit(canvasElement);
     await expectPublished(canvasElement, 10);
@@ -208,7 +211,7 @@ export const RevokedReplay: Story = {
     await canvas.findByText(m.curation_partial());
     await retry(canvasElement, m.curation_retry_activation());
     await expect(await canvas.findByText(m.curation_forbidden())).toBeVisible();
-    await userEvent.click(await canvas.findByRole('button', { name: m.curation_advice_refresh() }));
+    await expect(await canvas.findByText(m.curation_advice_denied())).toBeVisible();
     await waitFor(() => expect(canvas.getByRole('button', { name: m.curation_retry_activation() })).toBeDisabled());
     await expect(canvas.queryByText(m.presentation_editor_published())).toBeNull();
   },

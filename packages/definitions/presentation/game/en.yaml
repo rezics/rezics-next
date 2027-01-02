@@ -4,6 +4,25 @@ types:
   wd:Q20631656: 'game release'
   wd:Q209163: 'add-on'
 properties:
+  rezics:gameDistributionOf: "Content edition or bundle"
+  rezics:gameIncludedRelease: "Included release"
+  rezics:gameRequiredRelease: "Required base release"
+  rezics:gameMarket: "Markets"
+  rezics:gameAccessStage: "Access stage"
+  rezics:gameEligibility: "Who can join"
+  rezics:gameApplicationsThrough: "Application deadline"
+  rezics:gameApplicationUrl: "Playtest application"
+  rezics:gameFeedbackUrl: "Feedback page"
+  rezics:gameSaveTransfer: "Save transfer to the full game"
+  rezics:gameDeviceTest: "Device test"
+  rezics:gameDeviceName: "Device"
+  rezics:gameTestSource: "Test source"
+  rezics:gameTestResult: "Result"
+  rezics:gameController: "Input device"
+  rezics:gameTextReadability: "Text readability"
+  rezics:gameAccessibility: "Accessibility options"
+  rezics:gameInterfaceLanguage: "Interface"
+  rezics:gameAudioLanguage: "Audio"
   wdt:P1889: different from
   wdt:P144: based on
   schema:game: "game"
@@ -29,10 +48,13 @@ properties:
   rezics:releaseSupersedes: supersedes
   wdt:P437: distribution format
   wdt:P408: software engine
+  rezics:gamePlayMode: play mode
+  rezics:gameSessionMinutes: typical session duration
   schema:numberOfPlayers: number of players
   schema:minValue: minimum value
   wdt:P8646: expansion of
 inverseProperties:
+  rezics:gameDistributionOf: "Releases of this edition or bundle"
   wdt:P144: 'Adaptations'
   schema:game: "Servers for this game"
   schema:gamePlatform: 'Games on this platform'

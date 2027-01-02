@@ -1,7 +1,8 @@
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { managerId, type DevelopmentEntry } from '../../../scripts/development-sites.ts';
 import { childCatalogues } from '../.storybook/catalogues.ts';
-import { checkHandbookExamples } from './storybook-handbook.ts';
+import { checkStorybookLinks } from './storybook-links.ts';
 import { checkStorybookMetadata, publishStorybookMetadata } from './storybook-metadata.ts';
 
 export const catalogues = ['', ...childCatalogues.map(({ id }) => id)];
@@ -42,15 +43,31 @@ export function installPreviewRecovery(site: string, identity: string) {
 export function stageStorybookSite(source: string, destination: string) {
   const debuggers = new Set(catalogues.map((id) => join(source, id, 'manifests/components.html')));
   cpSync(source, destination, { recursive: true, filter: (path) => !debuggers.has(path) });
+  const examples: DevelopmentEntry[] = [];
   for (const id of catalogues) {
+    const catalogue = childCatalogues.find((item) => item.id === id)?.title ?? 'Web';
+    const { entries }: { entries: Record<string, Entry> } = JSON.parse(
+      readFileSync(join(destination, id, 'index.json'), 'utf8'),
+    );
+    for (const entry of Object.values(entries)) {
+      if (!entry.tags.includes('dev') || !['story', 'docs'].includes(entry.type)) continue;
+      const parts = entry.title.split('/');
+      const group = parts.pop()!;
+      examples.push({
+        section: [catalogue, ...parts].join(' / '),
+        title: entry.name === 'Docs' || entry.name === group ? group : group + ' · ' + entry.name,
+        path: '/?path=/' + entry.type + '/' + managerId(id || 'web', entry.id),
+      });
+    }
     const { apis, shared, scenarios } = publishStorybookMetadata(join(destination, id));
     console.log(
       `Storybook ${id || 'web'}: ${apis} component APIs, ${shared} shared references, ${scenarios} story-only groups.`,
     );
   }
+  writeFileSync(join(destination, 'developer-index.json'), JSON.stringify(examples));
 }
 
-type Entry = { id: string; type: string; tags: string[] };
+type Entry = { id: string; type: string; tags: string[]; title: string; name: string };
 type Shard = { stories?: Record<string, unknown>; reactComponentMeta?: { props?: Record<string, unknown> } };
 
 /** Follow Storybook's native references, including attached MDX, without building a second manifest. */
@@ -121,6 +138,6 @@ export function checkStorybookSite(
   }
   if (oversized.length) throw new Error(`Storybook assets exceed the 25 MiB limit: ${oversized.join(', ')}`);
   const indexes = new Map(catalogues.map((id) => [id || 'web', verifyCatalogue(join(root, id))]));
-  checkHandbookExamples(repository, indexes);
+  checkStorybookLinks(repository, indexes);
   return bytes;
 }

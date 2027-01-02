@@ -29,13 +29,23 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { Alert, AlertTitle, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from '../../../paraglide/messages.js';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ArrowRight, ArrowUp, ExternalLink } from 'lucide-react';
 import { pathManagerHref } from '../../../paths/address';
 import { zoneHeadline, zonePageTitle } from '../../../zones/zone-title';
 import { ShareLinkField } from '../../../media/share-link-field';
 import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
-import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
+import { SearchProgress } from '../../../search/search-window/progress';
+import {
+  maxPreviewChecks,
+  previewDeadline,
+  previewProgress,
+  narrowsVisibility,
+  savedReaderHref,
+  type Visibility,
+  type ZoneEditorSession,
+} from './model';
 
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
@@ -46,6 +56,7 @@ import { guideConflict } from './guide-conflict';
 import { DraftText, GuideConflictReview } from './guide-conflict-review';
 import { guideTarget, isSimpleSite, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
+import { PageTimeline } from './event-fields';
 import { ZoneNameFields } from './name-fields';
 import { PagePathFields } from './page-path-fields';
 import { PagePanels } from './page-panels';
@@ -325,6 +336,19 @@ export function ZoneConfigurationEditor({
     dirty && saved && draft ? pageChangeSummary({ saved: saved.configuration, draft: draft.configuration }) : null;
   const loading = !hydrated || state.busy;
   const disabled = !enabled || loading || !!state.conflict;
+  const readWaiting = useRetryWait(state.readRetryAt);
+  const pendingPreview = previewProgress(state.preview) ? state.preview : undefined;
+  const previewAt = useMemo(() => {
+    const pending = previewProgress(pendingPreview);
+    return pending ? previewDeadline(pending.retryAfter) : undefined;
+  }, [pendingPreview]);
+  useEffect(
+    () => () => {
+      session.stopGuideCheck();
+      session.stopPreview();
+    },
+    [session],
+  );
   const editDisabled = disabled || !loaded.permissions.configure;
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
@@ -338,7 +362,9 @@ export function ZoneConfigurationEditor({
   const targetPage = guideTarget(pages);
   const fields = page && simplePageFields(page.document);
   const localized =
-    fields && !fields.plain && (writingLanguage || fields.next || targetPage || fields.heading || fields.body);
+    fields &&
+    !fields.plain &&
+    (writingLanguage || fields.next || targetPage || fields.heading || fields.body || fields.timeline);
   const preferred = draft?.configuration.primaryLanguage;
   const language = localized
     ? (writingLanguage ??
@@ -816,8 +842,10 @@ export function ZoneConfigurationEditor({
   const scopeOptions = loaded.options.scopes;
   const mountOptions = loaded.options.collections;
   // Keep each checkbox in its group until a new saved version arrives. Toggling must preserve focus.
-  const filterIds = saved?.configuration.scope ?? [];
   const available = scopeOptions.kind === 'ready' ? scopeOptions.value.ids : [];
+  const filterIds = [...(saved?.configuration.scope ?? [])];
+  if (fields?.timeline?.props.source === 'scope' && available.includes('event/all') && !filterIds.includes('event/all'))
+    filterIds.push('event/all');
   const otherFilters = available.filter((id) => !filterIds.includes(id));
   function filterLabel(id: string) {
     return scopeOptions.kind === 'ready'
@@ -1190,7 +1218,11 @@ export function ZoneConfigurationEditor({
                   saved={saved}
                   locale={locale}
                   guideChecks={!dirty ? state.guideChecks : undefined}
-                  onCheck={multiGuide && !dirty && state.preview?.kind !== 'changed' ? () => checkGuide() : undefined}
+                  onCheck={
+                    multiGuide && !dirty && !readWaiting && state.preview?.kind !== 'changed'
+                      ? () => checkGuide()
+                      : undefined
+                  }
                   selected={page}
                   disabled={disabled}
                   editable={loaded.permissions.configure}
@@ -1227,6 +1259,18 @@ export function ZoneConfigurationEditor({
                   language={language}
                   onLanguage={setWritingLanguage}
                   disabled={editDisabled}
+                  onChange={changeDocument}
+                />
+              )}
+              {!simple && !composing && page && fields && (
+                <PageTimeline
+                  key={'timeline:' + page.id}
+                  locale={locale}
+                  document={page.document}
+                  timeline={fields.timeline}
+                  metadata={scopeOptions.kind === 'ready' ? scopeOptions.value.metadata : undefined}
+                  disabled={editDisabled}
+                  draft={draft}
                   onChange={changeDocument}
                 />
               )}
@@ -1434,6 +1478,15 @@ export function ZoneConfigurationEditor({
                   >
                     {m.zone_editor_sources()}
                   </h2>
+                  {fields?.timeline && !composing && (
+                    <a
+                      href="#zone-timeline"
+                      className="ui-touch-target inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
+                    >
+                      <ArrowUp className="size-4" aria-hidden />
+                      {m.zone_event_title()}
+                    </a>
+                  )}
                   <fieldset
                     id="zone-scopes"
                     tabIndex={-1}
@@ -1441,7 +1494,7 @@ export function ZoneConfigurationEditor({
                     aria-invalid={invalid('zone-scopes')}
                     aria-describedby={descriptions['zone-scopes']}
                     disabled={editDisabled}
-                    className="space-y-3"
+                    className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3"
                   >
                     <legend className="font-semibold">{m.zone_editor_scopes()}</legend>
                     {scopeOptions.kind === 'failure' ? <EditorFailure failure={scopeOptions} locale={locale} /> : null}
@@ -1464,7 +1517,7 @@ export function ZoneConfigurationEditor({
                     aria-invalid={invalid('zone-mounts')}
                     aria-describedby={descriptions['zone-mounts']}
                     disabled={editDisabled}
-                    className="space-y-3"
+                    className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3"
                   >
                     <legend className="font-semibold">{m.zone_editor_mounts()}</legend>
                     {mountOptions.kind === 'failure' ? <EditorFailure failure={mountOptions} locale={locale} /> : null}
@@ -1830,6 +1883,7 @@ export function ZoneConfigurationEditor({
                     locale={locale}
                     checks={state.guestChecks}
                     checking={state.checkingGuide}
+                    readWaiting={readWaiting}
                     disabled={disabled}
                     guideChecks={state.guideChecks}
                     linkSummary={linkSummary}
@@ -1894,32 +1948,50 @@ export function ZoneConfigurationEditor({
                 {state.preview?.kind === 'failure' && (
                   <EditorFailure failure={state.preview} locale={locale} context="preview" />
                 )}
-                {state.preview?.kind === 'preparing' && (
-                  <div role="status">
-                    <p>{m.zone_preparing_message()}</p>
-                    <p>{m.zone_editor_retry_after({ seconds: state.preview.retryAfter })}</p>
-                  </div>
+                {readWaiting && state.preview?.kind !== 'failure' && (
+                  <p role="status">
+                    {m.zone_editor_retry_after({
+                      seconds: String(Math.max(1, Math.ceil(((state.readRetryAt ?? Date.now()) - Date.now()) / 1000))),
+                    })}
+                  </p>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    className={actionButtonClass}
-                    variant={state.preview?.kind === 'ready' || guest === 'open' ? 'outline' : 'default'}
-                    disabled={disabled || dirty || !href}
-                    onClick={(event) => {
-                      if (!current()) return;
-                      previewRequest.current = event.currentTarget;
-                      editor.current
-                        ?.querySelector<HTMLElement>('#zone-preview-heading')
-                        ?.scrollIntoView({ block: 'start' });
-                      void session.preview(route);
-                    }}
-                  >
-                    {state.preview?.kind === 'preparing' || state.preview?.kind === 'failure'
-                      ? m.zone_editor_retry()
-                      : simple && !multiGuide && savedVisibility !== 'private'
-                        ? m.zone_guide_check()
-                        : m.zone_editor_preview()}
-                  </Button>
+                  {pendingPreview ? (
+                    <SearchProgress
+                      key={JSON.stringify([state.generation, route, locale, saved?.zone.revision])}
+                      receipt={pendingPreview}
+                      locale={locale}
+                      retryAt={previewAt}
+                      progress={<span role="status">{m.zone_preparing_message()}</span>}
+                      limit={maxPreviewChecks}
+                      suspended={disabled || dirty || !href}
+                      canRead={() =>
+                        currentDraft() && session.snapshot().preview === pendingPreview && !session.snapshot().busy
+                      }
+                      read={() => void session.preview(route, pendingPreview)}
+                      onStop={() => session.stopPreview()}
+                    />
+                  ) : (
+                    <Button
+                      className={actionButtonClass}
+                      variant={state.preview?.kind === 'ready' || guest === 'open' ? 'outline' : 'default'}
+                      disabled={disabled || dirty || !href || readWaiting}
+                      onClick={(event) => {
+                        if (!current()) return;
+                        previewRequest.current = event.currentTarget;
+                        editor.current
+                          ?.querySelector<HTMLElement>('#zone-preview-heading')
+                          ?.scrollIntoView({ block: 'start' });
+                        void session.preview(route);
+                      }}
+                    >
+                      {state.preview?.kind === 'preparing' || state.preview?.kind === 'failure'
+                        ? m.zone_editor_retry()
+                        : simple && !multiGuide && savedVisibility !== 'private'
+                          ? m.zone_guide_check()
+                          : m.zone_editor_preview()}
+                    </Button>
+                  )}
                   {canCopy && (
                     <Button
                       className={actionButtonClass}

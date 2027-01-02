@@ -8,7 +8,7 @@ const meta = {
   title: 'Discover/Search/Keyboard Entry',
   id: 'search-keyboard-entry',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed Out" path={pagePaths['search-typed']} />,
+  render: () => <PageStory path={pagePaths['search-typed']} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -1,3 +1,4 @@
+import { gameCue } from './game-cue';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { firstPickerPage as start, pickerPages, type PickerPosition } from '@rezics/ui/entity-picker-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -156,6 +157,7 @@ export function CataloguePicker({
               <strong className="wrap-anywhere">
                 <bdi>{item.title}</bdi>
               </strong>
+              {gameCue(item) && <bdi className="muted">{gameCue(item)}</bdi>}
               {item.description && <bdi className="muted">{item.description}</bdi>}
             </div>
             <Button
@@ -164,7 +166,7 @@ export function CataloguePicker({
               variant="outline"
               className="ui-control-sm h-auto max-w-full whitespace-normal wrap-anywhere"
               disabled={disabled}
-              aria-label={[action(item), gameField && item.title, reference, item.description]
+              aria-label={[action(item), gameField && item.title, gameCue(item), reference, item.description]
                 .filter(Boolean)
                 .join(' ')}
               onClick={() => {

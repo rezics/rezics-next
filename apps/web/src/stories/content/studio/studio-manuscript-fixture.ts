@@ -21,6 +21,7 @@ import {
   hostedRootAppend,
   hostedRevise,
   sameHostedTarget,
+  type HostedChapterWindowPage,
   type HostedOutlineWindowPage,
   type HostedOwnerBook,
   type HostedOwnerBinding,
@@ -93,11 +94,13 @@ type Scenario =
   | 'returning-author'
   | 'pasted-citations'
   | 'parallel'
+  | 'parallel-move'
   | 'descriptions'
   | 'conflict'
   | 'first-save-changed'
   | 'interrupted'
   | 'many'
+  | 'long-search'
   | 'trial'
   | 'trial-opening'
   | 'trial-review'
@@ -121,6 +124,7 @@ type Scenario =
   | 'draft-updates'
   | 'release-audit'
   | 'release-partial'
+  | 'release-changing'
   | 'release'
   | 'replaced'
   | 'gamebook'
@@ -160,7 +164,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const partial = scenario === 'release-partial';
   let interruptRelease = partial;
   const desk = scenario === 'serial-desk';
-  const comparing = scenario === 'release-audit' || partial || desk;
+  let reviseOutline = scenario === 'release-changing';
+  const comparing = scenario === 'release-audit' || partial || desk || reviseOutline;
   const serial = scenario === 'serial' || comparing;
   const updating = scenario === 'draft-updates';
   const arranging = scenario === 'arrange' || updating;
@@ -307,10 +312,11 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
   }
 
-  if (scenario === 'parallel' || scenario === 'descriptions') {
+  const parallel = scenario === 'parallel' || scenario === 'parallel-move';
+  if (parallel || scenario === 'descriptions') {
     await save(id(73), {
       title: chapter.title,
-      body: scenario === 'parallel' ? crossingDraft(id) : illustratedDraft(id),
+      body: parallel ? crossingDraft(id) : illustratedDraft(id),
       licence: 'LicenseRef-rezics-terms',
       subjectIds: [],
     });
@@ -340,7 +346,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     manyPlaced ||
     ordering ||
     returningScene ||
-    scenario === 'parallel' ||
+    parallel ||
     scenario === 'descriptions' ||
     released ||
     correction ||
@@ -729,8 +735,21 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
   }
 
-  if (scenario === 'many' || scenario === 'returning-author' || (arranging && !updating)) {
-    for (let day = 1; day <= 22; day++) {
+  const longSearch = scenario === 'long-search';
+  if (longSearch) {
+    for (let revision = 1; revision <= 7; revision++)
+      await save(id(301), {
+        title: 'Night 1 · Departure',
+        body: fromPlainText(
+          revision === 1 ? 'A painted egret on the old harbour wall.' : `Mara took the ferry at ${revision} o’clock.`,
+          'blocks',
+        ),
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+      });
+  }
+  if (longSearch || scenario === 'many' || scenario === 'returning-author' || (arranging && !updating)) {
+    for (let day = 1; day <= (longSearch ? 46 : 22); day++) {
       await save(id(300 + day), {
         title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
         licence: 'LicenseRef-rezics-terms',
@@ -1085,14 +1104,70 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       publicationId,
       createdAt: date,
     };
-    if ((scenario === 'many' || scenario === 'returning-author') && method === 'GET' && pathname === documents) {
+    if (
+      (longSearch || scenario === 'many' || scenario === 'returning-author') &&
+      method === 'GET' &&
+      pathname === documents
+    ) {
       const rows = [...versions.values()]
         .map((history) => history[0]!)
         .filter((row) => row.documentId !== catalogueId)
         .sort((a, b) => b.revisionId.localeCompare(a.revisionId));
       const cursor = searchParams.get('cursor');
+      if (longSearch && cursor === 'remaining') return page(rows.slice(20, 40), 'first-nights');
+      if (longSearch && cursor === 'first-nights') return page(rows.slice(40));
       if (cursor === 'remaining') return page(rows.slice(20));
       return cursor ? missing() : page(rows.slice(0, 20), 'remaining');
+    }
+    if (method === 'GET' && pathname === catalogue + '/outline/chapters') {
+      const revisionId = searchParams.get('revisionId');
+      const snapshot = revisionId && structures.get(revisionId);
+      if (!snapshot || !revisionId) return missing();
+      const paths = new Map<string, string[]>();
+      const chapters: HostedChapterWindowPage['items'] = [];
+      let chapterCount = 0;
+      for (const item of snapshot.items) {
+        const parts = (item.parentId && paths.get(item.parentId)) || [];
+        if (item.kind === 'part') {
+          if (item.availability === 'available') paths.set(item.occurrenceId, [...parts, item.title]);
+          continue;
+        }
+        chapterCount++;
+        if (item.availability !== 'available') continue;
+        const { occurrenceId, title, target, selectedLanguage } = item;
+        chapters.push({
+          number: chapterCount,
+          occurrenceId,
+          title,
+          target,
+          parts,
+          ...(selectedLanguage !== undefined && { selectedLanguage }),
+        });
+      }
+      const around = searchParams.get('around');
+      const anchor = chapters.find((row) => row.occurrenceId === around);
+      if (around && !anchor) return missing();
+      const through = Number(searchParams.get('throughChapter'));
+      const search = searchParams.get('search')?.normalize('NFKC').toLowerCase();
+      const width = search ? 80 : 20;
+      let firstChapter = anchor
+        ? Math.max(1, Math.min(anchor.number - 10, chapterCount - 19))
+        : through
+          ? Math.max(1, through - width + 1)
+          : Number(searchParams.get('fromChapter') ?? 1);
+      let lastChapter = through || Math.min(chapterCount, firstChapter + width - 1);
+      const matches = chapters.filter(
+        (row) =>
+          row.number >= firstChapter &&
+          row.number <= lastChapter &&
+          (!search || [...row.parts, row.title].join(' / ').normalize('NFKC').toLowerCase().includes(search)),
+      );
+      const visible = through ? matches.slice(-20) : matches.slice(0, 20);
+      if (visible.length === 20) {
+        if (through) firstChapter = visible[0]!.number;
+        else lastChapter = visible.at(-1)!.number;
+      }
+      return Response.json({ catalogueId, revisionId, firstChapter, lastChapter, chapterCount, items: visible });
     }
     if (
       (scenario === 'branching' || audit) &&
@@ -1248,6 +1323,16 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     ) {
       const start = Number(searchParams.get('cursor'));
       if (!Number.isSafeInteger(start) || start < 0 || start % 20) return missing();
+      if (scenario === 'release-changing' && start) await new Promise((resolve) => setTimeout(resolve, 25));
+      // A second writer renames a placement after this visit has already read it.
+      if (reviseOutline && pathname === documents && start === 220) {
+        reviseOutline = false;
+        const entry = items[1]!;
+        if (entry.kind === 'chapter' && entry.availability === 'available')
+          items[1] = { ...entry, title: 'A different ferry' };
+        headRevisionId = id(++sequence);
+        rememberStructure();
+      }
       const end = start + 20;
       if (pathname === documents) {
         const rows = [...versions.values()]
@@ -1271,6 +1356,13 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         items: snapshot.items.slice(start, end),
         nextCursor: end < snapshot.items.length ? String(end) : null,
       });
+    }
+    if (longSearch && method === 'GET' && pathname === `${documents}/${id(301)}/revisions`) {
+      const history = versions.get(id(301))!;
+      const cursor = searchParams.get('cursor');
+      if (!cursor) return page(history.slice(0, 7), 'quiet');
+      if (cursor === 'quiet') return page([], 'harbour');
+      if (cursor === 'harbour') return page(history.slice(7));
     }
     if (searchParams.has('cursor')) return missing();
     if (method === 'GET' && pathname === inventory)
@@ -1620,7 +1712,12 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         );
       }
       if (method === 'PUT') {
-        if (scenario === 'parallel' && documentId === id(73) && phoneSaves < 2) {
+        if (parallel && documentId === id(73) && phoneSaves < (scenario === 'parallel' ? 2 : 1)) {
+          if (scenario === 'parallel-move') {
+            headRevisionId = id(++sequence);
+            items.push({ ...items[0]!, occurrenceId: id(910), position: 1, title: 'Back across the water' });
+            rememberStructure();
+          }
           await save(documentId, phoneRevision(head, ++phoneSaves));
           return stale();
         }
@@ -1644,7 +1741,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
 
 export function prepareManuscript(
   scenario: Scenario,
-  { allowNewBook = false, library = false, series = false, penNames = 0 } = {},
+  { allowNewBook = false, library = false, series = false, penNames = 0, interruptEarlier = false } = {},
 ) {
   return () => {
     const respond = manuscriptResponses(scenario);
@@ -1678,6 +1775,7 @@ export function prepareManuscript(
       }
     }
     let unavailable = true;
+    let earlierInterrupted = false;
     const previous = globalThis.fetch;
     const recorded = new Proxy(previous, {
       async apply(fetch, _receiver, [input, init]: [RequestInfo | URL, RequestInit?]) {
@@ -1698,6 +1796,15 @@ export function prepareManuscript(
         if (url.origin === storyKernelOrigin && prefixes.some((prefix) => url.pathname.startsWith(prefix))) {
           const request = new Request(input, init);
           const { pathname } = url;
+          if (
+            interruptEarlier &&
+            !earlierInterrupted &&
+            pathname.endsWith('/outline/chapters') &&
+            url.searchParams.has('throughChapter')
+          ) {
+            earlierInterrupted = true;
+            return Response.json({}, { status: 503 });
+          }
           if (library) {
             if (request.method === 'GET' && pathname === inventory) {
               const cursor = url.searchParams.get('cursor');

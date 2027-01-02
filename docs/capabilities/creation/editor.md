@@ -24,7 +24,7 @@ conditional/idempotent commands. Account preference storage uses the existing ac
 version; there is no editor-specific persistence service or alternate document body store.
 
 Move existing shared editor and reader consumers together, including stories, tests, styles, module ownership and
-public type imports. Preserve existing story identities and native acceptance. Shared controls continue using the
+public type imports. Update story references and preserve native acceptance. Shared controls continue using the
 current UI Menu/BottomSheet, localization, target-size and focus conventions. Carry the licensed upstream source,
 revision and adaptation notices with the moved files.
 
@@ -69,20 +69,25 @@ A reply starts with a single writing field, admitted image insertion, **Aa** and
 keyboard shortcuts. They leave saved toolbar preferences unchanged. Writing a new article starts with
 the writing tools directly.
 
-The primary row starts with block style and common marks. Compact replies start with marks. History and
-lists follow, with checklists in Knowledge. The row scrolls within its available width, including in a narrow
-desktop pane. **Insert** stays visible beside it and opens the available image, table and divider choices
-directly. On touch the row docks above the keyboard and keeps its space in the layout.
+Keep document actions together. A full writing page places its save state, preview, history and save
+in the header, with a single strip for editing just outside the scrolling page. The host provides
+document menus and access to properties. An embedded editor keeps the strip with its field. The writing
+area can have a quiet background and a static edge. Focusing the title or body leaves that edge unchanged.
+The caret, selection and selected object identify the editing position. Keep visible keyboard focus on
+controls, on a focusable read-only document and in forced colors.
 
-Document utilities occupy a second row on wide editors. In a narrow writing or Knowledge pane,
-**More tools** beside **Insert** reveals the utilities. When formatting docks above the keyboard,
-the utilities take its place. A keyboard opening of the folded row focuses **Find and replace**.
-**More tools** also expands block Markdown, annotations, block actions, formatting and media controls
-below the row so authors can still see and select their text. Pinned commands stay visible in a
-separate group. Tab moves through its available actions and Escape returns to the draft. **Commands**
-searches available actions. Selecting text in automatic or floating mode exposes inline formatting and block
-conversion when the touch bar is undocked. The writing surface accepts clicks across its full width while
-the text keeps the configured line measure.
+The strip fits one row in the space left by the host's controls. In a narrow pane, **Aa** opens
+text formats, block styles and history. Quote, Spoiler and Undo stay in the row when they fit.
+**Insert** includes available images, tables, dividers and host insertions. In the smallest fields,
+these choices move into **Aa** too. Compact replies lead with marks after disclosure.
+An embedded field can put the strip below the body inside one boundary. On touch, the whole strip
+docks above the keyboard. **Hide keyboard** returns it to its place in the field.
+Utility actions fit beside formatting when there is room and move into **More tools** when space is
+limited. The popover also offers annotations, block actions, formatting, media controls and block
+Markdown. Pinned commands wrap in their own group. Tab visits the available actions and Escape
+returns to the draft. **Commands** searches available actions. Selecting text in automatic or floating
+mode exposes inline formatting and block conversion when the touch bar is undocked. The writing
+surface accepts clicks across its full width while the text keeps the configured line measure.
 
 Alt+F10 enters the contextual or primary toolbar. In quick reply it reaches **Aa** and when toolbars are
 hidden it reaches **Commands**. Escape returns from the toolbar to the writing surface. The link shortcut
@@ -119,8 +124,8 @@ service or wire node. Unknown implementations remain opaque and preserve their o
 cropping services and executable user plugins do not become prerequisites for this repair.
 
 Hosts can supply insertion tools and registered renderers for the existing Blocks extension atoms.
-The full editor exposes these tools near attachment actions. Quick replies retain the same insertion
-shortcuts while the controls are collapsed. A literal shortcut such as `[[` or
+Register the picker once to surface it in **Insert** and **Commands**. Put operations on the current
+selection in **More tools**. Quick replies retain the same insertion shortcuts while the controls are collapsed. A literal shortcut such as `[[` or
 `/subject` stays in the text until a choice replaces its exact range. Account mentions keep their own trigger.
 A host can recognize a plain pasted link. Explicit plain-text mode and structured clipboard input keep their
 existing behavior. Inline components inherit the surrounding spoiler. The reader waits for disclosure before
@@ -216,8 +221,9 @@ and host-supplied inspection keep their existing tools.
 
 Use **Move block up** or **Move block down** beside the block picker, or
 Alt+Shift+↑ and Alt+Shift+↓. Notebook pages opt in through `adjacentMoves`.
-Undo and Redo follow the arrows so both directions of a correction fit on
-the docked phone bar. Existing shortcut assignments and disabled bindings take precedence.
+Undo and Redo follow the arrows when they fit. On a narrow phone, open **Aa** for
+any history controls that moved off the strip. Existing shortcut assignments and disabled
+bindings take precedence.
 At a caret or text selection the arrows move the touched top-level blocks,
 including an entire quote. Moving a heading alone leaves its body in place.
 Use **Arrange sections** to take the body too.
@@ -326,8 +332,10 @@ native input method without command interception.
 
 ## Integration and recovery
 
-The editor publishes only validated snapshots and distinguishes pending work from raw local recovery data. A host
-cannot submit a stale acknowledged snapshot while a newer edit is pending. Save state distinguishes dirty, saving,
+The editor publishes only validated snapshots and distinguishes pending work from raw local recovery data.
+Before leaving a draft, a host can flush a pending edit through the same validation path as Save.
+Composition, invalid content and retired visits cannot acknowledge a new snapshot. A host cannot submit
+a stale acknowledged snapshot while a newer edit is pending. Save state distinguishes dirty, saving,
 saved, failed, conflicted and uncertain results where its existing producer supports them. An uncertain save retries
 the same command. Revision restore produces an explicit new draft through the host; editing and preview do not
 publish. Existing hosted-book and account-draft publication reviews remain independent.

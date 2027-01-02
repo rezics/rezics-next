@@ -1,3 +1,5 @@
+import { withVerificationDeadline } from '../../account-verification/deadline';
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
 import { triageCase, type Triage, type TriageFilter } from '../triage-model';
 import { reportRuleFields, type ReportRule } from '../report-rule';
 import type { QueryClient } from '@tanstack/react-query';
@@ -84,7 +86,11 @@ export type WorkbenchRead = PrivateReaderRead & {
   unavailableReason?: 'native-appeal-inspect';
   history?: HistoryRead | undefined;
 };
-export type WorkbenchReader = (search: WorkbenchSearch, signal?: AbortSignal) => Promise<WorkbenchRead>;
+export type WorkbenchReader = (
+  search: WorkbenchSearch,
+  signal?: AbortSignal,
+  headers?: HeadersInit,
+) => Promise<WorkbenchRead>;
 
 type ScopedReportPage = {
   reports: Report[];
@@ -316,15 +322,17 @@ export async function readWorkbench(
 
 const auth = (authorization: string, signal?: AbortSignal) => ({
   headers: { authorization },
-  fetch: { cache: 'no-store' as const, ...(signal ? { signal } : {}) },
+  fetch: { cache: 'no-store' as const, redirect: 'manual' as const, ...(signal ? { signal } : {}) },
 });
+
+type InstalledQueueSource = WorkbenchNativeSource & Required<Pick<WorkbenchNativeSource, 'containerReports'>>;
 
 function nativeSource(
   client: KernelClient,
   authorization: string,
   origin: PrivateReaderOrigin | null,
   signal?: AbortSignal,
-): WorkbenchNativeSource {
+): InstalledQueueSource {
   const headers = auth(authorization, signal);
   return {
     history: historySource(client, authorization, signal),
@@ -442,16 +450,54 @@ function nativeSource(
   };
 }
 
+// Reuse the same anchor and visibility checks for a queue visit and its related-case admission.
+function displayedQueue(source: InstalledQueueSource, signal: AbortSignal): InstalledQueueSource {
+  const reportPosition = (page: { reports: readonly unknown[]; next: string | null }) => ({
+    empty: page.reports.length === 0,
+    next: page.next,
+  });
+  return {
+    ...source,
+    boardReports: (board, cursor, selection) =>
+      readNativeWindow(cursor, signal, (next) => source.boardReports(board, next, selection), reportPosition),
+    containerReports: (target, cursor, selection) =>
+      readNativeWindow(cursor, signal, (next) => source.containerReports(target, next, selection), reportPosition),
+    catalogueReports: (cursor, selection) =>
+      readNativeWindow(cursor, signal, (next) => source.catalogueReports(next, selection), reportPosition),
+    boardAppeals: (board, cursor, inspect, kind) =>
+      inspect
+        ? source.boardAppeals(board, cursor, inspect, kind)
+        : readNativeWindow(
+            cursor,
+            signal,
+            (next) => source.boardAppeals(board, next, undefined, kind),
+            (page) => ({ empty: page.appeals.length === 0, next: page.next }),
+          ),
+  };
+}
+
 export async function readWorkbenchPage(
   client: KernelClient,
   search: WorkbenchSearch,
   authorization: string,
   readerOrigin: PrivateReaderOrigin,
   signal?: AbortSignal,
+  purpose: 'queue' | 'metrics' = 'queue',
 ): Promise<WorkbenchRead> {
   try {
     signal?.throwIfAborted();
-    const page = await readWorkbench(nativeSource(client, authorization, readerOrigin, signal), search, signal);
+    const queue = purpose === 'queue' && !search.history && !search.case && workbenchQueueScope(search);
+    const page = queue
+      ? await withVerificationDeadline(
+          (deadline) =>
+            readWorkbench(
+              displayedQueue(nativeSource(client, authorization, readerOrigin, deadline), deadline),
+              search,
+              deadline,
+            ),
+          signal,
+        )
+      : await readWorkbench(nativeSource(client, authorization, readerOrigin, signal), search, signal);
     signal?.throwIfAborted();
     return { ...page, generation: crypto.randomUUID(), readerOrigin, locale: getLocale() };
   } catch (error) {
@@ -474,7 +520,7 @@ export const loadWorkbench = createServerFn({ method: 'GET' })
     await prepareSession(request, env as Partial<SessionEnv>);
     request.signal.throwIfAborted();
     const authorization = viewerCredential(request);
-    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
+    const readerOrigin = await preparedPrivateReaderOrigin(request, authorization, workbenchReadKey(data));
     request.signal.throwIfAborted();
     if (!authorization || !readerOrigin) return emptyRead(data, null, 'denied');
     return readWorkbenchPage(kernelClient(), data, authorization, readerOrigin, request.signal);
@@ -537,20 +583,21 @@ export async function readWorkbenchRelatedReports(
   readerOrigin: PrivateReaderOrigin,
   signal: AbortSignal,
 ): Promise<RelatedReportSummary[]> {
-  const source = nativeSource(client, authorization, readerOrigin, signal);
   const selection = {
     ...(search.triage ? { triage: search.triage } : {}),
     status: search.queue === 'resolved' ? 'resolved' : 'pending',
     order: search.order,
   } as const;
-  const queue =
-    scope.kind === 'board'
-      ? await source.boardReports(scope.boardId, search.cursor, {
+  const queue = await withVerificationDeadline((deadline) => {
+    const source = displayedQueue(nativeSource(client, authorization, readerOrigin, deadline), deadline);
+    return scope.kind === 'board'
+      ? source.boardReports(scope.boardId, search.cursor, {
           ...selection,
           targetKind: search.targetKind,
           ...(search.publicationKind ? { publicationKind: search.publicationKind } : {}),
         })
-      : await source.containerReports?.(scope.target, search.cursor, selection);
+      : source.containerReports(scope.target, search.cursor, selection);
+  }, signal);
   if (!queue) return [];
 
   const listed = bounded(queue.reports);

@@ -171,31 +171,34 @@ export function withTrial(
   const mine = (item: Trial) => item.subject === subject;
   let offer: TrialOffer | undefined;
 
-  function present() {
-    const first = load(port, key).find(mine);
+  function present(queue: Trial[]) {
+    const first = queue.find(mine);
     if (!first) {
       offer = undefined;
       return;
     }
     const pending = command(first);
-    offer = {
+    const current: TrialOffer = {
       id: first.id,
       route: first.route,
       ...(pending && { pending }),
       dismiss() {
         try {
-          store(
-            port,
-            key,
-            load(port, key).filter((other) => !mine(other) || other.id !== first.id),
-          );
-          present();
+          const queue = load(port, key);
+          const active = queue.find(mine);
+          if (offer !== current || active?.id !== current.id || active.pending?.key !== current.pending?.key)
+            return false;
+          const remaining = queue.filter((item) => item !== active);
+          store(port, key, remaining);
+          present(remaining);
+          return true;
         } catch {
-          // A subsequent verification with the same key is safe if storage went away after a commit.
-          offer = undefined;
+          // Keep the offer and any receipt available when storage temporarily rejects a write.
+          return false;
         }
       },
     };
+    offer = current;
   }
   try {
     // Claim in place. Copying to another key can exceed the tab quota or leave a
@@ -210,7 +213,7 @@ export function withTrial(
         queue.filter((item) => item.subject),
       );
     }
-    present();
+    present(queue);
     if (!offer) return source;
   } catch {
     return source;
@@ -223,7 +226,12 @@ export function withTrial(
     async save(request) {
       const active = offer;
       if (request.input.change.kind !== 'import') return source.save(request);
-      if (!active || (active.pending && active.pending.key !== request.key)) throw new ReaderFailure('conflict');
+      if (
+        !active ||
+        request.input.change.trial !== active.route ||
+        (active.pending && active.pending.key !== request.key)
+      )
+        throw new ReaderFailure('conflict');
       const { generation, expectedRevision, language } = request.input;
       const queue = load(port, key);
       const first = queue.find(mine);

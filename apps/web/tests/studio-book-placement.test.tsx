@@ -9,6 +9,7 @@ import { selectOptions, selectTrigger } from './support/select';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
+const { visitedPageName } = await import('../src/stories/support/visited-page-name');
 const { default: userEvent } = await import('@testing-library/user-event');
 const { findByRole, getAllByRole, getByRole, queryByRole } = await import('@testing-library/dom');
 const { getLocale, overwriteGetLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -697,20 +698,24 @@ async function chapterLanguages(exact: ExactDocument, french: 'absent' | 'attach
     isDefault: false,
     target: { threadId: languageId(11), postId: languageId(12), revisionId: languageId(13), sha256: 'b'.repeat(64) },
   };
-  const items = french === 'attached' ? [canonical, alternate] : [canonical];
   const actions = await import('../src/studio/hosted-actions');
   const read = spyOn(actions, 'readHostedDraftLanguages').mockImplementation(
     async ({ data }): Promise<StudioResult<HostedDraftLanguages>> => {
-      const list = 'cursor' in (data as HostedDraftLanguageRequest).query;
+      const { query } = data as HostedDraftLanguageRequest;
+      const next = 'cursor' in query && query.cursor !== null;
       expect(data).toEqual({
         catalogueId,
         revisionId,
         occurrenceId: chapterId,
         expectedViewer: languageOwner.viewer,
         locale: 'en',
-        query: list ? { cursor: null } : { language: 'fr' },
+        query: 'cursor' in query ? { cursor: next && french === 'attached' ? 'en' : null } : { language: 'fr' },
       });
-      if (list) return { ok: true, value: { ...revision, occurrenceId: chapterId, items, nextCursor: null } };
+      if ('cursor' in query) {
+        const items = next ? [alternate] : [canonical];
+        const nextCursor = french === 'attached' && !next ? 'en' : null;
+        return { ok: true, value: { ...revision, occurrenceId: chapterId, items, nextCursor } };
+      }
       const selected = french === 'attached' ? alternate : canonical;
       return {
         ok: true,
@@ -920,6 +925,12 @@ test('confirmed alternate-language removal targets the reviewed chapter and reta
       await user.type(language, 'en');
     });
     expect(review().disabled).toBe(true);
+    const second = await findByRole(form, 'button', { name: visitedPageName(2) });
+    await act(async () => user.click(second));
+    expect(await findByRole(form, 'button', { name: /Ouverture/ })).toBeDefined();
+    expect((language as HTMLInputElement).value).toBe('en');
+    await act(async () => user.click(getByRole(form, 'button', { name: visitedPageName(1) })));
+    expect(queryByRole(form, 'button', { name: /Ouverture/ })).toBeNull();
     await act(async () => {
       await user.clear(language);
       await user.type(language, 'fr');

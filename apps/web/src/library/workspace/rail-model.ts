@@ -30,8 +30,7 @@ export type RailMembersModel = {
   /** Withheld occurrences occupy a position but expose no inspectable target. */
   rows: readonly (RailSelection | null)[];
   current: () => boolean;
-  next?: () => void;
-  previous?: () => void;
+  pages?: { from: number; page: number; to: number; choose: (target: number) => void };
   first?: () => void;
   retry?: () => void;
 };

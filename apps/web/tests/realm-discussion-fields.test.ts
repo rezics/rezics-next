@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { command, loadPolicy, savePolicy } from '../src/community/realm-management/discussion-fields/transport';
 import {
   fieldIssue,
+  matchesCurrentFields,
   parentOptions,
   recoverFields,
   removedOptions,
@@ -103,6 +104,35 @@ test('repair keeps same-revision edits, removals and links but clears unconfirme
   expect(repaired).toEqual([{ ...draft[0], options: [hidden, options[1], added, options[3]] }]);
   expect(removedOptions(current.fields, repaired)).toEqual([{ field: current.fields[0], value: removed }]);
   expect(v.is(command, { ...target, fields: repaired })).toBe(false);
+});
+
+test('a reread matches rebound option IDs only when every existing identity and rule survives', () => {
+  const parent = { ...child, parentId: root.id };
+  const options = [root, parent, other];
+  const topic: Field = {
+    ...section,
+    id: crypto.randomUUID(),
+    name: 'Topic',
+    required: false,
+    options: [{ id: crypto.randomUUID(), label: 'Reading', managerOnly: true, restrictedWith: [other.id] }],
+  };
+  const draft = [{ ...section, required: false, options }, topic];
+  const assignedParent = { ...parent, id: crypto.randomUUID() };
+  const assignedOther = { ...other, id: crypto.randomUUID(), parentId: assignedParent.id };
+  const assigned: Field[] = [
+    { ...section, required: false, options: [root, assignedParent, assignedOther] },
+    {
+      ...topic,
+      id: crypto.randomUUID(),
+      options: [{ ...topic.options[0]!, id: crypto.randomUUID(), restrictedWith: [assignedOther.id] }],
+    },
+  ];
+  expect(matchesCurrentFields([section], draft, assigned)).toBe(true);
+  assigned[1]!.options[0]!.restrictedWith = [root.id];
+  expect(matchesCurrentFields([section], draft, assigned)).toBe(false);
+  assigned[1]!.options[0]!.restrictedWith = [assignedOther.id];
+  assigned[0]!.id = crypto.randomUUID();
+  expect(matchesCurrentFields([section], draft, assigned)).toBe(false);
 });
 
 test('a field write carries only its revision and policy, and a stale revision requires a fresh read', async () => {

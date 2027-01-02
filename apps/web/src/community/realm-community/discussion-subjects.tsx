@@ -12,13 +12,14 @@ import { pagePositions } from '../../features/page-order';
 import { PageOrderSelect } from '../../features/page-order-select';
 import { FeedRows } from '../../features/feed/feed-results';
 import { FollowTargetControl } from '../../library/follow-target-control';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { SubjectPaging } from './linked-subject-trail';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { websiteSignInHref } from '../../session/return-target';
 import { subjectHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../realm-page-model';
-import { useDiscoveryNavigation } from './discovery-navigation';
 import { readPublicDiscussionSubjects } from './public-discussion-transport';
 import { readDiscussionSubjects } from './linked-subject-transport';
 import { useSubjectFilter } from './linked-subject-filter';
@@ -33,7 +34,7 @@ function LinkedDiscussions({
   typeLabel,
   path,
   address,
-  previous,
+  paging,
   view,
   remember,
   current,
@@ -44,7 +45,7 @@ function LinkedDiscussions({
   address: LinkedSubjectAddress;
   view: SubjectView | undefined;
   remember: (view: SubjectView) => void;
-  previous: string | undefined;
+  paging: SubjectPaging;
   current: () => boolean;
 }) {
   const locale = getLocale();
@@ -159,40 +160,12 @@ function LinkedDiscussions({
           {page.nextThreadCursor ? m.board_threads_page_empty() : m.realm_linked_no_discussions()}
         </p>
       )}
-      {threadCursor || page.nextThreadCursor ? (
-        <nav aria-label={selected?.name ?? m.board_threads_heading()} className="flex flex-wrap gap-2">
-          {threadCursor ? (
-            <a
-              className={directoryPaging}
-              data-history-return-key="results-start"
-              data-discovery-focus="results"
-              href={classificationHref(path, first)}
-            >
-              {m.subject_discussion_first_page()}
-            </a>
-          ) : null}
-          {threadCursor && previous ? (
-            <a
-              className={directoryPaging}
-              data-history-return-key="results-previous"
-              data-discovery-focus="results"
-              href={classificationHref(path, { ...first, threadCursor: previous })}
-            >
-              {m.realm_linked_previous_results()}
-            </a>
-          ) : null}
-          {page.nextThreadCursor ? (
-            <a
-              className={directoryPaging}
-              data-history-return-key="results-next"
-              data-discovery-focus="results"
-              href={classificationHref(path, { ...first, threadCursor: page.nextThreadCursor })}
-            >
-              {m.threads_next_page()}
-            </a>
-          ) : null}
-        </nav>
-      ) : null}
+      <VisitedPageNavigation
+        {...paging}
+        section={selected?.name ?? m.board_threads_heading()}
+        current={threadCursor}
+        href={(target) => classificationHref(path, target ? { ...first, threadCursor: target } : first)}
+      />
     </section>
   );
 }
@@ -233,12 +206,6 @@ export function RealmDiscussionSubjects({ realm, onPrivateRead }: PrivateSelecti
       readDiscussionSubjects({ data: { realmId, subject, locale, ...address }, signal }),
   });
   const page = enabled && loaded.isSuccess && resultCurrent() && result?.kind === 'ready' ? result.page : null;
-  const navigation = useDiscoveryNavigation(
-    owner,
-    address.expired ? current : resultCurrent,
-    settled,
-    'classification',
-  );
   const trail = useSubjectTrail({
     client,
     router,
@@ -250,8 +217,11 @@ export function RealmDiscussionSubjects({ realm, onPrivateRead }: PrivateSelecti
     page,
     retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
     current: resultCurrent,
-    visit: navigation.visit,
+    settled,
+    navigationCurrent: address.expired ? current : resultCurrent,
   });
+  const { navigation } = trail;
+  if (trail.pending) return <p role="status">{m.realm_shelf_loading()}</p>;
   if (page && result?.kind === 'ready') {
     const typeLabels = result.typeLabels;
     const { threadCursor, subjectId, ...directory } = address;
@@ -311,7 +281,7 @@ export function RealmDiscussionSubjects({ realm, onPrivateRead }: PrivateSelecti
                 typeLabel={page.selection ? (typeLabels[page.selection.type] ?? page.selection.type) : ''}
                 path={path}
                 address={address}
-                previous={trail.previousResults}
+                paging={trail.resultsPaging}
                 view={trail.view}
                 remember={trail.remember}
                 current={resultCurrent}
@@ -324,7 +294,7 @@ export function RealmDiscussionSubjects({ realm, onPrivateRead }: PrivateSelecti
             path={path}
             address={address}
             locale={locale}
-            previous={trail.previousDirectory}
+            paging={trail.directoryPaging}
             filter={{ query: trail.directory, change: trail.rememberDirectory }}
             current={resultCurrent}
           />

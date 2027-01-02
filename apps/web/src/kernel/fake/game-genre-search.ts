@@ -2,7 +2,7 @@ import { parseFilter, readGameGenreFilter, walkFilter, type FilterDocument } fro
 import type { Fixtures, KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
 import { gameStorySubjects, gameSummary } from '../fixtures/game-showcase';
-import { releaseDateFacts, visualNovelSubjects } from './game-genre-selector';
+import { releaseDateFacts, selected, visualNovelSubjects } from './game-genre-selector';
 import defaultFixtures from '../fixtures.json' with { type: 'json' };
 import { isRecord } from './languages';
 import { fixtureSearch } from './search';
@@ -49,19 +49,31 @@ async function search(request: Request, fixtures: Fixtures): Promise<KernelRecor
   const page = fixtureSearch({ ...fixtures, subjects }, { ...body, filter: undefined });
   if (body.properties !== undefined) {
     if (
-      !genre ||
-      genre === 'all' ||
       !Array.isArray(body.properties) ||
-      body.properties.length !== 1 ||
-      body.properties[0] !== 'schema:datePublished'
+      (genre && (genre === 'all' || body.properties.length !== 1 || body.properties[0] !== 'schema:datePublished'))
     )
       return unsupported;
-    const byId = new Map(subjects.map((subject) => [subject.id, subject]));
+    const byId = new Map(fixtures.subjects.map((subject) => [subject.id, subject]));
+    const properties: string[] = body.properties;
     return {
       status: 200,
       subjects: page.subjects.map((hit) => ({
         ...hit,
-        facts: { 'schema:datePublished': releaseDateFacts(byId.get(hit.id)!) },
+        facts: Object.fromEntries(
+          properties.map((property) => {
+            const subject = byId.get(hit.id)!;
+            if (property === 'schema:datePublished') return [property, releaseDateFacts(subject)];
+            return [
+              property,
+              selected(subject, property)
+                .flatMap(({ value }) => {
+                  const target = value.type === 'value' && typeof value.content === 'string' && byId.get(value.content);
+                  return target ? [{ kind: 'item', id: target.id, labels: target.labels }] : [];
+                })
+                .slice(0, 3),
+            ];
+          }),
+        ),
       })),
       next: page.next,
       as_of: page.as_of,

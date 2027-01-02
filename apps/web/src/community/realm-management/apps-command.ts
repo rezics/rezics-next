@@ -4,7 +4,7 @@ import * as v from 'valibot';
 import type { RealmAppPage } from '../realm-app-directory-data';
 
 const uuid = v.pipe(v.string(), v.uuid());
-const selection = v.pipe(
+export const realmAppSelection = v.pipe(
   v.array(v.custom<string>(isDirectoryAppId)),
   v.maxLength(directorySelectionLimit),
   v.check((ids) => new Set(ids).size === ids.length),
@@ -14,7 +14,7 @@ export const realmAppsCommand = v.strictObject({
   subject: uuid,
   head: uuid,
   key: uuid,
-  appIds: selection,
+  appIds: realmAppSelection,
 });
 
 export type RealmAppsCommand = v.InferOutput<typeof realmAppsCommand>;
@@ -46,7 +46,7 @@ export async function changeRealmApps(
       read.error ||
       !realm ||
       realm.realmId !== realmId ||
-      (realm.appIds !== undefined && !v.is(selection, realm.appIds))
+      (realm.appIds !== undefined && !v.is(realmAppSelection, realm.appIds))
     )
       return { kind: 'unavailable' };
     if (realm.state !== 'active' || realm.ownershipState === 'orphaned' || realm.governanceReadOnly)

@@ -355,7 +355,7 @@ test('unknown replay keeps original key and intent; historical acknowledgement s
     expect(active(f).phase).toBe('acknowledged');
     expect(ui.host.textContent).toContain(shortenIdentifier(receipt.revisionId));
     await ui.click('Retry this outline page');
-    await ui.click('Next outline page');
+    await ui.click('Next · Page 2 · Book outline');
     expect(active(f).outline.snapshot()).toMatchObject({ kind: 'ready', cursor: 'opaque+/=next', page: { items: [] } });
     expect(f.native.readOutlineWindow.mock.calls.at(-1)![0]).toEqual({
       revision: { ...receipt, kind: 'structure', sourceRevisionId: null },
@@ -381,7 +381,6 @@ test('stale recovery preserves choices but requires fresh anchor observation and
   const first = active(f).intent!.request;
   f.native.writeDraftPoint.mockImplementationOnce(async () => hostedFailure('stale', 'Changed'));
   await f.visit.submit();
-  await f.visit.refreshHead();
   expect(active(f)).toMatchObject({
     head: id(8),
     title: 'My chapter title',
@@ -392,8 +391,8 @@ test('stale recovery preserves choices but requires fresh anchor observation and
   expect(draftPointReady(active(f))).toBe(false);
   f.visit.observe(part.occurrenceId, 'parent');
   f.visit.observe(sibling.occurrenceId, 'before');
-  expect(draftPointReady(active(f))).toBe(false);
-  await f.visit.rereadVersion();
+  expect(draftPointReady(active(f))).toBe(true);
+  expect(f.readVersion).toHaveBeenCalledTimes(1);
   await f.visit.review();
   const next = active(f).intent!.request;
   expect(f.readVersion.mock.calls[0]![0].revision.exact).toEqual(f.selection.revision.exact);
@@ -410,14 +409,14 @@ test('same-cursor retry never drains or refills sparse pages; chapters cannot pa
   const ui = await mount(f);
   try {
     f.native.readOutlineWindow.mockImplementationOnce(async () => hostedFailure('unavailable', 'Read failed'));
-    await ui.click('Next outline page');
+    await ui.click('Next · Page 2 · Book outline');
     await ui.click('Retry this outline page');
     expect(f.native.readOutlineWindow.mock.calls.slice(-2).map(([r]) => r.cursor)).toEqual([
       'opaque+/=next',
       'opaque+/=next',
     ]);
     expect(f.native.readOutlineWindow).toHaveBeenCalledTimes(3);
-    await ui.click('Return to first outline page');
+    await ui.click('Previous · Page 1 · Book outline');
     await act(async () => {
       f.visit.observe(part.occurrenceId, 'removal');
       await f.visit.review();
@@ -553,9 +552,9 @@ async function selectMove(f: Awaited<ReturnType<typeof fixture>>) {
   movePages(f);
   await active(f).outline.load();
   f.visit.observe(chapter.occurrenceId, 'move');
-  await active(f).outline.next();
+  await active(f).outline.move('next');
   f.visit.observe(part.occurrenceId, 'parent');
-  await active(f).outline.next();
+  await active(f).outline.move('next');
   f.visit.observe(sibling.occurrenceId, 'before');
 }
 
@@ -567,12 +566,12 @@ test('mounted move retains exact cross-page source and destination, displays sup
     await act(async () => f.visit.observe(id(41), 'move'));
     expect(active(f).choice.move).toBeNull();
     await ui.click('Move Existing chapter');
-    await ui.click('Next outline page');
+    await ui.click('Next · Page 2 · Book outline');
     expect(getByRole(ui.host, 'list').textContent).not.toContain(chapter.title);
     expect(ui.host.textContent).toContain(chapter.title);
     expect(ui.host.textContent).toContain(shortenIdentifier(id(99)));
     await ui.click('Place in Part One');
-    await ui.click('Next outline page');
+    await ui.click('Next · Page 3 · Book outline');
     expect(getByRole(ui.host, 'list').textContent).not.toContain(part.title);
     expect(ui.host.textContent).toContain('9,007,199,254,740,991');
     await ui.click('Move before Nested sibling');
@@ -627,7 +626,6 @@ test('stale move retains all choices even at the same head and requires each cur
   f.native.writeDraftPoint.mockImplementationOnce(async () => hostedFailure('stale', 'Changed'));
   f.native.readOwn.mockImplementationOnce(async () => ok(f.owner));
   await f.visit.submit();
-  await f.visit.refreshHead();
   expect(active(f)).toMatchObject({
     head: id(4),
     intent: null,
@@ -649,11 +647,11 @@ test('stale move retains all choices even at the same head and requires each cur
   f.visit.observe(part.occurrenceId, 'parent');
   expect(active(f).choice.parent!.confirmed).toBe(false);
   f.visit.observe(chapter.occurrenceId, 'move');
-  await active(f).outline.next();
+  await active(f).outline.move('next');
   f.visit.observe(part.occurrenceId, 'parent');
   expect(active(f).choice.before!.item.occurrenceId).toBe(sibling.occurrenceId);
   expect(draftPointReady(active(f))).toBe(false);
-  await active(f).outline.next();
+  await active(f).outline.move('next');
   f.visit.observe(sibling.occurrenceId, 'before');
   expect(draftPointReady(active(f))).toBe(true);
   await f.visit.review();

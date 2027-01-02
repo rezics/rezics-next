@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -22,6 +23,7 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const refreshing = useRef(false);
+  const attempted = useRef<{ mode: AnswerMode; expectedRevision: number; key: string } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const feedbackText = useRef<HTMLParagraphElement>(null);
   const help = useId();
@@ -33,14 +35,17 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
     function finish(result: AnswerPolicyRead) {
       if (!signal.aborted && isCurrent()) setRead(result);
     }
-    void realmPublicationControl({
-      data: { operation: 'read-answer-policy', placeId, viewerId },
-      headers: { 'X-CSRF-Token': csrfToken },
-      signal,
-    }).then(
-      (result) => finish(result.operation === 'read-answer-policy' ? result.value : { kind: 'unavailable' }),
-      () => finish({ kind: 'unavailable' }),
-    );
+    async function load() {
+      if (document.visibilityState === 'hidden' || navigator.onLine === false) await nextVisibleRead(signal);
+      if (signal.aborted || !isCurrent()) return;
+      const result = await realmPublicationControl({
+        data: { operation: 'read-answer-policy', placeId, viewerId },
+        headers: { 'X-CSRF-Token': csrfToken },
+        signal,
+      });
+      finish(result.operation === 'read-answer-policy' ? result.value : { kind: 'unavailable' });
+    }
+    void load().catch(() => finish({ kind: 'unavailable' }));
     return () => controller.abort();
   }, [read, placeId, viewerId, csrfToken, isCurrent]);
 
@@ -60,35 +65,45 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
     if (!changed || !draft || !policy || inFlight.current || !isCurrent()) return;
     inFlight.current = true;
     setBusy(true);
+    if (
+      !attempted.current ||
+      attempted.current.mode !== draft ||
+      attempted.current.expectedRevision !== policy.revision
+    )
+      attempted.current = { mode: draft, expectedRevision: policy.revision, key: crypto.randomUUID() };
     try {
       const result = await realmPublicationControl({
         data: {
           operation: 'set-answer-policy',
           placeId,
           viewerId,
-          mode: draft,
-          expectedRevision: policy.revision,
-          key: crypto.randomUUID(),
+          ...attempted.current,
         },
         headers: { 'X-CSRF-Token': csrfToken },
       });
       if (!isCurrent()) return;
       const kind = result.operation === 'set-answer-policy' ? result.value.kind : 'unknown';
+      if (kind !== 'unknown') attempted.current = null;
+      setRead(kind === 'denied' ? { kind: 'denied' } : undefined);
       if (kind !== 'applied') return setFeedback(kind);
       setDraft(undefined);
       setFeedback('saved');
-      setRead(undefined);
       onSaved?.(draft);
     } catch {
-      if (isCurrent()) setFeedback('unknown');
+      if (isCurrent()) {
+        setFeedback('unknown');
+        setRead(undefined);
+      }
     } finally {
       inFlight.current = false;
       setBusy(false);
     }
   }
 
-  if (!isCurrent() || read?.kind === 'denied' || (!policy && global && !feedback)) return null;
-  const blocked = read?.kind === 'unavailable' || (feedback && feedback !== 'saved');
+  if (!isCurrent() || (!policy && global && !feedback)) return null;
+  if (read?.kind === 'denied') return feedback ? <p role="alert">{m.access_denied()}</p> : null;
+  const blocked = read?.kind === 'unavailable';
+  const modes = { off: m.board_answer_off(), questions: m.board_answer_questions(), discussions: m.board_answer_all() };
   const label = m.board_answer_setting();
   const editor = (
     <section aria-label={label} className="grid max-w-prose gap-3 py-4 text-sm [overflow-wrap:anywhere]">
@@ -100,7 +115,13 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
               ? m.board_answer_changed()
               : feedback === 'denied'
                 ? m.access_denied()
-                : m.board_answer_unavailable()}
+                : m.board_answer_unknown()}
+        </p>
+      )}
+      {!read && feedback && <p role="status">{m.rw_realm_checking()}</p>}
+      {policy && (feedback === 'conflict' || feedback === 'unknown') && (
+        <p role="status">
+          {m.access_review_current()} · {modes[policy.mode]}
         </p>
       )}
       {blocked ? (
@@ -112,9 +133,7 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
             variant="outline"
             onClick={() => {
               refreshing.current = true;
-              setFeedback(undefined);
               setRead(undefined);
-              setDraft(undefined);
             }}
           >
             {m.board_community_retry()}
@@ -129,13 +148,14 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
             aria-describedby={help}
             className="max-w-sm"
             items={[
-              { value: 'off', label: m.board_answer_off() },
-              { value: 'questions', label: m.board_answer_questions() },
-              { value: 'discussions', label: m.board_answer_all() },
+              { value: 'off', label: modes.off },
+              { value: 'questions', label: modes.questions },
+              { value: 'discussions', label: modes.discussions },
             ]}
             value={draft ?? policy.mode}
             disabled={busy}
             onValueChange={(mode) => {
+              attempted.current = null;
               setDraft(mode);
               setFeedback(undefined);
             }}
@@ -154,7 +174,9 @@ export function AnswerSettings({ placeId, viewerId, csrfToken, isCurrent, onSave
                 className="ui-control"
                 disabled={busy}
                 onClick={() => {
+                  attempted.current = null;
                   setDraft(undefined);
+                  setFeedback(undefined);
                   trigger.current?.focus();
                 }}
               >

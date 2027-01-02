@@ -5,6 +5,7 @@ Check [public scope](../scope.md#public-systems) for the type of work before pla
 
 | Product or task | Entry and outcome | Decision or limit |
 | --- | --- | --- |
+| [Blog](blog.md) | Start a blog at `/my/pages/new?blog=1`, write on Web or in Markdown, and publish a selected revision. | The [Page](../community/pages.md) controls the audience, team and categories. [Standalone sites](../../../apps/blog/README.md) also support author-written themes. |
 | [Studio](studio.md) | Start a private manuscript at `/studio`. Resume a chapter, reorganize the outline or review a correction. | [Manuscript workspace](../../../apps/web/src/studio/manuscript-workspace.md) keeps draft structure separate from published structure. |
 | [Videos](studio.md#submit-a-video) | Start a private submission at `/studio/video` or choose an existing cut. Follow review, schedule a release or withdraw it. | [Content](../../../services/kernel/src/content/video/operations.md) checks separate grants for upload, review, publication and viewing. |
 | [Shared editor](../applications/editor.md) | Format a chapter, embed an object, mention a person or cite a Subject. | [Editor contract](../../capabilities/creation/editor.md) defines what survives editing and conversion. The [Local Editor](../applications/local-editor.md) owns file recovery. |

@@ -888,7 +888,7 @@ test('a continued neighbour stays off the route and needs the same statement on 
   }
 });
 
-test('a sparse native branch stays explicit and retries its exact cursor before replacing the current graph', async () => {
+test('a sole empty native branch follows its cursor and retries the failed check exactly', async () => {
   const ui = await mounted();
   const initial = reading();
   initial.graph.nodes = [initial.graph.nodes[0]!];
@@ -906,14 +906,11 @@ test('a sparse native branch stays explicit and retries its exact cursor before 
   };
   try {
     await ui.show(h(ui.GraphBrowserPage, { id: anchor, locale: 'en', initial, transport }));
-    expect(ui.host.textContent).toContain('No connections on this page. Try another branch.');
-    const continuation = [...ui.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Continue this branch'),
-    )!;
-    await ui.click(continuation);
-    await ui.flush();
+    await act(async () => {
+      await new Promise<void>((done) => setTimeout(done, 0));
+    });
     expect(ui.host.querySelector('[role="alert"]')).toBeTruthy();
-    expect(continuation.disabled).toBe(true);
+    expect(calls).toHaveLength(1);
     const retry = [...ui.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
       button.textContent?.includes('Retry this view'),
     )!;

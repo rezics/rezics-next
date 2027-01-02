@@ -122,9 +122,6 @@ function createPublicationPinProducer(policy: PinPolicy): BoardPinProducer {
       });
       return result.operation === 'pin-advice' ? result.value : { state: 'unavailable' };
     },
-    async readPage() {
-      return { state: 'unavailable' };
-    },
     async change(input) {
       const { realmPublicationControl } = await import('./publication-controls-server');
       const result = await realmPublicationControl({
@@ -182,6 +179,7 @@ export function ThreadPublicationPin({
         {...(status ? { status } : {})}
         management={pins.state.state === 'ready' ? pins.state.management : null}
         sender={pins.sender}
+        checking={pins.checking}
         onChange={(action) => pins.start(threadId, action)}
         onRetry={() => pins.retry(threadId)}
         onRefresh={pins.refresh}

@@ -49,6 +49,7 @@ import updateSubjectRelease from './update-subject-release.sql';
 import deleteSourceCandidate from './bulk-delete-source-candidate.sql';
 import insertClaim from './bulk-insert-claim.sql';
 import insertRetractRevision from './bulk-insert-retract-revision.sql';
+import { touchFollowsVertices } from './selected-follows-checkpoint.ts';
 import insertRetraction from './bulk-insert-retraction.sql';
 import insertSourceCandidate from './bulk-insert-source-candidate.sql';
 import readClaim from './bulk-read-claim.sql';
@@ -445,6 +446,7 @@ export async function batchCommand(
         revision,
         references: jsonArrayParameter(command.references),
       });
+      if (proposed.property === 'wdt:P155') await touchFollowsVertices(tx, [command.subject]);
       await deleteSourceCandidate.run(tx, {
         route,
         subject_id: command.subject,

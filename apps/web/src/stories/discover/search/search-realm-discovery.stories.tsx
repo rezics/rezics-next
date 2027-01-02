@@ -1,5 +1,6 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { RealmDiscoveryState } from '../../../community/realm-discovery';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -69,7 +70,7 @@ function FixturePage({ initial, read }: { initial: RealmDiscoveryState; read: Re
 }
 
 export const EmptyQuery: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search" />,
+  render: () => <PageStory path="/search" />,
   play: async (context) => {
     await pageReady(context);
     const main = within(within(context.canvasElement).getByRole('main'));
@@ -82,19 +83,13 @@ export const SparseContinuation: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(within(canvasElement).getByRole('main'));
-    const more = await canvas.findByRole('button', { name: m.realm_discovery_continue() });
-    await expect(sparseRead).not.toHaveBeenCalled();
-    await userEvent.click(more);
-    await expect(more).toBeEnabled();
-    await expect(sparseRead).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(sparseRead).toHaveBeenCalledTimes(2));
     await expect(sparseRead.mock.calls[0]?.[0].data).toEqual({
       locale: getLocale(),
       sort: 'popular',
       cursor: firstCursor,
     });
-    await userEvent.click(more);
-    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
-    await expect(sparseRead).toHaveBeenCalledTimes(2);
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
     await expect(sparseRead.mock.calls[1]?.[0].data.cursor).toBe(nextCursor);
   },
 };
@@ -120,11 +115,10 @@ export const ContinuationRetry: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(within(canvasElement).getByRole('main'));
-    await userEvent.click(await canvas.findByRole('button', { name: m.realm_discovery_continue() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.search_facet_retry() }));
     await expect(retryRead).toHaveBeenCalledTimes(2);
     await expect(retryRead.mock.calls.map(([call]) => call.data.cursor)).toEqual([firstCursor, firstCursor]);
     await expect(canvas.queryByRole('button', { name: m.search_facet_retry() })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('next') })).toBeNull();
   },
 };

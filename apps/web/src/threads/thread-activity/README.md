@@ -12,10 +12,13 @@ reader owner; the composer keeps uncertain command intent. Page/session retireme
 Decision: activity retry admits one in-flight refresh synchronously, including two activations before React commits
 the disabled button. It releases that slot after settlement; only the originating reader may update its pending UI.
 
-When activity is current, put **Refresh discussion** in the opening menu if no continuation or readable reply is available.
+When activity is current, put **Refresh discussion** in the opening menu when replies are locked or
+no continuation or readable reply is available.
 The opening and unavailable rows do not count as readable replies. If only the count is missing, show
-**Refresh reply count** with the count notice. Participation problems retain their separate explanation
-and the discussion refresh. Both recheck the same page, preserving the original cursor and selected post.
+**Refresh reply count** with the count notice. When a signed-in member receives an anonymous fallback after their page
+request settles, check the original page once per reading visit. Do not issue another request on denial
+or let another anonymous response start a loop. Leave the explanation and a manual refresh on failure.
+All rechecks preserve the original cursor and selected post.
 
 When a page ends with just the opening, describe what is visible on that page. Only a first page with
 a current, exact public count of zero and no continuation can state that there are no public replies.

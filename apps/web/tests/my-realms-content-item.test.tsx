@@ -91,8 +91,10 @@ function actionLink(row: string, label: string) {
 }
 
 function cursorFromContinuation(markup: string, locale: Locale) {
-  const label = m.realms_more({}, { locale });
-  const continuation = [...markup.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gu)].find((match) => match[2] === label);
+  const label = m.library_window_number({ page: 2 }, { locale });
+  const continuation = [...markup.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gu)].find(
+    (match) => match[1]?.includes('rel="next"') && match[1].includes(label),
+  );
   expect(continuation).toBeDefined();
   const href = continuation?.[1]?.match(/\bhref="([^"]+)"/u)?.[1];
   expect(href).toBeTruthy();

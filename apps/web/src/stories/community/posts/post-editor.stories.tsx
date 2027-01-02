@@ -1,3 +1,4 @@
+import { productLabelsForLanguage } from '@rezics/editor';
 import { sampleImageFile } from '../../../../../../fixtures/storybook/images';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -97,8 +98,15 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.click(within(toolbar).getByRole('button', { name: m.editor_bold() }));
   await userEvent.keyboard(' A new detail.');
   await userEvent.click(composer.getByRole('button', { name: m.thread_reply_full_editor() }));
-  await expect(composer.getByRole('button', { name: m.editor_workbench_command_palette() })).toBeVisible();
-  await expect(composer.getByRole('button', { name: m.board_preview_board() })).toBeVisible();
+  const labels = productLabelsForLanguage(getLocale());
+  if (!composer.queryByRole('button', { name: m.editor_workbench_command_palette() })) {
+    await userEvent.click(composer.getByRole('button', { name: labels.moreTools }));
+    await expect(await composer.findByRole('button', { name: m.editor_workbench_command_palette() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+  }
+  await userEvent.click(composer.getByRole('button', { name: labels.blockInsert }));
+  await expect(await screen.findByRole('button', { name: m.board_preview_board() })).toBeVisible();
+  await userEvent.keyboard('{Escape}');
   await userEvent.click(composer.getByRole('button', { name: m.thread_reply_quick() }));
   await expect(composer.queryByRole('toolbar')).toBeNull();
   await expect(composer.getByRole('textbox', { name: m.thread_reply_label() })).toBe(editor);
@@ -299,7 +307,8 @@ export const NewThreadLong: Story = {
     await longThreadPlay(context);
     const view = within(context.canvasElement);
     const attach = async (name: string) => {
-      await userEvent.click(view.getByRole('button', { name: m.editor_image() }));
+      await userEvent.click(view.getByRole('button', { name: productLabelsForLanguage(getLocale()).blockInsert }));
+      await userEvent.click(await screen.findByRole('button', { name: m.editor_image() }));
       const dialog = await screen.findByRole('dialog', { name: m.editor_insert_image() });
       await userEvent.upload(
         within(dialog).getByLabelText(m.editor_upload_file()),
@@ -341,7 +350,7 @@ export const NewThreadLong: Story = {
 };
 export const NewThreadDeparture: Story = {
   tags: ['interaction'],
-  name: 'New thread / Protect changed writing on departure',
+  name: 'New thread / Save writing on departure',
   render: newThread,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
@@ -350,14 +359,7 @@ export const NewThreadDeparture: Story = {
     const destination = within(view.getByRole('article')).getByRole('link', { name: m.board_directory_discussion() });
     await expect(destination).toHaveAttribute('href', `/${getLocale()}/discussions`);
     await userEvent.click(destination);
-    let dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
-    await expect(dialog).toHaveTextContent(m.thread_authoring_leave_unsaved());
-    await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_stay() }));
-    await waitFor(() => expect(destination).toHaveFocus());
-    await expect(title).toHaveValue('An opening that is not saved yet');
-    await userEvent.click(destination);
-    dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
-    await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_leave() }));
+    await expect(screen.queryByRole('alertdialog')).toBeNull();
     await view.findByRole('heading', { level: 1, name: m.board_directory_discussion() });
   },
 };

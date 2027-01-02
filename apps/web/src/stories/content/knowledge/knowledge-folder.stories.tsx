@@ -20,7 +20,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Synthetic owner notebook. Choose a local example folder or ZIP. Include North/Index.md, South/Index.md and Start.md linking to both. In Lost reply the second creation succeeds but returns an error. Download the record before saving and after retry. Close, choose the folder again and check the earlier record. In Changed notebook save four root files, then review remaining files to see an edit, a move and a trashed page. Check the edited page and open the current note. Edited again and Shared after check change the destination during that last action. In Local folder, change one line of North/Index.md after saving and check the completed record. Compare the original and local file. Second edit changes the notebook Index when opening it after comparison. Shared on return grants access after the initial check.',
+          'Synthetic owner notebook. Choose a local example folder or ZIP. Include North/Index.md, South/Index.md and Start.md linking to both. In Lost reply the second creation succeeds but returns an error. Download the record before saving and after retry. Close, choose the folder again and check the earlier record. In Changed notebook save four root files, then choose Check again to see an edit, a move and a trashed page. Check the edited page and open the current note. Edited again and Shared after check change the destination during that last action. In Local folder, change one line of North/Index.md after saving and check the completed record. Compare the original and local file. Second edit changes the notebook Index when opening it after comparison. Shared on return grants access after the initial check.',
       },
     },
   },
@@ -59,7 +59,8 @@ export const ManyMatches: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'This synthetic notebook already has 128 pages named Index. Import a sample Index.md with one line of text. Download the transfer record before creating the page. Close the dialog, choose the same folder again and check that record. Continue checking to find the saved page after the 128 earlier namesakes.',
+        story:
+          'This synthetic notebook already has 128 pages named Index. Import a sample Index.md with one line of text. Download the transfer record before creating the page. Close the dialog, choose the same folder again and check that record. The check finds the saved page after all 128 earlier namesakes. Pause mid-scan and continue in place or leave it running.',
       },
     },
   },

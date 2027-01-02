@@ -5,22 +5,25 @@ import { addons } from 'storybook/manager-api';
 // Either preview can finish first. Use Web's user choices, never a story's fixed overrides.
 addons.register('rezics/composed-globals', () => {
   const channel = addons.getChannel();
-  const ready = new Set<string>();
+  const supportsVisitor = new Map<string, boolean>();
   let selected: Record<string, unknown> | undefined;
 
   function sync(refId: string) {
     if (!selected) return;
-    channel.emit(UPDATE_GLOBALS, { globals: selected, options: { target: `storybook-ref-${refId}` } });
+    const globals = { ...selected };
+    // Independent UI and device catalogues do not declare a browser session.
+    if (!supportsVisitor.get(refId)) delete globals.visitor;
+    channel.emit(UPDATE_GLOBALS, { globals, options: { target: `storybook-ref-${refId}` } });
   }
 
   function select(globals: Record<string, unknown>) {
     selected = globals;
-    ready.forEach(sync);
+    for (const refId of supportsVisitor.keys()) sync(refId);
   }
 
-  channel.on(SET_GLOBALS, function (this: { refId?: string }, { globals }) {
+  channel.on(SET_GLOBALS, function (this: { refId?: string }, { globals, globalTypes }) {
     if (!this.refId) return select(globals);
-    ready.add(this.refId);
+    supportsVisitor.set(this.refId, Object.hasOwn(globalTypes, 'visitor'));
     sync(this.refId);
   });
 

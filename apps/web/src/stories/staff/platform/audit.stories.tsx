@@ -31,13 +31,17 @@ export const NarrowHistory: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('button', { name: m.av_next_page() }));
+    await userEvent.click(
+      await page.findByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 2 })) }),
+    );
     await page.findByText(m.staff_audit_suspend(), { selector: 'li span' });
     await userEvent.type(page.getByLabelText(m.staff_audit_target_filter()), 'collections');
     await userEvent.click(page.getByRole('button', { name: m.collection_filter_apply() }));
     await page.findByText(m.staff_audit_open(), { selector: 'li span' });
     await expect(page.queryByText(m.staff_audit_suspend(), { selector: 'li span' })).toBeNull();
-    await expect(page.queryByRole('button', { name: m.av_previous_page() })).toBeNull();
+    await expect(
+      page.queryByRole('button', { name: (name) => name.includes(m.library_window_number({ page: 1 })) }),
+    ).toBeNull();
   },
 };
 

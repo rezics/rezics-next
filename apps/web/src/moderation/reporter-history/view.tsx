@@ -1,3 +1,6 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { PageTrail } from '../../search/visited-pages';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
@@ -42,8 +45,16 @@ import { browserObservation, sessionQueryKey } from '../../reader/lifetime/index
 const idleSubscribe = () => () => {};
 const browserReady = () => true;
 const serverReady = () => false;
-const readCurrent: ReporterHistoryReader = async (query) =>
-  (await import('./server')).readReporterHistory({ data: query });
+const readCurrent: ReporterHistoryReader = (data, headers) =>
+  readWithin(
+    async (signal) => {
+      const { readReporterHistory } = await import('./server');
+      signal.throwIfAborted();
+      return readReporterHistory({ data, signal, ...(headers ? { headers } : {}) });
+    },
+    undefined,
+    10_000,
+  );
 
 type Access = { state: 'loading' | 'denied' | 'unavailable' | 'ready'; identity: string };
 
@@ -239,12 +250,16 @@ function ReporterHistoryVisit({
     return () => journey.retire();
   }, [journey, registerRetire, visitKey]);
   const result = useSyncExternalStore(journey.subscribe, journey.snapshot, journey.serverSnapshot);
+  const continuation = journey.continuation(result, returnId);
+  const cycle = continuation === 'cycle';
+  const following = cycle ? null : continuation;
+  useVisibleRead(result, following?.delay ?? null, () => void following?.run());
   const chapter = useChapterAction(journey, result);
   const boundary = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (result.state !== 'loading' && result.state !== 'retired' && boundary.current)
+    if (!following && result.state !== 'loading' && result.state !== 'retired' && boundary.current)
       focus?.arrive(boundary.current, journey.operands(), journey.isConnected, returnId);
-  }, [focus, journey, result, returnId]);
+  }, [focus, journey, result, returnId, following]);
   return (
     <div
       ref={boundary}
@@ -272,13 +287,14 @@ function ReporterHistoryVisit({
     >
       <ChapterContext.Provider value={chapter}>
         <ReporterHistoryPage
-          result={result}
+          result={cycle ? { state: 'unavailable' } : following?.delay === 0 ? { state: 'loading' } : result}
           query={journey.operands()}
           {...(navigation?.openStatus ? { onOpenStatus: journey.openStatus } : {})}
-          onRefresh={() => journey.refresh()}
-          onRetry={result.state === 'retired' ? openOwnHistory : journey.retry}
+          {...(!following ? { onRefresh: journey.refresh } : {})}
+          onRetry={cycle ? journey.refresh : result.state === 'retired' ? openOwnHistory : journey.retry}
           onContinue={() => journey.next()}
-          {...(journey.hasPrevious() ? { onPrevious: journey.previous } : {})}
+          trail={journey.trail()}
+          onPrevious={journey.previous}
           {...(journey.operands().cursor !== undefined ? { onFirst: journey.first } : {})}
           returnId={returnId}
           onRestart={() => journey.restart()}
@@ -300,6 +316,7 @@ export function ReporterHistoryPage({
   returnId,
   onRestart = () => undefined,
   onRefresh,
+  trail,
   onPrevious,
   onFirst,
   onOpenStatus,
@@ -311,7 +328,8 @@ export function ReporterHistoryPage({
   returnId?: string | undefined;
   onRestart?: Retry;
   onRefresh?: Retry;
-  onPrevious?: Retry;
+  trail?: PageTrail;
+  onPrevious?: (cursor?: string) => void | Promise<void>;
   onFirst?: Retry;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
 }) {
@@ -361,39 +379,25 @@ export function ReporterHistoryPage({
           </div>
         ) : null}
         {result.state === 'retired' ? <HistoryFailure message={m.reporter_history_denied()} retry={onRetry} /> : null}
-        {result.state === 'loaded' && result.page.state === 'ready' && (onPrevious || onFirst) ? (
-          <nav aria-label={m.reporter_history_heading()} className="flex flex-wrap gap-3">
-            {onPrevious ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={historyControl}
-                onClick={() => void onPrevious()}
-              >
-                {m.library_collections_previous()}
-              </Button>
-            ) : null}
-            {onFirst ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={historyControl}
-                onClick={() => void onFirst()}
-              >
-                {m.library_collections_first_page()}
-              </Button>
-            ) : null}
-          </nav>
-        ) : null}
         {result.state === 'loaded' ? (
           <ReporterHistoryResults
             page={result.page}
             query={query}
             returnId={returnId}
-            onContinue={onContinue}
             {...(onOpenStatus ? { onOpenStatus } : {})}
+          />
+        ) : null}
+        {result.state === 'loaded' && result.page.state === 'ready' ? (
+          <VisitedPageNavigation
+            current={query.cursor}
+            offered={result.page.nextCursor}
+            section={m.reporter_history_heading()}
+            trail={trail}
+            onSelect={(cursor, move) => {
+              if (move === 'first') void onFirst?.();
+              else if (move === 'previous') void onPrevious?.(cursor);
+              else void onContinue();
+            }}
           />
         ) : null}
       </div>
@@ -422,14 +426,12 @@ function ReporterHistoryResults({
   page,
   query,
   returnId,
-  onContinue,
   onOpenStatus,
 }: {
   page: HistoryPage;
   query: ReporterHistoryQuery;
   returnId?: string | undefined;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
-  onContinue: Retry;
 }) {
   const selectedUnavailable =
     page.state === 'ready' &&
@@ -474,19 +476,6 @@ function ReporterHistoryResults({
         <p role="status" className="py-4 leading-7 text-muted-foreground">
           {m.reporter_history_sparse()}
         </p>
-      ) : null}
-      {page.state === 'ready' && page.nextCursor !== null ? (
-        <nav aria-label={m.reporter_history_heading()} className="flex flex-wrap justify-end border-t pt-5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={historyControl}
-            onClick={() => void onContinue()}
-          >
-            {m.reporter_history_continue()}
-          </Button>
-        </nav>
       ) : null}
     </div>
   );

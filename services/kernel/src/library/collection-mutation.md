@@ -10,7 +10,9 @@ standalone storage callers; ordinary composition binds rule authority, publicati
 
 Decision: Collection `revision` is the shared metadata/rule/membership CAS version: each successful parent write,
 including tombstone, restore and respacing writes, advances it; note-only edits do not. `order_epoch` records
-respacing. An explicit destination change advances the parent revision and source generation
+respacing. Edit a note or a destination in separate requests. Each command binds only its intended
+field in the receipt digest. Null clears that field and the member update keeps the other column's
+current value. An explicit destination change advances the parent revision and source generation
 and returns the resulting `Library-Collection-Revision`. The [private reading decision](../../../../docs/capabilities/library/collections.md#save-and-reopen-a-chapter-plan)
 has its own revision. Occurrence `member_revision` is a distinct row stamp; a retained member deletion records the resulting
 parent version in `deletion_revision`. Access conceals a non-curator's private Collection mutation during current

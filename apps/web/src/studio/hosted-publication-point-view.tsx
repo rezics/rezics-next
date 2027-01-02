@@ -1,3 +1,4 @@
+import { HostedOutlinePages } from './hosted-outline-pages';
 import { ReleaseComparisonView } from './release-comparison-view';
 import { overviewCopy } from './manuscript-overview-copy';
 import { ShellPathLink } from '../shell/path-link';
@@ -62,12 +63,6 @@ function Window({
   const options = { locale };
   const outlineId = useId();
   const positions = new Intl.NumberFormat(locale);
-  const outline = useRef<HTMLElement>(null);
-  function changePage(cursor: string | null) {
-    // The paging button disappears during the read. Keep keyboard focus with this outline.
-    outline.current?.focus({ preventScroll: true });
-    void window.load(cursor);
-  }
   const published = command.kind === 'active' && command.phase === 'acknowledged';
   if (published && state.kind === 'failed' && command.readbackError) return null;
   const replacing = command.kind === 'active' && command.operation === 'replace' && !published;
@@ -94,31 +89,14 @@ function Window({
         </div>
       ) : null}
       {state.kind === 'ready' ? (
-        <>
-          <div className="studio-action-row">
-            {state.page.nextCursor !== null ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked && !published}
-                onClick={() => changePage(state.page.nextCursor)}
-              >
-                {m.studio_draft_point_next({}, options)}
-              </Button>
-            ) : null}
-            {state.cursor !== null ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={locked && !published}
-                onClick={() => changePage(null)}
-              >
-                {m.studio_draft_point_restart({}, options)}
-              </Button>
-            ) : null}
-          </div>
+        <HostedOutlinePages
+          section={title}
+          locale={locale}
+          window={window}
+          page={state.page}
+          busy={locked && !published}
+          count={visible.length}
+        >
           {published ? (
             <HistoryOutline page={state.page} title={m.studio_book_history_current_release({}, options)} />
           ) : (
@@ -160,7 +138,7 @@ function Window({
                             variant="outline"
                             disabled={locked}
                             aria-describedby={`${outlineId}-${item.occurrenceId}`}
-                            onClick={() => visit.observeDraft(item.occurrenceId)}
+                            onClick={() => void visit.observeDraft(item.occurrenceId)}
                           >
                             {item.kind === 'chapter'
                               ? m.studio_point_select_chapter({ title: item.title }, options)
@@ -228,18 +206,12 @@ function Window({
               </ol>
             </>
           )}
-        </>
+        </HostedOutlinePages>
       ) : null}
     </>
   );
   return (
-    <section
-      ref={outline}
-      tabIndex={-1}
-      className="studio-stack"
-      aria-label={title}
-      aria-busy={state.kind === 'loading'}
-    >
+    <section tabIndex={-1} className="studio-stack" aria-label={title} aria-busy={state.kind === 'loading'}>
       {collapse && state.kind !== 'failed' ? (
         <NativeDisclosure
           label={collapse}
@@ -278,12 +250,35 @@ export function HostedPublicationPointView({
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const reader = useSyncExternalStore(visit.readerLink.subscribe, visit.readerLink.snapshot, visit.readerLink.snapshot);
   const [showComparison, setComparing] = useState(startOverview);
+  const followedOutline = useRef(false);
+  function followNewOutline() {
+    const active = visit.snapshot();
+    if (
+      followedOutline.current ||
+      !visit.isCurrent() ||
+      state.kind !== 'active' ||
+      active.kind !== 'active' ||
+      active.observation !== state.observation ||
+      active.phase !== 'idle' ||
+      active.intent ||
+      active.chapter?.observation === active.observation
+    )
+      return false;
+    followedOutline.current = true;
+    void visit.refresh();
+    return true;
+  }
   const operation = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLHeadingElement>(null);
   const selected = useRef<HTMLHeadingElement>(null);
   const chapter = state.kind === 'active' && state.chapter?.observation === state.observation ? state.chapter : null;
   const matched = state.kind === 'active' ? publicationPointReplacement(state) : null;
-  const comparing = showComparison && state.kind === 'active' && (state.phase === 'idle' || state.phase === 'rejected');
+  const comparable =
+    state.kind === 'active' &&
+    state.owner.threadId === null &&
+    !!state.draft &&
+    (!!state.publication || (startOverview && !state.owner.publicationId));
+  const comparing = showComparison && comparable && (state.phase === 'idle' || state.phase === 'rejected');
   const selection = matched ?? chapter;
   const previousSelection = useRef(selection);
   useEffect(() => {
@@ -308,8 +303,7 @@ export function HostedPublicationPointView({
       feedback.current?.focus();
   }, [visit, phase]);
   if (state.kind === 'ended') return <p role="alert">{m.studio_draft_point_ended({}, options)}</p>;
-  if (startOverview && showComparison && phase === 'loading')
-    return <p role="status">{m.studio_draft_point_loading({}, options)}</p>;
+  if (showComparison && phase === 'loading') return <p role="status">{m.studio_draft_point_loading({}, options)}</p>;
   const locked = !visit.canEdit() || phase === 'review';
   const manuscript = state.chapter?.item.kind === 'chapter' && 'documentId' in state.chapter.item.target;
   const acknowledged = phase === 'acknowledged';
@@ -384,20 +378,21 @@ export function HostedPublicationPointView({
               {state.owner.threadId === null ? copy.one : m.studio_point_publication_help({}, options)}
             </p>
           ) : null}
-          {state.owner.threadId === null &&
-            state.draft &&
-            (state.publication || (startOverview && !state.owner.publicationId)) &&
-            !acknowledged && (
-              <ReleaseComparisonView
-                key={state.observation}
-                visit={visit}
-                startOverview={startOverview}
-                state={state}
-                locale={locale}
-                open={comparing}
-                show={setComparing}
-              />
-            )}
+          {comparable && !acknowledged && (
+            <ReleaseComparisonView
+              key={state.observation}
+              visit={visit}
+              startOverview={startOverview}
+              state={state}
+              locale={locale}
+              open={comparing}
+              followNewOutline={followNewOutline}
+              show={(value) => {
+                if (!value) followedOutline.current = false;
+                setComparing(value);
+              }}
+            />
+          )}
           {!review && !comparing ? navigation : null}
         </header>
         <div className={comparing ? 'hidden' : 'studio-stack gap-8'}>
@@ -461,17 +456,19 @@ export function HostedPublicationPointView({
                 )}
                 {chapter?.item.kind === 'chapter' ? (
                   <section className="studio-stack" aria-label={m.studio_draft_point_version({}, options)}>
-                    <div className="studio-action-row">
-                      <Button
-                        className="ui-control"
-                        type="button"
-                        variant="outline"
-                        disabled={locked}
-                        onClick={() => void visit.readVersion()}
-                      >
-                        {m.studio_draft_point_reread({}, options)}
-                      </Button>
-                    </div>
+                    {!state.version && phase !== 'selecting' && (
+                      <div className="studio-action-row">
+                        <Button
+                          className="ui-control"
+                          type="button"
+                          variant="outline"
+                          disabled={locked}
+                          onClick={() => void visit.readVersion()}
+                        >
+                          {m.studio_draft_point_reread({}, options)}
+                        </Button>
+                      </div>
+                    )}
                     {state.version ? (
                       <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
                     ) : null}
@@ -862,7 +859,7 @@ export function HostedPublicationPointView({
                   {m.studio_draft_point_edit({}, options)}
                 </Button>
               ) : null}
-              {phase === 'stale' || !locked ? (
+              {phase === 'stale' || phase === 'rejected' || (!locked && state.error) ? (
                 <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.refresh()}>
                   {m.studio_point_refresh({}, options)}
                 </Button>

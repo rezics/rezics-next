@@ -6,6 +6,7 @@ import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures
 import {
   bookReviewTitles,
   changeBookRatingElsewhere,
+  changePersonalScoreElsewhere,
   mergeBookWhileRating,
   narrationQuestion,
   replaceNarrationScale,
@@ -14,6 +15,7 @@ import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { QUESTION, reviewQuestions } from '../../../kernel/fake/ratings';
 import { atlasEditorial, bookId } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedUnits } from '../../../threads/review-rating-display';
 import { firstClub, firstIntroduction, lastClub, lastQuestion } from '../../support/book-rating-directory';
@@ -158,6 +160,27 @@ export const ManageSummary: Story = {
   render: () => <BookStory view="reviews" state="summary-editor" />,
 };
 
+export const InterruptedSummary: Story = {
+  name: 'Current selection after an interrupted change',
+  render: () => <BookStory view="reviews" state="summary-interrupted" />,
+  play: async (context) => {
+    await atView(context, 'reviews');
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_summary_manage() }));
+    const clear = () => canvas.findByRole('button', { name: m.subject_summary_clear() });
+    await userEvent.click(await clear());
+    await userEvent.click(await clear());
+    const retry = await canvas.findByRole('button', { name: m.subject_summary_retry() });
+    await expect(await canvas.findByText(m.subject_summary_uncertain())).toBeVisible();
+    await userEvent.click(retry);
+    await expect(await canvas.findByRole('button', { name: m.subject_summary_choose() })).toBeEnabled();
+    const report = await canvas.findByText(m.subject_summary_uncertain());
+    await waitFor(() => expect(report).toHaveFocus());
+    await expect(canvas.queryByRole('button', { name: m.subject_summary_retry() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.subject_summary_reload() })).toBeNull();
+  },
+};
+
 export const FollowedReviews: Story = {
   name: 'Editorial picks and accounts I follow',
   render: () => <BookStory state="following-reviews" view="reviews" />,
@@ -177,11 +200,15 @@ export const FollowingReturn: Story = {
     const canvas = within(context.canvasElement);
     const toggle = () => canvas.findByRole('button', { name: m.review_following() });
     const title = 'I missed the harbour bell';
-    const row = () => canvas.findByRole('link', { name: title });
+    const row = () => canvas.findByRole('link', { name: title }, { timeout: 5000 });
+    await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: m.subject_review_editorial() })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
     await expect(canvas.queryByRole('link', { name: title })).toBeNull();
     (await toggle()).focus();
     await userEvent.keyboard('{Enter}');
     await expect(await row()).toBeVisible();
+    await expect(await row()).not.toHaveAttribute('href', expect.stringContaining('book-window-'));
     await expect(
       context.canvasElement.querySelector('[data-slot="review-themes"], [data-slot="book-review-window"]'),
     ).toBeNull();
@@ -201,6 +228,10 @@ export const FollowingReturn: Story = {
       const bottom = bounds?.height ? bounds.top : window.innerHeight;
       expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
     });
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName(2) }));
+    await expect(await canvas.findByRole('link', { name: 'Every borrowed day has a cost' })).toBeVisible();
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName('previous') }));
+    await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
   },
 };
 
@@ -268,6 +299,26 @@ export const QuestionCreatedAfterMerge: Story = {
       'href',
       expect.stringMatching(/\/library\/ratings\/questions$/),
     );
+  },
+};
+
+export const PrivateScoreConflict: Story = {
+  name: 'Compare a newer private score with an unsaved choice',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { editor } = await openRating(context);
+    await userEvent.click(await editor.findByRole('button', { name: m.rating_personal_title() }));
+    await userEvent.click(await editor.findByRole('button', { name: /Characterization.*Do their choices/ }));
+    await userEvent.click(await editor.findByRole('radio', { name: '6' }));
+    const other = changePersonalScoreElsewhere(0);
+    await userEvent.click(editor.getByRole('button', { name: m.library_my_ratings_save() }));
+    await expect(
+      await editor.findByText(m.subject_rating_control_current_save({ score: '0', max: '10' })),
+    ).toBeVisible();
+    await expect(other.writes()).toBe(0);
+    await expect(other.current()).toMatchObject({ units: 0, revision: 2 });
+    await expect(editor.getByRole('button', { name: /6 \/ 10/ })).toBeEnabled();
   },
 };
 
@@ -532,12 +583,15 @@ export const SparseRatingQuestions: Story = {
   render: () => <BookStory view="reviews" state="rating-directory-sparse" />,
   play: async (context) => {
     const { picker } = await openRatingPanel(context);
-    await picker.findByText(m.work_rating_directory_next());
-    await expect(picker.queryByText(firstClub)).toBeNull();
-    await userEvent.click(picker.getByRole('button', { name: m.threads_next_page() }));
     const result = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
     await expect(result).toHaveTextContent(firstClub);
-    await expect(picker.getByRole('button', { name: m.public_account_previous_page() })).toBeVisible();
+    await expect(picker.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
+    await userEvent.click(picker.getByRole('button', { name: visitedPageName('next') }));
+    await waitFor(() => expect(picker.queryByText(narrationQuestion.label)).toBeNull());
+    await userEvent.click(await picker.findByRole('button', { name: visitedPageName('previous') }));
+    await expect(
+      await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) }),
+    ).toHaveTextContent(firstClub);
   },
 };
 
@@ -782,8 +836,6 @@ export const StaleNarrationAnswer: Story = {
     await chooseNarration(editor, 4);
     const other = changeBookRatingElsewhere(narrationQuestion.id, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    await expect(await editor.findByRole('button', { name: m.rating_conflict_reload() })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
     await expect(await editor.findByRole('button', { name: m.rating_conflict_keep() })).toHaveFocus();
     await expect(editor.getByText(/0 \/ 4/)).toBeVisible();
     await expect(other.writes.map((write) => write.revision)).toEqual([null]);
@@ -816,12 +868,10 @@ export const StaleNarrationClear: Story = {
     await expect(editor.getByText(/3 \/ 4/)).toBeVisible();
     const other = changeBookRatingElsewhere(narrationQuestion.id, 0);
     await confirm();
-    await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
     await expect(await editor.findByText(/0 \/ 4/)).toBeVisible();
     await expect(other.writes.map((command) => command.revision)).toEqual([1]);
-    await clear();
-    await expect(editor.getByRole('button', { name: m.action_cancel() })).toHaveFocus();
-    await expect(editor.getByText(/0 \/ 4/)).toBeVisible();
+    await expect(editor.getByRole('button', { name: m.rating_conflict_keep() })).toHaveFocus();
+    await expect(editor.getByText(m.library_my_ratings_confirm_clear_title())).toBeVisible();
     await expect(other.current()).toMatchObject({ units: 0, audience: 'public', revision: 2 });
     await confirm();
     await waitFor(() => expect(trigger).toHaveFocus());
@@ -842,7 +892,6 @@ export const KeepNewerRating: Story = {
     const { trigger, editor } = await openRating(context);
     const other = changeBookRatingElsewhere(QUESTION, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_clear() }));
-    await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
     await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_keep() }));
     await waitFor(() => expect(trigger).toHaveFocus());
     await expect(trigger).toHaveTextContent(bookRatingText(0, getLocale()));
@@ -862,7 +911,6 @@ export const ReassignedNarration: Story = {
     await chooseNarration(editor, 3);
     (env as { WORK_RATING_SOURCES?: string }).WORK_RATING_SOURCES = '{}';
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
     await expect(await editor.findByText(m.rating_conflict_changed())).toBeVisible();
     await expect(editor.queryByText(/3 \/ 4/)).toBeNull();
     await expect(editor.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
@@ -884,10 +932,10 @@ export const ChangedScaleAfterInterruption: Story = {
     await chooseNarration(editor, 4);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     const retry = await editor.findByRole('button', { name: m.subject_rating_control_retry_save() });
+    await waitFor(() => expect(retry).toBeEnabled());
     replaceNarrationScale();
     await userEvent.click(retry);
     await waitFor(() => expect(retry).toBeEnabled());
-    await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_read_current() }));
     await expect(await editor.findByText(m.subject_rating_control_read_failed())).toBeVisible();
     await expect(editor.getByText(/4 \/ 4/)).toBeVisible();
     await expect(editor.queryByText(m.rating_conflict_notice())).toBeNull();
@@ -905,7 +953,6 @@ export const InterruptedNarrationRating: Story = {
     const { editor } = await openNarration(context);
     await chooseNarration(editor, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    await userEvent.click(await editor.findByRole('button', { name: m.subject_rating_control_read_current() }));
     await expect(await editor.findByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(editor.getByRole('button', { name: m.subject_rating_control_retry_save() })).toBeEnabled();
   },
@@ -994,7 +1041,7 @@ export const CommunityReviewSearch: Story = {
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('reading aloud');
     await userEvent.click(canvas.getByRole('button', { name: m.subject_book_review_search_clear() }));
     await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
-    await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.work_reviews_more() }));
+    await userEvent.click(within(reviewRegion()).getByRole('link', { name: visitedPageName(2) }));
     await waitFor(() =>
       expect(within(reviewRegion()).queryByRole('heading', { name: bookReviewTitles[0]! })).toBeNull(),
     );
@@ -1183,7 +1230,7 @@ export const ReviewReturnInteraction: Story = {
   play: async (context) => {
     await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.work_reviews_more() }));
+    await userEvent.click(await canvas.findByRole('link', { name: visitedPageName(2) }));
     const review = await canvas.findByRole('link', { name: 'Every borrowed day has a cost' });
     await userEvent.click(review);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Every borrowed day has a cost' })).toBeVisible();

@@ -11,7 +11,7 @@ import accounts from '../../kernel/recorded/accounts.json';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
-import { PageStory } from '../page';
+import { PageStory, type PageStoryContext } from '../page';
 import { atView } from './book-showcase-story';
 
 export const frontPageClassic = 'dream-of-the-red-chamber';
@@ -37,6 +37,7 @@ export function ClassicBookStory({
   view = 'overview',
   query = '',
   fragment = '',
+  onReady,
 }: {
   chapter?: number;
   read?: number;
@@ -45,6 +46,7 @@ export function ClassicBookStory({
   view?: View;
   query?: string;
   fragment?: string;
+  onReady?: (visit: PageStoryContext) => void | (() => void);
 }) {
   const locale = getLocale();
   const id = chapter === undefined ? classicBook(frontPageClassic).id : redChamberChapterId(chapter);
@@ -52,6 +54,7 @@ export function ClassicBookStory({
   return (
     <PageStory
       previewNewTabs
+      {...(onReady && { onReady })}
       prepareFixture={read || chapter || query === 'open=read' ? prepareClassicReader : prepareClassicBookFixture}
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accountId : undefined}

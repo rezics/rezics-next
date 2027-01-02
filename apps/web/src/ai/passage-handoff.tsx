@@ -1,5 +1,5 @@
 import type { DocumentSnapshot } from '@rezics/document';
-import type { PassageEdit, PassageEditReader } from '@rezics/editor';
+import { EditorExtensionAction, type PassageEdit, type PassageEditReader } from '@rezics/editor';
 import { matchesHandoff, type AgentHandoffContext, type AgentHandoffProposal } from '@rezics/operations/agent-handoff';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -220,6 +220,7 @@ export function PassageHandoff({
       setSelection(source);
       return;
     }
+    focus.current ??= source.focusTarget;
     setSelection({
       source,
       context: { kind, baseVersion, draft, parts: [...source.parts] },
@@ -228,15 +229,25 @@ export function PassageHandoff({
   }
   return (
     <>
-      <ToolbarButton
-        ref={button}
-        label={m.ai_handoff_passage_ask()}
-        {...(kind === 'studio' && { icon: <MessageSquareText />, compact: true })}
-        aria-haspopup="dialog"
-        aria-expanded={!!selection}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={open}
-      />
+      {kind === 'studio' ? (
+        <EditorExtensionAction
+          ref={button}
+          id="handoff"
+          label={m.ai_handoff_passage_ask()}
+          icon={MessageSquareText}
+          group="tools"
+          onSelect={open}
+        />
+      ) : (
+        <ToolbarButton
+          ref={button}
+          label={m.ai_handoff_passage_ask()}
+          aria-haspopup="dialog"
+          aria-expanded={!!selection}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={open}
+        />
+      )}
       <ResponsiveDialog
         open={!!selection}
         onOpenChange={(next) => {

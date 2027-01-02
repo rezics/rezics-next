@@ -2,7 +2,7 @@ import type { Locale } from '../paraglide/runtime.js';
 
 const en = {
   entry: 'Chapter review copy',
-  hint: 'Expecting edits back? Open a chapter and choose Draft actions → Chapter review copy.',
+  hint: 'Expecting edits back? Open a chapter and choose Review → Chapter review copy.',
   scope: 'Only this saved chapter is included. Unsaved edits stay here. Share the file privately.',
   guide: 'Edit the words after each number. Keep the header, title and numbered lines in order. Save as UTF-8 .txt.',
   choose: 'Compare returned file',
@@ -35,7 +35,7 @@ export const returnCopy: Record<Locale, typeof en> = {
   en,
   'zh-Hans': {
     entry: '章节审阅副本',
-    hint: '需要收回修改稿？打开章节，选择「草稿操作」→「章节审阅副本」。',
+    hint: '需要收回修改稿？打开章节，选择「审阅」→「章节审阅副本」。',
     scope: '仅包含本章已保存的内容。未保存的修改留在此处。请私下分享文件。',
     guide: '编辑编号后的文字，保留文件头、标题及各行编号和顺序。保存为 UTF-8 .txt 文件。',
     choose: '比较返回的文件',
@@ -62,7 +62,7 @@ export const returnCopy: Record<Locale, typeof en> = {
   },
   'zh-Hant': {
     entry: '章節審閱副本',
-    hint: '要收回修改稿？開啟章節，選擇「草稿操作」→「章節審閱副本」。',
+    hint: '要收回修改稿？開啟章節，選擇「審閱」→「章節審閱副本」。',
     scope: '僅包含本章已儲存的內容。未儲存的修改留在此處。請私下分享檔案。',
     guide: '編輯編號後的文字，保留檔頭、標題及各行編號和順序。儲存為 UTF-8 .txt 檔案。',
     choose: '比較傳回的檔案',
@@ -89,7 +89,7 @@ export const returnCopy: Record<Locale, typeof en> = {
   },
   ja: {
     entry: '章の校正用コピー',
-    hint: '修正を受け取るには、章を開き、下書きの操作から「章の校正用コピー」を選択します。',
+    hint: '修正を受け取るには、章を開き、「校閲」から「章の校正用コピー」を選択します。',
     scope: '保存済みのこの章だけを含みます。未保存の編集はここに残ります。共有先にご注意ください。',
     guide: '番号の後の文章を編集します。ヘッダー、タイトル、番号と行の順序を保ち、UTF-8 の .txt で保存してください。',
     choose: '返送されたファイルと比較',
@@ -116,7 +116,7 @@ export const returnCopy: Record<Locale, typeof en> = {
   },
   ko: {
     entry: '장 검토용 사본',
-    hint: '수정본을 받으려면 장을 열고 초안 작업에서 장 검토용 사본을 선택하세요.',
+    hint: '수정본을 받으려면 장을 열고 검토 메뉴에서 장 검토용 사본을 선택하세요.',
     scope: '이 장의 저장된 내용만 포함됩니다. 저장하지 않은 변경 사항은 여기에 남습니다. 파일을 비공개로 공유하세요.',
     guide: '번호 뒤의 글만 수정하세요. 머리글, 제목, 줄 번호와 순서를 유지하고 UTF-8 .txt로 저장하세요.',
     choose: '돌려받은 파일 비교',
@@ -143,7 +143,7 @@ export const returnCopy: Record<Locale, typeof en> = {
   },
   de: {
     entry: 'Korrekturkopie des Kapitels',
-    hint: 'Korrekturen erwartet? Öffne ein Kapitel und wähle unter den Entwurfsaktionen „Korrekturkopie des Kapitels“.',
+    hint: 'Korrekturen erwartet? Öffne ein Kapitel und wähle unter „Überprüfen“ „Korrekturkopie des Kapitels“.',
     scope:
       'Nur dieses gespeicherte Kapitel ist enthalten. Ungespeicherte Änderungen bleiben hier. Teile die Datei privat.',
     guide:
@@ -178,7 +178,7 @@ export const returnCopy: Record<Locale, typeof en> = {
   },
   fr: {
     entry: 'Copie du chapitre à relire',
-    hint: 'Pour recevoir des corrections, ouvrez un chapitre et choisissez « Copie du chapitre à relire » dans les actions du brouillon.',
+    hint: 'Pour recevoir des corrections, ouvrez un chapitre et choisissez « Copie du chapitre à relire » dans le menu « Révision ».',
     scope:
       'Seul ce chapitre enregistré est inclus. Les modifications non enregistrées restent ici. Partagez le fichier en privé.',
     guide:
@@ -211,7 +211,7 @@ export const returnCopy: Record<Locale, typeof en> = {
   },
   es: {
     entry: 'Copia para revisar el capítulo',
-    hint: 'Para recibir correcciones, abre un capítulo y elige «Copia para revisar el capítulo» en las acciones del borrador.',
+    hint: 'Para recibir correcciones, abre un capítulo y elige «Copia para revisar el capítulo» en el menú «Revisar».',
     scope: 'Solo incluye este capítulo guardado. Los cambios sin guardar quedan aquí. Comparte el archivo en privado.',
     guide:
       'Edita el texto tras cada número. Conserva la cabecera, el título y el orden de las líneas numeradas. Guarda como .txt en UTF-8.',

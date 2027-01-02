@@ -11,6 +11,12 @@ export * from './types';
 export { deliveryHints, journal, scope, setSyncEnabled, syncAllowed } from './journal';
 export { clearRemote, reconcile } from './reconcile';
 
+// The reply covers only the snapshot submitted. Wait for a quiet read before reporting delivery.
+export function deliveryStatus(result: { wrote: boolean; conflicts: readonly unknown[] }, queued: boolean) {
+  if (result.conflicts.length) return 'conflict';
+  return queued || result.wrote ? 'working' : 'current';
+}
+
 export const revision = (input: number) => Number.isSafeInteger(input) && input >= 0 && input <= syncLimits.revision;
 export const validCursor = (value: unknown): value is string =>
   typeof value === 'string' && !!value && value.length <= 4096;

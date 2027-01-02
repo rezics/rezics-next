@@ -96,11 +96,16 @@ export function inspectWorkerHealth(file: string, separateRelations: boolean, at
   const stale = executors
     .filter((status) => status.run !== main.run || now < status.at || now - status.at > 3 * refreshMs)
     .map(({ executor }) => executor);
+  const lagging = executors.flatMap(({ consumers }) =>
+    consumers
+      .filter((row) => row.state === 'stalled' || ('stalledHomes' in row && (row.stalledHomes ?? 0) > 0))
+      .map((row) => row.consumer),
+  );
   const ready =
     !missing.length &&
     !stale.length &&
     executors.every(({ consumers }) => consumers.every(({ state }) => state === 'idle' || state === 'working'));
-  return { ready, missing, stale, executors };
+  return { ready, missing, stale, lagging, executors };
 }
 
 if (import.meta.main) {
@@ -108,9 +113,11 @@ if (import.meta.main) {
     const file = process.env.REZICS_WORKER_STATUS_FILE;
     if (!file) throw new Error('Worker health is disabled');
     const report = inspectWorkerHealth(file, Number(process.env.KERNEL_WORKER_RELATION_SESSIONS ?? 0) > 0);
+    const blocked = process.argv.includes('--fail-on-lag') && report.lagging.length > 0;
     if (process.argv.includes('--details')) console.log(JSON.stringify(report));
     else if (!report.ready) console.error('Worker relay health unavailable');
-    process.exitCode = report.ready ? 0 : 1;
+    else if (blocked) console.error('Worker has stalled consumers');
+    process.exitCode = report.ready && !blocked ? 0 : 1;
   } catch {
     console.error('Missing or invalid worker health report');
     process.exitCode = 1;

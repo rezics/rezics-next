@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
 import type { RouterHistory } from '@tanstack/react-router';
 
 type Cursor = string | null;
@@ -9,7 +10,7 @@ type Entry = {
   index: number;
   scope: string;
   cursor: Cursor;
-  before: readonly Cursor[];
+  trail: PageTrail;
   choice: PageChoice | undefined;
 };
 
@@ -23,13 +24,18 @@ const entries = new WeakMap<RouterHistory, Entry[]>();
 const pending = new WeakMap<RouterHistory, { entry: Entry; dispose: () => void }>();
 function prepareFocus(history: RouterHistory, entry: Entry, document: Document) {
   const controller = new AbortController();
-  const stop = history.subscribe(({ location }) => {
-    if (location.state.__TSR_key !== entry.key) dispose();
+  const stop = history.subscribe(({ action, location }) => {
+    // An accepted empty page can transfer this same keyboard request to the replacement.
+    if (action.type === 'REPLACE') {
+      queueMicrotask(() => {
+        if (location.state.__TSR_key !== entry.key) dispose();
+      });
+    } else if (location.state.__TSR_key !== entry.key) dispose();
   });
   function dispose() {
     controller.abort();
     stop();
-    pending.delete(history);
+    if (pending.get(history)?.entry === entry) pending.delete(history);
   }
   pending.set(history, { entry, dispose });
   const options = { capture: true, signal: controller.signal };
@@ -51,19 +57,20 @@ export function conversationFrontier(history: RouterHistory, scope: string, curs
   const entry = recent.find(
     (item) => item.key === key && item.index === index && item.scope === scope && item.cursor === cursor,
   );
-  const before = entry?.before ?? [];
-  const previous = before.at(-1);
+  const trail = entry?.trail ?? startTrail(cursor ?? undefined);
+  const previous = trail.prior.length ? (trail.prior.at(-1) ?? null) : undefined;
 
-  function track(direction: 'next' | 'previous', href: string, choice?: PageChoice, keyboard?: Document) {
-    const target = direction === 'next' ? next : previous;
+  function track(direction: PageMove, href: string, choice?: PageChoice, keyboard?: Document, retainedCursor?: string) {
+    const target = direction === 'next' ? next : direction === 'first' ? null : (retainedCursor ?? previous);
     if (
       target === undefined ||
+      (direction === 'previous' && !trail.prior.includes(target ?? undefined)) ||
       (direction === 'next' && target === null) ||
       !key ||
       history.location.state.__TSR_key !== key
     )
       return;
-    const prior = direction === 'next' ? [...before, cursor].slice(-limit) : before.slice(0, -1);
+    const destinationTrail = advanceTrail(trail, cursor ?? undefined, target ?? undefined, direction, limit);
     const stop = history.subscribe(({ action, location }) => {
       stop();
       const destination = location.state.__TSR_key;
@@ -71,8 +78,8 @@ export function conversationFrontier(history: RouterHistory, scope: string, curs
         return;
       // Back restores the filters used to leave a page. Previous carries the currently applied choice.
       const retained = recent.filter((item) => item.index < index && item.scope === scope).slice(2 - limit);
-      retained.push({ key, index, scope, cursor, before, choice });
-      const arrived = { key: destination, index: index + 1, scope, cursor: target, before: prior, choice };
+      retained.push({ key, index, scope, cursor, trail, choice });
+      const arrived = { key: destination, index: index + 1, scope, cursor: target, trail: destinationTrail, choice };
       retained.push(arrived);
       if (keyboard) prepareFocus(history, arrived, keyboard);
       entries.set(history, retained);
@@ -86,5 +93,13 @@ export function conversationFrontier(history: RouterHistory, scope: string, curs
     request.dispose();
     return true;
   }
-  return { previous, track, takeFocus, choice: entry?.choice };
+  function arrived(destination: string, target: Cursor) {
+    const position = entry ?? { key: destination, index, scope, cursor, trail, choice: undefined };
+    position.key = destination;
+    position.cursor = target;
+    if (!target) position.trail = startTrail(undefined);
+    const retained = target ? recent.filter((item) => item !== position && item.scope === scope).slice(1 - limit) : [];
+    entries.set(history, [...retained, position]);
+  }
+  return { previous, trail, track, takeFocus, choice: entry?.choice, arrived };
 }

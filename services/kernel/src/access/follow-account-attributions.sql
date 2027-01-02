@@ -7,6 +7,7 @@ JOIN LATERAL (
   FROM access.account
   WHERE route = :route::integer AND account_id = requested.account_id
     AND state = 'active' AND NOT authn_fenced
+    AND (NOT agent_verified OR (NOT main_automated AND (main_source_position IS NOT NULL OR operator_account_id IS NULL)))
     AND coalesce(length(display_name), 0) <= 4096
   LIMIT 1
 ) account ON true;

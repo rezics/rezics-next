@@ -76,3 +76,51 @@ export type PresenceEvent =
   | { kind: 'message' | 'inbox' | 'privacy' | 'ready' };
 
 export { defaultPresencePreferences } from './presence-policy.ts';
+
+const invitationScope = { conversationId: id, membershipId: id };
+const playText = (maxLength: number) => T.String({ minLength: 1, maxLength, pattern: '^[^\\x00-\\x1f\\x7f]+$' });
+const playDetails = {
+  game: playText(80),
+  build: playText(48),
+  mods: T.Array(playText(64), { maxItems: 24, uniqueItems: true }),
+  slots: T.Integer({ minimum: 1, maximum: 999 }),
+};
+const server = T.String({ minLength: 1, maxLength: 160, pattern: '^[a-zA-Z0-9.:[\\]_-]+$' });
+export const PlayInvitationSchema = T.Union([
+  T.Object({ ...invitationScope, kind: T.Literal('inspect') }, closed),
+  T.Object({ ...invitationScope, kind: T.Literal('offer'), ...playDetails, server }, closed),
+  T.Object({ ...invitationScope, kind: T.Union([T.Literal('close'), T.Literal('full')]), invitationId: id }, closed),
+  T.Object(
+    { ...invitationScope, kind: T.Literal('join'), invitationId: id, build: playDetails.build, mods: playDetails.mods },
+    closed,
+  ),
+]);
+export const PlayInvitationViewSchema = T.Union([
+  T.Object(
+    {
+      state: T.Literal('open'),
+      invitationId: id,
+      host: T.Boolean(),
+      remainingMs: T.Integer({ minimum: 1, maximum: 300000 }),
+      ...playDetails,
+    },
+    closed,
+  ),
+  T.Object({ state: T.Literal('joined'), server }, closed),
+  T.Object(
+    { state: T.Union([T.Literal('empty'), T.Literal('full'), T.Literal('ended'), T.Literal('different')]) },
+    closed,
+  ),
+]);
+export type PlayInvitation = Static<typeof PlayInvitationSchema>;
+export type PlayInvitationView = Static<typeof PlayInvitationViewSchema>;
+export function playDifferences(
+  host: { build: string; mods: readonly string[] },
+  guest: { build: string; mods: readonly string[] },
+) {
+  return {
+    build: host.build.trim() !== guest.build.trim(),
+    missing: host.mods.filter((mod) => !guest.mods.includes(mod)),
+    extra: guest.mods.filter((mod) => !host.mods.includes(mod)),
+  };
+}

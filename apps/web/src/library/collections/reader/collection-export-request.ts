@@ -49,15 +49,19 @@ function validExportRevision(
   );
 }
 
-/** Only a whole native page is admitted here; preparation must never be replaced with browser pagination. */
+// The immediate export still requires a complete first page.
 export function captureCollectionExport(page: CollectionPageResult): CollectionExportCapture | null {
+  if (page.cursor || page.next !== null) return null;
+  return captureCollectionWindow(page);
+}
+
+/** An owner export may prepare several of these windows, never deliver one as a whole list. */
+export function captureCollectionWindow(page: CollectionPageResult): CollectionExportCapture | null {
   const dynamic = 'preparing' in page;
   if (
     !page.provenance ||
     !validExportRevision({ id: page.id, revision: page.revision!, provenance: page.provenance, dynamic }) ||
     (page.revision === 0 && (!dynamic || page.builtinKind !== page.provenance.logicalBuiltin?.builtin.kind)) ||
-    page.cursor ||
-    page.next !== null ||
     page.members.length > LIBRARY_PAGE_LIMIT ||
     page.filterStatus ||
     page.filterIgnored?.length ||

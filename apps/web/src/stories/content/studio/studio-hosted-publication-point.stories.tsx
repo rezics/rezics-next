@@ -173,8 +173,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
         : null;
     return { visit, readPublicPin };
   }
-  visit.observeDraft(chapter.occurrenceId);
-  await visit.readVersion();
+  await visit.observeDraft(chapter.occurrenceId);
   visit.review();
   if (scenario !== 'review') await visit.submit();
   return { visit };

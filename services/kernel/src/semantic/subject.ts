@@ -57,10 +57,7 @@ import { factDataTypes, isRelationProperty, itemFacts, resolveItem, type FactRow
 import { SubjectInputError } from './item.ts';
 import { rejectBulkContent, rejectContent } from './rules.ts';
 import { authoredAuthorization, installAuthoredStatement } from './authored.ts';
-import {
-  reserveSelectedFollowsCreation,
-  stagedFollowsReservationEnabled,
-} from './selected-follows-adoption-reservation.ts';
+import { reserveSelectedFollowsCreation } from './selected-follows-adoption-reservation.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
 import { holderFacts } from './link-keys.ts';
@@ -270,10 +267,7 @@ async function writeSubjectNative(
   // The insert checks the original's agent at its exact key. A reference to
   // that same id still needs the ordinary target type and disclosure checks.
   const birthActor = ordinaryBookBirth ? (currentCommand(tx).basis?.actorAccountId ?? null) : null;
-  const initialSourceSet =
-    !ordinaryBookBirth && !stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
-      ? await beginSemanticRecordSourceSet(tx)
-      : undefined;
+  const initialSourceSet = ordinaryBookBirth ? undefined : await beginSemanticRecordSourceSet(tx);
   const itemDetails =
     opening?.details ??
     (await readWriteItemDetails(tx, birthActor === null ? statementSubjects : statementSubjects.slice(1)));
@@ -308,7 +302,7 @@ async function writeSubjectNative(
   if (targetErrors.length) throw new SubjectInputError(targetErrors);
   if (input.statements && Object.hasOwn(input.statements, 'rezics:chapter'))
     await requireChapterKindClaims(tx, ordinaryCreate?.routeKey ?? options.routeKey, facts);
-  const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored);
+  const finishFollowsReservation = await reserveSelectedFollowsCreation(tx, options.release, facts, !authored, subjectId);
   const initializesAuthorship = authored && creationDeclares(tx, revisionResource(subjectId, 1));
   const nativeLabel =
     ordinaryCreate && initializesAuthorship && !options.routeKey && !finishFollowsReservation

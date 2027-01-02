@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../stories/support/visited-page-name';
 import { chooseSelectValue, expectSelectValue } from '../../stories/support/select-option';
 import { fromPlainText } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
@@ -516,7 +517,11 @@ export const ContinueAndSwitchKind: Story = {
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     await destination(page, first);
-    await userEvent.click(page.getByRole('link', { name: m.threads_next_page() }));
+    await userEvent.click(
+      page.getByRole('link', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rwcreatorreply_pages()].join(' · '),
+      }),
+    );
     await destination(page, older);
     await expect(page.queryByText(first.title)).toBeNull();
     choice(page, m.rwcreatorreply_reviews()).focus();
@@ -546,10 +551,6 @@ export const SparseReviewsRecovery: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
-    const next = await page.findByRole('link', { name: m.threads_next_page() });
-    await expect(page.queryByText(review.title!)).toBeNull();
-    await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'review', cursor: null }]);
-    await userEvent.click(next);
     await destination(page, review);
     await expect((loaded.source as Fixture).reads).toEqual([
       { kind: 'review', cursor: null },
@@ -567,9 +568,7 @@ export const ExpiredRecovery: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
-    const restart = await page.findByRole('link', { name: m.board_directory_restart() });
-    await expect(page.queryByText(review.title!)).toBeNull();
-    await userEvent.click(restart);
+    await expect(await page.findByText(m.search_stale_cursor_restarted())).toBeVisible();
     await destination(page, review);
     await expect((loaded.source as Fixture).reads).toEqual([
       { kind: 'review', cursor: 'expired' },
@@ -611,6 +610,21 @@ export const StudioToReplies: Story = {
 
 export const DiscussionArchive: Story = {
   loaders: [load('archive')],
+};
+
+export const ResumedArchive: Story = {
+  tags: ['interaction'],
+  loaders: [load('archive', path + '?cursor=' + encodeURIComponent(continuation))],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    await destination(page, archive()[20]!);
+    const first = await page.findByRole('link', { name: visitedPageName('first') });
+    await expect(first.closest('nav')?.querySelector('[aria-current="page"]')).toBeNull();
+    await expect(page.queryByRole('link', { name: visitedPageName('previous') })).toBeNull();
+    await userEvent.click(page.getByRole('link', { name: visitedPageName('first') }));
+    await expect(await page.findByRole('link', { name: visitedPageName(2) })).toBeVisible();
+    await expect((loaded.source as Fixture).reads.map((row) => row.cursor)).toEqual([continuation, archiveEnd, null]);
+  },
 };
 
 export const CountUnavailableOnReturn: Story = {
@@ -661,14 +675,17 @@ export const ArchiveReturn: Story = {
     await chooseSelectValue(filters.getByRole('combobox', date), 'current28');
     await userEvent.click(choice(filters, m.rwreplies_with()));
     await filters.close();
-    async function next() {
-      page.getByRole('link', { name: m.threads_next_page() }).focus();
+    async function next(pageNumber: number) {
+      page
+        .getByRole('link', {
+          name: [m.search_window_next(), m.library_window_number({ page: pageNumber }), m.rwcreatorreply_pages()].join(
+            ' · ',
+          ),
+        })
+        .focus();
       await userEvent.keyboard('{Enter}');
     }
-    await next();
-    const empty = await page.findByText(m.rwcreatorreply_sparse());
-    await waitFor(() => expect(empty.closest('[role=status]')).toHaveFocus());
-    await next();
+    await next(2);
     const rows = archive();
     const earlier = await destination(page, rows[20]!);
     await waitFor(() => expect(earlier).toHaveFocus());

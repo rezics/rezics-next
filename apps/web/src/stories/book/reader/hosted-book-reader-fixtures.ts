@@ -75,7 +75,7 @@ export function storyPassageBookmarks(unavailable: boolean, interrupt = false): 
 
 export function translatedChapterSource(
   book: ReturnType<typeof createIllustrativeHostedBook>,
-  failFirstList: boolean,
+  mode: 'complete' | 'recover' | 'paged' | 'interrupted',
 ): HostedBookSource {
   const language = 'fr';
   const title = 'Les volets de l’observatoire';
@@ -89,7 +89,7 @@ export function translatedChapterSource(
     const address = { ...first, selection: { ...first.selection, body: exact, bodyLanguage: language } };
     return { api, first, address, exactDocument };
   });
-  let fail = failFirstList;
+  let fail = mode === 'recover' || mode === 'paged';
   return {
     ...book.source,
     async read(request, signal) {
@@ -142,9 +142,14 @@ export function translatedChapterSource(
       );
     },
     languages: {
-      async list(chapter, _cursor, signal) {
+      async list(chapter, cursor, signal) {
         const { first, address } = await translated;
         signal.throwIfAborted();
+        if (mode === 'paged') {
+          const nextCursor = 'illustrative:translations/+page=2';
+          if (cursor === null) return { state: 'ready', value: { choices: [], nextCursor } };
+          if (cursor !== nextCursor) return { state: 'unavailable' };
+        }
         if (fail) {
           fail = false;
           return { state: 'unavailable' };

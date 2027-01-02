@@ -1,3 +1,5 @@
+import { forwardCreditReturn } from '../src/features/pages/forward-credit-return';
+import { visitedPageName } from '../src/stories/support/visited-page-name';
 import { expect, mock, test } from 'bun:test';
 
 import { createElement } from 'react';
@@ -49,6 +51,26 @@ async function render(
   );
 }
 
+test('Two roles for one performer retain different exact directory returns in the same Realm', async () => {
+  const page = longCreditPage(qualifiedRealm);
+  const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
+  const cast = page.reads[plan.nodes.cast!]!.body as { relations: { target: string; statement: Stmt }[] };
+  const first = cast.relations[0]!;
+  const second = structuredClone(first);
+  second.statement.id = crypto.randomUUID();
+  second.statement.qualifiers = [];
+  cast.relations.push(second);
+  const host = await render(page);
+  for (const { statement, target } of [first, second]) {
+    const link = host.querySelector(`[data-credit-target="${target}"][data-statement="${statement.id}"] a[href]`);
+    const url = new URL(link!.getAttribute('href')!, 'https://rezics.test');
+    const via = new URL(url.searchParams.get('via')!, url.origin);
+    expect(via.searchParams.get('node')).toBe('cast');
+    expect(via.searchParams.get('realm')).toBe(qualifiedRealm);
+    expect(forwardCreditReturn(via.hash)).toMatchObject({ statement: statement.id, target, order: 'original' });
+  }
+});
+
 // This is DOM/content coverage; actual layout at phone390 and desktop1280 remains in the populated stories.
 test('Subject credits preserve readable person role character and credited-as information and relation headings and continuations use recognizable labels', async () => {
   const page = longCreditPage(qualifiedRealm);
@@ -92,7 +114,7 @@ test('Subject credits preserve readable person role character and credited-as in
     expect(second.querySelector('a')!.textContent).toBe(unqualified.label);
     expect(second.querySelector('[data-property]')).toBeNull();
     const more = section.querySelector('[data-slot="continue-group"]')!;
-    expect(more.textContent).toBe(m.subject_connections_next({}, { locale }));
+    expect(visitedPageName('next', { locale })(more.getAttribute('aria-label')!)).toBe(true);
     expect(section.getAttribute('aria-labelledby')).toBe(section.querySelector('h2')!.id);
     expect(more.getAttribute('rel')).toBe('next');
     expect(host.getElementById(more.getAttribute('aria-describedby')!)?.getAttribute('role')).toBe('status');
@@ -159,9 +181,11 @@ test('authored multilingual stream headings keep their language and continuation
   const section = host.querySelector('[data-node="cast"]')!;
   expect(section.querySelector('h2')!.getAttribute('lang')).toBe('ja');
   expect(section.querySelector('h2')!.textContent).toBe('声の出演と語り');
-  expect(section.querySelector('[data-slot="continue-group"]')!.textContent).toBe(
-    m.subject_connections_next({}, { locale: 'en' }),
-  );
+  expect(
+    visitedPageName('next', { locale: 'en' })(
+      section.querySelector('[data-slot="continue-group"]')!.getAttribute('aria-label')!,
+    ),
+  ).toBe(true);
 });
 
 test('role headings and name order never use concealed data or collapse a second credit', () => {

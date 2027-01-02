@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { FormActions } from '@rezics/ui/form-layout';
@@ -271,30 +272,14 @@ export function SavedTabs({ space, close }: { space: Workspace; close: () => voi
                   <bdi>{source.name}</bdi>
                 )}
               </small>
-              {results.total > layoutLimit && (
-                <div className="actions">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="ui-control-sm"
-                    focusableWhenDisabled
-                    disabled={!start}
-                    onClick={() => move(start - layoutLimit)}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="ui-control-sm"
-                    focusableWhenDisabled
-                    disabled={results.next == null}
-                    onClick={() => move(results.next!)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              )}
+              <OffsetPageNavigation
+                label="Saved tabs"
+                offset={start}
+                size={layoutLimit}
+                total={results.total}
+                onOffsetChange={move}
+                showRange={false}
+              />
             </div>
             {!index.entries.length ? (
               <p>Save a layout on Home first.</p>

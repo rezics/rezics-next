@@ -514,7 +514,6 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
     const clear = within(view.getByRole('group', { name: m.realm_appearance_clear_confirm() }));
     await user.click(clear.getByRole('button', { name: m.realm_appearance_clear() }));
     await user.click(view.getByRole('button', { name: m.realm_appearance_save() }));
-    await user.click(await view.findByRole('button', { name: m.realm_appearance_refresh() }));
     const adopt = () => view.findByRole('button', { name: m.realm_appearance_use_current() });
     await user.click(await adopt());
     await page.findByRole('alertdialog');
@@ -567,14 +566,11 @@ describe('Complete Realm appearance caller and selection lifetime', () => {
     const exact = structuredClone(requests[0]!.command);
     requests[0]!.response.resolve({ kind: 'unavailable' });
     await view.findByText(m.realm_appearance_uncertain());
-    await user.click(view.getByRole('button', { name: m.realm_appearance_retry() }));
+    await user.click(await view.findByRole('button', { name: m.realm_appearance_retry() }));
     expect(requests).toHaveLength(2);
     expect(requests[1]?.command).toEqual(exact);
-    requests[1]!.response.resolve({ kind: 'conflict' });
-    await view.findByText(m.realm_appearance_conflict());
-
     currentHead = nextHead;
-    await user.click(view.getByRole('button', { name: m.realm_appearance_refresh() }));
+    requests[1]!.response.resolve({ kind: 'conflict' });
     await view.findByRole('button', { name: m.realm_appearance_review() });
     await user.click(view.getByRole('button', { name: m.realm_appearance_review() }));
     await user.click(view.getByRole('button', { name: m.realm_appearance_save() }));

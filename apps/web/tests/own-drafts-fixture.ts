@@ -1,3 +1,4 @@
+import { pageButton, type PageTarget } from './support/visited-page';
 import { afterAll, mock } from 'bun:test';
 import type { OwnDraftEntry, OwnDraftIdentity } from '../src/threads/own-drafts/model';
 import { act, createElement, type ReactNode } from 'react';
@@ -104,6 +105,13 @@ afterAll(async () => {
   await window.happyDOM.close();
 });
 
+/** Let one visible, zero-delay read run after a committed receipt. */
+export async function nextDraftRead() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 export async function mountOwnDrafts() {
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -130,6 +138,11 @@ export async function mountOwnDrafts() {
     },
     async renderComponent(element: ReactNode) {
       await act(async () => root.render(createElement(QueryClientProvider, { client }, element)));
+    },
+    async move(target: PageTarget) {
+      const button = pageButton(host, target);
+      if (!button) throw new Error('Missing draft page ' + target);
+      await act(async () => button.click());
     },
     async click(label: string) {
       const button = [...window.document.querySelectorAll('button')].find(

@@ -1,3 +1,4 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { isRealmRulesDocument } from '@rezics/document/realm-rules';
@@ -147,6 +148,7 @@ export function RealmRulesAuthoringPanel({
   selectionChanged = false,
   comparedRules,
   settingsPending = false,
+  active = true,
 }: {
   realmId: string;
   snapshot: RealmAppearanceSnapshot;
@@ -159,6 +161,7 @@ export function RealmRulesAuthoringPanel({
   selectionChanged?: boolean;
   comparedRules?: RulesReference | null;
   settingsPending?: boolean;
+  active?: boolean;
 }) {
   const ids = useId();
   const [prepared, setPrepared] = useState<RulesAuthoringRead | null>(null);
@@ -213,10 +216,20 @@ export function RealmRulesAuthoringPanel({
     activeRead.current?.abort();
     activeRead.current = controller;
     setPrepared(null);
-    const read = adapter.prepareRules
-      ? adapter.prepareRules(realmId, controller.signal)
-      : Promise.resolve({ kind: 'unavailable' as const });
-    void read
+    if (!active) return;
+    const read = async () => {
+      if (typeof document !== 'undefined' && (document.visibilityState === 'hidden' || navigator.onLine === false))
+        await nextVisibleRead(controller.signal);
+      if (
+        controller.signal.aborted ||
+        generation !== readGeneration.current ||
+        (lifetime && (!lifetime.current() || lifetime.realmId !== realmId)) ||
+        !adapter.prepareRules
+      )
+        return { kind: 'unavailable' as const };
+      return adapter.prepareRules(realmId, controller.signal);
+    };
+    void read()
       .catch(() => ({ kind: 'unavailable' }) as const)
       .then((next) => {
         if (
@@ -231,7 +244,7 @@ export function RealmRulesAuthoringPanel({
       controller.abort();
       if (generation === readGeneration.current) readGeneration.current++;
     };
-  }, [adapter, head, lifetime, realmId, reload]);
+  }, [active, adapter, head, lifetime, realmId, reload]);
 
   useLayoutEffect(() => {
     if (mode === 'create' || mode === 'edit') editorHeading.current?.focus();
@@ -265,6 +278,17 @@ export function RealmRulesAuthoringPanel({
       setEditKey('');
     }
   }, [head, mode]);
+
+  // A completed comparison in the ordinary settings editor also retires the pending review.
+  useLayoutEffect(() => {
+    if (
+      mode === 'closed' &&
+      state.phase === 'idle' &&
+      !state.attempt &&
+      (attachOutcome === 'conflict' || attachOutcome === 'uncertain')
+    )
+      setAttachOutcome('none');
+  }, [mode, state.phase, state.attempt, attachOutcome]);
 
   // A deferred post can also be adopted through the ordinary revision chooser.
   useLayoutEffect(() => {
@@ -305,13 +329,23 @@ export function RealmRulesAuthoringPanel({
     reviewFocusGeneration.current = null;
   }
 
+  function applyAttachmentOutcome() {
+    const after = control.getSnapshot();
+    if (after.phase === 'saved') finishAttachment();
+    else if (after.phase === 'conflict') setAttachOutcome('conflict');
+    else if (after.phase === 'uncertain' || after.attempt) setAttachOutcome('uncertain');
+    else setAttachOutcome(after.notice === 'denied' ? 'denied' : 'unavailable');
+    if (after.phase === 'saved') setReload((value) => value + 1);
+  }
+
   async function attachExactRevision() {
-    if (!published || !canAttach || attaching || (lifetime && !lifetime.current())) {
+    if (!active || !published || !canAttach || !matches || attaching || (lifetime && !lifetime.current())) {
       if (!canAttach && (!lifetime || lifetime.current())) setAttachOutcome('denied');
       return;
     }
     const before = control.getSnapshot();
-    if (settingsPending || before.busy || before.attempt || before.phase === 'conflict') return;
+    if (state !== before || before.busy || candidateAttached) return;
+    if (!retryChanged && (settingsPending || before.attempt || before.phase === 'conflict')) return;
     reviewFocusGeneration.current = focusGeneration.current;
     setAttaching(true);
     setAttachOutcome('none');
@@ -335,15 +369,15 @@ export function RealmRulesAuthoringPanel({
         setAttachOutcome('unavailable');
         return;
       }
+      // A reviewed attachment replaces only the rules pointer. Keep any newer image choices.
+      if (retryChanged) {
+        control.reviewConflict({ resetDraft: true });
+        if (control.getSnapshot().phase !== 'idle') return;
+      }
       control.choose('rules', selected);
       await control.save();
       if (lifetime && !lifetime.current()) return;
-      const after = control.getSnapshot();
-      if (after.phase === 'saved') finishAttachment();
-      else if (after.phase === 'conflict') setAttachOutcome('conflict');
-      else if (after.phase === 'uncertain' || after.attempt) setAttachOutcome('uncertain');
-      else setAttachOutcome(after.notice === 'denied' ? 'denied' : 'uncertain');
-      if (after.phase === 'saved' || after.phase === 'conflict') setReload((value) => value + 1);
+      applyAttachmentOutcome();
     } catch {
       if (!lifetime || lifetime.current()) setAttachOutcome('unavailable');
     } finally {
@@ -352,16 +386,23 @@ export function RealmRulesAuthoringPanel({
   }
 
   async function retryOriginalAttach() {
-    if (lifetime && !lifetime.current()) return;
+    if (
+      !active ||
+      !published ||
+      !sameReference(published, state.attempt?.presentation.rules) ||
+      control.getSnapshot() !== state ||
+      state.busy ||
+      state.followUp ||
+      state.phase !== 'uncertain' ||
+      (lifetime && !lifetime.current())
+    )
+      return;
     reviewFocusGeneration.current = focusGeneration.current;
     setAttaching(true);
     try {
       await control.save();
       if (lifetime && !lifetime.current()) return;
-      const after = control.getSnapshot();
-      if (after.phase === 'saved') finishAttachment();
-      else setAttachOutcome(after.phase === 'conflict' ? 'conflict' : 'uncertain');
-      if (after.phase === 'saved' || after.phase === 'conflict') setReload((value) => value + 1);
+      applyAttachmentOutcome();
     } catch {
       if (!lifetime || lifetime.current()) setAttachOutcome('uncertain');
     } finally {
@@ -369,12 +410,10 @@ export function RealmRulesAuthoringPanel({
     }
   }
 
-  async function reviewCurrentSettings() {
-    await control.refresh();
-    if (lifetime && !lifetime.current()) return;
+  function keepCurrent() {
+    if (!retryChanged || control.getSnapshot() !== state || (lifetime && !lifetime.current())) return;
     control.reviewConflict({ resetDraft: true });
-    setAttachOutcome('none');
-    setReload((value) => value + 1);
+    if (control.getSnapshot().phase === 'idle') setAttachOutcome('none');
   }
 
   function openReview() {
@@ -392,6 +431,14 @@ export function RealmRulesAuthoringPanel({
     prepared.value.realm.realmId === realmId &&
     prepared.value.realm.head === head &&
     sameReference(prepared.value.current.reference, attachedReference);
+  const retryChanged =
+    mode === 'review' &&
+    attachOutcome === 'conflict' &&
+    state.phase === 'conflict' &&
+    state.reviewed &&
+    !state.busy &&
+    !!published &&
+    sameReference(published, state.attempt?.presentation.rules);
   const readable = matches && current?.state === 'available' ? current : null;
   const stale = prepared?.kind === 'ready' && !matches;
   const showAttached =
@@ -675,16 +722,18 @@ export function RealmRulesAuthoringPanel({
                 {m.realm_rules_authoring_review()}
               </h4>
               <div className="min-w-0 space-y-2 rounded-lg bg-muted p-3">
-                <p role="status">
-                  {candidateAttached ? m.realm_appearance_saved() : m.realm_rules_authoring_published()}
-                </p>
+                {candidateAttached || attachOutcome === 'none' ? (
+                  <p role="status">
+                    {candidateAttached ? m.realm_rules_authoring_attached() : m.realm_rules_authoring_published()}
+                  </p>
+                ) : null}
                 <h5 className="break-words text-lg font-semibold">
                   {published.title ?? m.realm_rules_authoring_title_unknown()}
                 </h5>
                 <ReferenceIds reference={candidateReference} other={attachedReference} />
                 {!candidateAttached && <DocumentReportChoices body={published.body} />}
               </div>
-              {attachOutcome === 'conflict' ? (
+              {mode === 'review' && attachOutcome === 'conflict' ? (
                 <div role="alert" className="space-y-3">
                   <p>{m.realm_rules_authoring_attach_conflict()}</p>
                   <div className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -701,44 +750,64 @@ export function RealmRulesAuthoringPanel({
                       )}
                     </div>
                     <div className="min-w-0 rounded-lg bg-muted/40 p-3">
-                      <h5 className="font-medium">{m.realm_rules_authoring_published()}</h5>
+                      <h5 className="font-medium">{m.realm_rules_authoring_review()}</h5>
                       <ReferenceIds reference={candidateReference} other={attachedReference} />
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant="outline"
-                      disabled={attaching || state.busy}
-                      onClick={() => void reviewCurrentSettings()}
-                    >
-                      {m.realm_appearance_refresh()}
-                    </Button>
-                    {state.reviewed && canAttach ? (
+                    {state.followUp || state.busy ? (
+                      <p role="status">{m.rw_realm_checking()}</p>
+                    ) : retryChanged ? (
+                      <>
+                        <Button
+                          className="ui-control"
+                          type="button"
+                          variant="outline"
+                          disabled={attaching}
+                          onClick={keepCurrent}
+                        >
+                          {m.realm_appearance_use_current()}
+                        </Button>
+                        {!candidateAttached && matches && canAttach ? (
+                          <Button
+                            className="ui-control"
+                            type="button"
+                            disabled={attaching}
+                            onClick={() => void attachExactRevision()}
+                          >
+                            {m.realm_rules_authoring_attach()}
+                          </Button>
+                        ) : null}
+                      </>
+                    ) : (
                       <Button
                         className="ui-control"
                         type="button"
-                        disabled={attaching || control.getSnapshot().phase === 'conflict'}
-                        onClick={() => void attachExactRevision()}
+                        variant="outline"
+                        disabled={attaching}
+                        onClick={() => void control.refresh()}
                       >
-                        {m.realm_rules_authoring_attach()}
+                        {m.realm_appearance_refresh()}
                       </Button>
-                    ) : null}
+                    )}
                   </div>
                 </div>
               ) : null}
-              {attachOutcome === 'uncertain' ? (
+              {mode === 'review' && attachOutcome === 'uncertain' ? (
                 <div role="alert" className="space-y-2">
                   <p>{m.realm_appearance_uncertain()}</p>
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    disabled={attaching}
-                    onClick={() => void retryOriginalAttach()}
-                  >
-                    {m.realm_appearance_retry()}
-                  </Button>
+                  {state.followUp || state.busy ? (
+                    <p role="status">{m.rw_realm_checking()}</p>
+                  ) : (
+                    <Button
+                      className="ui-control"
+                      type="button"
+                      disabled={attaching}
+                      onClick={() => void retryOriginalAttach()}
+                    >
+                      {m.realm_appearance_retry()}
+                    </Button>
+                  )}
                 </div>
               ) : null}
               {attachOutcome === 'denied' ? <p role="alert">{m.community_management_denied()}</p> : null}
@@ -758,6 +827,7 @@ export function RealmRulesAuthoringPanel({
                       disabled={
                         attaching ||
                         !canAttach ||
+                        !matches ||
                         Boolean(lifetime && !lifetime.current()) ||
                         control.getSnapshot().phase === 'conflict'
                       }

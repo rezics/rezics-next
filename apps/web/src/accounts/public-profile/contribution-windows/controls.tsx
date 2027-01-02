@@ -1,19 +1,18 @@
+import { useSparseNavigation } from '../../../search/use-sparse-navigation';
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { startTrail } from '../../../search/visited-pages';
+import { useRouter } from '@tanstack/react-router';
 import { keepSearch } from '../../../subject/subject-href';
 import { isLocale, type Locale } from '../../../paraglide/runtime.js';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLayoutEffect } from 'react';
-import type { MouseEvent as ReactMouseEvent } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import type {
-  ContributionControlsInput,
-  ContributionCoordinate,
-  ContributionWindowAction,
-  ContributionWindowOwner,
-} from '../../../features/pages/account-profile-port';
+import type { ContributionControlsInput, ContributionCoordinate } from '../../../features/pages/account-profile-port';
 import { AuthorOrder, ContributionLink } from './author-navigation';
 import { useContributionWindowRoute } from './route';
 import {
+  replaceEmptyContribution,
   beginContributionWindowMove,
   consumeContributionWindowFocus,
   contributionWindowSnapshot,
@@ -40,37 +39,17 @@ export function contributionWindowHref(input: {
   return keepSearch(input.pathname, retained.join('&'), input.hash);
 }
 
-function linkAction(
-  action: Exclude<ContributionWindowAction, 'retry'>,
-  owner: ContributionWindowOwner,
-  cursor: ContributionCoordinate,
-  currentHref: string,
-  target: ContributionCoordinate,
-  targetHref: string,
-  source: HTMLElement,
-  event: ReactMouseEvent<HTMLAnchorElement>,
-) {
-  beginContributionWindowMove({
-    owner,
-    cursor,
-    currentHref,
-    target,
-    targetHref,
-    action,
-    event,
-    source,
-  });
-}
-
 export function ContributionWindowControls({
   owner: source,
   cursor,
   next,
+  empty,
   outcome,
   failure,
   title,
   region,
 }: ContributionControlsInput) {
+  const router = useRouter({ warn: false });
   const route = useContributionWindowRoute();
   const owner = { ...source, oldest: new URLSearchParams(route?.search).get('order') === 'oldest' };
   const href = route ? keepSearch(route.pathname, route.search, route.hash) : '';
@@ -79,26 +58,74 @@ export function ContributionWindowControls({
   const snapshot =
     route && owner.published
       ? contributionWindowSnapshot({ owner, cursor, href, outcome })
-      : { predecessors: [], current: cursor, pending: null, focusReady: false };
-  const hasPrevious = snapshot.predecessors.length > 0;
-  const previous = hasPrevious ? snapshot.predecessors[snapshot.predecessors.length - 1]! : undefined;
+      : { trail: startTrail(cursor ?? undefined), current: cursor, pending: null, focusReady: false };
+  const sparse = useSparseNavigation({
+    turn: snapshot.sparse,
+    cursor,
+    next: empty && route && router && owner.published && outcome === 'admitted' ? next : null,
+    prior: snapshot.trail.prior,
+    replace: (target) => {
+      if (!router || router.history.location.href !== href) return;
+      const nextHref = destination(target);
+      if (replaceEmptyContribution(owner, cursor, target, nextHref)) router.history.replace(nextHref);
+    },
+  });
+  const hasPrevious = snapshot.trail.prior.length > 0;
+  const previous = hasPrevious ? (snapshot.trail.prior.at(-1) ?? null) : undefined;
   const firstAvailable =
     snapshot.current !== null || cursor !== null || (snapshot.pending !== null && snapshot.pending.target !== null);
   const retryAvailable = failure !== 'invalid-cursor' && (failure !== undefined || snapshot.pending?.failed === true);
   const showNavigation = hasPrevious || firstAvailable || (outcome === 'admitted' && next !== null) || retryAvailable;
 
   useLayoutEffect(() => {
-    if (!snapshot.focusReady || !route) return;
+    if (sparse.pending || !snapshot.focusReady || !route) return;
     const target = consumeContributionWindowFocus({ owner, cursor, href, region: region.current });
     if (target) return;
-  }, [cursor, href, owner, region, route, snapshot.focusReady]);
+  }, [cursor, href, owner, region, route, snapshot.focusReady, sparse.pending]);
 
   if (!route || !owner.published || failure === 'denied' || !showNavigation) return null;
 
   const currentOptions: { locale: Locale } = { locale: isLocale(owner.locale) ? owner.locale : 'en' };
   const firstHref = destination(null);
   const previousHref = previous === undefined ? undefined : destination(previous);
-  const nextHref = next === null ? undefined : destination(next);
+  if (outcome === 'admitted')
+    return (
+      <div data-slot="contribution-window-navigation">
+        {empty && next && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {sparse.pending
+              ? m.public_account_preparing({}, currentOptions)
+              : sparse.cycle
+                ? m.public_account_cursor_expired({}, currentOptions)
+                : m.home_feed_sparse({}, currentOptions)}
+          </p>
+        )}
+        {!sparse.pending && (
+          <VisitedPageNavigation
+            locale={currentOptions.locale}
+            section={title}
+            current={cursor ?? undefined}
+            trail={snapshot.trail}
+            offered={sparse.cycle ? null : next}
+            href={(target) => destination(target ?? null)}
+            onMove={({ href: targetHref, trigger, keyboard }, target, action) => {
+              if (!router) return false;
+              beginContributionWindowMove({
+                owner,
+                cursor,
+                currentHref: href,
+                target: target ?? null,
+                targetHref,
+                action,
+                keyboard,
+                source: trigger,
+              });
+              router.history.push(targetHref);
+            }}
+          />
+        )}
+      </div>
+    );
 
   return (
     <nav aria-label={title} className="mt-4 flex flex-wrap gap-2" data-slot="contribution-window-navigation">
@@ -109,7 +136,16 @@ export function ContributionWindowControls({
           href={previousHref}
           className={controlClass}
           onClick={(event) =>
-            linkAction('previous', owner, cursor, href, previous, previousHref, event.currentTarget, event)
+            beginContributionWindowMove({
+              owner,
+              cursor,
+              currentHref: href,
+              target: previous,
+              targetHref: previousHref,
+              action: 'previous',
+              keyboard: !event.detail,
+              source: event.currentTarget,
+            })
           }
         >
           {m.public_account_previous_page({}, currentOptions)}
@@ -121,21 +157,20 @@ export function ContributionWindowControls({
           data-window-action="first"
           href={firstHref}
           className={controlClass}
-          onClick={(event) => linkAction('first', owner, cursor, href, null, firstHref, event.currentTarget, event)}
+          onClick={(event) =>
+            beginContributionWindowMove({
+              owner,
+              cursor,
+              currentHref: href,
+              target: null,
+              targetHref: firstHref,
+              action: 'first',
+              keyboard: !event.detail,
+              source: event.currentTarget,
+            })
+          }
         >
           {m.public_account_start_again({}, currentOptions)}
-        </ContributionLink>
-      )}
-      {outcome === 'admitted' && next !== null && nextHref && (
-        <ContributionLink
-          data-slot="continuation"
-          data-window-action="next"
-          rel="next"
-          href={nextHref}
-          className={controlClass}
-          onClick={(event) => linkAction('next', owner, cursor, href, next, nextHref, event.currentTarget, event)}
-        >
-          {m.threads_next_page({}, currentOptions)}
         </ContributionLink>
       )}
       {retryAvailable && (

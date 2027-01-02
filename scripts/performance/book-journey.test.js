@@ -517,3 +517,20 @@ test('one Character Overview fails on a hidden discussion 503, stale local selec
     assert.equal(JSON.stringify(failure).includes(first), false);
   }
 });
+
+test('a delayed Search and four absent product lanes stay in the required block', async () => {
+  const { scoreProductBlock } = await import('./product-journeys.mjs');
+  const { productArrivals } = await import('./arrival-budget.js');
+  const stopped = new Set(['forum', 'chapter', 'vote', 'reply']);
+  const rows = productArrivals().filter(({ name }) => !stopped.has(name)).map(({ name }, i) => ({
+    name, dueMs: i, dispatchedMs: i + (name === 'search' ? 5001 : 0), completedMs: i + (name === 'search' ? 5002 : 1),
+    budgetMs: 5000, ...(name === 'create' && { error: 'timeout' }),
+  }));
+  const result = scoreProductBlock(rows, rows.map(() => ({ first: 1 })));
+  assert.equal(result.ordered, false);
+  assert.deepEqual(new Set(result.incomplete), new Set([...stopped, 'search', 'create']));
+  assert.equal(result.complete.search.dispatchDelayMs.p95, 5001);
+  assert.equal(result.complete.search.arrivalMs.p95, 5002);
+  assert.equal(result.complete.search.correctServiceMs.p95, 1);
+  assert.equal(result.complete.create.timedOut, 1);
+});

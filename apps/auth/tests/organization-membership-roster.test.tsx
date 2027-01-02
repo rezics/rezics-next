@@ -182,7 +182,7 @@ test('a failed First can be retried while accepted history remains intact until 
   expect(targets()).toEqual([undefined, 'first/+opaque=', undefined, undefined]);
 });
 
-test('same-turn activation issues one read; empty pages with next remain navigable and pending Previous is named', async () => {
+test('one activation skips an empty page and Previous returns to the displayed predecessor', async () => {
   await mount();
   const next = button(m.auth_inventory_next());
   list.mockResolvedValueOnce({
@@ -196,15 +196,19 @@ test('same-turn activation issues one read; empty pages with next remain navigab
     next.click();
     next.click();
   });
-  expect(targets()).toEqual([undefined, 'first/+opaque=']);
-  expect(host.textContent).toContain(m.auth_members_empty_page());
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
+  expect(targets()).toEqual([undefined, 'first/+opaque=', 'empty/+next=']);
+  expect(host.textContent).not.toContain(m.auth_members_empty_page());
+  expect(host.textContent).toContain('@reader');
   expect(button(m.auth_inventory_next()).disabled).toBe(false);
   const pending = deferred();
   list.mockImplementationOnce(() => pending.promise);
   await click(m.auth_members_previous_page());
   expect(host.textContent).toContain(m.auth_members_navigation_pending({ action: m.auth_members_previous_page() }));
   await flush(() => pending.resolve(page()));
-  expect(targets()).toEqual([undefined, 'first/+opaque=', undefined]);
+  expect(targets()).toEqual([undefined, 'first/+opaque=', 'empty/+next=', undefined]);
 });
 
 test('finite history stops at the oldest retained target and offers deliberate First', async () => {

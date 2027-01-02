@@ -9,6 +9,7 @@ const mainOnly = [
   'footprint_entry',
   'footprint_provider_total',
   'launcher_report',
+  'launcher_studio_member',
   'launcher_submission',
   'launcher_publisher',
   'opening_intent',

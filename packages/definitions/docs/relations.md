@@ -45,7 +45,8 @@ when the evidence identifies the more specific role of that place or event.
 A city can be the setting of a work, the location of an event or the market of a
 [platform listing](software.md#platforms-and-distribution). Each claim uses a different property.
 
-Use shared `schema:startDate` and `schema:endDate` at the source’s actual precision and calendar.
+Choose [one occurrence clock](events.md). Use `wdt:P585` for a date, `schema:startDate`
+and `schema:endDate` for a span, or the `rezics:storyWork` statement for fictional chronology.
 The [music schema](../catalogue/music.yaml) uses Wikidata’s instrument Type `wd:Q34379`.
 There is no released Schema.org MusicInstrument Type. The instrument belongs to the credited
 performance, even if the same person routinely plays it elsewhere.
@@ -80,13 +81,15 @@ use an explicit holder-to-part property instead. Follow the [placement table](wo
 A slot groups the candidates for one editorial selection. The display group and `multivalued`
 alone cannot identify that slot. In the bundled vocabulary, the
 [classification rule](../src/portable.ts) gives each Concept its own slot for `schema:genre`,
-`schema:keywords` and a Person’s occupation (`wdt:P106`). A game release’s
+`schema:keywords`, a Person’s occupation (`wdt:P106`), Event type (`rezics:eventKind`) and Event topic (`wdt:P921`). A game release’s
 [`schema:gamePlatform`](../catalogue/game.yaml) also accepts several Concepts, but an editor
 selects the platforms together.
 
 Graph navigation and candidate selection are separate decisions. An [application
 release](software.md) has one `rezics:releaseOfSoftware` slot on the release. Replacing
-its application retires the previous inverse link. Each represented game on a compilation
+its application retires the previous inverse link. Story Events, Book editions and single-work anime
+releases likewise replace one property-wide parent. Pass the original holder Type to
+`statementRelationSlot` for `schema:exampleOfWork`. Each represented game on a compilation
 has its own `schema:exampleOfWork` slot. Both kinds of link support forward and inverse reads.
 Keep [native addresses](../../../services/kernel/src/semantic/docs/relations.md#candidate-slots)
 and the [editor’s field selection](../../../apps/web/src/subject/relation-candidates.ts) aligned.

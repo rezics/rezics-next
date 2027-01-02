@@ -42,10 +42,9 @@ import {
   savedQueryResultsWindowBase,
   savedQueryResultsWindowScope,
   stageSavedQueryResultsWindowMove,
-  type ResultsWindowMove,
 } from '../../library/collections/reader/saved-query-results-windows';
 import { admittedDirectoryReturn } from '../../library/collections/editor/saved-query-management/return-to';
-import { isOrdinarySavedQuery } from '../../library/collections/reader/saved-query-results';
+import type { PageMove } from '../../search/visited-pages';
 
 export const Route = createFileRoute('/collections/$id')({
   staticData: { publicCache: true, readingWindowSearch: /^(?:(?:cursor|type|layout)$|[frl]\.)/ },
@@ -436,9 +435,9 @@ function CollectionResultLifetime({
       throw new Error('Current dynamic Collection read does not match this viewer and page');
     return result;
   }
-  const saved = 'preparing' in page && isOrdinarySavedQuery(page);
-  if (!saved) retireSavedQueryResultsWindowReading(queryClient, windowBase, mode);
-  const windowNavigation = saved
+  const dynamic = 'preparing' in page;
+  if (!dynamic) retireSavedQueryResultsWindowReading(queryClient, windowBase, mode);
+  const windowNavigation = dynamic
     ? {
         view: (current: DynamicCollectionPageData) => {
           const scope = savedQueryResultsWindowScope(windowBase, mode, viewerId, current);
@@ -448,7 +447,7 @@ function CollectionResultLifetime({
         move: (
           current: DynamicCollectionPageData,
           target: string | undefined,
-          movement: ResultsWindowMove,
+          movement: PageMove,
           source?: HTMLElement,
         ) => {
           const scope = savedQueryResultsWindowScope(windowBase, mode, viewerId, current);

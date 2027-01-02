@@ -1,12 +1,13 @@
-import type { AtlasDetail } from '@rezics/document/atlas';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import type { AtlasDetail, AtlasDraft } from '@rezics/document/atlas';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useMemo, useState } from 'react';
+import { useMemo, useLayoutEffect, useState, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { pageSize, usePage } from './exploration-row';
 import { AtlasFailure, AtlasPending, versionLabel } from './gallery-parts';
 import { publicationChanges } from './publication-model';
-import { useAtlasRelease } from './release';
+import { useAtlasHead, useAtlasRelease } from './release';
 
 const names = {
   title: m.library_collection_title,
@@ -51,7 +52,7 @@ function value(item: Changes[number]['fields'][number]['after']) {
   return String(item);
 }
 
-function Rows({ items, from, to }: { items: Changes; from: number | null; to: number }) {
+function Rows({ items, from, to, current }: { items: Changes; from: string | null; to: string; current: boolean }) {
   const { start, controls } = usePage(items.length);
   return (
     <div className="min-w-0 space-y-2">
@@ -62,9 +63,10 @@ function Rows({ items, from, to }: { items: Changes; from: number | null; to: nu
         </p>
       ) : null}
       <div key={start} className="divide-y">
-        {items.slice(start, start + pageSize).map(({ name, kind, fields, key, added, removed }) => (
+        {items.slice(start, start + pageSize).map(({ name, kind, fields, key, added, removed }, index) => (
           <NativeDisclosure
             key={key}
+            open={current && index === 0}
             className="wrap-anywhere"
             label={
               <span className="min-w-0">
@@ -91,12 +93,12 @@ function Rows({ items, from, to }: { items: Changes; from: number | null; to: nu
                   <dd className="grid min-w-0 gap-2 whitespace-pre-wrap sm:grid-flow-col sm:auto-cols-fr">
                     {from !== null ? (
                       <div className="text-muted-foreground">
-                        <span className="block text-xs">{versionLabel(from)}</span>
+                        <span className="block text-xs">{from}</span>
                         <bdi>{value(before)}</bdi>
                       </div>
                     ) : null}
                     <div>
-                      <span className="block text-xs text-muted-foreground">{versionLabel(to)}</span>
+                      <span className="block text-xs text-muted-foreground">{to}</span>
                       <bdi>{value(after)}</bdi>
                     </div>
                   </dd>
@@ -110,9 +112,20 @@ function Rows({ items, from, to }: { items: Changes; from: number | null; to: nu
   );
 }
 
-function Records({ atlas, published }: { atlas: AtlasDetail; published?: AtlasDetail | undefined }) {
+function Records({
+  atlas,
+  baseline,
+  to,
+  current = false,
+}: {
+  atlas: AtlasDraft;
+  to: string;
+  baseline?: AtlasDetail;
+  current?: boolean;
+}) {
+  const from = baseline ? (current ? m.access_review_current() + ' · ' : '') + versionLabel(baseline.revision) : null;
   const [search, type] = useState('');
-  const rows = useMemo(() => publicationChanges(atlas, published), [atlas, published]);
+  const rows = useMemo(() => publicationChanges(atlas, baseline), [atlas, baseline]);
   const term = search.trim().normalize('NFKC').toLowerCase();
   const items = term
     ? rows.filter((item) =>
@@ -130,13 +143,13 @@ function Records({ atlas, published }: { atlas: AtlasDetail; published?: AtlasDe
   return (
     <div className="grid min-w-0 gap-2">
       <h3 className="font-semibold">
-        {published ? (
+        {from ? (
           <>
-            {m.changes_title()} · {versionLabel(published.revision)} → {versionLabel(atlas.revision)}
+            {m.changes_title()} · {from} → {to}
           </>
         ) : (
           <>
-            {m.studio_revision_selected()} · {versionLabel(atlas.revision)}
+            {m.studio_revision_selected()} · {to}
           </>
         )}
         {' (' + rows.length + ')'}
@@ -151,20 +164,65 @@ function Records({ atlas, published }: { atlas: AtlasDetail; published?: AtlasDe
         />
       ) : null}
       {rows.length ? (
-        <Rows key={term} items={items} from={published?.revision ?? null} to={atlas.revision} />
+        <Rows key={term} items={items} from={from} to={to} current={current} />
       ) : (
-        <p>{m.atlas_world_no_changes()}</p>
+        <p>{current ? m.atlas_studio_current_matches() : m.atlas_world_no_changes()}</p>
       )}
     </div>
+  );
+}
+
+/** Compare only the authorized fields of this atlas. No linked Posts or private progress. */
+export function CurrentComparison({
+  origin,
+  draft,
+  notice,
+}: {
+  origin: AtlasDetail;
+  draft?: AtlasDraft;
+  notice?: RefObject<HTMLElement | null>;
+}) {
+  const [ready, start] = useState(false);
+  useVisibleRead(origin.id, ready ? null : 0, () => start(true));
+  const remote = useAtlasHead(ready ? origin.id : null);
+  useLayoutEffect(() => {
+    // The result can extend below the fixed save bar after the initial alert receives focus.
+    if (
+      notice?.current &&
+      document.activeElement === notice.current &&
+      remote.status !== 'idle' &&
+      remote.status !== 'loading'
+    )
+      notice.current.scrollIntoView({ block: 'start' });
+  }, [notice, remote.status]);
+  if (remote.status === 'loading' || remote.status === 'idle') return <AtlasPending />;
+  const current = remote.data;
+  if (
+    !current ||
+    !current.editable ||
+    current.retired ||
+    current.ownerId !== origin.ownerId ||
+    current.realmId !== origin.realmId ||
+    current.latest !== current.revision ||
+    current.version < origin.version
+  )
+    return <AtlasFailure unavailable={remote.status !== 'error'} retry={remote.retry} />;
+  return (
+    <Records
+      atlas={draft ?? origin}
+      to={draft ? m.atlas_studio_submission() : versionLabel(origin.revision)}
+      baseline={current}
+      current
+    />
   );
 }
 
 export function PublicationReview({ atlas }: { atlas: AtlasDetail }) {
   const compare = atlas.published !== null && atlas.revision !== atlas.published;
   const remote = useAtlasRelease(compare ? { id: atlas.id } : null);
-  if (!compare) return <Records atlas={atlas} />;
+  if (!compare) return <Records atlas={atlas} to={versionLabel(atlas.revision)} />;
   if (remote.status === 'loading' || remote.status === 'idle') return <AtlasPending />;
   if (!remote.data || remote.data.revision !== atlas.published)
     return <AtlasFailure unavailable={remote.status !== 'error'} retry={remote.retry} />;
-  return <Records atlas={atlas} published={remote.data} />;
+  return <Records atlas={atlas} to={versionLabel(atlas.revision)} baseline={remote.data} />;
 }

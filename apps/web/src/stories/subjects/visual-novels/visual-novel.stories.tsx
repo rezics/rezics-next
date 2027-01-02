@@ -118,7 +118,7 @@ export const Main: Story = {
       await expect(link).toHaveAttribute('href', expect.stringContaining('/subjects/' + genre + '/'));
     }
     await expect(page.getByRole('tab', { name: m.subject_overview() })).toHaveAttribute('aria-selected', 'true');
-    await expect(hero.getByRole('link', { name: m.subject_releases() })).toHaveAttribute(
+    await expect(hero.getByRole('link', { name: m.game_choose_release() })).toHaveAttribute(
       'href',
       expect.stringContaining('/editions'),
     );
@@ -134,7 +134,7 @@ export const WindowsReleases: Story = {
   name: 'Two Windows releases',
   async play({ canvasElement }) {
     const page = within(canvasElement);
-    await userEvent.click(await page.findByRole('link', { name: m.subject_releases() }, { timeout: 15000 }));
+    await userEvent.click(await page.findByRole('link', { name: m.game_choose_release() }, { timeout: 15000 }));
     const filters = await page.findByRole('group', { name: m.favorites_filter_page() }, { timeout: 15000 });
     await userEvent.click(within(filters).getByRole('button', { name: m.search_filters() }));
     const dialog = within(

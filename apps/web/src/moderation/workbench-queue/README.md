@@ -25,13 +25,24 @@ Decision: a per-query-client in-memory queue chain retains at most nine validate
 directory return operands; explicit native movement, refresh and same-session case/History handoffs preserve it, while
 direct visits, reloads and unapproved navigation start without predecessors.
 
+Report queues and Board history number known positions. Pending appeals and catalogue queues use the same
+numbered controls with up to eight earlier addresses for the same reader, filters and directory return.
+A direct cursor has no known rank. Offer only reachable first, previous and next actions until a restart.
+Keep retry, refresh, receipt inspection and case commands separate from page movement.
+
 `directoryCursor` belongs to discovery; `cursor` belongs to one exact selected queue. `directory` records discovery
 return context and `directoryRealm` preserves its filter independently of a Board's disclosed parent. These operands
 survive queue filters, task changes, pagination, exact report inspection and case return. They never select a reader identity
-or confer access. An explicit directory restart clears the frontier; a failed continuation retries it unchanged.
+or confer access. An explicit restart clears the frontier. An interrupted continuation retries it unchanged.
+A native invalid or stale cursor can restart this directory once in place, under the same private visit
+and Realm. Keep the local filter and original deadline. Exclude the rejected address from new traversal.
+If the replacement fails, Retry checks the first page only. A requested wait, expired horizon, changed
+source for the same page, denial or repeated cursor never starts this recovery.
 Catalogue offers reports and resolved queues only. Subject inspection stays with the existing catalogue owner.
 
-An empty first directory page with a continuation advances automatically. Each continuation batch follows
+An empty first directory page with a continuation advances automatically. Schedule automatic reads only
+while visible and online. Each additional read has a ten-second deadline and rechecks the original viewer
+against the exact requested directory before native access. Each continuation batch follows
 up to three native reads, stopping on new or changed scopes, exhaustion, failure, repetition of a recent
 cursor or expiry. The moderator can continue or restart from the beginning. The local filter checks only
 loaded names, parent names and place IDs. It never triggers reads. Each visible task captures the cursor
@@ -88,10 +99,15 @@ six-character `review` kind and ten-character triage filter. This excludes JavaS
 No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared hydration or
 persistent storage.
 
-For selected queues, one native page read of at most 20 rows backs each explicit Next, Previous, current-window Refresh, First or Retry.
-Case inspection performs its existing one exact report read; returning performs one captured queue read before current
-controls reappear. History keeps its existing independent reads. There is no prefetch, refill, cursor scan or per-row
-read. Replacing any page retires its prior selection and advice, including an equal replacement.
+A requested queue address anchors one displayed page. Read up to twenty native rows. Only a completely empty
+window with a fresh continuation can advance immediately, at most three more times inside the same ten-second
+deadline. Hold at most four cursor strings of 4096 characters during the server read. Keep the same authorization,
+publication kind, queue, triage, target and order, and retain only the first nonempty page. A repeated or malformed
+cursor fails the read. Longer runs of empty windows keep an explicit continuation. Never top up a partial page.
+
+The same bound applies to queue return and rechecking the displayed page for related reports. Case inspection
+still reads one exact report. Selected appeals, history, directory and dashboard metrics keep their independent reads.
+Replacing any page retires its prior selection and advice, including an equal replacement.
 
 The connected directory and Board-history stories run installed client calls against illustrative transport fixtures.
 They exercise the Web composition, not a recorded native authority result. Focused transport regressions cover exact

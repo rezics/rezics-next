@@ -57,7 +57,8 @@ read. On failure, label any fallback list as partial with unknown status.
 Selecting Open or Close moves focus to the review under that group. Show the exact group, effect and separate
 confirmation. Cancel or Escape before submission sends nothing and restores focus to the opener when present.
 While a read or command is pending, keep the current rows visible and prevent another send. After a page change,
-focus the page heading. If the selected group is on another page, keep the review above the list and require
+focus the page heading. If the selected group is on another page, keep the review above the list.
+Return to the reviewed group reads the captured page again and focuses the review. Require
 the original group, eligibility and action to be available again before sending. A failed or refused
 management read hides the private selection, actions and grant links. Distinguish an unknown result
 from a recorded action even when its details cannot be shown. Only explicit retry can repeat an uncertain command.
@@ -93,8 +94,15 @@ The fixed native target is route 0, ID `00000000-0000-8000-8000-000000000000` (`
 then execute in the normal admission lane with ordinary write rate limiting.
 
 Commands use the existing generated custom-method transport and an immutable group/action/body/idempotency key.
-A recorded `{ group, open, changed }` is historical, including `changed: false`. Current status needs a fresh native
-read. A lost response leaves the result unknown. Only an explicit user retry can resend the same immutable operation.
+A recorded `{ group, open, changed }` is historical, including `changed: false`. The command performs a fresh
+management read for that page, including on native uncertainty. Show its independently observed status and
+UTC time beside the group receipt or above an explicit retry. The two results can disagree. An absent group
+or unavailable management read supplies no public status.
+
+If the browser loses the entire command response, request one read of the submitted management page with a
+ten-second deadline. Check the original subject and CSRF in the Worker without refreshing credentials.
+Verify the same browser visit, managing account and client before displaying the observation. This read
+skips discovery and never resolves a lost command. Only explicit retry can resend the same immutable operation.
 After a recorded response, the operator can explicitly review the next open or close in the same visit. Selecting it
 replaces the settled review and captures its own continuation. Reload and paging alone keep the recorded review.
 Paging and reload retain an unresolved immutable operation. A selected management page may supply a group

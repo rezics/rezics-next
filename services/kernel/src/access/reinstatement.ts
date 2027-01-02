@@ -13,6 +13,7 @@ import fenceClear from './lifecycle-fence-clear.sql';
 import { resourceAuthorization } from './resource-authorization.ts';
 import { prepareLifecycleHistory } from './lifecycle-history.ts';
 import { adminRoleCurrent, requireReviewedAccount, type AdminReview } from './platform-admin-review.ts';
+import recordRelease from './reinstatement-release.sql';
 import reinstateStatement from './reinstatement-update.sql';
 
 export type ReinstatementContext = AccessContext & { actor: Actor; adminReview?: AdminReview };
@@ -65,7 +66,8 @@ export function reinstatementRequestDigest(
  * Cost: one actor admission seek and the native Global Context formula cost
  * O((1 + K) log G), K <= 1000. The subject transaction locks one account and
  * updates that row, O(log R), R = N + U*t + M. One exact suspension-root
- * lookup and at most one continuation insert add O(log R).
+ * lookup, at most one continuation insert and an indexed original/release
+ * pair (one fence and two unique root lookups) add O(log R).
  */
 export function createReinstatementCommands(config: { pool: Pool; access: Access; clock: () => Date }) {
   return {
@@ -174,6 +176,14 @@ export function createReinstatementCommands(config: { pool: Pool; access: Access
             });
             continuationOperationKey = binding.operationKey;
           }
+          const released = await recordRelease.run(tx, {
+            route,
+            account_id: input.accountId,
+            receipt_id: restored.fenceReceiptId,
+            release_id: receiptId,
+            transaction_id: transactionId,
+          });
+          if (!fenceCleared(released)) throw new ReinstatementNotAppliedError();
           return {
             value,
             events: [

@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { SubjectRead } from '@rezics/client';
 import {
   disclosedConceptMeaning,
@@ -137,11 +138,11 @@ export const BoundedReading: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000205$/ })).toBeVisible();
     await expect(canvas.getByRole('link', { name: /^Parallel worlds.*000206$/ })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     const later = await canvas.findByRole('link', { name: 'Lost letters' });
     await expect(later).toHaveAttribute('href', expect.stringContaining(conceptId(13)));
     await expect(canvas.queryByText(labels[14]!)).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     await expect(await canvas.findByRole('link', { name: 'Time loop' })).toBeVisible();
   },
 };
@@ -150,7 +151,7 @@ export const SpoilersAllowed: Story = {
   args: { spoilerThreshold: 2 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_next() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 2 }) }));
     await expect(await canvas.findByRole('link', { name: labels[14]! })).toHaveAttribute(
       'href',
       expect.stringContaining('spoiler=2'),
@@ -163,7 +164,7 @@ export const WeightScaleBounds: Story = {
 };
 export const SourceAttribution: Story = { args: { subject: work([statement(0)]) } };
 
-function exampleTransport(pendingChange: boolean): ClassificationAssessmentTransport {
+function exampleTransport(pendingChange: boolean, competing: boolean): ClassificationAssessmentTransport {
   const ballots = new Map<string, ClassificationOwnState>();
   const saved = statement(1).id;
   ballots.set(saved, {
@@ -221,6 +222,11 @@ function exampleTransport(pendingChange: boolean): ClassificationAssessmentTrans
     },
     async write(command) {
       const { associationId } = command.identity;
+      if (competing && associationId === saved) {
+        competing = false;
+        ballots.set(saved, { ...ballots.get(saved)!, revision: '9', falsePositive: false });
+        return { kind: 'conflict', command };
+      }
       if (associationId === (pendingChange ? saved : statement(2).id)) {
         if (!interrupted) {
           interrupted = command.idempotencyKey;
@@ -290,11 +296,13 @@ const homonyms = { ...related, [conceptId(1)]: { type: 'skos:Concept', labels: {
 function AssessmentReading({
   args,
   pendingChange = false,
+  competing = false,
 }: {
   args: Parameters<typeof SubjectConceptTags>[0];
   pendingChange?: boolean;
+  competing?: boolean;
 }) {
-  const [transport] = useState(() => exampleTransport(pendingChange));
+  const [transport] = useState(() => exampleTransport(pendingChange, competing));
   return (
     <PatternStory visitor="Signed In">
       <main className="mx-auto max-w-3xl space-y-4 p-4">
@@ -417,8 +425,8 @@ export const BrowseByCategory: Story = {
     await userEvent.click(browse);
     const genre = pageText(args.definitions!.properties['schema:genre']!.labels, getLocale()).text;
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: genre }));
-    await expect(await canvas.findByText(m.subject_work_tag_empty_page())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_connections_next() }));
+    await expect((await canvas.findAllByRole('link', { name: /^Time loop/ }))[0]).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: visitedPageName('previous') })).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
     await userEvent.click(canvas.getByRole('button', { name: /Time loop.*000101$/ }));
     await expect(
@@ -461,6 +469,27 @@ export const InterruptedPendingChange: Story = {
     await expect(await canvas.findByText(m.subject_classification_assessment_uncertain())).toBeVisible();
     await expect(canvas.getByText(m.own_classifications_snapshot_pending())).toBeVisible();
     await expect(canvas.queryByText(m.subject_classification_assessment_pending())).toBeNull();
+  },
+};
+
+export const CompareChangedBallot: Story = {
+  render: (args) => <AssessmentReading args={args} competing />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getAllByRole('button', { name: /Time loop/ })[1]!);
+    await userEvent.click(await canvas.findByRole('radio', { name: m.subject_classification_assessment_support() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
+    await expect(
+      await canvas.findByRole('radio', { name: m.subject_classification_assessment_support() }),
+    ).toBeChecked();
+    await expect(canvas.getByText(m.subject_classification_assessment_conflict())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="saved"]')).toHaveTextContent(
+      m.subject_classification_assessment_no_flag(),
+    );
+    await expect(canvasElement.querySelector('[data-assessment="draft"]')).toHaveTextContent(
+      m.subject_classification_assessment_own_lie(),
+    );
   },
 };
 
@@ -563,7 +592,7 @@ export const AssessFromLaterPage: Story = {
     await expect(canvasElement.querySelector('[data-assessment="saved"]')).toHaveTextContent(
       m.subject_classification_assessment_oppose(),
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_window_number({ page: 1 }) }));
     const choices = canvas.getAllByRole('button', { name: /Time loop/ });
     await userEvent.click(choices[1]!);
     await expect(await canvas.findByRole('checkbox')).toBeChecked();

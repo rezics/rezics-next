@@ -54,7 +54,9 @@ commits. The participant processes at most 50 keys per page and never holds a co
 The account partition admits one random job ID against the exact Access barrier. The workflow carries that
 ID and a step number. [Native progress](account-erasure-status.sql) owns the cursor, phase and cumulative
 evidence of data found. Indexed source reads recover missing projections only against the matching
-tombstone and current partition coverage. [Late recovery](account-erasure-late.ts) replays the recorded
+tombstone and current partition coverage. [Poll recovery](reactions-contract.md#community-polls) can drain
+ballots in the account partition while coverage elsewhere is incomplete. The initial inventory and
+both terminal acknowledgements still require complete coverage. [Late recovery](account-erasure-late.ts) replays the recorded
 locator and resolves it after the source disposition. A missing proof leaves the participant pending.
 Hosted and discussion continuations retain only resource coordinates and bounded results in
 `content.erasure_page_receipt`. Maintenance markers carry a random UUID.
@@ -96,6 +98,7 @@ The retention inventory follows.
 | `content.operation` | Clear every party field naming the account after its workflow is terminal. | The bound identity and any terminal receipt survive without the erased party. | Party-locator page. |
 | `content.reaction` and `content.reaction_liked_version` | Clear the actor slots and source version. Drain projected contributors and reactor rows and adjust counts by the actual removed contribution. A stale projection cannot restore a deleted actor. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
 | `content.benchmark_sponsor_call` and `content.benchmark_sponsor_day` | [Detach author, version and entry links, clear operator links and delete account days](benchmarks/sponsor-erase.sql) in pages of 16 or fewer. | Only unlinked operator usage, gateway correlation and settlement evidence survive for accounting. A late settlement cannot recreate a private day. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
+| Publisher Pages, articles and comments | [Drain the owner's Pages](pages/erase.ts) in dependency order. Remove comments and team grants. Library owns follows. Erase author and editor IDs and authored bylines on other Pages. | Team-owned work survives a contributor departure. Independently exported copies can remain outside REZICS. | [Knowledge participant](knowledge-account-erasure.ts), [history](../history/adapters/page-consumers.ts) and [closure](account-erasure-closure.sql). |
 | `content.knowledge_table` | [Remove current tables](tables/erase.sql) in owner-key order, up to four 3 MiB snapshots per transaction. A legal hold keeps the participant pending. | Removes the name, records, properties, views and locators together. Separately downloaded files and device copies remain. | [Knowledge participant](knowledge-account-erasure.ts) and [owner-only receipts](knowledge-personal-history.ts). |
 | `content.knowledge_memo`, `content.knowledge_memo_tag`, `content.knowledge_memo_revision` and `content.knowledge_memo_relation` | Drain revisions with their private text, digests, excerpts and Subject links. Remove references in both directions. Delete the head, folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) in the terminal Knowledge participant. |
 | `content.knowledge_memo_views` | [Delete the ordered set](memos/erase-views.sql) by owner and route, including a version left after the last removal. | No view name, criteria or set version remains in Content. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
@@ -224,6 +227,10 @@ uploads. Each uploads page touches at most 50 locators. The native media lock se
 decision with claims, Wiki adoption and publication. A retained [shared image](media-contract.md#storage-attribution)
 keeps its objects. The account loses its Wiki contribution credit even if adoption or upload delivery arrived
 late. For an import, the locator repair effect resolves the uploader from the exact native media ID.
+
+A publication can retain its text and live images after its author has moved another claimed
+image to Trash. Terminal account disposal ends that image's recovery window before considering
+publication retention. Its physical usage stays in staging until the purge succeeds.
 
 Each erased image requires an idempotent prefix delete. A confirmed purge sets `storage_purged` in a
 maintenance command. If collection already removed the native row, the provider must independently

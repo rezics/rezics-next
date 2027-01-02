@@ -319,14 +319,20 @@ export async function readKnowledgeOwnedNotebooks(
   const limit = request.limit;
   if (readContext.actor.kind !== 'account' || readContext.actor.accountId !== accountId)
     throw new KnowledgeNotFoundError();
+  if (query.view && !request.subjectId) throw new KnowledgeInvalidInputError();
   if (request.subjectId !== undefined) {
     const result = await readKnowledgeOwnedSubjectNotebookPage(deps, readContext.actor, readContext.deadline, {
       subjectId: request.subjectId,
+      documents: query.view === 'documents',
       limit,
       ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
     });
     return {
-      value: { notebooks: result.rows.map(ownedNotebookView), next: result.next },
+      value: {
+        notebooks: result.rows.map(ownedNotebookView),
+        ...(result.documents && { documents: result.documents }),
+        next: result.next,
+      },
       anchors: [result.anchor],
     };
   }
@@ -881,9 +887,9 @@ export async function readKnowledgeStructureHistory(
       created_at: Date;
     }>(
       `SELECT revision_id,revision_number::text AS revision_number,history_complete,change_kind,created_at
-       FROM content.knowledge_structure_revision
-       WHERE route=$1 AND notebook_id=$2 AND ($3::bigint IS NULL OR revision_number < $3::bigint)
-       ORDER BY revision_number DESC LIMIT $4`,
+       FROM content.knowledge_structure_revision r
+       WHERE route=$1 AND notebook_id=$2 AND ($3::bigint IS NULL OR r.revision_number < $3::bigint)
+       ORDER BY r.revision_number DESC LIMIT $4`,
       [sourceRoute, notebookId, after ?? null, limit + 1],
     );
     const page = revisions.rows.slice(0, limit);
@@ -912,9 +918,9 @@ export async function readKnowledgeStructureHistory(
           }>(
             `SELECT revision_number::text AS revision_number,placement_id,action,previous_parent_id,
                     previous_position::text AS previous_position,parent_id,position::text AS position
-             FROM content.knowledge_structure_change
-             WHERE route=$1 AND notebook_id=$2 AND revision_number=ANY($3::bigint[])
-             ORDER BY revision_number DESC,placement_id`,
+             FROM content.knowledge_structure_change c
+             WHERE route=$1 AND notebook_id=$2 AND c.revision_number=ANY($3::bigint[])
+             ORDER BY c.revision_number DESC,placement_id`,
             [sourceRoute, notebookId, revisionNumbers],
           );
     return {
@@ -1086,7 +1092,14 @@ async function exactPrivateRevisions(
              WHERE route=$1 AND document_id=$2
                AND ($3::timestamptz IS NULL OR (created_at,revision_id) < ($3::timestamptz,$4::uuid))
              ORDER BY created_at DESC,revision_id DESC LIMIT $5`,
-            [sourceRoute, documentId, selectedAfter?.createdAt ?? null, selectedAfter?.revisionId ?? null, limit, accountId],
+            [
+              sourceRoute,
+              documentId,
+              selectedAfter?.createdAt ?? null,
+              selectedAfter?.revisionId ?? null,
+              limit,
+              accountId,
+            ],
           );
     return { subjectId: selected.subject_id, headRevisionId: selected.head_revision_id, revisions: revisions.rows };
   });

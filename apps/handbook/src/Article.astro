@@ -1,7 +1,7 @@
 ---
 import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
 import Directory from './Directory.astro';
-import LargeCollections from './LargeCollections.astro';
+import JourneyDirectory from './JourneyDirectory.astro';
 
 const { id } = Astro.locals.starlightRoute.entry;
 const directory =
@@ -28,8 +28,7 @@ const directory =
     class:list={[{ home: id === 'index' || id === 'products' }]}
     data-pagefind-weight={id.startsWith('engineering/') ? 0.6 : undefined}
   >
-    <slot />
-    {id === 'journeys' && <LargeCollections />}
+    {id === 'journeys' ? <JourneyDirectory><slot /></JourneyDirectory> : <slot />}
   </div>
   {directory && <Directory section={directory} />}
 </MarkdownContent>

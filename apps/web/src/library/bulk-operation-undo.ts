@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../search/visited-pages';
 import type { BulkOperation, OperationAddress, ReadFailure } from './bulk-operation-recovery-native';
 import type { BulkUndoOutcome, BulkUndoRead } from './bulk-operation-undo-evidence';
 import type { LibraryRestoreInput, LibraryRestoreResult } from './shelf/entries-read';
@@ -63,7 +64,7 @@ export type UndoState = {
   operation?: BulkOperation;
   page?: Extract<BulkUndoRead, { state: 'ready' }>['page'] | undefined;
   cursor?: string | undefined;
-  previous?: boolean;
+  trail?: PageTrail | undefined;
   readRetry?: boolean;
   preparing?: string | undefined;
   failure?: ReadFailure | undefined;
@@ -76,15 +77,13 @@ export class BulkOperationUndo {
   private live = true;
   private reading = false;
   private sending = false;
-  private predecessors: (string | undefined)[] = [];
-  private target: { cursor: string | undefined; movement: 'current' | 'more' | 'previous' | 'first' } | undefined;
+  private target: { cursor: string | undefined; movement: 'current' | PageMove } | undefined;
   private evidenceCurrent: (() => boolean) | undefined;
 
   /** Coordinates retire with read authority; captured commands retain their separate lifetime. */
   retireEvidence() {
     if (!this.evidenceCurrent || this.evidenceCurrent()) return;
     this.evidenceCurrent = undefined;
-    this.predecessors = [];
     this.target = undefined;
     this.state = { read: 'unavailable' };
     this.publish();
@@ -115,17 +114,12 @@ export class BulkOperationUndo {
     this.retireEvidence();
     if (this.target) return this.move(this.target);
   }
-  first() {
+  selectPage(cursor: string | undefined, movement: PageMove) {
     this.retireEvidence();
-    return this.move({ cursor: undefined, movement: 'first' });
-  }
-  previous() {
-    this.retireEvidence();
-    if (this.predecessors.length) return this.move({ cursor: this.predecessors.at(-1), movement: 'previous' });
-  }
-  more() {
-    this.retireEvidence();
-    if (this.state.page?.next) return this.move({ cursor: this.state.page.next, movement: 'more' });
+    if (movement === 'next' && (!cursor || this.state.page?.next !== cursor)) return;
+    if (movement === 'previous' && (!cursor || !this.state.trail?.prior.includes(cursor))) return;
+    if (movement === 'first' && cursor !== undefined) return;
+    return this.move({ cursor, movement });
   }
   private async move(target: NonNullable<BulkOperationUndo['target']>) {
     if (!this.current() || this.reading || this.sending) return;
@@ -149,9 +143,11 @@ export class BulkOperationUndo {
     if (!this.current() || !current()) return;
     if (result.state === 'ready' && result.operation.id !== this.address.id) result = { state: 'unavailable' };
     if (result.state === 'ready') {
-      if (target.movement === 'more') this.predecessors = [...this.predecessors, this.state.cursor].slice(-8);
-      else if (target.movement === 'previous') this.predecessors.pop();
-      else if (target.movement === 'first') this.predecessors = [];
+      const current = this.state.trail ?? startTrail(this.state.cursor);
+      const trail =
+        target.movement === 'current'
+          ? current
+          : advanceTrail(current, this.state.cursor, target.cursor, target.movement);
       this.target = undefined;
       this.state = {
         ...this.state,
@@ -159,21 +155,20 @@ export class BulkOperationUndo {
         operation: result.operation,
         page: result.page,
         cursor: target.cursor,
-        previous: this.predecessors.length > 0,
+        trail,
         readRetry: false,
       };
     } else if (result.state === 'unavailable') {
       this.state = { ...this.state, read: result.state, readRetry: true };
     } else {
       if (result.state === 'forbidden' || result.state === 'expired') {
-        this.predecessors = [];
         this.target = undefined;
         this.state = { read: result.state };
       } else {
         this.state = {
           read: result.state,
           cursor: this.state.cursor,
-          previous: this.predecessors.length > 0,
+          trail: this.state.trail,
           readRetry: true,
         };
       }

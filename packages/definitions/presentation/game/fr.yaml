@@ -4,6 +4,25 @@ types:
   wd:Q20631656: 'version de jeu'
   wd:Q209163: 'extension'
 properties:
+  rezics:gameDistributionOf: "Édition ou lot"
+  rezics:gameIncludedRelease: "Version incluse"
+  rezics:gameRequiredRelease: "Version de base requise"
+  rezics:gameMarket: "Territoires"
+  rezics:gameAccessStage: "Phase d’accès"
+  rezics:gameEligibility: "Conditions de participation"
+  rezics:gameApplicationsThrough: "Fin des candidatures"
+  rezics:gameApplicationUrl: "Inscription au test"
+  rezics:gameFeedbackUrl: "Page de retour d’expérience"
+  rezics:gameSaveTransfer: "Transfert des sauvegardes vers la version complète"
+  rezics:gameDeviceTest: "Test sur appareil"
+  rezics:gameDeviceName: "Appareil"
+  rezics:gameTestSource: "Source du test"
+  rezics:gameTestResult: "Résultat"
+  rezics:gameController: "Périphérique de saisie"
+  rezics:gameTextReadability: "Lisibilité"
+  rezics:gameAccessibility: "Accessibilité"
+  rezics:gameInterfaceLanguage: "Interface"
+  rezics:gameAudioLanguage: "Voix"
   wdt:P1889: à ne pas confondre avec
   wdt:P144: basé sur
   schema:game: "jeu"
@@ -29,10 +48,13 @@ properties:
   rezics:releaseSupersedes: remplace
   wdt:P437: format de distribution
   wdt:P408: moteur logiciel
+  rezics:gamePlayMode: mode de jeu
+  rezics:gameSessionMinutes: durée habituelle d’une session
   schema:numberOfPlayers: nombre de joueurs
   schema:minValue: valeur minimale
   wdt:P8646: extension de
 inverseProperties:
+  rezics:gameDistributionOf: "Versions de cette édition ou de ce lot"
   wdt:P144: 'Adaptations'
   schema:game: "Serveurs de ce jeu"
   schema:gamePlatform: 'Jeux sur cette plateforme'

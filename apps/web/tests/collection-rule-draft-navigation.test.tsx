@@ -24,7 +24,8 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     matchMedia: window.matchMedia.bind(window),
   });
   const { CollectionRuleEditor } = await import('../src/library/collections/editor/rules/collection-rule-editor');
-  const { ruleDraftSnapshot } = await import('../src/library/collections/editor/rules/collection-rule-draft-navigation');
+  const { ruleDraftSnapshot } =
+    await import('../src/library/collections/editor/rules/collection-rule-draft-navigation');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
@@ -214,7 +215,7 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     await submit();
     await act(async () => finish({ ok: false, reason: 'conflict' }));
     expect(unload()).toBe(true);
-    await click(m.library_rule_review_current_read());
+    await settle(() => !!document.getElementById('rule-review-current-heading'));
     expect(unload()).toBe(true);
     await chooseSelect(labelChoice(), 'First');
     expect(unload()).toBe(false);

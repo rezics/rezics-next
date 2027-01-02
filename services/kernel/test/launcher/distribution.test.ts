@@ -26,6 +26,7 @@ async function distributionFixture() {
       'exposure:open',
       'launcher:read',
       'launcher:report',
+      'launcher:observe',
       'launcher:submit',
       'launcher:moderate',
       'launcher:revoke',
@@ -148,6 +149,25 @@ test('curated releases use native authorization, immutable publish, exact read a
     400,
     'invalid_request',
   );
+  const mod = { ...pkg, id: `${label}.fabric`, kind: 'minecraft-mod', title: 'Fixture Mod' };
+  const publishMod = (size: number, license = 'MIT') =>
+    fixture.send('steward', 'POST', `${collection}/${mod.id}/releases`, {
+      package: mod,
+      release: {
+        ...guide,
+        packageId: mod.id,
+        compatibility: {
+          kind: 'minecraft-mod',
+          gameVersion: '1.21',
+          loader: 'fabric',
+          workshop: { license, changes: 'Fix generation in existing worlds.' },
+        },
+        artifact: { url: 'https://example.test/mod.jar', size, sha256: 'b'.repeat(64) },
+      },
+    });
+  await status(await publishMod(32, '  '), 400, 'invalid_request');
+  await status(await publishMod(2 * 1024 ** 3 + 1), 400, 'invalid_request');
+  await status(await publishMod(2 * 1024 ** 3), 201);
 
   for (const mirrors of [
     [guide.artifact.url],
@@ -248,7 +268,7 @@ test('curated releases use native authorization, immutable publish, exact read a
   await status(await fixture.send('steward', 'POST', releases, body), 409, 'conflict');
 }, 120_000);
 
-test('publishes and reads an exact native game release with two verified build identities', async () => {
+test('publishes and reads an exact native game release with a build larger than 4 GiB', async () => {
   const game = { ...pkg, id: `${label}.puzzle`, kind: 'native-game', title: 'Fixture Puzzle' };
   const gameReleases = `${collection}/${game.id}/releases`;
   const release = {
@@ -263,13 +283,20 @@ test('publishes and reads an exact native game release with two verified build i
       license: 'MIT',
     },
     artifacts: [
-      { platform: 'linux', arch: 'x64', url: 'https://example.test/puzzle-linux', size: 128, sha256: 'b'.repeat(64) },
+      {
+        platform: 'linux',
+        arch: 'x64',
+        url: 'https://example.test/puzzle-linux',
+        saves: { directory: 'saves/linux', format: 'puzzle-1', portable: true },
+        size: 128,
+        sha256: 'b'.repeat(64),
+      },
       {
         platform: 'win32',
         arch: 'arm64',
         url: 'https://example.test/puzzle-windows.exe',
         mirrors: ['https://github.com/example/fixture-puzzle/releases/download/v1.0.0/puzzle-windows.exe'],
-        size: 240,
+        size: 4 * 1024 ** 3 + 1,
         sha256: 'c'.repeat(64),
       },
     ],
@@ -278,9 +305,19 @@ test('publishes and reads an exact native game release with two verified build i
   await status(await fixture.send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
   await status(await fixture.send('outsider', 'POST', gameReleases, { package: game, release }), 403, 'forbidden');
   for (const invalid of [
+    ...[0, 1.5, Number.MAX_SAFE_INTEGER + 1].map((size) => ({
+      ...release,
+      artifacts: [{ ...release.artifacts[0], size }],
+    })),
     { ...release, provenance: { ...release.provenance, repository: `${release.provenance.repository}/tree/main` } },
     { ...release, provenance: { ...release.provenance, commit: 'main' } },
     { ...release, provenance: { ...release.provenance, license: 'CC-BY-NC-4.0' } },
+    {
+      ...release,
+      artifacts: [
+        { ...release.artifacts[0], saves: { directory: 'saves/../cache', format: 'puzzle-1', portable: true } },
+      ],
+    },
     { ...release, artifacts: [release.artifacts[0], { ...release.artifacts[1], platform: 'linux', arch: 'x64' }] },
     { ...release, artifacts: [{ ...release.artifacts[0], url: 'https://user@example.test/puzzle' }] },
     { ...release, artifacts: [{ ...release.artifacts[0], mirrors: ['https://example.test/puzzle-linux'] }] },
@@ -317,6 +354,10 @@ test('publishes and reads an exact native game release with two verified build i
   expect(
     await status(await fixture.send('anonymous', 'GET', `${collection}?kind=native-game&q=Fixture%20Puzzle`), 200),
   ).toEqual({ items: [], nextCursor: null });
+  const replacement = { ...release, id: 'replacement' };
+  await status(await fixture.send('steward', 'POST', gameReleases, { package: game, release: replacement }), 201);
+  expect(await status(await fixture.send('anonymous', 'GET', gameReleases + '/replacement'), 200)).toEqual(replacement);
+  await status(await fixture.send('anonymous', 'GET', exactPath), 404, 'not_found');
 }, 120_000);
 
 test('hands off the exact published build with a direct platform grant and resolves the bounded proof privately', async () => {
@@ -341,7 +382,7 @@ test('hands off the exact published build with a direct platform grant and resol
   const wrongSubjectId = await publicSubject('Other handoff fixture');
   const artifacts = [
     { platform: 'linux', arch: 'x64', size: 128, sha256: 'b'.repeat(64) },
-    { platform: 'win32', arch: 'arm64', size: 240, sha256: 'c'.repeat(64) },
+    { platform: 'win32', arch: 'arm64', size: Number.MAX_SAFE_INTEGER, sha256: 'c'.repeat(64) },
   ];
   await status(await fixture.send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
   await status(
@@ -364,6 +405,13 @@ test('hands off the exact published build with a direct platform grant and resol
     201,
   );
 
+  const bySubject = async (id: string, viewer: 'anonymous' | 'steward' = 'anonymous') =>
+    status(await fixture.send(viewer, 'GET', `${collection}?kind=native-game&subjectId=${id}`), 200);
+  for (const viewer of ['anonymous', 'steward'] as const)
+    expect((await bySubject(subjectId, viewer)).items).toEqual([
+      { ...pkg, id: packageId, kind: 'native-game', subjectId },
+    ]);
+  expect(await bySubject(wrongSubjectId)).toEqual({ items: [], nextCursor: null });
   const issue = { subjectId, version };
   const directGrant = `gate:${gate}`;
   await fixture.auth.grant(PLATFORM_RESOURCE, 'outsider', 'gate:any');
@@ -416,6 +464,7 @@ test('hands off the exact published build with a direct platform grant and resol
   ])
     await status(await resolve(invalid), 404, 'not_found');
   await status(await fixture.send('steward', 'POST', `${path}:withdraw`), 200);
+  expect(await bySubject(subjectId)).toEqual({ items: [], nextCursor: null });
   await status(await fixture.send('steward', 'POST', createPath, issue), 404, 'not_found');
   expect(await status(await resolve(), 200)).toEqual({ version, artifacts });
   try {
@@ -427,6 +476,226 @@ test('hands off the exact published build with a direct platform grant and resol
     await fixture.auth.revoke(PLATFORM_RESOURCE, 'steward', directGrant);
   }
 }, 120_000);
+
+test('a studio proposes only its authorized game and a curator repairs an unbound package by exact build', async () => {
+  const { send, accounts } = fixture;
+  await status(await send('steward', 'POST', '/v1/platform/exposure/launcher_distribution:open'), 200);
+  async function subject(type: string) {
+    return (
+      await status(
+        await send('steward', 'POST', '/v1/subjects', {
+          type,
+          labels: { en: 'Lantern Coast' },
+        }),
+        201,
+      )
+    ).subject.id as string;
+  }
+  const game = await subject('schema:VideoGame');
+  const edition = await subject('wd:Q20631656');
+  const packageId = label + '.coast';
+  const card = { ...pkg, id: packageId, kind: 'native-game', title: 'Lantern Coast', publisher: 'Coast Studio' };
+  const release = {
+    packageId,
+    id: 'first',
+    version: '1',
+    compatibility: { kind: 'native-game' },
+    requires: [],
+    provenance: { repository: 'https://github.com/example/coast', commit: 'c'.repeat(40), license: 'MIT' },
+    artifacts: [
+      { platform: 'linux', arch: 'x64', url: 'https://example.test/coast', size: 123, sha256: 'a'.repeat(64) },
+    ],
+  };
+  const path = collection + '/' + packageId + '/releases';
+  const studio = '/v1/launcher/studio/';
+  await status(await send('steward', 'POST', path, { package: card, release }), 201);
+  const binding = { packageId, releaseId: release.id, subjectId: edition, previousSubjectId: null };
+  await status(await send('outsider', 'POST', studio + 'bindings', binding), 403);
+  await status(await send('steward', 'POST', studio + 'bindings', binding), 200);
+  await status(await send('steward', 'POST', studio + 'bindings', { ...binding, subjectId: game }), 409);
+  const subjectPackages = async (id: string) =>
+    (await status(await send('anonymous', 'GET', collection + '?kind=native-game&subjectId=' + id), 200)).items;
+  expect(await subjectPackages(edition)).toEqual([{ ...card, subjectId: edition }]);
+  await status(
+    await send('steward', 'POST', studio + 'bindings', { ...binding, previousSubjectId: edition, subjectId: game }),
+    200,
+  );
+  expect(await subjectPackages(edition)).toEqual([]);
+  expect(await subjectPackages(game)).toEqual([{ ...card, subjectId: game }]);
+  // A mirrored archive and its index can legitimately exceed 16 KiB of JSON.
+  const mirrors = (file: string) =>
+    [1, 2, 3, 4].map((host) => 'https://mirror-' + host + '.example.test/' + 'a'.repeat(1950) + '/' + file);
+  const archive = {
+    ...release.artifacts[0]!,
+    url: 'https://example.test/coast.zip',
+    mirrors: mirrors('coast.zip'),
+    payload: {
+      url: 'https://example.test/coast.index',
+      mirrors: mirrors('coast.index'),
+      size: 85,
+      sha256: 'c'.repeat(64),
+    },
+  };
+  const proposal = {
+    package: { ...card, subjectId: game },
+    release: {
+      ...release,
+      id: 'second',
+      channel: 'test',
+      changes: 'New saves require updated mods.',
+      artifacts: [archive],
+    },
+  };
+  const member = { subjectId: game, accountId: accounts.outsider, role: 'submitter', publisher: card.publisher };
+  await status(await send('steward', 'POST', studio + 'members', member), 200);
+  await status(
+    await send('outsider', 'POST', studio + 'submissions', { ...proposal, package: { ...card, subjectId: edition } }),
+    403,
+  );
+  const other = label + '.coast-edition';
+  await status(
+    await send('steward', 'POST', collection + '/' + other + '/releases', {
+      package: { ...card, id: other, subjectId: edition },
+      release: { ...release, packageId: other },
+    }),
+    201,
+  );
+  await status(
+    await send('outsider', 'POST', studio + 'submissions', {
+      package: { ...proposal.package, id: other },
+      release: { ...proposal.release, packageId: other },
+    }),
+    403,
+  );
+  await status(await send('outsider', 'POST', studio + 'submissions', proposal), 201);
+  const approved = { ...proposal, submittedBy: accounts.outsider };
+  await status(
+    await send('steward', 'POST', path, { ...approved, release: { ...proposal.release, version: 'changed' } }),
+    409,
+  );
+  await status(await send('steward', 'POST', studio + 'members', { ...member, role: 'remove' }), 200);
+  await status(await send('steward', 'POST', path, approved), 403);
+  await status(await send('steward', 'POST', studio + 'members', member), 200);
+  await status(await send('steward', 'POST', path, approved), 201);
+  const audit = path + '/second/reviews';
+  await status(await send('outsider', 'GET', audit), 403);
+  expect((await status(await send('steward', 'GET', audit), 200)).items).toMatchObject([
+    { decision: 'approved', subjectId: game },
+  ]);
+  await compareGameInsights(packageId, member);
+  const update = (input: Record<string, unknown>) =>
+    send('steward', 'POST', studio + 'channels', { packageId, channel: 'test', ...input });
+  const baseline = {
+    action: 'promote',
+    expectedRevision: 0,
+    releaseId: 'first',
+    compatibilityNotes: 'Original saves and mods.',
+    rollout: 100,
+  };
+  await status(await update({ ...baseline, channel: 'stable' }), 200);
+  await status(await update(baseline), 200);
+  await status(await update({ ...baseline, expectedRevision: 1, releaseId: 'absent' }), 404);
+  const gradual = {
+    ...baseline,
+    expectedRevision: 1,
+    releaseId: 'second',
+    compatibilityNotes: 'Back up saves and update mods.',
+    rollout: 10,
+  };
+  expect(await status(await update(gradual), 200)).toMatchObject({ rollout: 10, previousReleaseId: 'first' });
+  await status(await update(gradual), 409);
+  expect(await status(await update({ action: 'pause', expectedRevision: 2 }), 200)).toMatchObject({
+    paused: true,
+    previousReleaseId: 'first',
+  });
+  const readChannel = async (channel: string) =>
+    status(await send('anonymous', 'GET', collection + '/' + packageId + '/channels/' + channel), 200);
+  expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', revision: 1, paused: false });
+  expect(await readChannel('test')).toMatchObject({
+    paused: true,
+    previousReleaseId: 'first',
+    previousCompatibilityNotes: baseline.compatibilityNotes,
+    compatibilityNotes: gradual.compatibilityNotes,
+  });
+  await status(await update({ action: 'rollback', expectedRevision: 3 }), 200);
+  expect(await readChannel('test')).toMatchObject({
+    releaseId: 'first',
+    revision: 4,
+    rollout: 100,
+    paused: false,
+    compatibilityNotes: baseline.compatibilityNotes,
+  });
+  expect(await status(await send('anonymous', 'GET', path + '/second'), 200)).toEqual(proposal.release);
+  await status(await send('steward', 'POST', path + '/first:withdraw'), 200);
+  expect(await readChannel('stable')).toMatchObject({ releaseId: 'first', paused: true });
+  await status(await update({ ...baseline, expectedRevision: 4 }), 404);
+}, 120_000);
+
+async function compareGameInsights(
+  packageId: string,
+  member: { subjectId: string; publisher: string; accountId: string },
+) {
+  const { send } = fixture;
+  const studio = '/v1/launcher/studio/';
+  const day = new Date().toISOString().slice(0, 10);
+  const target = { packageId, platform: 'linux', arch: 'x64', day };
+  const report = (releaseId: string) =>
+    send('outsider', 'GET', studio + 'insights?' + new URLSearchParams({ ...target, releaseId }));
+  await status(await report('first'), 403);
+  await status(await send('steward', 'POST', studio + 'members', { ...member, role: 'producer' }), 200);
+  const observation = { ...target, releaseId: 'second', stages: ['download', 'downloaded', 'verification-error'] };
+  await status(await send('outsider', 'POST', studio + 'observations', observation), 400);
+  const reportsOnly = await fixture.auth.bearerFor('outsider', ['launcher:report']);
+  await status(
+    await send(
+      'outsider',
+      'POST',
+      studio + 'observations',
+      { ...observation, consent: true },
+      randomUUID(),
+      reportsOnly,
+    ),
+    403,
+  );
+  // Four consenting accounts per build form the private side of the reporting threshold.
+  await fixture.pool.query(
+    `INSERT INTO launcher.game_metric_count (subject_id, package_id, release_id, platform, arch, day, stage, bucket, accounts)
+     SELECT $1::uuid, $2, r, 'linux', 'x64', $3::date, s, 0, 4
+     FROM unnest(ARRAY['first','second']) r CROSS JOIN unnest(ARRAY['participants','download','downloaded','verified','first-launch','verification-error']) s`,
+    [member.subjectId, packageId, day],
+  );
+  async function counts(id: string) {
+    const result = await status(await report(id), 200);
+    expect(result.unit).toBe('consenting-account-day');
+    return Object.fromEntries(
+      result.stages.map(({ stage, accounts }: { stage: string; accounts: number | null }) => [stage, accounts]),
+    );
+  }
+  expect(Object.values(await counts('second')).every((count) => count === null)).toBeTrue();
+  const observe = async (releaseId: string, stages: string[]) =>
+    status(
+      await send('outsider', 'POST', studio + 'observations', { ...target, releaseId, stages, consent: true }),
+      200,
+    );
+  await observe('second', observation.stages);
+  await observe('second', [...observation.stages, 'retry']);
+  await observe('first', ['download', 'downloaded', 'verified', 'first-launch']);
+  expect(await counts('first')).toMatchObject({
+    participants: 5,
+    downloaded: 5,
+    verified: 5,
+    'first-launch': 5,
+    'verification-error': null,
+  });
+  expect(await counts('second')).toMatchObject({
+    participants: 5,
+    downloaded: 5,
+    verified: null,
+    'first-launch': null,
+    'verification-error': 5,
+    retry: null,
+  });
+}
 
 test('cursor pages use title order and exact release order and reject reuse under a different query', async () => {
   // Seed released fixture facts directly to exercise growth without introducing an HTTP batch publisher.

@@ -6,6 +6,7 @@ import type {
   PublicFilterConsumerQuery,
 } from '../../src/search/public-filter-consumer-contract.ts';
 import { executeScopedSuggestions } from '../../src/search/scoped-suggestion.ts';
+import type { SuggestionResource } from '../../src/search/suggestion-resource.ts';
 import { ScopeWork, scopeAllowance, zeroScopeWork } from '../../src/search/scope-execution.ts';
 import type { PreparedSearchScope, SearchScopeEvaluation } from '../../src/search/scope-source.ts';
 import type { IndexedSubject, SubjectSource } from '../../src/search/source.ts';
@@ -95,8 +96,9 @@ function fixture(
       phases.push('final');
     },
   } satisfies Pick<PublicFilterCoveragePage, 'query' | 'consume' | 'finish'>;
-  const run = (complete?: () => void) =>
+  const run = (complete?: () => void, resource?: SuggestionResource) =>
     executeScopedSuggestions({
+      ...(resource && { resource }),
       ...(terminal
         ? {
             async readTerminal(receive) {
@@ -174,6 +176,24 @@ test('scoped prefix consumes denied candidates and refills to a current permitte
 test('membership withdrawn while summaries are hydrated restarts without returning the stale subject', async () => {
   const { run } = fixture(true);
   await expect(run()).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
+test('a complete Collection observation must still agree after summaries and before FINAL', async () => {
+  const { run, phases } = fixture();
+  const moved = new Error('Collection changed');
+  await expect(
+    run(undefined, {
+      basis: 'shelf',
+      async evaluate(ids) {
+        return ids.map(() => true);
+      },
+      async revalidate() {
+        phases.push('collection');
+        throw moved;
+      },
+    }),
+  ).rejects.toBe(moved);
+  expect(phases).toEqual(['summaries', 'collection']);
 });
 
 test('a displayed label changed while summaries are hydrated restarts before disclosure', async () => {

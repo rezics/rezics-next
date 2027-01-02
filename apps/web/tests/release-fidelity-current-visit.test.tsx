@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -154,7 +155,7 @@ test('selected Context release visit keeps exact duplicate occurrence, date, evi
   const visit = await mount(data);
   try {
     await visit.stream('forward:rezics:releaseSupersedes');
-    await visit.click(visit.button(m.release_fidelity_next({}, o)));
+    await visit.click(pageButton(visit.host, 'next', o)!);
     const rows = () => visit.host.querySelectorAll<HTMLElement>('[data-slot="release-related"] > ul > li');
     await eventually(() => expect(rows()).toHaveLength(2));
     const first = rows()[0]!;
@@ -295,4 +296,15 @@ test('File visits use the disclosed Global handoff; a concealed return and a new
   } finally {
     await tab.close();
   }
+});
+
+test('a copied game build stays on the exact published release through the canonical route', async () => {
+  const { canonicalReleaseInput } = await import('../src/subject/release-address');
+  const { buildFragment } = await import('../src/open-source-market/project-release-data');
+  const hash = buildFragment('Summer & evening + 1', 'linux.x64.2147483649.' + 'a'.repeat(64));
+  const launcher = { launcherPackage: 'fixture.light', launcherRelease: 'r2' };
+  const direct = { id: 'light', slug: 'light', locale: 'en', search: '', hash, context: candidateContext, launcher };
+  expect(canonicalReleaseInput(direct).hash).toBe(hash);
+  expect(() => canonicalReleaseInput({ ...direct, launcher: { launcherPackage: launcher.launcherPackage } })).toThrow();
+  expect(() => canonicalReleaseInput({ ...direct, hash: hash + '&build=other' })).toThrow();
 });

@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { identityPeers } from '@rezics/ui/short-identifier';
@@ -125,7 +126,11 @@ function ProducerHistoryPageLive({
       ? sliceHeading.current
       : sliceHeading.current?.ownerDocument.getElementById(`${streamId}-org-${index}`);
   }
-  function load(intent: HistoryIntent, event?: MouseEvent<HTMLButtonElement>, preserveFocus = false) {
+  function load(
+    intent: HistoryIntent,
+    event?: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget' | 'detail'>,
+    preserveFocus = false,
+  ) {
     if (!lifetime.active()) return;
     if (!preserveFocus) {
       readFocus.cancel();
@@ -345,29 +350,18 @@ function ProducerHistoryPageLive({
                   />
                 ))}
               </ul>
-              <nav
-                aria-label={m.producer_history_title({}, o)}
-                className="flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="flex min-w-0 flex-wrap gap-2">
-                  {reader.previous && (
-                    <Button
-                      className={actionClass}
-                      variant="outline"
-                      onClick={(event) => load(reader.previous!(), event)}
-                    >
-                      {m.producer_history_previous({}, o)}
-                    </Button>
-                  )}
-                  <Button className={actionClass} variant="outline" onClick={(event) => load(reader.first(), event)}>
-                    {m.producer_history_first({}, o)}
-                  </Button>
-                  {read.next && (
-                    <Button className={actionClass} variant="outline" onClick={(event) => load(reader.more(), event)}>
-                      {m.producer_history_more({}, o)}
-                    </Button>
-                  )}
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <VisitedPageNavigation
+                  section={m.producer_history_title({}, o)}
+                  locale={locale}
+                  current={slice.intent.cursor}
+                  trail={reader.trail}
+                  offered={read.next}
+                  onSelect={(cursor, direction, trigger, fromKeyboard) => {
+                    const address = direction === 'next' ? reader.more() : (reader.previous(cursor) ?? reader.first());
+                    load(address, { currentTarget: trigger, detail: fromKeyboard ? 0 : 1 });
+                  }}
+                />
                 <div className="flex min-w-0 flex-wrap gap-2">
                   <Button className={actionClass} variant="outline" onClick={(event) => load(reader.reload(), event)}>
                     {m.candidate_reload({}, o)}
@@ -376,7 +370,7 @@ function ProducerHistoryPageLive({
                     {m.producer_history_restart({}, o)}
                   </Button>
                 </div>
-              </nav>
+              </div>
               <section className="space-y-3 border-t border-border pt-4">
                 <h2 className="font-sans text-lg font-semibold">{m.producer_history_correct({}, o)}</h2>
                 <EntityPicker

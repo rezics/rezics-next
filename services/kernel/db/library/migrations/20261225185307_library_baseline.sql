@@ -2291,6 +2291,44 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION library.adjust_page_follow_count() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  page_key uuid := COALESCE(NEW.target_id, OLD.target_id);
+  source_partition integer := COALESCE(NEW.route, OLD.route) >> 4;
+  followed integer := 0;
+  subscribed integer := 0;
+  remaining bigint;
+BEGIN
+  IF COALESCE(NEW.target_type, OLD.target_type) <> 'page' THEN RETURN NULL; END IF;
+  IF TG_OP <> 'DELETE' THEN
+    followed := (NEW.state = 'following')::integer;
+    subscribed := NEW.page_subscribed::integer;
+  END IF;
+  IF TG_OP <> 'INSERT' THEN
+    followed := followed - (OLD.state = 'following')::integer;
+    subscribed := subscribed - OLD.page_subscribed::integer;
+  END IF;
+
+  IF followed > 0 THEN
+    INSERT INTO library.page_follow_count AS counts (target_id, partition_no, followers, subscribers)
+    VALUES (page_key, source_partition, 1, subscribed)
+    ON CONFLICT (target_id, partition_no) DO UPDATE
+    SET followers = counts.followers + 1, subscribers = counts.subscribers + EXCLUDED.subscribers;
+  ELSIF followed <> 0 OR subscribed <> 0 THEN
+    UPDATE library.page_follow_count
+    SET followers = followers + followed, subscribers = subscribers + subscribed
+    WHERE target_id = page_key AND partition_no = source_partition
+    RETURNING followers INTO STRICT remaining;
+    IF remaining = 0 THEN
+      DELETE FROM library.page_follow_count WHERE target_id = page_key AND partition_no = source_partition;
+    END IF;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
 CREATE FUNCTION library.record_follow_count_source() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -4192,6 +4230,8 @@ CREATE TABLE library.follow (
     transaction_id uuid NOT NULL,
     target_account_kind text,
     audience text DEFAULT 'private'::text NOT NULL,
+    page_subscribed boolean DEFAULT false NOT NULL,
+    CONSTRAINT follow_page_subscription_check CHECK (NOT page_subscribed OR (target_type = 'page' AND state = 'following')),
     CONSTRAINT follow_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
     CONSTRAINT follow_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT follow_check1 CHECK (((reason = 'explicit'::text) OR (state = 'following'::text))),
@@ -4199,8 +4239,18 @@ CREATE TABLE library.follow (
     CONSTRAINT follow_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT follow_state_check CHECK ((state = ANY (ARRAY['following'::text, 'unfollowed'::text]))),
     CONSTRAINT follow_target_account_kind_check CHECK (((target_account_kind IS NULL) OR ((target_type = 'subject'::text) AND (target_account_kind = ANY (ARRAY['actor'::text, 'organization'::text]))))),
-    CONSTRAINT follow_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text]))),
+    CONSTRAINT follow_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text, 'page'::text]))),
     CONSTRAINT follow_pkey PRIMARY KEY (route, account_id, target_id)
+);
+
+-- Page publisher analytics count stored choices. One aggregate per source partition
+-- keeps updates local to the same placement as the follower's Library.
+CREATE TABLE library.page_follow_count (
+    target_id uuid NOT NULL,
+    partition_no integer NOT NULL CHECK (partition_no BETWEEN 0 AND 4095),
+    followers bigint NOT NULL CHECK (followers >= 0),
+    subscribers bigint NOT NULL CHECK (subscribers BETWEEN 0 AND followers),
+    PRIMARY KEY (target_id, partition_no)
 );
 
 CREATE TABLE library.follow_count_account_signal (
@@ -4311,7 +4361,7 @@ CREATE TABLE library.follow_count_source (
     CONSTRAINT follow_count_source_check1 CHECK (((NOT desired_eligible) OR source_following)),
     CONSTRAINT follow_count_source_revision_check CHECK ((revision > 0)),
     CONSTRAINT follow_count_source_route_check CHECK ((route BETWEEN 0 AND 65535)),
-    CONSTRAINT follow_count_source_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text]))),
+    CONSTRAINT follow_count_source_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text, 'page'::text]))),
     CONSTRAINT follow_count_source_pkey PRIMARY KEY (route, account_id, target_type, target_id)
 );
 
@@ -4348,7 +4398,7 @@ CREATE TABLE library.follow_count_total (
     target_type text NOT NULL,
     target_id uuid NOT NULL,
     total bigint DEFAULT 0 NOT NULL,
-    CONSTRAINT follow_count_total_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text]))),
+    CONSTRAINT follow_count_total_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text, 'page'::text]))),
     CONSTRAINT follow_count_total_total_check CHECK ((total >= 0)),
     CONSTRAINT follow_count_total_pkey PRIMARY KEY (route, target_type, target_id)
 );
@@ -7115,6 +7165,9 @@ CREATE INDEX entry_state_page ON library.entry (route, account_id, state, subjec
 
 CREATE INDEX entry_type_source ON library.entry (type_source_id, route, account_id, subject_id);
 
+CREATE INDEX follow_page_priority ON library.follow (route, account_id, page_subscribed DESC, updated_at DESC, target_id DESC)
+    WHERE state = 'following' AND target_type = 'page';
+
 CREATE INDEX follow_account_agent_page ON library.follow (route, account_id, target_account_kind, updated_at DESC, target_id) WHERE ((state = 'following'::text) AND (target_account_kind IS NOT NULL));
 
 CREATE INDEX follow_account_kind_page ON library.follow (route, account_id, target_type, state, updated_at DESC, target_id);
@@ -7679,6 +7732,9 @@ CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.vn
 
 CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.vndb_import_row
     FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER page_follow_count_change AFTER INSERT OR DELETE OR UPDATE OF state, page_subscribed ON library.follow
+    FOR EACH ROW EXECUTE FUNCTION library.adjust_page_follow_count();
 
 CREATE TRIGGER follow_count_new_collection AFTER INSERT ON library.collection
     FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();

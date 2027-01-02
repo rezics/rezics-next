@@ -494,6 +494,7 @@ async function saveChapterDraft(
       (response) =>
         /^\/media\/[0-9a-f-]+$/i.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
     );
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
     await page.getByRole('button', { name: 'Image', exact: true }).click();
     await page.getByLabel('Choose image file', { exact: true }).setInputFiles({
       name: 'lantern-ferry-cover.png',
@@ -813,32 +814,8 @@ async function observeBookDiscovery(
 async function pickDraft(page: Page, title: string) {
   await page.getByRole('button', { name: 'Open a saved account draft', exact: true }).click();
   const picker = page.getByRole('region', { name: 'Server-saved drafts', exact: true });
-  const loaded = picker.and(page.locator('[aria-busy="false"]'));
-  const draft = picker.getByRole('button', { name: title, exact: true });
-  const preparing = picker.getByText(
-    'This list is still being prepared. An empty page does not mean there are no drafts.',
-    {
-      exact: true,
-    },
-  );
-  const restart = picker.getByRole('button', { name: 'Restart list', exact: true });
-  const deadline = performance.now() + 30_000;
-  const remaining = () => {
-    const timeout = Math.ceil(deadline - performance.now());
-    if (timeout <= 0) throw new Error(`Server-saved drafts did not show ${title} within 30 seconds`);
-    return timeout;
-  };
-
-  for (;;) {
-    await loaded.waitFor({ state: 'visible', timeout: remaining() });
-    if ((await draft.isVisible()) || !(await preparing.isVisible())) {
-      await draft.click({ timeout: remaining() });
-      return;
-    }
-    // The settled response describes one snapshot. Use the visible action to request a fresh page.
-    await Bun.sleep(Math.min(1_000, remaining()));
-    await restart.click({ timeout: remaining() });
-  }
+  // The locator may be rebuilding. The picker follows its metadata until the requested draft appears.
+  await picker.getByRole('button', { name: title, exact: true }).click({ timeout: 80_000 });
 }
 
 async function chapterLanguageForm(page: Page, chapterTitle: string) {
@@ -940,7 +917,6 @@ function preparedActivation(page: Page) {
 async function assertActivationRefusal(page: Page, message: string) {
   const activation = preparedActivation(page);
   await activation.getByRole('button', { name: 'Check this sealed candidate', exact: true }).click();
-  await activation.getByRole('button', { name: 'Check next targets', exact: true }).click();
   await activation.getByRole('alert').filter({ hasText: message }).waitFor({ state: 'visible' });
   expect(await activation.getByRole('button', { name: 'Activate this exact release', exact: true }).count()).toBe(0);
 }
@@ -949,13 +925,11 @@ async function checkPreparedBook(page: Page) {
   const activation = preparedActivation(page);
   await activation.getByRole('button', { name: 'Check this sealed candidate', exact: true }).click();
   const confirm = activation.getByRole('button', { name: 'Activate this exact release', exact: true });
-  const next = activation.getByRole('button', { name: 'Check next targets', exact: true });
   const restart = activation.getByRole('button', { name: 'Restart authority checks', exact: true });
   for (let step = 0; step < 4; step++) {
-    await confirm.or(next).or(restart).first().waitFor({ state: 'visible' });
+    await confirm.or(restart).first().waitFor({ state: 'visible' });
     if (await confirm.isVisible()) return confirm;
-    if (await restart.isVisible()) await restart.click();
-    else await next.click();
+    await restart.click();
     await activation.locator(':scope > div[aria-busy="false"]').waitFor({ state: 'visible' });
   }
   await confirm.waitFor({ state: 'visible' });
@@ -968,7 +942,6 @@ async function verifyActivatedBook(page: Page) {
     .getByText('Activation acknowledged for this exact release.', { exact: true })
     .first()
     .waitFor({ state: 'visible' });
-  await activation.getByRole('button', { name: 'Read current publication and verify reader', exact: true }).click();
   await activation
     .getByText('The current publication and anonymous exact reader are verified.', { exact: true })
     .waitFor({ state: 'visible' });
@@ -1114,7 +1087,6 @@ async function startSelectedBookPreparation(page: Page, owner: Awaited<ReturnTyp
     fields['Latest release record'] = publicationId;
   }
   await inspectStudioDetails(review, fields, 'Technical details');
-  await page.getByRole('button', { name: 'Use these exact versions', exact: true }).click();
   const issuedFrom = stack.kernelRequests().length;
   const started = performance.now();
   await page.getByRole('button', { name: 'Choose chapters across draft pages', exact: true }).click();
@@ -1149,7 +1121,7 @@ function selectedPlacements(page: Page) {
 function acknowledgedSelectionInputs(selection: Locator, count: 0 | 1) {
   return selection
     .locator('dt')
-    .filter({ hasText: /^Acknowledged inputs$/u })
+    .filter({ hasText: /^Saved choices$/u })
     .locator('xpath=following-sibling::dd[1]')
     .filter({ hasText: new RegExp(`^${count}$`, 'u') });
 }
@@ -1166,7 +1138,7 @@ async function acknowledgeSelectedChapter(
   await checkbox.click();
   expect(await checkbox.isChecked()).toBe(true);
   expect(await selection.getByRole('checkbox', { checked: true }).count()).toBe(1);
-  await selection.getByRole('button', { name: 'Add checked placements from this page', exact: true }).click();
+  await selection.getByRole('button', { name: /^Save and keep choosing$|^Add and go to next page$/u }).click();
   await acknowledgedSelectionInputs(selection, 1).waitFor({ state: 'visible' });
 }
 
@@ -1188,8 +1160,7 @@ async function inspectSealedBook(page: Page, preparation: BookPreparation) {
 }
 
 async function sealSelectedBookPreparation(page: Page, preparation: BookPreparation) {
-  await selectedPlacements(page).getByRole('button', { name: 'Freeze stored selection', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume preparation', exact: true }).click({ timeout: 90_000 });
+  await selectedPlacements(page).getByRole('button', { name: 'Prepare saved selection', exact: true }).click();
   await page.getByRole('button', { name: 'Seal private candidate', exact: true }).click({ timeout: 120_000 });
   const activation = preparedActivation(page);
   await activation
@@ -1279,6 +1250,7 @@ nativeTest(
       expect(unlinkedBook.item.publicationId).toBeNull();
 
       const write = page.getByRole('region', { name: m.studio_workspace_write_region({}, options), exact: true });
+      await page.getByRole('button', { name: 'Draft actions', exact: true }).click();
       const subjectLabel = m.own_drafts_subjects({}, options);
       const subjectField = write.getByRole('group', { name: subjectLabel, exact: true });
       await subjectField.getByRole('combobox', { name: subjectLabel, exact: true }).fill(subjectTitle);
@@ -1351,8 +1323,6 @@ nativeTest(
           state: 'visible',
         });
         const draftActions = write.getByRole('region', { name: 'Draft actions', exact: true });
-        const actionsToggle = draftActions.getByRole('button', { name: 'Draft actions', exact: true });
-        if ((await actionsToggle.getAttribute('aria-expanded')) === 'false') await actionsToggle.click();
         await revealExactVersion(draftActions, bound);
       } catch (cause) {
         const [browser, writes, head] = await Promise.all([
@@ -3061,7 +3031,6 @@ nativeTest(
               exact: true,
             })
             .click();
-          await ownerPage.getByRole('button', { name: 'Reread this exact saved version', exact: true }).click();
           await ownerPage.getByText(revisedText, { exact: true }).waitFor({ state: 'visible' });
           await ownerPage.getByRole('button', { name: 'Top level', exact: true }).click();
           await ownerPage.getByRole('button', { name: 'Set public placement for the chapter', exact: true }).click();

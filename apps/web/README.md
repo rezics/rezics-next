@@ -103,9 +103,9 @@ Follow [the collection editing journey](docs/collections.md#collection-browse-an
 - **Preview** — `patterns-collection-preview--members`, `patterns-collection-preview--empty`,
   `patterns-collection-preview--unavailable`.
 - **Editor** — `patterns-collection-editor--details`, `patterns-collection-editor--members`,
-  `patterns-collection-editor--selection`, `patterns-collection-editor--reordering`, `patterns-collection-editor--note`,
-  `patterns-collection-editor--save-pending`, `patterns-collection-editor--save-error`,
-  `patterns-collection-editor--dynamic-rule`, `patterns-collection-editor--owner-edit`.
+  `patterns-collection-editor--selection`, `patterns-collection-editor--note`, `patterns-collection-editor--save-pending`.
+  See the [editor interactions](src/stories/library/collections/collection-editor.stories.tsx) for route entry,
+  reordering, failed saves and dynamic rules.
 
 ## Routing
 

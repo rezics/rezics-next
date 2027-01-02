@@ -42,6 +42,15 @@ Reads, including replay, require a fresh disclosure check after the snapshot or 
 
 ### Ordinary command terminal lifetime
 
+In [timed requests](../timing.ts), `gate_wait` measures the per-pool home queue and
+`transaction_pool_wait` measures the writer checkout. For ordinary event writes,
+`event_fence` covers the [partition update and accompanying writes](../fence.sql), including
+time spent waiting on that statement. `commit` measures the separate COMMIT. The fence interval
+excludes projection controls and the pipelined Subject installation. Timings accumulate across
+retries, including failed statements, without recording SQL or input data. When a measured
+operation throws, `phase_rejections` counts those failures by phase, even after a successful
+retry. A returned status such as a gate refusal does not throw inside that interval.
+
 An ordinary `runCommand` or receipt preflight keeps the original `Pool` and the earliest
 request, command or work deadline through authoritative time mint, pool admission, `BEGIN`, body and
 callback SQL, `COMMIT`, and cleanup. The bounded checkout guards each native query with

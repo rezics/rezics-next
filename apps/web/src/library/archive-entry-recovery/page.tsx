@@ -1,10 +1,11 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { IdentifierDetail } from '../../resource-identifier';
 import { ExistingLabelPicker } from '../existing-label-picker';
 import { EntryStateChoice, JournalSessionChoice } from './destinations';
 import { SubjectDestination } from '../subject-destination';
 import { PreviewScope } from '../../threads/subject-boards/preview-scope';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { NativeCheckbox } from '@rezics/ui/native-checkbox';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ArchiveIntake } from '../private-export/archive-intake';
 import { TransferSteps } from '../transfer-steps';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
@@ -44,7 +45,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import type { ArchiveReviewItem, ArchiveRow } from './native';
 import { recoverySelectionLimit } from './selection';
 import { TransferPreview } from './transfer-preview';
-import type { RecoveryBinding } from './visit';
+import type { RecoveryBinding, RecoveryReadDirection } from './visit';
 
 const control = 'ui-control';
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
@@ -135,7 +136,6 @@ export function ArchiveEntryRecoveryView({
   const trashHelpId = useId();
   const cancelHelpId = useId();
   const focusSequence = useRef(0);
-  const [confirmation, setConfirmation] = useState<unknown>(null);
   const [focusIntent, setFocusIntent] = useState<FocusIntent | null>(null);
   const [opened, setOpened] = useState<{
     uploadId: string | undefined;
@@ -150,7 +150,7 @@ export function ArchiveEntryRecoveryView({
   useEffect(() => {
     if (state?.upload || state?.results) return;
     setOpened(null);
-    setConfirmation(null);
+
     setFocusIntent(null);
   }, [state?.upload, state?.results]);
   const displayedRows = new Map<number, ArchiveRow>(state?.page?.rows.map((row) => [row.ordinal, row]) ?? []);
@@ -161,7 +161,6 @@ export function ArchiveEntryRecoveryView({
       ? snapshot.located.title
       : undefined;
   const reviewCurrent = snapshot?.reviewCurrent === true;
-  const confirmed = !!review && reviewCurrent && confirmation === review;
   const phase = state?.phase ?? 'idle';
   const locked = ['applying', 'uncertain', 'recoverable', 'cancelling'].includes(phase);
   const terminal = ['cancelled', 'expired'].includes(phase);
@@ -198,6 +197,19 @@ export function ArchiveEntryRecoveryView({
           : locked
             ? 'review'
             : 'records';
+  const checkSelection =
+    area === 'review' &&
+    !terminal &&
+    hasUpload &&
+    selectedCount > 0 &&
+    !busy &&
+    !locked &&
+    !snapshot?.preflight &&
+    !snapshot?.preflightUnavailable &&
+    phase !== 'complete';
+  useVisibleRead(uploadId, checkSelection ? 0 : null, () => {
+    if (journey?.snapshot().state?.upload === state?.upload) void journey?.preflight();
+  });
   const beginFocusIntent = (targetArea: RecoveryArea, trigger: HTMLElement, ready = true) => {
     const intent: FocusIntent = {
       token: ++focusSequence.current,
@@ -509,126 +521,55 @@ export function ArchiveEntryRecoveryView({
       </details>
     </section>
   ) : null;
-  const windowNavigation =
-    area === 'records' && hasUpload ? (
-      <div className="flex flex-wrap gap-3">
-        {(state!.pageNavigation.previous.length > 0 || state!.page?.context.next != null) && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={previewBusy || state!.pageNavigation.previous.length === 0}
-              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('previous'))}
-            >
-              {m.library_window_previous()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={previewBusy}
-              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('first'))}
-            >
-              {m.library_archive_entry_first()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={previewBusy || state!.page?.context.next == null}
-              onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('next'))}
-            >
-              {m.library_archive_entry_next()}
-            </Button>
-          </>
-        )}
+  function windowControls() {
+    if (!state || !journey || area === 'review') return null;
+    const records = area === 'records';
+    if (records ? !hasUpload : (!hasUpload && !state.results) || phase === 'expired') return null;
+    const path = records ? state.pageNavigation : state.resultsNavigation;
+    const page = records ? state.page : state.results;
+    const disabled = records ? previewBusy : busy;
+    const select = (trigger: HTMLElement, action: RecoveryReadDirection | 'retry', cursor?: string) => {
+      const after = cursor === undefined ? undefined : Number(cursor);
+      actWithFocus(area, trigger, records ? journey.page(action, after) : journey.results(action, after));
+    };
+    // Native preview offsets can be zero. Only the cursorless first read uses -1.
+    const address = (after: number | null | undefined) => (after == null || after === -1 ? undefined : String(after));
+    return (
+      <div className="flex w-fit min-w-0 max-w-full flex-wrap items-center gap-3">
+        <VisitedPageNavigation
+          key={area}
+          section={records ? m.library_archive_entry_records() : m.library_archive_results_step()}
+          current={address(path.current)}
+          trail={{ page: path.position, prior: path.previous.map(address) }}
+          offered={address(page?.context.next)}
+          busy={disabled}
+          onSelect={(target, move, trigger) => select(trigger, move, target)}
+        />
         <Button
           type="button"
           variant="outline"
           className={control}
           data-archive-focus-trigger="true"
-          disabled={previewBusy || state!.pageNavigation.current === null}
-          onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('refresh'))}
+          disabled={disabled || (records && path.current === null)}
+          onClick={(event) => select(event.currentTarget, 'refresh')}
         >
           {m.library_archive_entry_results_refresh()}
         </Button>
-        {state!.pageNavigation.staged?.failed && (
+        {path.staged?.failed && (
           <Button
             type="button"
             variant="outline"
             className={control}
             data-archive-focus-trigger="true"
-            disabled={previewBusy}
-            onClick={(event) => actWithFocus('records', event.currentTarget, journey!.page('retry'))}
+            disabled={disabled}
+            onClick={(event) => select(event.currentTarget, 'retry')}
           >
             {m.library_window_retry()}
           </Button>
         )}
       </div>
-    ) : area === 'results' && (hasUpload || state?.results) && phase !== 'expired' ? (
-      <div className="flex flex-wrap gap-3">
-        {(state!.resultsNavigation.previous.length > 0 || state!.results?.context.next != null) && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={busy || state!.resultsNavigation.previous.length === 0}
-              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('previous'))}
-            >
-              {m.library_window_previous()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={busy}
-              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('first'))}
-            >
-              {m.library_archive_entry_first()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className={control}
-              data-archive-focus-trigger="true"
-              disabled={busy || state!.results?.context.next == null}
-              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('next'))}
-            >
-              {m.library_archive_entry_next()}
-            </Button>
-          </>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          data-archive-focus-trigger="true"
-          disabled={busy}
-          onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('refresh'))}
-        >
-          {m.library_archive_entry_results_refresh()}
-        </Button>
-        {state!.resultsNavigation.staged?.failed && (
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            data-archive-focus-trigger="true"
-            disabled={busy}
-            onClick={(event) => actWithFocus('results', event.currentTarget, journey!.results('retry'))}
-          >
-            {m.library_window_retry()}
-          </Button>
-        )}
-      </div>
-    ) : null;
+    );
+  }
   const accepted = new Set(
     state?.results?.rows
       .filter((row) => row.status === 'acknowledged' || row.status === 'accepted')
@@ -830,34 +771,35 @@ export function ArchiveEntryRecoveryView({
             ))}
           </ImportBatchList>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={busy || locked || selectedCount === 0}
-          onClick={(event) => {
-            setConfirmation(null);
-            actWithFocus('review', event.currentTarget, journey!.preflight());
-          }}
-        >
-          {m.library_archive_preflight_run()}
-        </Button>
+        {snapshot?.preflightUnavailable || (snapshot?.preflight && (!snapshot.canReview || reviewCurrent)) ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={control}
+            disabled={busy || locked || selectedCount === 0}
+            onClick={(event) => actWithFocus('review', event.currentTarget, journey!.preflight())}
+          >
+            {m.library_archive_preflight_refresh()}
+          </Button>
+        ) : null}
         {snapshot?.preflightUnavailable ? <p role="alert">{m.library_archive_preflight_failed()}</p> : null}
         {snapshot?.preflight ? (
           <TransferPreview preview={snapshot.preflight} reviewOrdinals={snapshot.reviewOrdinals} />
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={control}
-          disabled={busy || locked || !snapshot?.canReview}
-          onClick={(event) => {
-            if (journey!.snapshot().canReview) actWithFocus('review', event.currentTarget, journey!.review());
-          }}
-        >
-          {m.library_archive_entry_review()}
-        </Button>
-        {review && (
+        {!reviewCurrent && !locked && (
+          <Button
+            type="button"
+            variant="outline"
+            className={control}
+            disabled={busy || !snapshot?.canReview}
+            onClick={(event) => {
+              if (journey!.snapshot().canReview) actWithFocus('review', event.currentTarget, journey!.review());
+            }}
+          >
+            {m.library_archive_entry_review()}
+          </Button>
+        )}
+        {review && (reviewCurrent || locked) && (
           <div className="space-y-3 border-t border-border pt-4">
             {(snapshot!.reviewed.length > 1 || !state!.choices.some(({ choice }) => 'fields' in choice)) && (
               <ImportBatchList>
@@ -876,30 +818,14 @@ export function ArchiveEntryRecoveryView({
             )}
             {reviewCurrent && !locked ? <p>{m.library_archive_entry_confirmation_help()}</p> : null}
             <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} />
-            <label className={locked ? 'hidden' : 'flex min-h-11 items-center gap-3'}>
-              <NativeCheckbox
-                checked={confirmed}
-                disabled={busy || locked || !reviewCurrent}
-                onChange={(event) => {
-                  const current = journey!.snapshot();
-                  setConfirmation(
-                    event.currentTarget.checked && current.reviewCurrent && current.state?.review === review
-                      ? review
-                      : null,
-                  );
-                }}
-              />
-              {m.library_archive_entry_confirm()}
-            </label>
             <Button
               type="button"
               className={locked ? 'hidden' : control}
-              disabled={busy || locked || !confirmed}
+              disabled={busy || locked || !reviewCurrent}
               data-archive-apply=""
               onClick={(event) => {
                 const current = journey!.snapshot();
-                if (!confirmed || !current.reviewCurrent || current.state?.review !== review) return;
-                setConfirmation(null);
+                if (!current.reviewCurrent || current.state?.review !== review) return;
                 actWithFocus('results', event.currentTarget, journey!.apply());
               }}
             >
@@ -1094,10 +1020,7 @@ export function ArchiveEntryRecoveryView({
           ) : null
         }
         beforeBodyActions={!terminal && locked ? operation : null}
-        windowNavigation={windowNavigation}
-        windowNavigationLabel={
-          area === 'results' ? m.library_archive_results_step() : m.library_archive_entry_records()
-        }
+        windowNavigation={windowControls()}
         records={records}
         review={reviewPanel}
         results={resultsPanel}
@@ -1371,6 +1294,20 @@ function AnnotationMappingForm({
   const [subjectId, setSubjectId] = useState('');
   const [custom, setCustom] = useState(false);
   const candidate = custom ? subjectId : archivedId;
+  async function locate() {
+    if (disabled || checking || !candidate || !uuid.test(candidate)) return;
+    setChecking(true);
+    const found = await journey.findAnnotationEntry(row, candidate);
+    setTarget(found);
+    setChecking(false);
+    if (!found && alternatives.current) alternatives.current.open = true;
+  }
+  // The archived ID remains an unchosen candidate. A new destination has already been chosen.
+  useVisibleRead(
+    candidate,
+    custom && candidate && !disabled && !checking && target === undefined ? 200 : null,
+    () => void locate(),
+  );
   return (
     <form
       className="space-y-3"
@@ -1403,22 +1340,11 @@ function AnnotationMappingForm({
             }}
           />
         </details>
-        <Button
-          type="button"
-          className={control}
-          variant="outline"
-          disabled={!candidate || !uuid.test(candidate)}
-          onClick={async () => {
-            if (!candidate) return;
-            setChecking(true);
-            const found = await journey.findAnnotationEntry(row, candidate);
-            setTarget(found);
-            setChecking(false);
-            if (!found && alternatives.current) alternatives.current.open = true;
-          }}
-        >
-          {m.library_archive_compare_lookup()}
-        </Button>
+        {candidate && (!custom || target === null) && !target && (
+          <Button type="button" className={control} variant="outline" onClick={() => void locate()}>
+            {m.library_archive_compare_lookup()}
+          </Button>
+        )}
         {checking ? (
           <p role="status">{m.library_archive_entry_working()}</p>
         ) : target === null ? (

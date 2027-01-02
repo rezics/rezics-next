@@ -12,6 +12,8 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Search, Shapes, X } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { useAdmittedWindow } from '../search/use-admitted-page-trail';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
@@ -28,7 +30,7 @@ import { actionClass, ReadFailure, TemplateBoundary, templateReads, useTemplateV
 
 const Editor = lazy(() => import('./editor').then(({ TemplateEditor }) => ({ default: TemplateEditor })));
 type Choose = (id: string, revision: number) => void;
-type Controls = { address: GalleryAddress; change: (next: GalleryAddress) => void };
+type Controls = { address: GalleryAddress; change: (next: GalleryAddress, replace?: boolean) => void };
 
 function scopes(realmId: string | undefined, signedIn: boolean) {
   const tabs: { label: string; address: GalleryAddress }[] = [{ label: m.tpl_gallery_public(), address: {} }];
@@ -435,7 +437,8 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
   const locale = getLocale();
   const { new: creating, invalid, ...filters } = address;
   const [fork, start] = useState<{ realmId: string; source: TemplateDetail } | null>(null);
-  const [previous, remember] = useState<GalleryAddress[]>([]);
+  const { cursor, ...criteria } = address;
+  const owner = JSON.stringify([visit.key, galleryHref(locale, criteria)]);
   const canRead = visit.signedIn || (!creating && (!address.scope || address.scope === 'public'));
   const query = useQuery({
     queryKey: [...templateReads, visit.key, 'gallery', filters],
@@ -445,14 +448,30 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  useLoadingFeedback(query.isFetching && !!query.data);
+  const data = query.isError ? undefined : query.data;
+  const status = !canRead || creating || invalid ? 'reset' : query.isFetching || !data ? 'pending' : 'ready';
+  const sparse = useAdmittedWindow(
+    owner,
+    cursor,
+    data?.next ?? null,
+    status,
+    choose ? undefined : 'template-gallery',
+    data && !data.items.length && !fork
+      ? (next) => {
+          if (visit.current()) change({ ...address, cursor: next }, true);
+        }
+      : undefined,
+  );
+  const { trail } = sparse;
+  const cycle = sparse.cycle || (!!data?.next && (data.next === cursor || trail.prior.includes(data.next)));
+  useLoadingFeedback((query.isFetching && !!data) || sparse.pending);
   const router = useRouter();
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!choose && list.current && (query.data || query.isError)) {
+    if (!choose && !sparse.pending && list.current && (query.data || query.isError)) {
       restoreHistoryReturnFocus(router, 'template-gallery', list.current, visit.key);
     }
-  }, [choose, router, visit.key, query.data, query.isError]);
+  }, [choose, router, visit.key, query.data, query.isError, sparse.pending]);
   if (invalid)
     return (
       <div role="alert">
@@ -485,11 +504,7 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
       </Suspense>
     );
   }
-  const changeFilters = (next: GalleryAddress) => {
-    remember([]);
-    change(next);
-  };
-  const data = query.isError ? undefined : query.data;
+  const changeFilters = (next: GalleryAddress) => change(next);
   return (
     <div ref={list} className="min-w-0 space-y-3">
       {!choose && (
@@ -546,10 +561,20 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
       ) : null}
       <Filters picker={!!choose} key={JSON.stringify(address)} address={address} change={changeFilters} />
       {query.isError ? <ReadFailure error={query.error} retry={() => void query.refetch()} /> : null}
-      {query.isPending ? <p role="status">{m.candidate_loading()}</p> : null}
-      {data && !data.items.length ? (
+      {query.isPending || sparse.pending ? <p role="status">{m.candidate_loading()}</p> : null}
+      {cycle && (
+        <div role="alert" className="grid justify-items-start gap-2">
+          <p>{m.settings_watches_invalid_cursor()}</p>
+          {!trail.prior.length && (
+            <Button type="button" variant="outline" onClick={() => (cursor ? change(criteria) : void query.refetch())}>
+              {cursor ? m.knowledge_collaboration_first_page() : m.board_directory_retry()}
+            </Button>
+          )}
+        </div>
+      )}
+      {data && !data.items.length && !sparse.pending && !cycle ? (
         <p role="status" className="py-6 text-muted-foreground">
-          {m.tpl_gallery_empty()}
+          {data.next ? m.board_discussion_search_sparse() : m.tpl_gallery_empty()}
         </p>
       ) : null}
       {data?.items.length ? (
@@ -574,38 +599,19 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
           ))}
         </ul>
       ) : null}
-      <div className="flex flex-wrap justify-between gap-2">
-        {address.cursor ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass}
-            onClick={() => {
-              const first = { ...address };
-              delete first.cursor;
-              change(previous.at(-1) ?? first);
-              remember(previous.slice(0, -1));
-            }}
-          >
-            <ChevronLeft aria-hidden />
-            {previous.length ? m.board_directory_previous() : m.library_collections_first_page()}
-          </Button>
-        ) : null}
-        {data?.next ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClass + ' ms-auto'}
-            onClick={() => {
-              remember([...previous, address]);
-              change({ ...address, cursor: data.next! });
-            }}
-          >
-            {m.board_directory_next()}
-            <ChevronRight aria-hidden />
-          </Button>
-        ) : null}
-      </div>
+      <VisitedPageNavigation
+        current={address.cursor}
+        offered={cycle ? undefined : data?.next}
+        section={m.tpl_gallery_title()}
+        trail={trail}
+        busy={query.isPending || sparse.pending}
+        onSelect={(target) => {
+          const next = { ...address };
+          if (target) next.cursor = target;
+          else delete next.cursor;
+          change(next);
+        }}
+      />
     </div>
   );
 }
@@ -638,7 +644,7 @@ export function TemplatePicker({ onChoose }: { onChoose: Choose }) {
   return (
     <TemplateBoundary scope="picker">
       <PreviewScope>
-        <List address={address} change={change} choose={onChoose} />
+        <List address={address} change={(next) => change(next)} choose={onChoose} />
       </PreviewScope>
     </TemplateBoundary>
   );

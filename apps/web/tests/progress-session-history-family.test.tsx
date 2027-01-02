@@ -383,8 +383,10 @@ test('Discrete history and sparse unit pages preserve each exact key and every i
       [h.history(), original.session.changesNext, original.unitsCursor],
       [units, original.changesCursor, original.session.unitsNext],
     ] as const) {
-      expect(within(region).queryByRole('link', { name: m.library_window_previous() })).toBeNull();
-      const href = within(region).getByRole('link', { name: m.library_progress_more() }).getAttribute('href')!;
+      expect(within(region).queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'prev' })).toBeNull();
+      const href = within(region)
+        .getByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' })
+        .getAttribute('href')!;
       const url = new URL(href, window.location.href);
       expect(url.pathname).toBe(`/en/library/progress/${original.session.id}`);
       expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -396,8 +398,10 @@ test('Discrete history and sparse unit pages preserve each exact key and every i
     admitted.delete('progress_session.changes');
     admitted.delete('progress_session.units');
     await h.show();
-    expect(within(h.history()).queryByRole('link', { name: m.library_progress_more() })).toBeNull();
-    expect(within(units).queryByRole('link', { name: m.library_progress_more() })).toBeNull();
+    expect(
+      within(h.history()).queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' }),
+    ).toBeNull();
+    expect(within(units).queryByRole('link', { name: (_, link) => link.getAttribute('rel') === 'next' })).toBeNull();
     expect(h.rows()).toHaveLength(2);
     expect(unexpectedRequest).not.toHaveBeenCalled();
   } finally {

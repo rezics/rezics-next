@@ -26,6 +26,7 @@ access and effects. Use `rezics_meaning` for business evidence and `rezics_view`
 | Manage lists, review a selection and recover bulk changes | [Collections](/agents/skills/rezics-collections/SKILL.md) | `collections` |
 | Read discussions, prepare a post or manage subscriptions | [Community](/agents/skills/rezics-community/SKILL.md) | `community` |
 | Edit an exact draft or prepare a book release | [Studio](/agents/skills/rezics-studio/SKILL.md) | `studio` |
+| Manage a Page, publish a Blog revision or reply to an article | [Pages and Blogs](/agents/skills/rezics-blog/SKILL.md) | `blog` |
 | Resume from the last reviewed revision | [Changes](/agents/skills/rezics-changes/SKILL.md) | `changes` |
 | Review and repeat a personal reading workflow | [Rules](/agents/skills/rezics-rules/SKILL.md) | `rules` |
 | Pause a task or pass a reviewed position to another assistant | [Continuity](/agents/skills/rezics-continuity/SKILL.md) | `continuity` |
@@ -80,6 +81,8 @@ arguments or guide URLs.
 - Openings is closed by default. Even for reads, explicitly include `openings` and use an account
   with a direct grant. [Review one change](/agents/skills/rezics-openings/SKILL.md#review-one-change)
   in the trusted host before enabling a private write.
+- Select `blog` for Page and Blog tools. Pair with `agent_blog:read` for the desk. Each change needs
+  an [exact host approval](/agents/skills/rezics-blog/SKILL.md#approve-one-change).
 - Choose `reading` explicitly for book selection. An account can disclose personal records to your agent.
   The reader’s model does the reasoning and receives no permission to spend Wallet funds.
 - Choose `library` explicitly for private Continue reads. An export also requires a write grant,

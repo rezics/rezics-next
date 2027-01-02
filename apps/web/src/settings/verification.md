@@ -9,7 +9,10 @@ a failed current read. Recovery must preserve what the applicant actually submit
 ## Apply for verification
 
 Applicant verification requests use the same ten-second account budget, including headers and bodies, with
-caller cancellation and explicit recovery only. The private status read carries the native
+caller cancellation. A verified receipt, lost response or conflict completes one current status check for the
+same live applicant. A wait instruction, denial or failed read leaves recovery deliberate. An unknown
+request can regain native retry advice but stays unresolved. An exact withdrawn request can retire the
+withdrawal without another command. The private status read carries the native
 `{ verificationRequest, viewerActions }` envelope; Request and Withdraw follow returned admission plus local
 CSRF and lifetime, never browser-inferred state. A readable status may admit no command. Unavailable or
 malformed advice is never no request and never unlocks Request. Review and command readback never await
@@ -80,7 +83,7 @@ Approval alone does not establish a current public link.
 
 ### Cost: current-read and title enhancement
 
-- Touches: the same exact-account status GET after an acknowledged command. Optional `GET /v1/subjects/{id}` for labels is a separate cancellable read and cannot empty an admitted request.
+- Touches: the same exact-account status GET after an acknowledged command, lost response or conflict. Optional `GET /v1/subjects/{id}` for labels is a separate cancellable read and cannot empty an admitted request.
 - Bound: one current snapshot; a validated receipt remains acknowledged through a failed readback. Matching current payload without a receipt does not manufacture one. Ten-second deadline, independent of the original command wait.
 - Growth check: status GET evidence is unavailable as named above. Title enhancement uses Semantic `test/semantic/growth-subjects.test.ts` “Anchored subject read stays within its bound as N grows”. Browser call counts are not examined-row evidence.
 

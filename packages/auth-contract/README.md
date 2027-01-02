@@ -18,13 +18,15 @@ The native admission port receives the verified client ID on every live check.
 [Discussion discovery](../../apps/web/public/agents/skills/rezics-community/SKILL.md#find-a-discussion)
 checks the containing board and Realm again when reopening a Post. Community read access
 can resolve a public author for a follow. Joining discussions to a Subject or browsing a
-public Realm directory also requires Subject reads. Private classifications, profile edits
-and posting remain outside those grants. Catalogue discovery can list active editorial
-Contexts without opening Context policy or restoring a deleted Context.
+public Realm directory also requires Subject reads. Subject searches, facets and prefix
+suggestions can use those same discussion reads only with Community approval. Private
+classifications, profile edits and posting remain outside those grants. Catalogue discovery
+can list active editorial Contexts without opening Context policy or restoring a deleted Context.
 
 [Saved Collection rules](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#save-a-dynamic-rule)
 check private entry, copy and session reads on creation, review and replacement.
-Executing a saved rule checks the corresponding lists too. Private Everything can disclose
+Executing a saved rule checks the corresponding lists too. Facets and prefix suggestions
+using a private Collection recheck the applicable list reads. Private Everything can disclose
 all three families even without a filter. Geographic access remains separate.
 
 [Library operation reviews](../../apps/web/public/agents/skills/rezics-collections/SKILL.md#review-and-execute-a-bulk-change)

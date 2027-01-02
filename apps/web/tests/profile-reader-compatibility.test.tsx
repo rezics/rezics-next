@@ -891,7 +891,6 @@ test('matching Profile and public-activity reads remain visibly unconfirmed in t
     );
     await editor.submit(scope);
     const original = editor.snapshot().attempt!;
-    await editor.reload();
     const state = editor.snapshot();
     const markup = renderToStaticMarkup(performanceAmbientTree(createElement(ProfileFeedback, { editor, scope })));
     expect([reads, attempts.length, state.attempt, state.phase, state.acknowledged]).toEqual([

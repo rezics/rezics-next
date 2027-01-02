@@ -239,3 +239,36 @@ The publication ACK step may fill its existing bounded page across adjacent veri
 After the terminal root and full ACK, the native population read accepts the pinned maintenance execution's
 original bootstrap start. It checks that exact retained start, execution and seal before running the same
 current pending, fence and receiver summary checks used for public population reads.
+
+## Selected Events
+
+[Event authoring](../../../../../packages/definitions/docs/events.md) defines the released clock and
+relation vocabulary. Ordinary Subject indexing retains the native time, precision, calendar and
+uncertainty for `wdt:P585`, `schema:startDate` and `schema:endDate`. Uncertain native dates remain
+unproven for generic exact-date facets. The story clock travels as qualifiers of one
+`rezics:storyWork` assertion. Search owns calendar interval comparison, narrative progress and ordering.
+
+[readSelectedEvents](../selected-events.ts) accepts an authorized Search request with at most 16 unique
+holder IDs. A zero-ID opening resolves the same release and Context authority as a populated call.
+Search must compare that digest across pages and verify the returned event again before disclosure.
+Global and local selections can differ in dates as well as relationships. A local relation needs a
+visible Context and a non-deprecated item term in its active extension with an Event domain.
+Generic Global Search gains no additional property from that local choice.
+
+The reader observes each holder through ordinary Summary access. It waits for the required link
+checkpoints, then uses [current card fields](../selected-card-fields.ts) on the holder snapshot.
+Compact and expanded values share the effective adoption, source-fence and statement visibility
+rules. A Context can replace, inherit, reject or suppress. A parent slot with a concealed selection
+cannot become an undated occurrence. Deprecated alternatives remain available through editorial
+reads. Foreign targets, item qualifiers and cited Subjects need their own current Summary decisions.
+Concealing an item qualifier suppresses the assertion. Concealing an item source suppresses
+its entire citation group, including a URL that could disclose that source. Access to a
+related Event still requires Search to check that Event’s own disclosure progress.
+
+One field admits 128 active values plus an extra locator to detect overflow. Each native chunk
+admits at most 1,024 relation candidates, 512 related identities and 2 MiB of selected values.
+A large aggregate can split into smaller holder groups under the original deadline, with at most
+nine attempts, 2,048 distinct targets and 8 MiB across a call. An overfull field, unproven range
+or changed authority produces no partial match. Release comparison keeps its 32-value field limit.
+The [native fixture](../../../test/semantic/selected-events.test.ts) uses ordinary creation, Context
+publication and adoption, then hides a work used both as a story parent and as a cited source.

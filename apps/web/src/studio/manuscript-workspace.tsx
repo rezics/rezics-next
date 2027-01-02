@@ -294,7 +294,10 @@ function ManuscriptWorkspace(props: WorkspaceProps) {
       sessionBound={false}
       navigationMessages={workbenchCopy[locale].departure}
       fallbackFocus={() => {
-        const title = workspace.current?.querySelector<HTMLElement>('.studio-manuscript-heading');
+        const name = workspace.current
+          ?.querySelector('[data-slot="manuscript-editor"]')
+          ?.getAttribute('aria-labelledby');
+        const title = name ? workspace.current?.ownerDocument.getElementById(name) : null;
         const menu = title?.querySelector('button');
         return menu?.getClientRects().length ? menu : (title ?? null);
       }}
@@ -334,6 +337,10 @@ function ManuscriptTools({
   const placement = point?.selection.kind === 'chapter' ? point.selection.placement : undefined;
   const [navigation, setNavigation] = useState<string | null>(placement?.revisionId ?? null);
   const [chapterNumber, setChapterNumber] = useState<number>();
+  const replaceNavigation = useCallback((revision: string | null) => {
+    if (revision === null) setChapterNumber(undefined);
+    setNavigation(revision);
+  }, []);
   const [destinations] = useState(() =>
     placement && owner
       ? chapterDestinations({
@@ -466,7 +473,7 @@ function ManuscriptTools({
           }
           chapterNumber={chapterNumber}
           destinations={destinations}
-          onNavigationChange={bookHref && placement ? setNavigation : undefined}
+          onNavigationChange={bookHref && placement ? replaceNavigation : undefined}
           creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && !directOpening && (initial || listing?.returnTo))}
           bookHref={bookHref}

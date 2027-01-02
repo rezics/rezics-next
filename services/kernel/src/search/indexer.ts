@@ -31,6 +31,7 @@ import {
   CANONICAL_GENERATION_REBUILD_CONTINUED,
 } from '../semantic/canonical-generation-events.ts';
 import {
+  CREDIT_HOLDER_REFRESH,
   LINKS_CHANGED,
   LINKS_PROJECTED,
   SEMANTIC_LOCATOR_ADVANCED,
@@ -60,7 +61,8 @@ const SUBJECT_LISTED = 'com.rezics.library.subject.listed.v1';
 
 /** Lifecycle invalidations carry only the native subject/candidate identities.
  * Context lifecycle events have the same event names but are not subject mutations. */
-function subjectChanged(event: Envelope['events'][number]): boolean {
+export function subjectChanged(event: Envelope['events'][number]): boolean {
+  if (event.type === CREDIT_HOLDER_REFRESH) return true;
   if (event.type.startsWith('com.rezics.subject.') || event.type === SUBJECT_LISTED) return true;
   if (!['com.rezics.semantic.record.deleted.v1', 'com.rezics.semantic.record.restored.v1'].includes(event.type))
     return false;
@@ -148,12 +150,31 @@ function birthPrefix(envelopes: readonly Envelope[], owner: 'subject' | 'discove
   return second < 0 ? envelopes.length : second;
 }
 
+// Both projections use the same closed payload. Refuse the entire page on any foreign
+// address before a writer sees it. A hint supplies no name or membership evidence.
+function creditHolders(event: Envelope['events'][number], partition: number): string[] {
+  if (event.subject != null || lookupEventType(event.type)?.Check(event.data) !== true)
+    throw new TypeError('Invalid search holder refresh');
+  const { subjects } = event.data as { subjects: string[] };
+  if (subjects.some((id) => routeOf(id) === null || subjectPartition(id) !== partition))
+    throw new TypeError('Invalid search holder home');
+  return subjects;
+}
+
 function subjectIndexKeys(partition: number, envelopes: readonly Envelope[]): string[] {
   const ids: string[] = [];
   const seen = new Set<string>();
   for (const envelope of envelopes) {
     if (envelope.partition !== partition) continue;
     for (const event of envelope.events) {
+      if (event.type === CREDIT_HOLDER_REFRESH) {
+        for (const id of creditHolders(event, partition)) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          ids.push(id);
+        }
+        continue;
+      }
       if (subjectChanged(event)) {
         if (!event.subject || seen.has(event.subject)) continue;
         if (subjectPartition(event.subject) !== partition) continue;
@@ -394,6 +415,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             collections = new Set<string>(),
             templates = new Set<string>(),
             realms = new Set<string>();
+          const changedCreators = new Set<string>();
           let creatorChanged = false;
           for (const envelope of envelopes)
             for (const event of envelope.events) {
@@ -413,6 +435,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 )
                   throw new TypeError('Invalid routed template discovery event');
                 templates.add(event.subject);
+                continue;
+              }
+              if (event.type === CREDIT_HOLDER_REFRESH) {
+                for (const id of creditHolders(event, partition)) subjects.add(id);
                 continue;
               }
               const changedSubject = subjectChanged(event);
@@ -436,6 +462,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               if (!event.subject || subjectPartition(event.subject) !== partition) continue;
               if (changedSubject) {
                 subjects.add(event.subject);
+                changedCreators.add(event.subject);
                 if (event.type !== SUBJECT_LISTED) creatorChanged = true;
               }
               if (envelope.partition === partition && subjectBirth(event)) births.add(event.subject);
@@ -446,8 +473,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                   data.questionId === STANDARD_QUESTION_ID &&
                   data.populationId === GLOBAL_CONTEXT.id &&
                   data.subjectId === event.subject
-                )
+                ) {
                   subjects.add(event.subject);
+                  changedCreators.add(event.subject);
+                }
               }
               if (changedAccount) accounts.add(event.subject);
               if (
@@ -485,7 +514,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             // Listing counts and standard figures change the local document, never a credited
             // creator's name witness. Mixed batches retain the complete invalidation set.
             const readReverse = creatorChanged
-              ? Promise.resolve().then(() => projection.creditDependents({ creators: ids }))
+              ? Promise.resolve().then(() => projection.creditDependents({ creators: [...changedCreators] }))
               : Promise.resolve<CreditDependents>([]);
             const [local, remote] = await settleRelayInputs(
               pool,

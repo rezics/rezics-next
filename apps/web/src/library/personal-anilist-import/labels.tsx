@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -38,11 +40,13 @@ export function AniListLabelAdoption({
 }) {
   const id = useId();
   const [query, setQuery] = useState('');
-  const [targets, setTargets] = useState<Extract<AniListLabelTargetsResult, { kind: 'label-targets' }> | null>(null);
+  const [targets, setTargets] = useState<
+    (Extract<AniListLabelTargetsResult, { kind: 'label-targets' }> & { pages: CursorPage[] }) | null
+  >(null);
   const [labelNames, remember] = useState(new Map<string, { name: string; revision: number }>());
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
-  const [failedSearch, setFailedSearch] = useState<{ query: string; cursor?: string } | null>(null);
+  const [failedSearch, setFailedSearch] = useState<{ query: string; pages: CursorPage[] } | null>(null);
   const searchEpoch = useRef(0);
   const labels = meta.labels!;
   const searchContext = useRef({ row, subjectId: labels.subjectId });
@@ -102,8 +106,9 @@ export function AniListLabelAdoption({
       selections.map((item) => (item.key === key ? { key, target: next } : item)),
     );
   }
-  async function search(cursor?: string, requestedQuery = query) {
-    if (!current()) return;
+  async function search(pages: CursorPage[] = firstCursorPage(), requestedQuery = query) {
+    if (!current() || locked || searching) return;
+    const cursor = pages.at(-1)?.cursor;
     const epoch = ++searchEpoch.current;
     const requestedRow = row;
     const requestedSubject = labels.subjectId;
@@ -112,7 +117,7 @@ export function AniListLabelAdoption({
       current() &&
       searchContext.current.row === requestedRow &&
       searchContext.current.subjectId === requestedSubject;
-    const request = { query: requestedQuery, ...(cursor === undefined ? {} : { cursor }) };
+    const request = { query: requestedQuery, pages };
     setSearching(true);
     setSearchFailed(false);
     setFailedSearch(null);
@@ -120,7 +125,7 @@ export function AniListLabelAdoption({
       const response = await onSearch(requestedQuery, cursor);
       if (!isCurrentRequest()) return;
       if (response.kind === 'label-targets') {
-        setTargets(response);
+        setTargets({ ...response, pages });
         remember((previous) => {
           const names = new Map(previous);
           for (const item of response.labels) names.set(item.id, { name: item.name, revision: item.revision });
@@ -206,21 +211,22 @@ export function AniListLabelAdoption({
                   type="button"
                   variant="outline"
                   disabled={locked || searching}
-                  onClick={() => void search(failedSearch.cursor, failedSearch.query)}
+                  onClick={() => void search(failedSearch.pages, failedSearch.query)}
                 >
                   {m.library_import_page_retry()}
                 </ImportAction>
               ) : null}
-              {targets?.next ? (
-                <ImportAction
-                  type="button"
-                  variant="outline"
-                  disabled={locked || searching}
-                  onClick={() => void search(targets.next!)}
-                >
-                  {m.library_anilist_labels_more()}
-                </ImportAction>
-              ) : null}
+              {targets && (
+                <VisitedPageNavigation
+                  section={m.library_anilist_labels_search()}
+                  busy={locked || searching}
+                  {...cursorPageNavigation(
+                    targets.pages,
+                    searchFailed ? null : targets.next,
+                    (pages) => void search(pages),
+                  )}
+                />
+              )}
             </div>
             {searchFailed ? <p role="status">{m.library_anilist_labels_search_failed()}</p> : null}
             {targets ? (

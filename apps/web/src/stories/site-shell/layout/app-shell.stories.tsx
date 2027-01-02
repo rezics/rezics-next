@@ -20,6 +20,7 @@ import { BookCard } from '../../../books/book-card';
 import { creatorEntryCopy } from '../../../studio/creator-entry-copy';
 import { productName } from '../../../shell/product-navigation';
 import { m } from '../../../paraglide/messages.js';
+import { useStoryVisitor } from '../../support/visitor';
 import { PatternStory, pageReady } from '../../page';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -175,9 +176,10 @@ function WorkspacePreview() {
   );
 }
 function ShellPreview(props: PreviewProps) {
+  const visitor = useStoryVisitor(props.visitor ?? (props.session === 'signed-in' ? 'Signed In' : undefined));
   return (
-    <PatternStory visitor={props.visitor ?? 'Signed In'} path={previewPath}>
-      <PreparedShellPreview key={props.session ?? props.visitor ?? 'member'} {...props} />
+    <PatternStory visitor={visitor} path={previewPath}>
+      <PreparedShellPreview key={props.session ?? visitor} {...props} visitor={visitor} />
     </PatternStory>
   );
 }
@@ -238,6 +240,7 @@ export const Navigation: Story = {
   },
 };
 export const SignedIn: Story = {
+  globals: { visitor: 'member' },
   play: async (context) => {
     const { canvas, header } = await shellReady(context);
     const target = compactPhone() || window.matchMedia('(pointer: coarse)').matches ? 44 : 36;
@@ -269,7 +272,7 @@ export const SignedIn: Story = {
   },
 };
 export const SignedOut: Story = {
-  render: () => <ShellPreview visitor="Signed Out" />,
+  globals: { visitor: 'guest' },
   play: async (context) => {
     const { canvas, header } = await shellReady(context);
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`;
@@ -289,6 +292,7 @@ export const SignedOut: Story = {
   },
 };
 export const NotificationCount: Story = {
+  globals: { visitor: 'member' },
   render: () => <ShellPreview session="signed-in" count />,
   play: async (context) => {
     const { canvas, header } = await shellReady(context);
@@ -298,6 +302,7 @@ export const NotificationCount: Story = {
 };
 
 export const FoldedCommunities: Story = {
+  globals: { visitor: 'member' },
   name: 'Folding Zones and Realms',
   play: async (context) => {
     const { canvas } = await shellReady(context);
@@ -371,6 +376,7 @@ export const FoldedCommunities: Story = {
   },
 };
 export const CreationActions: Story = {
+  globals: { visitor: 'member' },
   render: () => <ShellPreview session="signed-in" />,
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
@@ -431,7 +437,7 @@ export const CreationMenuPreparing: Story = {
   },
 };
 export const CreationMenuSignedOut: Story = {
-  render: () => <ShellPreview visitor="Signed Out" />,
+  globals: { visitor: 'guest' },
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
     await expect(menu.getByRole('link', { name: creatorEntryCopy[getLocale()].newBook })).toHaveAttribute(
@@ -475,6 +481,7 @@ export const LongLabels: Story = {
   },
 };
 export const LongLabelsCreate: Story = {
+  globals: { visitor: 'member' },
   render: () => <ShellPreview longLabels />,
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
@@ -486,6 +493,7 @@ export const LongLabelsCreate: Story = {
   },
 };
 export const NavigationDrawer: Story = {
+  globals: { visitor: 'member' },
   render: () => <ShellPreview longLabels />,
   play: async (context) => {
     const { canvas } = await shellReady(context);
@@ -504,6 +512,7 @@ export const NavigationDrawer: Story = {
 };
 
 export const CurrentWorkspaceNavigation: Story = {
+  globals: { visitor: 'member' },
   render: () => <ShellPreview workspace />,
   play: async (context) => {
     const { canvas, main } = await shellReady(context);
@@ -530,6 +539,7 @@ export const CurrentWorkspaceNavigation: Story = {
 };
 
 export const CollapsedWorkspaceNavigation: Story = {
+  globals: { visitor: 'member' },
   render: () => <ShellPreview workspace />,
   play: async (context) => {
     const { canvas, main } = await shellReady(context);

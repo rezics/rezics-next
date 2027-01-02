@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, type CursorPage } from '../../search/visited-pages';
 import { IdentifierDetail } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { selectionGroups, selectionIdentity, type SelectionIdentityItem } from '../selection-identity';
@@ -18,7 +20,7 @@ const control = 'ui-control h-auto max-w-full whitespace-normal';
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
 export type ConsolidationPicked = { selected: SelectedAssignment; title: string };
 type LabelContext = { id: string; name: string; revision?: number };
-type TargetRequest = { query: string; cursor?: string };
+type TargetRequest = { query: string; pages: CursorPage[] };
 type ResultItem = ConsolidationResult['items'][number];
 
 export type ConsolidationPanelProps = {
@@ -41,13 +43,18 @@ export type ConsolidationPanelProps = {
   onOpenChange(open: boolean): void;
   onQueryChange(query: string): void;
   onSearch(): void;
-  onMoreTargets(): void;
+  onTargetPage(pages: CursorPage[]): void;
   onRetryTargets(): void;
   onRestartPrefix(): void;
   onTargetSelect(label: LibraryLabelSummary): void;
   onStart(): void;
   onRefreshReview(): void;
   onNextReview(): void;
+  changed: boolean;
+  moving: boolean;
+  pausing: boolean;
+  onMoveAll(): void;
+  onPause(): void;
   onConfirm(): void;
   onApply(): void;
   onCancel(): void;
@@ -80,13 +87,18 @@ export function ConsolidationPanel({
   onOpenChange,
   onQueryChange,
   onSearch,
-  onMoreTargets,
+  onTargetPage,
   onRetryTargets,
   onRestartPrefix,
   onTargetSelect,
   onStart,
   onRefreshReview,
   onNextReview,
+  changed,
+  moving,
+  pausing,
+  onMoveAll,
+  onPause,
   onConfirm,
   onApply,
   onCancel,
@@ -105,6 +117,7 @@ export function ConsolidationPanel({
   const reviewNeedsRefresh = visit?.reviewNeedsRefresh ?? false;
   const stepNeedsRefresh = visit?.stepNeedsRefresh ?? false;
   const nextItem = visit?.hasRetainedCommand ? null : (visit?.nextItem ?? null);
+  const remaining = visit?.remainingRun ?? 0;
   const nextDescription = useId();
   const finished = result && result.status !== 'active';
   const hasMoves = result?.items.some((item) => item.status === 'moved');
@@ -237,18 +250,13 @@ export function ConsolidationPanel({
                     {!cataloguePage.labels.some((label) => label.id !== source.id) ? (
                       <p role="status">{m.library_consolidation_no_targets()}</p>
                     ) : null}
-                    {cataloguePage.next ? (
-                      <div className="border-t pt-3">
-                        <Button
-                          className={control}
-                          variant="outline"
-                          disabled={busy || !catalogueRequest}
-                          onClick={onMoreTargets}
-                        >
-                          {m.library_more()}
-                        </Button>
-                      </div>
-                    ) : null}
+                    {catalogueRequest && (
+                      <VisitedPageNavigation
+                        section={m.library_consolidation_target()}
+                        busy={busy}
+                        {...cursorPageNavigation(catalogueRequest.pages, cataloguePage.next, onTargetPage)}
+                      />
+                    )}
                   </>
                 ) : cataloguePage ? (
                   <div role="alert" className="space-y-2 rounded-md border p-3">
@@ -332,9 +340,11 @@ export function ConsolidationPanel({
                 </>
               ) : null}
 
-              {stepNeedsRefresh ? null : confirmation &&
+              {stepNeedsRefresh ? null : !confirmation &&
                 !visit.hasRetainedCommand &&
-                (outcome === 'rejected' || outcome === 'unknown') ? (
+                (outcome === 'unknown' || outcome === 'rejected') ? (
+                <p role="alert">{reviewNeedsRefresh ? m.library_consolidation_changed() : m.error_message()}</p>
+              ) : confirmation && !visit.hasRetainedCommand && (outcome === 'rejected' || outcome === 'unknown') ? (
                 <p role="alert">{m.library_consolidation_result_unavailable()}</p>
               ) : (
                 <>
@@ -355,7 +365,12 @@ export function ConsolidationPanel({
         </div>
 
         <footer className="max-h-[35dvh] shrink-0 overflow-y-auto border-t px-4 py-3 sm:px-6">
-          {stepNeedsRefresh ? (
+          {changed && !stepNeedsRefresh && !busy && !finished && (
+            <p role="status" className="mb-2 text-sm">
+              {m.library_consolidation_changed()}
+            </p>
+          )}
+          {stepNeedsRefresh && !moving ? (
             <p className="mb-3 text-sm font-medium" role="alert">
               {visit?.stepRefreshFailed && !busy
                 ? m.library_consolidation_result_unavailable()
@@ -367,7 +382,9 @@ export function ConsolidationPanel({
               <span className="shrink-0 tabular-nums text-muted-foreground">
                 {nextItem + 1} / {confirmation.itemCount}
               </span>
-              <bdi className="min-w-0 font-medium wrap-anywhere">{workName(reviewItems[nextItem].selected.subjectId)}</bdi>
+              <bdi className="min-w-0 font-medium wrap-anywhere">
+                {workName(reviewItems[nextItem].selected.subjectId)}
+              </bdi>
             </p>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
@@ -376,7 +393,11 @@ export function ConsolidationPanel({
                 {m.library_consolidation_replay()}
               </Button>
             ) : null}
-            {!visit ? (
+            {moving ? (
+              <Button className={control} disabled={pausing} onClick={onPause}>
+                {m.library_consolidation_pause()}
+              </Button>
+            ) : !visit ? (
               <Button className={control} disabled={!target || !picked.length || busy} onClick={onStart}>
                 {m.library_consolidation_review()}
               </Button>
@@ -386,20 +407,33 @@ export function ConsolidationPanel({
                   {m.library_consolidation_review()}
                 </Button>
               ) : visit.hasRetainedCommand || (visit.review.complete && !ready) ? null : visit.review.complete ? (
-                <Button className={control} disabled={busy} onClick={onConfirm}>
-                  {m.library_consolidation_confirm()}
+                <>
+                  <Button className={control} disabled={busy} onClick={onMoveAll}>
+                    {m.library_consolidation_move_all({ count: visit.review.total })}
+                  </Button>
+                  {visit.review.total > 1 && (
+                    <Button className={control} variant="outline" disabled={busy} onClick={onConfirm}>
+                      {m.library_consolidation_confirm()}
+                    </Button>
+                  )}
+                </>
+              ) : !busy && outcome !== 'accepted' ? (
+                <Button className={control} onClick={onNextReview}>
+                  {m.subject_view_retry()}
                 </Button>
-              ) : (
-                <Button className={control} disabled={busy} onClick={onNextReview}>
-                  {m.library_consolidation_next_review()}
-                </Button>
-              )
+              ) : null
             ) : (
               <>
                 {!finished && !stepNeedsRefresh ? (
                   <>
+                    {remaining > 1 && (
+                      <Button className={control} disabled={busy} onClick={onMoveAll}>
+                        {m.library_consolidation_move_all({ count: remaining })}
+                      </Button>
+                    )}
                     <Button
                       className={control}
+                      variant={remaining > 1 ? 'outline' : 'default'}
                       aria-describedby={nextItem === null ? undefined : nextDescription}
                       disabled={busy || nextItem === null}
                       onClick={onApply}

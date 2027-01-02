@@ -34,6 +34,7 @@ export type WalletBalancePage = Readonly<{ balances: WalletBalance[]; next: stri
 export const WALLET_BALANCE_PAGE_LIMIT = 100;
 
 export type InventoryItem = Readonly<{
+  transfers?: { generation: string; received: boolean; decidedAt: string }[];
   itemId: string;
   definitionId: string;
   generation: string;
@@ -49,7 +50,7 @@ type InventoryRequest = EconomyPageRequest & Readonly<{ deadline: number }>;
 export interface EconomyInventoryPort {
   readonly bookId: string;
   readonly itemHomeId?: string;
-  listItems(input: InventoryRequest): Promise<EconomyResult<InventoryItemPage>>;
+  listItems(input: InventoryRequest & { itemId?: string }): Promise<EconomyResult<InventoryItemPage>>;
   listBalances(input: InventoryRequest): Promise<EconomyResult<WalletBalancePage>>;
 }
 
@@ -151,7 +152,12 @@ export type SpotOrderFill = Readonly<
       | { status: 'settled'; settledAt: string; statementOperations: Readonly<{ base: string; quote: string }> }
     )
 >;
-export type SpotOrderFillsPage = Readonly<{ fills: SpotOrderFill[]; after: string | null }>;
+// Internal only. The owner route binds the complete page to its immutable fills
+// and removes every native ID before returning the ordinary buyer or seller view.
+export type SpotOrderFillsPage = Readonly<{
+  fills: (SpotOrderFill & Readonly<{ fillId: string }>)[];
+  after: string | null;
+}>;
 
 export type SpotDiscoveryPage<T> = Readonly<{ entries: T[]; after: string | null }>;
 

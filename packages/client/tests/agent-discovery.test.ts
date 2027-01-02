@@ -34,6 +34,13 @@ test('exact contract reads use the current viewer and cannot retain a permission
   const requiredActions = ['copy:list', action];
   const requiredExposures = ['gate:personal_library', exposure];
   const properties = Object.fromEntries(Array.from({ length: 65 }, (_, i) => ['p' + i, { title: 'x'.repeat(200) }]));
+  const header = {
+    name: 'idempotency-key',
+    in: 'header',
+    required: true,
+    description: 'Use a quoted Structured Field string.',
+    example: '"review-1"',
+  };
   const entry = {
     operationId,
     'x-action': action,
@@ -54,7 +61,7 @@ test('exact contract reads use the current viewer and cannot retain a permission
       const post =
         url.searchParams.get('view') === 'index'
           ? entry
-          : { ...entry, requestBody: { schema: { $ref: '#/components/schemas/Input' } } };
+          : { ...entry, parameters: [header], requestBody: { schema: { $ref: '#/components/schemas/Input' } } };
       return Response.json({
         paths: visible ? { [path]: { post } } : {},
         components: { schemas: { Input: { required: ['sessionId'], properties } } },
@@ -66,7 +73,10 @@ test('exact contract reads use the current viewer and cannot retain a permission
     items: [summary],
     nextOffset: null,
   });
-  expect(await agent.call('rezics_operation', { operationId })).toMatchObject(summary);
+  expect(await agent.call('rezics_operation', { operationId })).toMatchObject({
+    ...summary,
+    parameters: [{ name: header.name, location: 'header', description: header.description, example: header.example }],
+  });
   const request = { operationId, section: ['requestBody', 'schema', '@schema', 'required'] };
   expect(await agent.call('rezics_operation', request)).toMatchObject({ value: ['sessionId'] });
   const fields = { operationId, section: ['requestBody', 'schema', '@schema', 'properties'] };

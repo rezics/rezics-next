@@ -11,16 +11,17 @@ import {
 type Owner = { viewer: string; csrfToken: string };
 export type FolderDestination = { notebookId: string; title: string; subjectId: string; structureRevisionId: string };
 
-export async function folderDestination(notebookId: string, expected: Owner) {
+export async function folderDestination(notebookId: string, expected: Owner, signal?: AbortSignal) {
   const headers = { 'X-CSRF-Token': expected.csrfToken };
   const [info, outline] = await Promise.all([
-    readKnowledgeNotebookMetadataVisit({ data: { notebookId, expected }, headers }),
+    readKnowledgeNotebookMetadataVisit({ data: { notebookId, expected }, headers, ...(signal && { signal }) }),
     readKnowledgeNavigationVisit({
       data: {
         request: { kind: 'outline', notebookId, parentPlacementId: null },
         expected,
       },
       headers,
+      ...(signal && { signal }),
     }),
   ]);
   if (

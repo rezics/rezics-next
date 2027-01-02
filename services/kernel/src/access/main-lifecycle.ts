@@ -42,7 +42,17 @@ export function readMainLifecycle(
     // unrelated updates ahead of it.
     const terminal = results.findIndex((row) => row.state === 'deleted');
     if (terminal === 0 && results[0]!.blocked) throw new CommandUnavailableError('contention', partition);
-    const count = terminal < 0 ? Math.min(MAIN_LIFECYCLE_PAGE_SIZE, results.length) : Math.max(1, terminal);
+    const limit = terminal < 0 ? Math.min(MAIN_LIFECYCLE_PAGE_SIZE, results.length) : Math.max(1, terminal);
+    // Retain the 32 KiB transport ceiling even for 4096 escaped control
+    // characters. Reserve 1 KiB for the closed outer envelope and nonce.
+    let bytes = 0;
+    let count = 0;
+    while (count < limit) {
+      bytes += Buffer.byteLength(JSON.stringify(results[count])) + 1;
+      if (bytes > 31 * 1024) break;
+      count++;
+    }
+    if (limit && !count) throw new CommandUnavailableError('overloaded', partition);
     if (count < results.length && results[count - 1]!.revision === results[count]!.revision)
       throw new CommandUnavailableError('overloaded', partition);
     const result = parseMainLifecyclePage({
@@ -66,4 +76,9 @@ export async function advanceMainLifecycle(
 ): Promise<{ after: string; more: boolean }> {
   const { receiveMainLifecycle } = await import('./main-lifecycle-apply.ts');
   return receiveMainLifecycle(pool, partition, read, deadline);
+}
+
+export async function mainLifecycleSweep(pool: Pool, read: MainLifecycleReader) {
+  const { lifecycleSweep } = await import('./main-lifecycle-sweep.ts');
+  return lifecycleSweep(pool, read);
 }

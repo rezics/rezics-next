@@ -24,7 +24,8 @@ on the series or [curated playlist](../library/collection-editor.md#introduce-a-
 Paste a public REZICS video link into the Post picker or Cite to retain its selections. Review the
 cut, time and any fixed source before saving. Removing the source can keep the cut. Choosing the
 whole work clears those restrictions. To adjust a pasted or saved interval, choose **Check source
-to edit times**. The check sends the selected IDs without your draft times. You can leave the
+to edit times**. The check sends the selected IDs without your draft times. It follows up to four
+source pages to find the exact cut. Retry resumes at an interrupted page. You can leave the
 citation intact even when its source no longer plays. A time link lets a viewer navigate within a work. To license
 only an excerpt, publish a separately cleared excerpt.
 
@@ -40,7 +41,8 @@ Open the work or select its gallery entry. A preferred, admissible external dest
 Without a preference the player favors eligible REZICS delivery, then an official supported player.
 Select a named source to override that order. A YouTube frame loads only after choosing it.
 If embedding fails, the separately checked link can still work. Other public HTTPS destinations
-open as links. A device file stays in the current visit.
+open as links. The selected link is checked automatically before it appears. A changed destination
+or failed check requires a fresh check. A device file stays in the current visit.
 
 After a stream failure the player can try an equivalent authorized encode on the same cut with the
 same selected audio and caption settings. It stops when that match is uncertain. A provider change
@@ -63,7 +65,7 @@ and playback position.
 
 Expand the description to read the synopsis, source details and links to reviews, topics and
 questions. Select **Chapters** or **Transcript** inside the expanded description to open the
-[watch panel](https://storybook.rezics.com/?path=/story/pages-library-games--video-transcript).
+[watch panel](https://storybook.rezics.dev/?path=/story/pages-library-games--video-transcript).
 Check the chapter images before playing when the source permits previews. Selecting a chapter or
 transcript line seeks on the same cut. A paused picture stays paused. Opening the transcript prepares
 the cut without starting playback. Search, change transcript language independently of captions,

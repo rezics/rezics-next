@@ -116,12 +116,13 @@ test('native sparse continuations, exhausted continuations, complete empty first
     'unavailable',
   ]);
   expect(outcomes[1]?.recovery).toEqual({ status: 'exhausted', asOf: discoveryExample.as_of });
-  expect(outcomes[2]?.recovery).toEqual({ status: 'sparse', asOf: discoveryExample.as_of });
+  expect(outcomes[2]?.recovery).toEqual({ status: 'sparse', asOf: discoveryExample.as_of, next: 'next-page' });
   const catalogue = { subjects: [], next: 'next', as_of: discoveryExample.as_of };
   const catalogueRequest = realmSearchRequest(state, ['en']);
   expect((await readSearchOutcome(catalogueRequest, async () => ({ status: 200, data: catalogue }))).recovery).toEqual({
     status: 'sparse',
     asOf: discoveryExample.as_of,
+    next: 'next',
   });
   expect(
     (await readSearchOutcome(catalogueRequest, async () => ({ status: 200, data: { ...catalogue, next: null } })))

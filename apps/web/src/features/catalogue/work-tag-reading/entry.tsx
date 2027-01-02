@@ -1,6 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type { WorkTagReadingProps } from '../../pages/semantic-render-port';
 import { contextHref } from '../../pages/context-navigation';
+import type { ClassificationWindow } from '../../pages/subject-classification-window';
 import { useClassificationBrowser } from '../../pages/subject-classification-browser';
 import { pageText } from '../../pages/shared';
 import { RealmBookLabels } from '../realm-book-labels/entry';
@@ -48,7 +49,25 @@ export function WorkTagReading({
     fields.some(({ property }) => property === selection.property)
       ? { property: selection.property, cursor: selection.window }
       : undefined;
+  const windowModel = useCallback(
+    (property: string, result: ClassificationWindow) =>
+      projectWorkTags({
+        subject: { ...subject, statements: { [property]: result.statements } },
+        related: result.related,
+        definitions,
+        locale,
+        spoilerThreshold,
+        currentHref,
+        realm,
+      }),
+    [subject, definitions, locale, spoilerThreshold, currentHref, realm],
+  );
+  const empty = useCallback(
+    (property: string, result: ClassificationWindow) => windowModel(property, result).state === 'empty',
+    [windowModel],
+  );
   const browser = useClassificationBrowser({
+    empty,
     subject,
     locale,
     viewer,
@@ -60,19 +79,8 @@ export function WorkTagReading({
   });
   const { page, result } = browser;
   const model = useMemo(
-    () =>
-      page && result
-        ? projectWorkTags({
-            subject: { ...subject, statements: { [page.property]: result.statements } },
-            related: result.related,
-            definitions,
-            locale,
-            spoilerThreshold,
-            currentHref,
-            realm,
-          })
-        : summary,
-    [summary, page, result, subject, definitions, locale, spoilerThreshold, currentHref, realm],
+    () => (page && result ? windowModel(page.property, result) : summary),
+    [page, result, summary, windowModel],
   );
   const move = (action: () => void) => {
     visit.current.consumed = true;

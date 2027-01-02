@@ -322,8 +322,6 @@ async function adopt(canvasElement: HTMLElement) {
   await userEvent.click(work.getByRole('button', { name: m.candidate_review() }));
   await confirm(work, m.candidate_accept());
   await expect(work.findByText(m.candidate_accepted())).resolves.toBeVisible();
-  await userEvent.click(work.getByRole('button', { name: m.candidate_reload() }));
-  await userEvent.click(await work.findByRole('button', { name: m.candidate_review() }));
   await chooseSelectValue(work.getByRole('combobox', { name: m.relation_rank() }), 'preferred');
   await confirm(work, m.candidate_adopt());
   return work;

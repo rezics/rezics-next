@@ -52,7 +52,13 @@ test('a publication queue reads one filtered window without exposing reporter id
   });
   const page = await readWorkbenchPage(
     client,
-    workbenchSearch({ place: id(1), cursor: 'current/page==', publicationKind: 'review', order: 'oldest', triage: 'urgent' }),
+    workbenchSearch({
+      place: id(1),
+      cursor: 'current/page==',
+      publicationKind: 'review',
+      order: 'oldest',
+      triage: 'urgent',
+    }),
     'Bearer moderator',
     { subject: id(900), csrfFingerprint: 'original' },
   );
@@ -116,9 +122,11 @@ test('report dismissal distinguishes a lost response from a native refusal with 
     ok: false,
     state: 'uncertain',
   });
-  await expect(sendModerationReportAction(refused, dismissal, 'Bearer moderator')).rejects.toThrow(
-    'The moderation action could not be completed',
-  );
+  expect(await sendModerationReportAction(refused, dismissal, 'Bearer moderator')).toEqual({
+    ok: false,
+    state: 'error',
+    wait: true,
+  });
 });
 
 test('the reports page renders target, reason, report time and read outcomes without reporter identity', () => {
@@ -287,7 +295,7 @@ test('the report page retains publication context and native continuation when i
   expect(markup).toContain('Reports for this post');
   expect(markup).toContain(`&amp;place=${id(1)}&amp;thread=${id(2)}&amp;post=${id(3)}&amp;tab=appeals`);
   expect(markup).toContain('There may be more reports on the next page.');
-  expect(markup).toContain('Next page');
+  expect(markup).toContain('aria-label="Next · Page 2 · Reports"');
   expect(markup).not.toContain('sealed+native/cursor==');
   expect(markup).not.toContain('<textarea');
 });
@@ -305,6 +313,8 @@ test('simultaneous default report readers keep private viewers, credentials and 
       if (!new URL(request.url).pathname.endsWith('/reports')) throw new Error('Unexpected evidence read');
       if (request.headers.get('authorization') === 'Bearer first') {
         await gate;
+        if (new URL(request.url).searchParams.get('cursor') === 'first-private-continuation')
+          return Response.json({ reports: [report(1, { kind: 'post', id: id(50) })], next: 'after-first-row' });
         return Response.json({ reports: [], next: 'first-private-continuation' });
       }
       return Response.json({ code: 'not_found' }, { status: 404 });
@@ -331,9 +341,15 @@ test('simultaneous default report readers keep private viewers, credentials and 
   const first = await firstRead;
   expect(first.state).toBe('ready');
   expect(first.readerOrigin?.subject).toBe(id(900));
-  expect(first.next).toBe('first-private-continuation');
+  expect(first.next).toBe('after-first-row');
+  expect(first.cases.map((item) => item.id)).toEqual([id(1)]);
+  expect(first.search).toEqual(input);
   expect(second.next).toBeNull();
-  expect(received.map((request) => request.headers.get('authorization'))).toEqual(['Bearer first', 'Bearer second']);
+  expect(received.map((request) => request.headers.get('authorization'))).toEqual([
+    'Bearer first',
+    'Bearer second',
+    'Bearer first',
+  ]);
   expect(received.every((request) => request.cache === 'no-store')).toBe(true);
 });
 

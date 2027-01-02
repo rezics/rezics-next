@@ -1,3 +1,5 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readWithin } from '../kernel/read-deadline';
 import { websiteSignInHref } from '../session/return-target';
 import { ENABLED_CONTENT_VOTES, isEnabledContentVote } from '@rezics/client';
 import { Reactions, type ReactionKind } from '@rezics/ui/reactions';
@@ -24,7 +26,7 @@ import {
   type ReactionSnapshot,
 } from './reaction-request';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { ReactionCommandRecovery } from './contract/reaction-recovery';
+import { reactionProjectionCurrent, type ReactionCommandRecovery } from './contract/reaction-recovery';
 import { observeReactionSession } from './reaction-session';
 
 function reactionLabels(failed: string | null, locale: string) {
@@ -93,7 +95,11 @@ export type ThreadReactionsProps = {
   /** Explicitly illustrative transports for isolated stories; production callers leave this absent. */
   preparedTransport?: {
     change(input: { data: ChangeReactionInput; headers: HeadersInit }): Promise<{ ok: true } | ReactionFailure>;
-    read(input: { data: ChangeReactionInput; headers: HeadersInit }): Promise<ReactionSnapshot | ReactionFailure>;
+    read(input: {
+      data: ChangeReactionInput;
+      headers: HeadersInit;
+      signal?: AbortSignal;
+    }): Promise<ReactionSnapshot | ReactionFailure>;
   };
 };
 
@@ -229,6 +235,9 @@ function ReactionCaller({
   const privateSlotOnly =
     target.kind !== 'subject' && settleWithRead === false && completeCounts === false && sourceWatermark === null;
   const counts = privateSlotOnly ? unavailableCounts : sourceCounts;
+  const projection = useRef({ requireWatermark, privateSlotOnly, sourceWatermark });
+  projection.current = { requireWatermark, privateSlotOnly, sourceWatermark };
+  const pointRead = useRef<AbortController | null>(null);
   const controlled = useRef({ counts, value });
   controlled.current = { counts, value };
   const [resolved, setResolved] = useState<{
@@ -244,6 +253,7 @@ function ReactionCaller({
     live.current = true;
     return () => {
       live.current = false;
+      pointRead.current?.abort();
     };
   }, []);
   const current = () =>
@@ -311,16 +321,16 @@ function ReactionCaller({
     try {
       result = intent.phase === 'read' ? { ok: true } : await intent.send({ data, headers: intent.headers });
     } catch {
-      commandRecovery?.uncertain(intent.commandId);
-      if (!current()) return;
-      const message = m.reaction_unavailable();
-      retain(intent);
-      throw new Error(message);
+      result = { ok: false, reason: 'unavailable' };
     }
+    const observe = !result.ok && result.reason === 'unavailable' && !result.retryAfter && !replay;
     if (result.ok) commandRecovery?.accepted(intent.commandId);
-    else commandRecovery?.uncertain(intent.commandId);
+    else commandRecovery?.uncertain(intent.commandId, observe ? data : undefined);
     if (!current()) return;
-    if (!result.ok) {
+    // A lost first response can leave the requested slot already visible. Until that is
+    // known, keep the exact write, including its key. Home has a separate page-level owner.
+    const observing = observe && !commandRecovery;
+    if (!result.ok && !observing) {
       if (result.reason === 'conflict') intent.phase = 'read';
       else {
         const message = refusalText(result);
@@ -330,14 +340,27 @@ function ReactionCaller({
         throw new Error(message);
       }
     }
-    if (replay || intent.phase === 'read' || settleWithRead) {
+    if (observing || replay || intent.phase === 'read' || settleWithRead) {
       // A replay's receipt may describe an older slot. Only a current point read settles it.
-      intent.phase = 'read';
+      if (!observing) intent.phase = 'read';
+      const read = new AbortController();
+      pointRead.current = read;
       let snapshot: ReactionSnapshot | ReactionFailure;
       try {
-        snapshot = await intent.read({ data, headers });
+        snapshot = await readWithin(
+          async (signal) => {
+            if (observing && (document.visibilityState === 'hidden' || window.navigator.onLine === false))
+              await nextVisibleRead(signal);
+            if (!current()) throw new Error('Reaction visit retired');
+            return intent.read({ data, headers, signal });
+          },
+          read.signal,
+          12000,
+        );
       } catch {
         snapshot = { ok: false, reason: 'unavailable' };
+      } finally {
+        if (pointRead.current === read) pointRead.current = null;
       }
       if (!current()) return;
       if (!snapshot.ok) {
@@ -345,15 +368,14 @@ function ReactionCaller({
         retain(intent, snapshot.reason === 'unavailable' ? undefined : message);
         throw new Error(message);
       }
-      if (
-        requireWatermark &&
-        !privateSlotOnly &&
-        (!snapshot.reactionsAsOf ||
-          (sourceWatermark &&
-            (snapshot.reactionsAsOf.epoch < sourceWatermark.epoch ||
-              (snapshot.reactionsAsOf.epoch === sourceWatermark.epoch &&
-                BigInt(snapshot.reactionsAsOf.position) < BigInt(sourceWatermark.position)))))
-      ) {
+      // A stable operation can outlive an aggregate refresh. Validate both the issuing
+      // projection and the one on screen when the point read returns.
+      const asOf = snapshot.reactionsAsOf;
+      const stale = [{ requireWatermark, privateSlotOnly, sourceWatermark }, projection.current].some(
+        ({ requireWatermark, privateSlotOnly, sourceWatermark: floor }) =>
+          requireWatermark && !privateSlotOnly && !reactionProjectionCurrent(asOf, floor),
+      );
+      if (stale || (observing && snapshot.value !== intent.kind)) {
         retain(intent);
         throw new Error(m.reaction_unavailable());
       }

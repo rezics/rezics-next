@@ -379,7 +379,7 @@ test('A saved result target is admitted only after its exact preparing reader be
     view: (current) => ({
       current: current.cursor,
       isCurrent: false,
-      hasPrevious: false,
+      trail: { page: null, prior: [] },
       pendingTarget: current.cursor === 'target/+==',
       failedTarget: false,
     }),
@@ -480,9 +480,9 @@ test('Independent focus cancels a pending saved-result keyboard handoff', async 
   source.focus();
   try {
     admitSavedQueryResultsWindow(client, base, 'session', scope, undefined, false);
-    expect(
-      stageSavedQueryResultsWindowMove(client, base, 'session', scope, undefined, 'next', 'continue', source),
-    ).toBe(true);
+    expect(stageSavedQueryResultsWindowMove(client, base, 'session', scope, undefined, 'next', 'next', source)).toBe(
+      true,
+    );
     other.focus();
     const admitted = admitSavedQueryResultsWindow(client, base, 'session', scope, 'next', false);
     expect(admitted).toMatchObject({ changed: true });

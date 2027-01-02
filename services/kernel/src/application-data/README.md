@@ -187,6 +187,8 @@ Only the device can approve an installation, launch, change to a game file or ac
    acknowledges the original revision even after later edits or a full clear. A changed command using that
    UUID returns 422. Read current state before treating a receipt as a fresh copy. Receipts keep the input
    digest, normal principal metadata and counters. The event payload is empty. Neither copies the value.
+   The Library outbox persists the later of its local backoff and a valid `Retry-After` deadline.
+   Reopening the queue or asking to send early spends no further attempt. A conflict still requires review.
 4. GET the namespace with an optional `cursor` and `limit` of 1 through 50 (default 20). Apply each page's
    `items` before saving the returned cursor. Continue while `hasMore` is true. Keep the last cursor for
    subsequent incremental reads. Multiple changes to a key coalesce at its newest position. A key edited

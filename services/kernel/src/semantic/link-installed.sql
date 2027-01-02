@@ -42,8 +42,18 @@ WITH p AS MATERIALIZED (
     WHERE route=endpoint.route AND subject_id=endpoint.id ORDER BY revision DESC LIMIT 1
   ) latest ON true
 )
-SELECT c.*, h.revision > c.source_key_revision AS holder_stale, t.revision > c.target_revision AS target_stale
+SELECT c.*, h.revision > c.source_key_revision AS holder_stale, t.revision > c.target_revision AS target_stale,
+       v.recheck IS TRUE AS recheck_search
 FROM copies c JOIN p ON p.idx=c.idx
 LEFT JOIN heads h ON h.route=p.hr AND h.id=p.holder
 LEFT JOIN heads t ON t.route=p.tr AND t.id=p.target
-WHERE h.revision > c.source_key_revision OR t.revision > c.target_revision;
+-- An inverse installed after a visibility walk passed it owes a fresh
+-- holder read. A security revision can move without a new name revision.
+LEFT JOIN LATERAL (
+  SELECT true AS recheck FROM semantic.subject
+  WHERE route=p.tr AND subject_id=p.target AND security_revision > 0
+    AND c.side='inbound' AND p.context='00000000-0000-8000-8000-000000000000'::uuid
+    AND p.filter='00000000-0000-0000-0000-000000000000'::uuid
+  LIMIT 1
+) v ON true
+WHERE h.revision > c.source_key_revision OR t.revision > c.target_revision OR v.recheck IS TRUE;

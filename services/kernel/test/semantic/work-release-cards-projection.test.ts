@@ -3,7 +3,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { FactRow } from '../../src/semantic/item.ts';
-import { projectWorkReleaseCardFacts } from '../../src/semantic/work-release-cards.ts';
+import { projectSelectedCardFacts } from '../../src/semantic/selected-card-fields.ts';
 
 const edition = newId(0x2345);
 const value = (content: unknown) => ({ type: 'value' as const, content });
@@ -33,7 +33,7 @@ const native = (
   fact_release: release,
 });
 const project = (...rows: FactRow[]) =>
-  projectWorkReleaseCardFacts(
+  projectSelectedCardFacts(
     edition,
     'bf:Instance',
     bundledRelease,

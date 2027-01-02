@@ -1,15 +1,27 @@
 # Writing an original Book in Studio
 
 Choose **Create** → **New book** to go straight to the editor. Writers can also start a Book on the
-Studio overview or in **Works**. Enter a title and opening text. Open **Licence and optional references**
-below the text to change the licence or link a Subject. Choose **Create private book**, then
-**New chapter** to begin writing.
-**Open book** leads to the confirmed owner entry and empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
+Studio overview or in **Works**. Enter a title and opening text. Open **Document properties**
+to change the licence or link a Subject. **Create private book** checks the new private revision
+and opens its Book workspace. Choose **New chapter** to begin writing. Back from an inline creation
+returns to your books. A standalone creation form is replaced by its Book. If the workspace cannot
+open automatically, the receipt still offers **Open book** and **New chapter**. If a recovered
 creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
-Select passage text and choose
+The header shows the current Book and save state. Use **Version history** to inspect a saved
+revision or compare it with the one used by the outline. **Preview** keeps the current draft in
+place. **File** holds imports, backups and recovery. Use **Review** for placement, review copies
+and playtesting. **Insert** opens the available media and chapter tools.
+
+Use **Chapter properties** for the chapter’s licence and Subject references. On a phone, open
+**Document actions** in the header for these controls. Formatting stays at the bottom of the screen.
+Closing a panel returns to the previous selection. If a licence is missing, Save reopens that field.
+The bottom bar shows the body count and whether the outline uses the saved version. Choose **Focus mode**
+to clear the sidebars and formatting strip. **Exit focus mode** or Escape restores them.
+
+Select passage text and choose **Tools** →
 [Ask assistant](../../../../docs/products/platform/agent-handoff.md#revise-part-of-a-draft)
 to compare editable replacements. Applying a selection returns to the same draft.
 Saving, placing a chapter and publishing remain separate decisions.
@@ -28,7 +40,7 @@ credit unchanged until you publish the new opening.
 
 ## Start a chapter from a scene
 
-In an untouched **New chapter**, choose **From chapter** beside **From file**. In the **Reference**
+In an untouched **New chapter**, choose **File** → **From chapter**. In the **Reference**
 list choose **Copy scene** beside a saved draft in this Book. You can also start while reading
 its latest save. The ordinary text reference includes spoilers. Choose directly from the list
 to avoid revealing them.
@@ -56,7 +68,7 @@ choice of a reviewed copy over splitting the original.
 
 ## Start from a file
 
-In **New book** or **New chapter**, choose **From file** before writing in the body.
+In **New book** or **New chapter**, choose **File** → **From file** before writing in the body.
 The opening is the introduction to the Book. Start a separate chapter for the first instalment.
 You can enter a title and choose a licence or Subject references first. The file cannot replace
 those choices, an edited body or a saved draft.
@@ -125,8 +137,9 @@ the draft.
 ## Return to your writing
 
 On **Overview**, choose **Resume draft** beside the last manuscript you opened on this device.
-Studio loads the latest saved text. On a fresh device, you may see a recent chapter from one Book
-instead. **Resume editing here** takes you to your previous edit when the block still exists.
+Studio checks the latest saved text first. On a fresh device, you may see a recent chapter from one Book
+instead. Studio restores the last edited block automatically unless you targeted a specific passage, started
+interacting or the block is missing.
 In **Outline and statistics**, set a word target for this saved document on this device. Studio keeps
 the position and target separately for each document and account. These preferences cannot restore
 unsaved text. If storage is unavailable, open the Book from **Works**.
@@ -180,7 +193,7 @@ See [two crossings in one draft](../../../../docs/research/product-visits/sceneo
 
 ## Link a public work to the opening
 
-Open **Book opening** → **Licence and optional references**. Search by name, link or Subject ID.
+Open **Book opening** → **Document properties**. Search by name, link or Subject ID.
 For matching titles, compare the short identifiers and open the public entry to check your choice.
 
 If an entry is missing, choose **Add a public work**. The new tab starts with an empty public form.
@@ -189,21 +202,27 @@ check the public name and choose **Link to draft**. You can also copy the Subjec
 creation receipt and paste it in the search box. **Save draft** keeps the reference private
 until you publish the opening. Removing a reference leaves the public entry intact.
 
-If the public name is unavailable, retry the read. If someone saved a newer opening, keep a copy
-of any unsaved text before reloading. In the same Book workspace you can link the created entry
+If the public name is unavailable, retry the read. If someone saved a newer opening, compare
+it with your edits. In the same Book workspace you can link the created entry
 to the newer draft. After leaving Studio or switching accounts, reopen your Book under its
 author account and use the receipt ID to find the existing entry.
 
 ## Chapter drafts and the outline
 
-When writing a placed chapter, use the Book sidebar to switch chapters. On a phone, tap the Book title
-to open the same menu. The editor opens the requested placement independently of the sidebar. The sidebar
-starts with up to 20 outline entries. It names the current chapter if it falls outside that page and shows
-its number when the list reaches it. Chapter numbers follow reading order, including unavailable chapters.
+When writing a placed chapter, use the Book sidebar to switch chapters. On a phone, tap
+the Book title to open the same list. The [chapter window](../../../../services/kernel/src/content/hosted-authoring.md#chapter-windows)
+opens at the exact placement. Scroll in either direction for adjacent chapters. The list keeps up
+to 100 titles on screen and holds your place as it adds earlier rows. Chapter numbers follow reading
+order. Unavailable chapters keep their numbers. Part headings do not use a number.
 
-Filter the current page by chapter number, title or part. Choose **Search later chapters** to check up to
-25 more pages at a time. A page with only part headings or unavailable chapters can have a continuation.
-Return to the first page or a recent page to look earlier. A failed read leaves the draft open.
+Search by title, Part path or chapter number. **Enter** opens the first match if you can edit it. **Escape** clears the search and restores the list you were browsing.
+**Back to current chapter** returns to the editor's chapter. Each search reads successive intervals
+as needed. When the first interval is empty, the open list checks up to 64 more while visible and online.
+**Stop checking** keeps the last number for resuming. With matches already on screen, scroll to see more.
+After ten consecutive empty intervals at a scroll edge, the earlier or later control takes over.
+A temporary failure offers **Retry** at the interrupted edge. The working text stays open.
+
+Open the menu beside the chapter count for other Book actions.
 **Table of contents** returns to the Book for organization, reused Posts and publication.
 **Edit outline** opens one page at a time, including for Books beyond the full outline limit.
 
@@ -226,7 +245,8 @@ recently updated drafts move to the top. If the page has expired, reload the fir
 Use **Find in drafts** to search the text of saved chapters across pages. The
 [search](manuscript-contract.md#find-a-passage-in-saved-chapters) follows the list by recent
 update, including unplaced chapters and translations. Enter a phrase and choose **Search**.
-Compare the highlighted excerpts and document references. Select a passage to edit those words
+Compare the highlighted excerpts and document references. Choose a page number to move
+between result groups. Select a passage to edit those words
 in the current draft. The back arrow returns to your result. A single lookup ends after
 a save because the order can change.
 
@@ -262,14 +282,14 @@ An online reader can open an admitted video after publication. Offline reading k
 To follow a decision, return to **Write** and [play the draft](#play-an-unpublished-chapter).
 
 For a Gamebook, insert a [reader choice](book-structure.md#interactive-chapter-choices) with
-**Reader choice** or `/choice`. You can create a private destination while editing the choice.
+**Insert** → **Reader choice** or `/choice`. You can create a private destination while editing the choice.
 **Add to Book** places that destination at the end of the outline immediately. Save and place
 the chapter that contains the choice separately.
 [Conditional passage](book-structure.md#write-a-conditional-passage) lets you vary the next paragraph
 based on a remembered option, flag or counter. The chapter draft holds the text and rules together.
 
-After saving, choose **Review addition to outline** above the chapter text. This uses the saved title by default. Expand **Placement title** to give the
-chapter a different title in the outline. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
+After saving, the outline uses the saved title by default. To propose a different title,
+choose **Review** → **Placement title** and apply it. Choose **Review addition to outline**. The review shows the saved text, licence and proposed chapter title. Expand **Exact document version**
 to compare the revision and digest before adding a new occurrence at the end of the outline. After confirmation, choose **Resume draft** to revise that occurrence, **New chapter** to continue
 writing or **Edit outline** to organize the Book. For a first release, review the opening’s visibility
 before [preparing the Book](release.md). Preparing a candidate keeps it private.
@@ -303,7 +323,7 @@ After **Resume draft**, finish and save your changes. Return to **Chapter drafts
 Open **Export & print**, add a byline if needed and select **Choose chapters**. This reads the
 saved opening and placed versions, including older pins. Unplaced drafts stay out of the file.
 
-Suppose two chapters are called *The night watch*. Use **Shortest first** to find a likely
+Suppose two chapters are called _The night watch_. Use **Shortest first** to find a likely
 stub, then open each title to read the text and compare versions. Uncheck the unfinished
 occurrence. Search and sorting leave the output order unchanged. **Preview .txt** shows the
 actual text and the source notes at the end. If you left out chapter 13, check that 14 follows 12.
@@ -333,7 +353,7 @@ the same selection. Read each section, then check all the page breaks in **Print
 
 ## Ask for corrections to one chapter
 
-Open the saved draft in **Chapter drafts**. Under **Draft actions**, choose **Chapter review copy**.
+Open the saved draft in **Chapter drafts**. Choose **Review** → **Chapter review copy**.
 By default, every image stays hidden. Under **Include image descriptions**, check only the
 numbered lines you want to share. Each shows the exact text, even if a drawing appears
 more than once. Only visible top-level images with suitable single-line alt text appear.
@@ -358,7 +378,12 @@ before choosing **Compare returned file**. If the header differs, follow the
 Read each change. Check **Use this paragraph** or **Use this description** where you want
 the correction. Studio protects changed or deleted blocks and images that moved to another
 position. **Cancel** clears both sets of choices.
-**Apply to draft** brings the selected edits into the editor. Use **Undo** under **Draft actions**
+If someone also edited the outline, **Continue in private draft** opens a new
+comparison without that placement. Your writing stays in this chapter. Saving
+updates only its private draft. To change where it appears, open the Book again
+and select the occurrence in the current table of contents.
+
+**Apply to draft** brings the selected edits into the editor. Use **Undo** in the confirmation
 immediately to restore the previous working draft. Use **Save draft** to keep the result privately.
 [Comparison limits](manuscript-contract.md#review-a-returned-chapter) ·
 [When to compare in another editor](../../../../docs/research/product-visits/returnproof.md) ·
@@ -370,12 +395,14 @@ When the result is unknown, keep this visit open and choose **Retry the same ope
 reuses the original command and key. Once it has a receipt it retries only the readback. You can
 copy your writing while the result is uncertain.
 
-If another session saved a change, choose **Compare with latest draft**. Check
+When a save conflicts with another session, the comparison opens above your writing. Check
 the chapter and the two version numbers. **Starting version** shows what you both
 started from. When you edited different paragraphs, the review proposes keeping
 both changes. If you edited the same paragraph or title differently, choose **My
 edits** or **Latest save** for each. On a phone the options appear one above the
-other. **Cancel** leaves your unsaved writing in place.
+other. You can keep typing below the comparison. This updates the comparison and clears
+prior choices. **Cancel** leaves your unsaved writing in place. Use **Compare with latest draft**
+to reopen the comparison or retry an interrupted read.
 
 **Apply to draft** brings the reviewed title and paragraphs into the editor together.
 Use **Undo** immediately to return to your previous writing and the conflict.
@@ -388,9 +415,9 @@ are exceeded, review the complete drafts. **Preview** shows the latest saved cop
 entire local title, text, licence and references. Your next save replaces the other
 edits unless you add them back first. The Book opening uses whole-version review.
 
-Before discarding unsaved text, use **Copy title and plain text** to preserve your wording.
-**Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
-licence or Subject references. Paste the copy somewhere safe before closing the editor.
+For a separate copy, expand **Copy my writing**. **Copy title and plain text** preserves the
+wording. **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded
+files, the licence or Subject references.
 
 After a chapter save conflict, **Edit latest draft** opens the current saved version of the same document.
 This also works for a new chapter once the first save has been acknowledged, even when another
@@ -399,7 +426,7 @@ keep them or **Discard edit** to fetch the latest version.
 Review the latest text before applying your changes again. Reopening does not retry the failed save
 or update any outline pins.
 
-To recover structured text, reopen the latest private draft and choose **Draft actions** → **Paste body JSON** before
+To recover structured text, reopen the latest private draft and choose **File** → **Restore text from JSON…** before
 editing. Preview the copy and choose **Use as unsaved body**. This replaces the working text and
 images, keeping the current title, licence and Subject references. Review the result before saving.
 Use a plain text copy for bodies over 1 MiB or with unsupported links, media or references.
@@ -410,7 +437,7 @@ Confirming removes just that occurrence from the draft. Earlier releases keep th
 
 ## Play an unpublished chapter
 
-Open a chapter from its placement in the table of contents. Choose **Play draft** →
+Open a chapter from its placement in the table of contents. Choose **Review** → **Play draft** →
 **Play from opening**. Studio uses the Book’s current Gamebook opening when that placement
 is still available, or the first accessible chapter. If Studio cannot reach the current
 release, choose **Retry the same operation** to check its opening again. To try a different opening, choose
@@ -439,7 +466,7 @@ led there.
   add an optional note and choose **Download JSON**. Check for `playtest.json`. If you cancelled
   or the file is missing, choose **Download again**. Leaving the review clears the note.
   Choose **Back to trial** to keep playing. Keep the file private. Open the same Book and
-  language, then **Play draft** → **Open playtest report**. Choose the file and review it
+  language, then **Review** → **Play draft** → **Open playtest report**. Choose the file and review it
   before **Replay**. A changed draft can stop at an earlier decision. Follow **Go to source**
   and use **Replay after edits** after applying a repair.
 - For several paths, choose up to four files together or add them one by one. **Check reports**
@@ -496,10 +523,10 @@ saved revision you started from. Copying and saving leave the outline, visibilit
 ### Find a passage you cut
 
 Open **Version history → Find in earlier versions** in the chapter. Enter a few words and
-choose **Search**. Studio checks up to five earlier versions on this page and stops at the
-first matching save. **Continue search** checks the next versions on that page. If a read
-stops, try again from the interrupted version. **Next versions page** keeps the words.
-Choose **Search** there to keep looking. An empty page can still lead to older saves.
+choose **Search**. Studio looks across up to three pages, even through an empty one, and
+stops at the first matching save. Check the excerpt and block numbers. **Continue search**
+can look for another match on the same page. Choosing a page repeats your submitted search
+there. If a read stops, try again from the interrupted version.
 
 [Search](manuscript-contract.md#find-a-cut-passage) uses the same text as the **Blocks** list.
 Words can span formatting within one block. Blocks with hidden text, links or unsupported
@@ -579,7 +606,7 @@ to check the public version. Readers keep the same introduction and chapters at 
   version. Full title lookup stays off while the opening has references, even if a name is unavailable.
   The opening link still works even if catalogue search has no result. You keep control of the original.
   The Wiki remains open to contributors and the references add no author credit.
-- **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
+- **Review** → **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
   The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
 - **Hide entire book…** shows the published title and identifies the current release when available. A
   different draft title appears separately. **Hide book and all releases** stops public access to the
@@ -663,7 +690,7 @@ link. Publication still requires your confirmation.
 
 For a single chapter, choose **Add a public chapter** or **Replace a public revision**.
 Find the placement in **Book outline**, using **Next outline page** as needed. Select it
-and choose **Reread this exact saved version**. A top-level addition starts at the end.
+to open that exact saved version. A top-level addition starts at the end.
 Choose another public position if needed. Review every parent part of a nested chapter.
 A correction requires the matching public placement and retains its title, part and position.
 
@@ -692,7 +719,7 @@ unavailable chapter prevents editing the whole outline.
 
 ## Move a Book or chapter to Trash
 
-Use **Draft actions** to review the selected Book opening or chapter and confirm its current version.
+Open **File** in the Book opening or unplaced chapter. Review the removal and confirm the current version.
 Moving an opening to Trash hides the whole Book and its releases. Moving a chapter hides it everywhere
 it appears. Other chapters and reused Posts keep their own identities. To remove a single placement,
 edit the outline.
@@ -704,6 +731,27 @@ images and placements on the platform. Outstanding moderation restrictions still
 
 ## Recovery and private access
 
+With [chapter recovery](../settings/privacy.md#local-drafts) on, reopen the same chapter or the same
+blank new chapter of this Book in the same tab. Studio can put the unfinished title and formatted
+text back after checking the author, authorization epoch, chapter, language, placement and saved
+version. A targeted search or review keeps its selected passage. A competing version or unresolved
+save leaves the editor alone. Use **Compare with earlier writing** and copy any passages you need
+before discarding the earlier copy. Check **Chapter drafts** after an interrupted first save.
+
+After 750 ms without an edit, or when the page hides, the browser keeps up to two unfinished
+chapters for eight hours each. Each record must fit in 1 MiB and round-trip without repairs.
+Hidden passages and eligible links are included. Attachments, interactive choices, uploads,
+unfinished snapshots, version copies and changes to subjects or licences cannot be recovered
+this way. Outline edits stay separate. If a later edit falls outside these limits, the last eligible
+text can still be compared without replacing the open version. It keeps its original expiry.
+If both spaces are full, the next checkpoint can use a space that has since cleared or an
+expired copy whose editor has closed. An open Studio editor keeps its space while idle. If a copy fails, protect the text before leaving.
+An acknowledged save or deliberate discard clears only that editor's working copy.
+
+This convenience cannot protect closing the tab, switching accounts or losing the device.
+**Save draft** still creates an account version. [Download a chapter backup](manuscript-contract.md#chapter-backup)
+to transfer eligible prose privately. Recovery never creates a version, places a chapter or publishes it.
+
 The shared rich editor blocks saving a pending or invalid snapshot and waits for outstanding image uploads.
 For an existing Book you can dismiss a stalled upload, retry the same image reservation or replace a
 rejected file. Saved images use the exact private revision and digest in
@@ -711,7 +759,7 @@ both the editor and historical review. The shared departure guard covers unsaved
 unknown results. [Recover a save](#recover-a-save) in the same visit. A new session, including one
 for the same account, retires pending reads, selections and retries. If the workspace ends, choose **Reopen your books**
 to load the current account’s inventory. Open the Book and choose **Chapter drafts** to recover a saved
-chapter that was never placed. Unsaved text does not transfer to another session.
+chapter that was never placed. Pending commands never transfer to another session.
 
 [Private manuscript operations](manuscript-contract.md) · [Command recovery cases](manuscript-editor-visit.test.ts) ·
 [Chapter history and departure](manuscript-workspace.test.tsx)

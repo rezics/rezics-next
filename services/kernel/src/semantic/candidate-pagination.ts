@@ -17,7 +17,7 @@ export async function page<T>(
   options: PageOptions,
   binding: CursorBinding,
   validAfter: (after: CursorKey[]) => boolean,
-  read: (client: PoolClient, after: CursorKey[] | null) => Promise<{ value: T; after: CursorKey[] | null }>,
+  read: (client: PoolClient, after: CursorKey[] | null, type: string) => Promise<{ value: T; after: CursorKey[] | null }>,
 ) {
   const route = routeOf(options.subject);
   if (route === null) throw new SubjectNotFoundError();
@@ -34,7 +34,7 @@ export async function page<T>(
     if (!partition || subject?.visibility !== 'visible' || !(await options.authorize(client)))
       throw new SubjectNotFoundError();
     if (cursor && cursor.epoch !== partition.epoch) throw new PageCursorError('stale');
-    const result = await read(client, cursor?.after ?? null);
+    const result = await read(client, cursor?.after ?? null, subject.type);
     return {
       ...result.value,
       next: result.after ? encodeCursor(ring, binding, { epoch: partition.epoch, after: result.after }) : null,

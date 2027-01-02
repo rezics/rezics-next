@@ -1,0 +1,155 @@
+id: https://rezics.com/catalogue/event
+name: event
+version: 1.0.0
+description: Dates, participants, chronology and causal relationships of real and fictional events.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  schema: http://schema.org/
+  wd: http://www.wikidata.org/entity/
+  wdt: http://www.wikidata.org/prop/direct/
+  rezics: https://rezics.com/vocab/
+default_range: string
+imports:
+  - linkml:types
+  - core
+  - classification
+  - character
+slots:
+  eventKind:
+    slot_uri: rezics:eventKind
+    description: A classification of what occurred, such as a discovery, publication or battle.
+    range: Concept
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      relation_facet: true
+      inverse: rezics:eventOfKind
+      relation_order: name
+  eventTopic:
+    slot_uri: wdt:P921
+    description: A principal subject of the event, such as geometry or number theory.
+    range: Concept
+    multivalued: true
+    exact_mappings: [wd:P921]
+    annotations:
+      datatype: wikibase-item
+      relation_group: classification
+      relation_facet: true
+      inverse: rezics:eventOnTopic
+      relation_order: name
+  eventParticipant:
+    slot_uri: wdt:P710
+    description: A person, organization or fictional character who took part, with one role per assertion.
+    any_of:
+      - range: Person
+      - range: Organization
+      - range: FictionalCharacter
+    multivalued: true
+    exact_mappings: [wd:P710]
+    annotations:
+      datatype: wikibase-item
+      qualifiers: detailedRole
+      relation_group: association
+      relation_facet: true
+      relation_slot_key: wdt:P3831
+      relation_filter: wdt:P3831
+      inverse: rezics:participatedIn
+      relation_order: name
+  eventWork:
+    slot_uri: rezics:eventWork
+    description: A work directly involved in the event, such as the paper presented or the book published.
+    range: CreativeWork
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      relation_facet: true
+      inverse: rezics:workEvent
+      relation_order: name
+  superEvent:
+    slot_uri: schema:superEvent
+    description: A larger event of which this event forms part.
+    range: Event
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: membership
+      relation_facet: true
+      inverse: schema:subEvent
+      relation_order: name
+      acyclic: true
+  previousEvent:
+    slot_uri: rezics:previousEvent
+    description: An earlier event immediately preceding this one in a documented sequence.
+    range: Event
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: order
+      relation_facet: true
+      inverse: rezics:nextEvent
+      relation_order: name
+      acyclic: true
+  eventEffect:
+    slot_uri: wdt:P1542
+    description: An event that the cited source identifies as an effect of this event.
+    range: Event
+    multivalued: true
+    exact_mappings: [wd:P1542]
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      relation_facet: true
+      inverse: wdt:P828
+      relation_order: name
+      acyclic: true
+  approximate:
+    slot_uri: rezics:approximate
+    description: The source gives an approximate date without specifying a margin.
+    pattern: '^circa$(?![\s\S])'
+    annotations:
+      datatype: string
+  storyWork:
+    slot_uri: rezics:storyWork
+    description: The work depicting this fictional event. The disclosure point and story chronology belong to this assertion.
+    range: CreativeWork
+    annotations:
+      datatype: wikibase-item
+      qualifiers: revealAt storyPosition storyDate storyPeriod
+      relation_group: world
+      relation_facet: true
+      inverse: rezics:storyEvent
+      relation_order: name
+  revealAt:
+    slot_uri: rezics:revealAt
+    description: First completed episode, chapter or other ordered unit after which the work has disclosed this event.
+    range: integer
+    minimum_value: 1
+    maximum_value: 2147483647
+    annotations:
+      datatype: quantity
+      units: '1'
+      exact: true
+  storyPosition:
+    slot_uri: rezics:storyPosition
+    description: An explicit position in the chronology of the story, including stories without civil dates.
+    range: integer
+    minimum_value: 1
+    maximum_value: 2147483647
+    annotations:
+      datatype: quantity
+      units: '1'
+      exact: true
+  storyDate:
+    slot_uri: rezics:storyDate
+    description: A month and day in the story in MM-DD form. February 29 is valid.
+    pattern: '^(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$(?![\s\S])'
+    annotations:
+      datatype: string
+  storyPeriod:
+    slot_uri: rezics:storyPeriod
+    description: The part of the day given in the story.
+    pattern: '^(morning|day|evening|night)$(?![\s\S])'
+    annotations:
+      datatype: string

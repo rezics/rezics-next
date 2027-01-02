@@ -84,19 +84,22 @@ export const KeyboardSelectionAndBounds: Story = {
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    const optional = page.getByRole('button', { name: m.library_copy_acquired() });
+    const optional = page.getByLabelText(m.library_copy_acquired(), { selector: 'button' });
     await userEvent.click(optional);
     await body.findByRole('grid');
     await userEvent.keyboard('{PageDown}');
     expect(body.getByRole('button', { name: dayName('2024-02-29') })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(optional).toHaveTextContent(displayDay('2024-02-29')));
+    await expect(optional).toHaveAccessibleName(m.library_copy_acquired() + ' ' + displayDay('2024-02-29'));
     await userEvent.click(optional);
     await userEvent.keyboard(' ');
     await waitFor(() => expect(optional).toHaveTextContent('\u2014'));
-    expect(body.queryByRole('dialog', { name: m.library_copy_acquired() })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(body.queryByRole('dialog', { name: m.library_copy_acquired() })).not.toBeInTheDocument(),
+    );
 
-    const bounded = page.getByRole('button', { name: m.library_loans_started() });
+    const bounded = page.getByLabelText(m.library_loans_started(), { selector: 'button' });
     await userEvent.click(bounded);
     await body.findByRole('grid');
     await userEvent.keyboard('{PageDown}');
@@ -107,7 +110,7 @@ export const KeyboardSelectionAndBounds: Story = {
     await userEvent.keyboard(' ');
     await waitFor(() => expect(bounded).toHaveTextContent(displayDay('2024-03-01')));
 
-    const disabledField = page.getByRole('button', { name: m.library_copy_disposed() });
+    const disabledField = page.getByLabelText(m.library_copy_disposed(), { selector: 'button' });
     await userEvent.click(disabledField);
     await body.findByRole('dialog', { name: m.library_copy_disposed() });
     await userEvent.click(page.getByRole('button', { name: 'Disable date field' }));

@@ -511,19 +511,19 @@ export const PopulatedReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const apply = await canvas.findByRole('button', { name: m.library_archive_entry_apply() });
-    await expect(apply).toBeDisabled();
     await expect(canvas.getByText(m.rw_portability_eligible_count({ count: 3, total: 4 }))).toBeVisible();
     await expect(canvas.getByText(m.rw_portability_preview_only())).toBeVisible();
     await expect(canvas.getByText(m.library_archive_present_clear_warning())).toBeVisible();
-    await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_entry_confirm() }));
     await expect(apply).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_edit() }));
     await expect(canvas.getByRole('heading', { name: m.library_archive_entry_records() })).toHaveFocus();
     await expect(canvas.getByText(m.rwimportsteps_reviewed())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: `3. ${m.library_archive_review_step()}` }));
     await expect(apply).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_preflight_refresh() }));
+    await expect(canvas.queryByRole('button', { name: m.library_archive_entry_apply() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_review() }));
-    await expect(canvas.getByRole('button', { name: m.library_archive_entry_apply() })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: m.library_archive_entry_apply() })).toBeEnabled();
   },
 };
 export const UnsupportedEvidence: Story = {
@@ -543,8 +543,9 @@ export const SparseContinuation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.library_archive_entry_empty())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_archive_entry_next() })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_next() }));
+    const pages = within(canvas.getByRole('navigation', { name: m.library_archive_entry_records() }));
+    await userEvent.click(pages.getByText('2', { selector: 'button' }));
+    await expect(await pages.findByText('2', { selector: '[aria-current="page"]' })).toBeVisible();
     const select = await canvas.findByRole('button', { name: m.library_archive_entry_select({ ordinal: 5 }) });
     const mapping = within(select.closest('article')!);
     await userEvent.click(mapping.getByRole('button', { name: m.library_archive_compare_lookup() }));
@@ -558,12 +559,10 @@ export const SparseContinuation: Story = {
     await expect(canvas.getByText(m.rwimportsteps_selected())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_selected({ count: 1 }) }));
     const reviewButton = canvas.getByRole('button', { name: m.library_archive_entry_review() });
-    await expect(reviewButton).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_preflight_run() }));
     await expect(await canvas.findByText(m.rw_portability_eligible_count({ count: 1, total: 1 }))).toBeVisible();
     await expect(canvas.getByText(m.rwimportsteps_checked())).toBeVisible();
     await userEvent.click(reviewButton);
-    await expect(await canvas.findByRole('button', { name: m.library_archive_entry_apply() })).toBeDisabled();
+    await expect(await canvas.findByRole('button', { name: m.library_archive_entry_apply() })).toBeEnabled();
   },
 };
 export const UnknownApplicationRecovery: Story = {
@@ -659,11 +658,10 @@ export const RestorePrivateNote: Story = {
     );
     await press(m.library_archive_entry_select({ ordinal: 0 }));
     await press(m.library_archive_entry_selected({ count: 1 }));
-    await press(m.library_archive_preflight_run());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_archive_entry_review() })).toBeEnabled());
     await press(m.library_archive_entry_review());
     const selection = within(canvas.getByRole('region', { name: m.library_archive_entry_selected({ count: 1 }) }));
     await expect(await selection.findByText(localNote)).toBeVisible();
-    await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_entry_confirm() }));
     await press(m.library_archive_entry_apply());
     await expect(await canvas.findByText(m.rwimportsteps_apply_unknown())).toBeVisible();
     await waitFor(() =>

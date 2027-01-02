@@ -11,20 +11,24 @@ plan another personal query, deduplicate by Subject, reindex surviving rows, ref
 admission or change the feed's original cursor and source filters. The 100-row bound applies before deduplication;
 native input and full-response byte bounds remain with the producer.
 
-`HomeWorkLibraryAction` receives the feed item's original occurrence ID. Catalogue navigation without an admitted
-occurrence retains its exact Library destination and cannot borrow a matching Subject's private row. An unavailable
-or malformed occurrence does not withdraw unrelated rows. Missing rows are unavailable, never absent facts.
-An acknowledged command can reconcile facts across repeated occurrences only while its original occurrence and
-reader/source observation remain admitted. Reconciliation keeps occurrence keys and action advice unchanged.
-Use the Library icon for both **Manage shelf status** on a confirmed entry and **Choose shelf status** on a
-confirmed absence. Both open the exact Subject’s status controls. Unknown state uses a neutral Library link.
-Reserve the bookmark for [Save link](../../../../../../services/kernel/src/content/private-favorites.md).
-Type lists use the disclosed work destination without borrowing Home facts. Standalone Search uses its own
-exact viewer row when present.
-A guest sees the selected title and can sign in to that Subject slot or dismiss and return to the trigger.
-Opening the slot never writes. After a choice, show the confirmed status, its audience when disclosed and
-a link to the Library. Only a current standard vote, including zero, earns a personal score beside the work title.
-Omit unknown or absent ratings, progress placeholders and read-only Entry labels. The Library owns editing and recovery.
+`HomeWorkLibraryAction` receives the feed item's original occurrence ID. A missing, malformed or retired
+occurrence supplies no personal action. It does not withdraw unrelated rows. An acknowledged command can
+reconcile facts across repeated occurrences only while its original occurrence and reader/source observation
+remain admitted. Reconciliation keeps occurrence keys and action advice unchanged.
+
+Place the Book or Edition shelf link before More in the title row. Show the released reading status only for
+a current, exact Entry with an admitted update. Use a quiet book with a plus for a confirmed absence. Unknown
+or retired status, missing permission and guests have no shelf link. The accessible name identifies the
+action and the particular work or edition. Both links open the exact Subject’s status controls without a
+write. Reserve the bookmark for [Save link](../../../../../../services/kernel/src/content/private-favorites.md).
+Only a current standard vote, including zero, earns a personal score beside the work title. The Library owns
+editing, audience and recovery.
+
+Standalone Search keeps public data free of private facts. A typed page reads one private
+`library_entry.states` batch of at most 50 exact Book and Edition IDs after reader and operation admission.
+Mixed Search uses its authorized private page’s own Entry facts and one batch of matching resource grants.
+Neither surface infers an absence from an omitted row or a reading status from membership alone. Other
+catalogue surfaces cannot borrow a Home occurrence, even for the same Subject.
 
 Facts and permissions are independent. Current `allowed=[]` is a successful reading with no actions; an Entry,
 visible Work or authenticated reader grants no commands. The fact-only prepared seam installs no private mutation
@@ -38,6 +42,6 @@ the current standard question `00000000-0000-7000-8000-000000000001`, revision 1
 scores cannot supply the reader's counted vote. Withdrawn occurrences and replaced readers must retire command
 callbacks and delayed completions. Shared observation remains with the existing retirement adapter.
 
-The installed generated response supplies the HTTP contract. Web still imports no Kernel server code, adds no endpoint,
+The installed generated response supplies the HTTP contract. Web imports no Kernel server code,
 casts no client and handwrites no native declarations. The receiver installs no writers: Entry, progress and vote
 commands stay with their existing owners. Public-owner cards remain with their existing continuation.

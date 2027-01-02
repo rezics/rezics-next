@@ -3,7 +3,9 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { KernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { applySearchFacetState, createSearchApplication, searchFacetRetry } from '../src/search/search-application';
-import { searchLoaderDeps } from '../src/search/search-params';
+import { discoverySearchParams, searchLoaderDeps } from '../src/search/search-params';
+import { gameSessionCondition, readGamePlan } from '../src/search/game-session';
+import { discoveryRequest } from '../src/search/search-request';
 import { validateSearchInput } from '../src/search/search-query-input';
 import type { SearchRequestParams } from '../src/search/search-query-contract';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
@@ -154,7 +156,6 @@ test.each([
         ranges: { 'schema:wordCount': { unit: '1', gte: 90_000 } },
         ...(cursor ? { cursor } : {}),
         deferBookFacets: true,
-        bookFamilyRecovery: true,
       }),
       { signal: new AbortController().signal, reader: guest },
     );
@@ -185,8 +186,7 @@ test.each([
       expect(shown.bookPresentation).toBeUndefined();
     }
     expect(submitted).toHaveLength(1);
-    if (cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
-    else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
+    expect(submitted[0]).not.toHaveProperty('emptyRecovery');
     expect(searches).toEqual(submitted);
   },
 );
@@ -240,7 +240,6 @@ test.each([
       ranges,
       ...(reply.cursor ? { cursor: reply.cursor } : {}),
       deferBookFacets: true,
-      bookFamilyRecovery: true,
     }),
     { signal: new AbortController().signal, reader: guest },
   );
@@ -270,8 +269,7 @@ test.each([
   expect(submitted).toHaveLength(1);
   expect(submitted[0]?.cursor).toBe(reply.cursor);
   expect(submitted[0]).toMatchObject({ text: 'Atlas' });
-  if (reply.cursor) expect(submitted[0]).not.toHaveProperty('emptyRecovery');
-  else expect(submitted[0]).toMatchObject({ emptyRecovery: false });
+  expect(submitted[0]).not.toHaveProperty('emptyRecovery');
   expect(searches).toEqual(submitted);
   expect(options).toEqual([]);
 });
@@ -507,7 +505,8 @@ test('the public visual novel release condition advances past an empty checked w
       ({
         subjects: {
           $search: {
-            async post(body: unknown) {
+            async post(body: unknown, options: { headers: Record<string, string> }) {
+              expect(options.headers.authorization).toBe('granted-reader');
               bodies.push(body);
               return { status: 200, data: { subjects: [], next: 'later', as_of: discoveryExample.as_of } };
             },
@@ -516,8 +515,9 @@ test('the public visual novel release condition advances past an empty checked w
       }) as unknown as KernelClient,
   });
   const condition = { saved: 'visual-novel/releases' };
-  const input = { query: 'April', locale: 'en', facetValues: {}, condition };
-  const context = { signal: new AbortController().signal };
+  const reader = { owner: '["signed-in","granted"]', authorization: 'granted-reader' };
+  const input = { query: 'April', locale: 'en', facetValues: {}, condition, reader: reader.owner };
+  const context = { signal: new AbortController().signal, reader };
   const first = await app.read(validateSearchInput(input), context);
   expect(first).toMatchObject({ recovery: { status: 'ready' }, result: { subjects: [], next: 'later' } });
   expect(bodies).toEqual([
@@ -533,8 +533,41 @@ test('the public visual novel release condition advances past an empty checked w
   const repeated = await app.read(validateSearchInput({ ...input, cursor: 'later' }), context);
   expect(repeated.recovery?.status).toBe('sparse');
   expect(repeated.result).toBeUndefined();
-  // An extra resource, Type or year cannot silently disappear into the public selector.
-  const mixed = await app.read(validateSearchInput({ ...input, type: 'schema:Book' }), context);
+  // Switching account retires a continuation before dispatch.
+  const mixed = await app.read(validateSearchInput({ ...input, cursor: 'later' }), { ...context, reader: guest });
   expect(mixed.recovery?.status).toBe('session');
   expect(bodies).toHaveLength(2);
+});
+
+test('a session on a later page retains all restrictions on one mode of one release', () => {
+  const plan = { mode: 'local-coop', players: '2', minutes: '30', platform: '018f0000-0000-7000-8000-00a000000009' };
+  const type = 'wd:Q20631656';
+  const cursor = 'after-zero+matches';
+  const address = discoverySearchParams({
+    ...searchLoaderDeps({ type }),
+    condition: gameSessionCondition(plan),
+    cursor,
+  });
+  const restored = searchLoaderDeps(Object.fromEntries(address));
+  expect(readGamePlan(restored)).toEqual(plan);
+  expect(discoveryRequest(restored, ['en'])).toMatchObject({
+    cursor,
+    filter: {
+      and: [
+        {
+          statement: {
+            property: 'rezics:gamePlayMode',
+            in: ['local-coop'],
+            qualifiers: [
+              { property: 'schema:minValue', range: { lte: '2' } },
+              { property: 'schema:numberOfPlayers', range: { gte: '2' } },
+              { property: 'rezics:gameSessionMinutes', range: { lte: '30' } },
+              { property: 'schema:gamePlatform', in: [plan.platform] },
+            ],
+          },
+        },
+        { type: { in: [type] } },
+      ],
+    },
+  });
 });

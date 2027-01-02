@@ -504,3 +504,54 @@ test('studio credits combine with book authorship independently of the same orga
   expect(both.map((row) => row.title)).toEqual(['New crossing', 'Switch edition', 'North quay', 'Field notes']);
   expect(both.map((row) => row.bookRelease)).toEqual([undefined, undefined, undefined, { kind: 'book' }]);
 });
+
+test('game updates survive sparse version windows without restarting the add-on or source page', async () => {
+  const game = { ...source, type: 'schema:VideoGame' };
+  const rule: FeedDefinition = {
+    ...feed,
+    sources: ['games'],
+    collectionId: id(87),
+    collectionSources: ['games'],
+    events: ['updates'],
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  let addons = 0;
+  const client = kernel((url) => {
+    if (url.pathname.endsWith('/members'))
+      return { members: [{ subjectId: game.id, subject: { ...game, label: game.title } }], next: null };
+    if (url.pathname.endsWith('/links')) {
+      if (url.searchParams.get('property') !== edition) {
+        addons++;
+        return page();
+      }
+      const start = Number(url.searchParams.get('cursor') || '1');
+      const rows = [start, start + 1, start + 2].map((n) => link(n + 100, 'wd:Q20631656', edition));
+      return { ...page(...rows), next: start < 19 ? String(start + 3) : null };
+    }
+    const target = url.pathname.split('/').at(-1)!;
+    if (target === game.id) return { subject: { ...game, labels: { en: game.title }, statements: {} } };
+    return {
+      subject: {
+        id: target,
+        type: 'wd:Q20631656',
+        labels: { en: 'Patch' },
+        statements: {
+          [edition]: [fact(edition, game.id)],
+          [publication]: [fact(publication, date([id(106), id(121)].includes(target) ? today : '2999-02-28'))],
+          'rezics:releaseSupersedes': [fact('rezics:releaseSupersedes', id(2))],
+        },
+      },
+    };
+  });
+  const reader = { client, publicClient: client, signal, locale: 'en', authorization: 'test' };
+  let cursor: string | undefined;
+  const events: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const result = await readFeedPage(reader, rule, cursor ? JSON.parse(cursor) : {}, false);
+    events.push(...result.entries.map((entry) => entry.id));
+    cursor = address(result.next);
+  }
+  expect(cursor).toBeUndefined();
+  expect(addons).toBe(1);
+  expect(events).toEqual(['release:' + id(106), 'release:' + id(121)]);
+});

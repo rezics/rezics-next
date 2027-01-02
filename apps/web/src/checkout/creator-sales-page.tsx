@@ -1,6 +1,8 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageMove, PageTrail } from '../search/visited-pages';
 import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import type { MouseEvent } from 'react';
-import type { SalesCoordinate, SalesMovement } from './creator-sales-windows';
+import type { SalesCoordinate } from './creator-sales-windows';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -34,21 +36,20 @@ export function CreatorSalesPage({
   refreshing?: boolean | undefined;
   windows?:
     | {
-        previous: { cursor: SalesCoordinate } | undefined;
-        staged: { movement: SalesMovement; cursor: SalesCoordinate } | undefined;
-        move: (movement: SalesMovement, cursor: SalesCoordinate, keyboard: boolean, element: HTMLElement) => void;
+        trail: PageTrail | undefined;
+        staged: boolean;
+        move: (movement: PageMove, cursor: SalesCoordinate, keyboard: boolean, element: HTMLElement) => void;
         retry: () => void;
       }
     | undefined;
 }) {
   const reading = useCreatorSaleReading(page, locale, cursor, source, isCurrent);
   const href = creatorSalesHref(locale, cursor);
-  const paging = (movement: SalesMovement, target: SalesCoordinate) => (event: MouseEvent<HTMLAnchorElement>) => {
+  const paging = (movement: PageMove, target: SalesCoordinate) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (!windows || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     windows.move(movement, target, event.detail === 0, event.currentTarget);
   };
-  const previous = windows?.previous;
   const notice =
     page.kind === 'denied'
       ? m.creator_sales_denied()
@@ -106,7 +107,7 @@ export function CreatorSalesPage({
               className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
               href={page.kind === 'stale' || page.kind === 'error' ? creatorSalesHref(locale) : href}
               onClick={paging(
-                page.kind === 'stale' || page.kind === 'error' ? 'restart' : 'next',
+                page.kind === 'stale' || page.kind === 'error' ? 'first' : 'next',
                 page.kind === 'stale' || page.kind === 'error' ? undefined : cursor,
               )}
             >
@@ -117,9 +118,7 @@ export function CreatorSalesPage({
       </div>
     ) : (
       <>
-        {page.projectionState === 'preparing' && (
-          <p role="status">{m.creator_sales_preparing()}</p>
-        )}
+        {page.projectionState === 'preparing' && <p role="status">{m.creator_sales_preparing()}</p>}
         {page.sales.length === 0 ? (
           page.projectionState === 'ready' && (
             <EmptyState
@@ -136,37 +135,19 @@ export function CreatorSalesPage({
             reading={reading}
           />
         )}
-        {(previous || cursor || page.next) && (
-          <nav aria-label={m.creator_sales_pagination()} className="flex flex-wrap gap-3">
-            {previous && (
-              <a
-                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                href={creatorSalesHref(locale, previous.cursor)}
-                onClick={paging('previous', previous.cursor)}
-              >
-                {m.creator_sales_previous()}
-              </a>
-            )}
-            {cursor && (!previous || previous.cursor !== undefined) && (
-              <a
-                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                href={creatorSalesHref(locale)}
-                onClick={paging('restart', undefined)}
-              >
-                {m.creator_sales_restart()}
-              </a>
-            )}
-            {page.next && (
-              <a
-                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                href={creatorSalesHref(locale, page.next)}
-                onClick={paging('next', page.next)}
-              >
-                {m.creator_sales_next()}
-              </a>
-            )}
-          </nav>
-        )}
+        <VisitedPageNavigation
+          locale={locale}
+          section={m.creator_sales_pagination()}
+          current={cursor}
+          offered={page.next}
+          trail={windows?.trail}
+          busy={!!windows?.staged}
+          href={(target) => creatorSalesHref(locale, target)}
+          onMove={({ trigger, keyboard }, target, move) => {
+            if (!windows) return false;
+            windows.move(move, target, keyboard, trigger);
+          }}
+        />
       </>
     );
   const inspection = reading.sale ? (

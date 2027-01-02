@@ -1,3 +1,4 @@
+import { singleParentSlot } from '@rezics/definitions/contract';
 import { jsonObjectParameter, jsonParameter } from '../database/json.ts';
 import { collectSemanticRecordFacts, currentSemanticRecordSourceSet } from './record-source-set.ts';
 import listRelationContexts from './relation-context-list.sql';
@@ -10,7 +11,7 @@ import { statementAudience } from './statement-reader.ts';
 import { writeFacts } from './write-facts.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { StaleEditorialHeadError } from './contract/definition-values.ts';
-import { statementSlotId, type FactRow, type Statement } from './item.ts';
+import { statementSlotId, SubjectInputError, type FactRow, type Statement } from './item.ts';
 import insertAcceptanceCurrent from './slots-insert-acceptance-current.sql';
 import insertAcceptanceHead from './slots-insert-acceptance.sql';
 import insertAdoptionHead from './slots-insert-adoption.sql';
@@ -49,6 +50,15 @@ export type Adoption = {
 };
 export function slotId(subject: string, property: string): string {
   return statementSlotId(subject, property);
+}
+
+/** The original holder Type is authoritative even when the HTTP address was parsed before opening its home. */
+export function candidateSlot(options: { subject: string; property: string; slot?: string }, type: string) {
+  const { subject, property, slot } = options;
+  if (slot && !singleParentSlot(property, type)) return slot;
+  const primary = slotId(subject, property);
+  if (slot && slot !== primary) throw new SubjectInputError([{ pointer: '/property', code: 'invalid_format' }]);
+  return primary;
 }
 
 /** A single bounded resolver for virtual compact state and persisted editorial state. */
@@ -492,8 +502,41 @@ export async function effectiveGlobalSlotFacts(
   return { facts: visible, basis };
 }
 
+/** Graph admission consumes a boolean predicate, never the neighboring Subject's payload or
+ * provenance. Resolve exactly the public selection, including a Context's inherited rejections. */
+export async function selectedFollowsEdge(
+  tx: CommandTransaction,
+  subject: string,
+  slot: string,
+  context: string,
+  defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
+  target: string,
+  restoredCandidate?: string,
+) {
+  const property = 'wdt:P155';
+  const view =
+    context === GLOBAL_CONTEXT
+      ? await currentGlobalSelection(tx, subject, property, slot)
+      : await readContextSlot(tx, subject, property, context, defaults, slot, await readSlotHead(tx, subject, slot), 'effective');
+  const facts = await omitHidden(tx, subject, view.facts);
+  return facts.some((fact) => {
+    const { rank, value } = fact.body as Statement;
+    return (
+      (rank === 'normal' || rank === 'preferred') &&
+      value.type === 'value' &&
+      value.content === target &&
+      (!restoredCandidate || fact.statement_id === restoredCandidate)
+    );
+  });
+}
+
 type GlobalSlot = { subject: string; property: string; slot?: string | undefined };
-type SelectedSlotView = SlotView & { basis: Candidate[] | Adoption | null; selection?: 'inherit' | 'replace' };
+type SelectedSlotView = SlotView & {
+  occupied?: true;
+  omitted?: true;
+  basis: Candidate[] | Adoption | null;
+  selection?: 'inherit' | 'replace';
+};
 
 type GlobalHeadRows = Awaited<ReturnType<typeof readGlobalHeads.run>>;
 type SlotAddresses = ReturnType<typeof globalSlotAddresses>;
@@ -627,6 +670,17 @@ export async function effectiveGlobalSlotFactsBatch(
   return selectedSlotFactsBatch(tx, slots, { kind: 'effective', prepared });
 }
 
+export function effectiveContextSlotFactsBatch(
+  tx: CommandTransaction,
+  subject: string,
+  slots: readonly GlobalSlot[],
+  context: string,
+  defaults: Readonly<Record<string, 'inherit' | 'suppress'>>,
+) {
+  if (slots.some((slot) => slot.subject !== subject)) throw new Error('Context slot batch spans holders');
+  return selectedSlotFactsBatch(tx, slots, { kind: 'effective', overlay: { subject, context, defaults } });
+}
+
 type DisplayOverlay = {
   subject: string;
   context: string;
@@ -634,7 +688,7 @@ type DisplayOverlay = {
 };
 
 /** Reject inherited candidates before visibility. A hidden survivor is distinct from rejecting every candidate. */
-async function filterInheritedDisplay(
+async function filterInheritedSelections(
   tx: CommandTransaction,
   overlay: DisplayOverlay,
   inherited: SlotAddresses,
@@ -664,10 +718,12 @@ async function filterInheritedDisplay(
 async function selectedSlotFactsBatch(
   tx: CommandTransaction,
   slots: readonly GlobalSlot[],
-  read: { kind: 'display'; overlay?: DisplayOverlay } | { kind: 'effective'; prepared: ListPageHeads | undefined },
+  read:
+    | { kind: 'display'; overlay?: DisplayOverlay }
+    | { kind: 'effective'; prepared?: ListPageHeads | undefined; overlay?: DisplayOverlay },
 ) {
   const prepared = read.kind === 'effective' ? read.prepared : undefined;
-  const overlay = read.kind === 'display' ? read.overlay : undefined;
+  const overlay = read.overlay;
   const views: SelectedSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
   for (let offset = 0; offset < slots.length; offset += 256) {
     const same =
@@ -701,6 +757,8 @@ async function selectedSlotFactsBatch(
     for (const head of heads) {
       const address = addresses[head.idx - offset]!;
       const mode = 'mode' in head ? head.mode : 'inherit';
+      if (head.operation !== null && read.kind === 'effective' && singleParentSlot(slots[head.idx]!.property))
+        views[head.idx]!.occupied = true;
       if (mode === 'suppress') {
         views[head.idx]!.resolution = 'suppressed';
         continue;
@@ -713,7 +771,7 @@ async function selectedSlotFactsBatch(
       }
       const adoption = head.adoption as Adoption | null;
       views[head.idx]!.basis = adoption;
-      if (read.kind === 'display' && mode === 'inherit') expanded.push(address);
+      if ((read.kind === 'display' || overlay) && mode === 'inherit') expanded.push(address);
       if (adoption?.mode === 'replace') {
         for (const [ordinal, entry] of adoption.selection.entries())
           candidates.push({ ...address, ordinal, candidate_id: entry.candidate, rank: entry.rank });
@@ -745,7 +803,7 @@ async function selectedSlotFactsBatch(
         );
       }
     }
-    if (expanded.length) {
+    if (read.kind === 'display' && expanded.length) {
       const remaining = expanded.flatMap((address) => {
         const { facts, basis } = views[address.idx]!;
         const limit = 32 - facts.length;
@@ -761,8 +819,8 @@ async function selectedSlotFactsBatch(
         for (const row of rejected)
           views[row.idx]!.facts.push(candidateFact(slots[row.idx]!.property, row as Candidate, 'deprecated'));
       }
-      if (overlay) await filterInheritedDisplay(tx, overlay, expanded, views);
     }
+    if (overlay && expanded.length) await filterInheritedSelections(tx, overlay, expanded, views);
     const entries = addresses.flatMap(({ idx, route, subject_id }) =>
       views[idx]!.facts.map((fact) => ({ route, subject_id, candidate_id: fact.statement_id! })),
     );
@@ -772,7 +830,11 @@ async function selectedSlotFactsBatch(
     }
     for (const { idx, subject_id } of addresses) {
       const view = views[idx]!;
-      if (hidden.size) view.facts = view.facts.filter((fact) => !hidden.has(`${subject_id}\n${fact.statement_id}`));
+      if (hidden.size) {
+        const count = view.facts.length;
+        view.facts = view.facts.filter((fact) => !hidden.has(`${subject_id}\n${fact.statement_id}`));
+        if (read.kind === 'effective' && view.facts.length !== count) view.omitted = true;
+      }
       await collectSemanticRecordFacts(tx, subject_id, view.facts);
     }
   }

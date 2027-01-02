@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowUpRight, CheckCircle2, RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../search/visited-pages';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
@@ -76,9 +78,9 @@ export function ExternalIdentities() {
   );
 }
 type Status = Extract<Response, { kind: 'status' }>;
-type Posts = Extract<Response, { kind: 'posts' }>;
+type Posts = Extract<Response, { kind: 'posts' }> & { pages: CursorPage[] };
 type Decision =
-  | { kind: 'claim'; post: Contribution; connection: Connection }
+  | { kind: 'claim'; post: Contribution; connection: Connection; posts: Posts }
   | { kind: 'unlink'; connection: Connection };
 
 function Workspace({
@@ -96,6 +98,7 @@ function Workspace({
   const [posts, setPosts] = useState<Posts | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState(false);
   const [claimed, setClaimed] = useState<Contribution | null>(null);
   const mount = useRef<AbortController | null>(null);
@@ -107,12 +110,13 @@ function Workspace({
   );
 
   const run = useCallback(
-    async (action: 'enter' | 'refresh' | Decision | { kind: 'next'; before: string; linkId: string }) => {
+    async (action: 'enter' | 'refresh' | Decision | { kind: 'page'; pages: CursorPage[]; linkId: string }) => {
       const controller = mount.current;
       if (!controller || controller.signal.aborted || running.current || !current()) return;
       running.current = true;
       setBusy(true);
       setError(false);
+      setUnconfirmed(false);
       setDecision(null);
       setClaimed(null);
       const active = () => !controller.signal.aborted && current();
@@ -124,44 +128,60 @@ function Workspace({
           signal: controller.signal,
           headers: { 'X-CSRF-Token': csrf },
         });
-        if (!active() || result.kind === 'failed') throw new Error('Unavailable');
+        if (!active()) throw new Error('Session changed');
         return result;
       };
-      try {
-        if (action === 'enter') {
-          const callback = takeTelegramReturn(viewer);
-          if (callback) await request(callback);
-        } else if (typeof action === 'object' && action.kind !== 'next') {
-          const key = crypto.randomUUID();
-          const linkId = action.connection.linkId;
-          if (action.kind === 'unlink') {
-            await request({ op: 'unlink', key, linkId });
-            setPosts(null);
-          } else {
-            const { postId, threadId, revisionId } = action.post;
-            await request({ op: 'claim', key, linkId, postId, threadId, revisionId });
-            setClaimed(action.post);
-            setPosts((page) => page && { ...page, items: page.items.filter((row) => row.postId !== postId) });
-            return;
-          }
-        }
-        let linkId: string;
-        let before: string | undefined;
-        if (typeof action === 'object' && action.kind === 'next') {
-          linkId = action.linkId;
-          before = action.before;
-        } else {
-          const data = await request({ op: 'list' });
-          if (data.kind !== 'status') throw new Error('Missing status');
-          setStatus(data);
-          setPosts(null);
-          if (!data.telegram) return;
-          linkId = data.telegram.linkId;
-        }
+      const change = async (message: Extract<Request, { op: 'link' | 'unlink' | 'claim' }>) => {
+        const result = await request(message).catch(() => null);
+        if (!active() || result?.kind === 'failed') throw new Error('Change unavailable');
+        if (result?.kind === 'changed') return true;
+        setStatus(null);
+        setPosts(null);
+        setUnconfirmed(true);
+        return false;
+      };
+      const readPage = async (linkId: string, pages: CursorPage[], before = pages.at(-1)?.cursor) => {
         const page = await request({ op: 'page', linkId, ...(before ? { before } : {}) });
         if (page.kind !== 'posts') throw new Error('Missing page');
-        setPosts(page);
-        if (before) heading.current?.focus();
+        setPosts({ ...page, pages });
+      };
+      try {
+        if (typeof action === 'object' && action.kind === 'page') {
+          await readPage(action.linkId, action.pages);
+          heading.current?.focus();
+          return;
+        }
+        let previous: Connection | undefined;
+        let pages = firstCursorPage();
+        let uncertainLink = false;
+        if (action === 'enter') {
+          const callback = takeTelegramReturn(viewer);
+          if (callback) uncertainLink = !(await change(callback));
+        } else if (typeof action === 'object') {
+          const key = crypto.randomUUID();
+          previous = action.connection;
+          const { linkId } = previous;
+          if (action.kind === 'unlink') {
+            await change({ op: 'unlink', key, linkId });
+          } else {
+            const { postId, threadId, revisionId } = action.post;
+            pages = action.posts.pages;
+            if (await change({ op: 'claim', key, linkId, postId, threadId, revisionId })) {
+              setClaimed(action.post);
+              const remaining = action.posts.items.filter((row) => row.postId !== postId);
+              setPosts({ ...action.posts, items: remaining });
+              // An emptied page stays at its displayed position. Earlier pages retain their own addresses.
+              if (!remaining.length && action.posts.next) await readPage(linkId, pages, action.posts.next);
+              return;
+            }
+          }
+        }
+        const data = await request({ op: 'list' });
+        if (data.kind !== 'status') throw new Error('Missing status');
+        setStatus(data);
+        setPosts(null);
+        if (!data.telegram || uncertainLink || (previous && data.telegram.linkId !== previous.linkId)) return;
+        await readPage(data.telegram.linkId, pages);
       } catch {
         if (active()) {
           setError(true);
@@ -195,6 +215,12 @@ function Workspace({
   const fmt = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div aria-busy={busy} className="space-y-6">
+      {unconfirmed && (
+        <p role="status" className="font-medium">
+          {m.external_identities_unconfirmed()}
+        </p>
+      )}
+      {claimed && !status && <p role="status">{m.external_identities_claimed()}</p>}
       {error && (
         <div role="alert" className="space-y-3">
           <p>{m.external_identities_failed()}</p>
@@ -249,71 +275,85 @@ function Workspace({
               {m.external_identities_unlink()}
             </Button>
           </div>
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 tabIndex={-1} ref={heading} className="text-xl font-semibold scroll-mt-20">
-                {m.external_identities_review()}
-              </h2>
-              <Button disabled={busy} variant="ghost" className="ui-control" onClick={() => void run('refresh')}>
-                <RotateCw aria-hidden="true" />
-                {m.external_identities_reload()}
-              </Button>
-            </div>
-            {claimed && (
-              <p role="status" className="text-sm">
-                {m.external_identities_claimed()} ·{' '}
-                <a href={postLink(claimed)} className="underline">
-                  {m.external_identities_open()}
-                </a>
-              </p>
-            )}
-            {!posts ? (
-              <p role="status">{m.access_loading()}</p>
-            ) : (
-              <>
-                {posts.items.length === 0 && !claimed && (
-                  <p className="text-sm text-muted-foreground">{m.external_identities_empty()}</p>
-                )}
-                <ul className="divide-y">
-                  {posts.items.map((post) => (
-                    <li
-                      key={post.postId}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-4 first:pt-0"
-                    >
-                      <h3 className="font-semibold">
-                        <a href={postLink(post)} className="hover:underline">
-                          {post.title || m.external_identities_open()}
-                        </a>
-                      </h3>
-
-                      <time className="col-start-1 row-start-2 text-sm text-muted-foreground" dateTime={post.createdAt}>
-                        {fmt.format(new Date(post.createdAt))}
-                      </time>
-                      <Button
-                        className="ui-control col-start-2 row-start-1 row-span-2 max-w-44 whitespace-normal h-auto"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => setDecision({ kind: 'claim', post, connection: telegram })}
+          {!posts && !busy ? (
+            <Button
+              type="button"
+              className="ui-control"
+              onClick={() => void run({ kind: 'page', linkId: telegram.linkId, pages: firstCursorPage() })}
+            >
+              {m.external_identities_review()}
+            </Button>
+          ) : (
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 tabIndex={-1} ref={heading} className="text-xl font-semibold scroll-mt-20">
+                  {m.external_identities_review()}
+                </h2>
+                <Button disabled={busy} variant="ghost" className="ui-control" onClick={() => void run('refresh')}>
+                  <RotateCw aria-hidden="true" />
+                  {m.external_identities_reload()}
+                </Button>
+              </div>
+              {claimed && (
+                <p role="status" className="text-sm">
+                  {m.external_identities_claimed()} ·{' '}
+                  <a href={postLink(claimed)} className="underline">
+                    {m.external_identities_open()}
+                  </a>
+                </p>
+              )}
+              {!posts ? (
+                <p role="status">{m.access_loading()}</p>
+              ) : (
+                <>
+                  {posts.items.length === 0 && (!claimed || posts.next) && (
+                    <p className="text-sm text-muted-foreground">
+                      {posts.next ? m.external_identities_sparse() : m.external_identities_empty()}
+                    </p>
+                  )}
+                  <ul className="divide-y">
+                    {posts.items.map((post) => (
+                      <li
+                        key={post.postId}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-4 first:pt-0"
                       >
-                        {m.external_identities_claim()}
-                      </Button>
-                      <p className="line-clamp-3 whitespace-pre-wrap col-span-2">{post.text}</p>
-                    </li>
-                  ))}
-                </ul>
-                {posts.next && (
-                  <Button
-                    disabled={busy}
-                    className="ui-control"
-                    variant="outline"
-                    onClick={() => void run({ kind: 'next', linkId: telegram.linkId, before: posts.next! })}
-                  >
-                    {m.external_identities_next()}
-                  </Button>
-                )}
-              </>
-            )}
-          </section>
+                        <h3 className="font-semibold">
+                          <a href={postLink(post)} className="hover:underline">
+                            {post.title || m.external_identities_open()}
+                          </a>
+                        </h3>
+
+                        <time
+                          className="col-start-1 row-start-2 text-sm text-muted-foreground"
+                          dateTime={post.createdAt}
+                        >
+                          {fmt.format(new Date(post.createdAt))}
+                        </time>
+                        <Button
+                          className="ui-control col-start-2 row-start-1 row-span-2 max-w-44 whitespace-normal h-auto"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => setDecision({ kind: 'claim', post, connection: telegram, posts })}
+                        >
+                          {m.external_identities_claim()}
+                        </Button>
+                        <p className="line-clamp-3 whitespace-pre-wrap col-span-2">{post.text}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  <VisitedPageNavigation
+                    section={m.external_identities_title()}
+                    busy={busy}
+                    {...cursorPageNavigation(
+                      posts.pages,
+                      posts.next,
+                      (pages) => void run({ kind: 'page', linkId: telegram.linkId, pages }),
+                    )}
+                  />
+                </>
+              )}
+            </section>
+          )}
         </>
       )}
       {decision && (

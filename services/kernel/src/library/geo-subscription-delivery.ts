@@ -78,7 +78,7 @@ export function createGeoSubscriptionDelivery({ pool, clock, ports }: DeliveryDe
       (await ports.discloseTarget(recipient.condition, change, null, deadline)) !== null;
     await finalizeGeoNotice(
       pool,
-      { recipientId: recipient.accountId, noticeId, sourceId, createdAt: new Date(occurredAt), readable, context },
+      { recipientId: recipient.accountId, noticeId, sourceId, createdAt: occurredAt, readable, context },
       deadline,
       async (client) =>
         (await ports.lockGrant(client, recipient.accountId, occurredAt)) &&

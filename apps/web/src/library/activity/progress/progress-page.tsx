@@ -7,6 +7,8 @@ import { ResourceIdentifier } from '../../../resource-identifier';
 import { plannedFilms, ViewingFilters, ViewingVersions } from './film-viewings';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { ResultEmptyState } from '../../../search/result-empty-state';
+import { VisitedPageNavigation, type PageActivation } from '../../../search/visited-page-navigation';
+import type { PageMove, PageTrail } from '../../../search/visited-pages';
 import { progressDecimalIssue } from './progress-decimal-input';
 import { ProgressDecimalInput } from './progress-decimal-input-field';
 import { progressAddressIssue, progressIndexAddress } from './progress-address';
@@ -75,6 +77,7 @@ import { progressFailureMessage, progressRecord } from './progress-label';
 import type { ProgressChoices } from './progress-profile';
 import {
   admitProgressIndexWindow,
+  progressIndexTrail,
   progressIndexWindowAddress,
   progressIndexWindowQueryKey,
   progressIndexWindowRouteState,
@@ -82,7 +85,6 @@ import {
   stageProgressIndexWindow,
   startProgressIndexWindows,
   type ProgressIndexCoordinate,
-  type ProgressIndexWindowMove,
   type ProgressIndexWindowState,
 } from './progress-index-windows';
 import {
@@ -123,11 +125,6 @@ function stateLabel(state: ProgressIndex['sessions'][number]['state']): string {
 }
 
 const buttonClass = cn(buttonVariants({ variant: 'outline' }), 'ui-control text-center');
-
-const paginationClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 min-w-7 max-w-full whitespace-normal text-center wrap-anywhere max-md:hitbox-[9px] pointer-coarse:hitbox-[9px]',
-);
 
 function ProgressReturnRecovery({
   selection,
@@ -209,10 +206,9 @@ function progressSearchCursor(search: unknown): string | null {
   return typeof cursor === 'string' ? cursor : null;
 }
 type ProgressWindowActions = {
-  previous?: (keyboard: boolean) => void;
-  first?: (keyboard: boolean) => void;
-  more?: (keyboard: boolean) => void;
-  retry?: () => void;
+  move?: (kind: PageMove, target: ProgressIndexCoordinate, keyboard: boolean) => void;
+  trail?: PageTrail;
+  staged?: boolean;
   refresh?: (keyboard: boolean) => void;
   focusToken?: string;
   consumeFocus?: (token: string) => void;
@@ -542,12 +538,10 @@ export function CurrentViewerProgressIndexPage({
           savedSearch.profileId ?? null,
           savedSearch.cursor ?? null,
         ]) === JSON.stringify([subjectId, state, mode, profileId, cursor]);
-      const useReturnedPath = !result?.page.cursorRestarted && exactReturnAddress && saved?.current === admittedCursor;
-      next = {
-        identity: windowIdentity,
-        predecessors: useReturnedPath ? [...saved.predecessors] : [],
-        current: admittedCursor,
-      };
+      next =
+        saved && !result?.page.cursorRestarted && exactReturnAddress && saved.current === admittedCursor
+          ? { ...saved, identity: windowIdentity, predecessors: [...saved.predecessors] }
+          : startProgressIndexWindows(windowIdentity, admittedCursor);
     } else {
       next = admitProgressIndexWindow(existing, {
         identity: windowIdentity,
@@ -596,10 +590,11 @@ export function CurrentViewerProgressIndexPage({
     store.dispatchVersion('progress_session.list') === listVersion &&
     progressIndexAdmission(client, 'progress_session.list', admitted);
   const exactWindow = windows?.identity === windowIdentity && windows.current === admittedCursor ? windows : undefined;
-  const moveWindow = (kind: ProgressIndexWindowMove, target: ProgressIndexCoordinate, keyboard: boolean) => {
+  const moveWindow = (kind: PageMove, target: ProgressIndexCoordinate, keyboard: boolean) => {
     if (!pageCanAdmitWindow || admittedCursor === undefined || !currentReadAllowed() || !source.isCurrent()) return;
     const base = exactWindow ?? startProgressIndexWindows(windowIdentity, admittedCursor);
-    if (base.current === undefined) return;
+    if (currentResult()?.page !== result?.page || client.getQueryData<ProgressIndexWindowState>(windowKey)?.staged)
+      return;
     const move = crypto.randomUUID();
     const staged = stageProgressIndexWindow(base, {
       id: move,
@@ -650,18 +645,10 @@ export function CurrentViewerProgressIndexPage({
         }
       : undefined;
   const windowActions: ProgressWindowActions = {
-    ...(pageCanAdmitWindow && exactWindow?.predecessors.length
-      ? { previous: (keyboard: boolean) => moveWindow('previous', exactWindow.predecessors.at(-1)!, keyboard) }
-      : {}),
-    ...(pageCanAdmitWindow && admittedCursor !== null
-      ? { first: (keyboard: boolean) => moveWindow('first', null, keyboard) }
-      : {}),
-    ...(pageCanAdmitWindow && result?.page.next
-      ? { more: (keyboard: boolean) => moveWindow('more', result.page.next!, keyboard) }
-      : {}),
-    ...(retryWindowTarget ? { retry: retryWindowTarget } : {}),
     ...(pageCanAdmitWindow
       ? {
+          move: moveWindow,
+          ...(exactWindow ? { trail: progressIndexTrail(exactWindow), staged: !!exactWindow.staged } : {}),
           refresh: () => {
             if (!currentReadAllowed()) return;
             readCursorOverride.current = exactWindow?.current ?? admittedCursor;
@@ -1383,6 +1370,39 @@ function ProgressIndexPageContent({
     !page.next &&
     page.progressChoices?.some((choice) => choice.units.some((item) => item.dimension === 'elapsed_seconds')) === true;
   const progressUnitOptions = units.map((choice) => ({ value: choice.id, label: choice.label }));
+  const pageLocation = (at: string | undefined) => ({
+    to: '/library/progress' as const,
+    search: { ...currentFilterAddress, ...(at === undefined ? {} : { cursor: at }) },
+  });
+  const move = windowActions?.move;
+  const paging = (footer: boolean) => (
+    <VisitedPageNavigation
+      section={m.library_progress_index_reader_pagination()}
+      current={cursor ?? undefined}
+      offered={page.next}
+      trail={windowActions?.trail}
+      footer={footer}
+      busy={loading || !!windowActions?.staged}
+      {...(move
+        ? {
+            onSelect: (at: string | undefined, movement: PageMove, _trigger: HTMLButtonElement, keyboard: boolean) => {
+              if (authority && !authority.isCurrent()) return;
+              // Stay must leave the admitted position usable, without a staged route or an outstanding read.
+              const proceed = () => move(movement, at ?? null, keyboard);
+              if (needsDeparture()) departure.requestNavigation(proceed);
+              else proceed();
+            },
+          }
+        : {
+            href: (at: string | undefined) => router.buildLocation(pageLocation(at)).publicHref,
+            onMove: (_activation: PageActivation, at: string | undefined) => {
+              if (authority && !authority.isCurrent()) return;
+              void router.navigate({ ...pageLocation(at), state: {} as never });
+            },
+          })}
+    />
+  );
+  const longPage = sessions.length > 6 && !!(cursor || page.next);
   return (
     <ProgressIndexWorkspace
       film={film}
@@ -1573,6 +1593,7 @@ function ProgressIndexPageContent({
       }
       sessionContent={
         <>
+          {longPage ? <Exposure operation="progress_session.list">{paging(false)}</Exposure> : null}
           <ViewingDateComparison />
           {departed && receipt ? (
             <div role="status" className="space-y-1 text-sm">
@@ -1649,81 +1670,21 @@ function ProgressIndexPageContent({
         </>
       }
       windowControls={
-        cursor || page.next || windowActions?.previous || windowActions?.refresh ? (
+        cursor || page.next || windowActions?.refresh ? (
           <Exposure operation="progress_session.list">
-            <nav
-              aria-label={m.library_progress_index_reader_pagination()}
-              className="flex flex-wrap gap-2 max-md:gap-5 max-md:px-2 pointer-coarse:gap-5 pointer-coarse:px-2"
-            >
-              {windowActions?.previous ? (
-                <Button
-                  variant="outline"
-                  className={paginationClass}
-                  disabled={loading}
-                  onClick={(event) => windowActions.previous?.(event.detail === 0)}
-                >
-                  {m.library_progress_index_previous()}
-                </Button>
-              ) : null}
-              {cursor ? (
-                windowActions?.first ? (
-                  <Button
-                    variant="outline"
-                    className={paginationClass}
-                    disabled={loading}
-                    onClick={(event) => windowActions.first?.(event.detail === 0)}
-                  >
-                    {m.library_collections_first_page()}
-                  </Button>
-                ) : (
-                  <Link
-                    to="/library/progress"
-                    search={currentFilterAddress}
-                    state={{} as never}
-                    onClick={(event) => {
-                      if (authority && !authority.isCurrent()) event.preventDefault();
-                    }}
-                    className={paginationClass}
-                  >
-                    {m.library_collections_first_page()}
-                  </Link>
-                )
-              ) : null}
-              {page.next ? (
-                windowActions?.more ? (
-                  <Button
-                    variant="outline"
-                    className={paginationClass}
-                    disabled={loading}
-                    onClick={(event) => windowActions.more?.(event.detail === 0)}
-                  >
-                    {m.library_progress_more()}
-                  </Button>
-                ) : (
-                  <Link
-                    to="/library/progress"
-                    search={{ ...currentFilterAddress, cursor: page.next }}
-                    state={{} as never}
-                    onClick={(event) => {
-                      if (authority && !authority.isCurrent()) event.preventDefault();
-                    }}
-                    className={paginationClass}
-                  >
-                    {m.library_progress_more()}
-                  </Link>
-                )
-              ) : null}
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              {paging(longPage)}
               {windowActions?.refresh ? (
                 <Button
                   variant="outline"
-                  className={paginationClass}
-                  disabled={loading}
+                  className="ui-control"
+                  disabled={loading || windowActions.staged}
                   onClick={(event) => windowActions.refresh?.(event.detail === 0)}
                 >
                   {m.library_progress_index_refresh()}
                 </Button>
               ) : null}
-            </nav>
+            </div>
           </Exposure>
         ) : null
       }

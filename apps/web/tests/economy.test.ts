@@ -18,7 +18,12 @@ import {
 } from '../src/economy/address';
 import { formatEconomyAmount, parseEconomyAmount, economyAmountInput } from '../src/economy/amount';
 import { pendingCommand, readCommand, type PlaceOrder } from '../src/economy/commands';
-import { readEconomy, readEconomyMenuDestinations, runEconomyCommand } from '../src/economy/native';
+import {
+  readEconomy,
+  readEconomyMenuDestinations,
+  readSpotSettlements,
+  runEconomyCommand,
+} from '../src/economy/native';
 import { walletStatementCsv } from '../src/economy/wallet-statement-csv';
 
 const subject = '0a300000-0000-4000-8000-000000000001';
@@ -37,6 +42,45 @@ function actionResponse(id: string, operations: string[]) {
     resources: [{ id, type: 'access.account', viewerActions: [{ action: 'wallet:read', operations }] }],
   });
 }
+
+test('one exact order page can advance known settlement without disclosing another book, price or page', async () => {
+  const visit = { instrument: 'pair', order: 'mine', cursor: 'earlier', revision: 'a'.repeat(64) };
+  const status = {
+    status: 'settled',
+    settledAt: '2026-12-01T09:00:00Z',
+    statementOperations: { base: subject, quote: other },
+  };
+  const matched = { lots: '1', price: '50', baseUnits: '2', quoteUnits: '50', quoteFeeUnits: '0' };
+  const calls: Request[] = [];
+  const client = clientWith((request) => {
+    calls.push(request);
+    return Response.json(
+      {
+        fills: [
+          { ...matched, status: 'pending' },
+          { ...matched, ...status },
+        ],
+        next: 'more',
+      },
+      {
+        headers: { 'rezics-spot-fills-revision': visit.revision },
+      },
+    );
+  });
+  expect(await readSpotSettlements(client, visit)).toEqual({
+    kind: 'current',
+    revision: visit.revision,
+    settlements: [{ status: 'pending' }, status],
+  });
+  expect(await readSpotSettlements(client, { ...visit, revision: 'b'.repeat(64) })).toEqual({ kind: 'changed' });
+  expect(calls).toHaveLength(2);
+  for (const call of calls) {
+    const url = new URL(call.url);
+    expect(url.pathname).toBe('/v1/economy/spot/pair/orders/mine/fills');
+    expect(url.searchParams.get('cursor')).toBe(visit.cursor);
+    expect([call.method, call.cache, call.redirect]).toEqual(['GET', 'no-store', 'manual']);
+  }
+});
 
 test('the account menu offers Inventory independently of the admitted financial landing without reading assets', async () => {
   const cases = [
@@ -75,6 +119,10 @@ test('Inventory isolates page failures but removes both directories on a revoked
     listingId: null,
     release: null,
   };
+  expect(inventorySearch({ item: 'copy.2', items: 'old', balances: 'units', accountId: other })).toEqual({
+    item: 'copy.2',
+    balances: 'units',
+  });
   const search = inventorySearch({ items: 'copy +/&', balances: 'units', accountId: other });
   expect(economyHref('en', { kind: 'inventory', search })).toBe(
     '/en/economy/inventory?balances=units&items=copy+%2B%2F%26',

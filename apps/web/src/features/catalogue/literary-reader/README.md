@@ -115,6 +115,11 @@ Back from a title restores the search or native window, its opener and position.
 filters restores an available list control. When a row disappears focus the surviving list. Respect
 intervening reader movement. Modified clicks keep the ordinary anchor destination.
 
+On a trusted persisted departure, synchronously withdraw this reader and its continuations.
+A persisted return reloads the document once, even with several mounted readers.
+[Zones](../../../shell/use-document-withdrawal.ts) share this rule. Reopen the Work
+and verify its current membership before displaying a saved selection.
+
 For a return after a reload, a [history entry](edition-history.ts) can hold the validated inputs,
 up to three comparison references, visited cursors and the opener. Rebuild the return addresses
 from this Work and check membership again. No previous row, result label or offered next cursor

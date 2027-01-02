@@ -1,4 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { readWithin } from '../kernel/read-deadline';
+import { privateReaderHeaders } from './private-reader-origin';
 import { createModerationIntent } from './command-intent';
 import type {
   CatalogueReportActionInput,
@@ -54,17 +56,42 @@ type CatalogueManuscriptState =
 type CatalogueAccountState =
   | { state: 'idle' | 'loading' | 'error' }
   | ({ state: 'loaded' } & CatalogueAccountInspection);
+const outcomeDelays = [1500, 3000, 6000];
+type OutcomeCheck = { state: 'checking' | 'unavailable' } | { state: 'waiting'; attempt: number };
+
 export type CatalogueReportsActionState =
   | { state: 'idle' | 'sending' | 'invalid' }
   | { state: 'uncertain' }
   | { state: 'failed'; reason: Exclude<CatalogueReportActionResult, { ok: true }>['state'] }
-  | { state: 'confirmed'; result: Extract<CatalogueReportActionResult, { ok: true }>['result'] };
+  | { state: 'confirmed'; check?: OutcomeCheck; result: Extract<CatalogueReportActionResult, { ok: true }>['result'] };
 
 export type CatalogueReportsCommandContext = {
   targetLabel?: string;
   report: CatalogueReport;
   input: CatalogueReportActionInput;
 };
+
+export function catalogueOutcomeDelay(action: CatalogueReportsActionState) {
+  return action.state === 'confirmed' && action.check?.state === 'waiting'
+    ? (outcomeDelays[action.check.attempt] ?? null)
+    : null;
+}
+
+export function catalogueActionLocked(
+  action: CatalogueReportsActionState,
+  context: CatalogueReportsCommandContext | null | undefined,
+  report: CatalogueReport | undefined,
+) {
+  if (action.state === 'sending' || action.state === 'uncertain' || action.state === 'failed') return true;
+  if (action.state !== 'confirmed') return false;
+  if (!context || !report || report.id === context.report.id) return true;
+  // A target change can affect every report for that same Subject or manuscript.
+  return (
+    action.result.kind !== 'dismissed' &&
+    report.target.kind === context.report.target.kind &&
+    report.target.id === context.report.target.id
+  );
+}
 
 export type CatalogueReportsJourneyOptions = {
   cache: QueryClient;
@@ -186,7 +213,7 @@ export function createCatalogueReportsJourney({
       actionState.result.reportId === fresh.id;
     if (!confirmedDismissal)
       reports = reports.map((item) =>
-        item.id === fresh.id
+        item.id === fresh.id && !(item.outcome !== null && fresh.outcome === null)
           ? {
               ...item,
               ...(fresh.target.kind === 'manuscript' ? { reason: fresh.reason, evidence: fresh.evidence } : {}),
@@ -313,6 +340,76 @@ export function createCatalogueReportsJourney({
     }
   }
 
+  async function checkOutcome(receipt: CatalogueReportsActionState, attempt: number) {
+    if (
+      !owner.isCurrent() ||
+      !initial.readerOrigin ||
+      receipt !== actionState ||
+      receipt.state !== 'confirmed' ||
+      !commandContext
+    )
+      return;
+    const context = commandContext;
+    const original = context.report;
+    const kind = original.target.kind === 'manuscript' ? 'manuscript' : undefined;
+    const reportId = original.id;
+    const checking = { ...receipt, check: { state: 'checking' as const } };
+    actionState = checking;
+    const ticket = owner.ticket();
+    const active = () => owner.owns(ticket) && commandContext === context && actionState === checking;
+    publish();
+    try {
+      const headers = await privateReaderHeaders(
+        initial.readerOrigin,
+        catalogueReportsReadKey(undefined, reportId, kind),
+      );
+      if (!active()) return;
+      const current = await readWithin(
+        (signal) => readPage(kind ? { reportId, targetKind: kind } : { reportId }, { headers, signal }),
+        undefined,
+        10_000,
+      );
+      if (!active()) return;
+      if (
+        current.readerBinding?.retired ||
+        current.reportId !== reportId ||
+        current.cursor !== null ||
+        current.targetKind !== kind ||
+        !(await owner.accepts(current))
+      )
+        return owner.retire();
+      if (!active()) return;
+      if (current.result.state === 'error') throw new Error('Report outcome unavailable');
+      const fresh = current.result.reports[0];
+      if (
+        current.result.state !== 'loaded' ||
+        current.result.reports.length !== 1 ||
+        !fresh ||
+        fresh.id !== reportId ||
+        fresh.target.kind !== original.target.kind ||
+        fresh.target.id !== original.target.id ||
+        fresh.revisionId !== original.revisionId ||
+        fresh.createdAt !== original.createdAt
+      )
+        return owner.retire();
+      // The security receipt concerns the target. Only this exact report can supply the disposition.
+      const previous = reports.find((item) => item.id === reportId);
+      if (!previous || (previous.outcome !== null && previous.outcome !== fresh.outcome)) return owner.retire();
+      const report = { ...original, outcome: fresh.outcome, resolvedAt: fresh.resolvedAt };
+      mergeOutcome(report);
+      commandContext = { ...context, report };
+      actionState = {
+        state: 'confirmed',
+        result: receipt.result,
+        ...(fresh.outcome === null ? { check: { state: 'waiting' as const, attempt } } : {}),
+      };
+    } catch {
+      if (!active()) return;
+      actionState = { ...receipt, check: { state: 'unavailable' } };
+    }
+    publish();
+  }
+
   async function send(input: CatalogueReportActionInput) {
     const ticket = owner.ticket();
     const attempt = ++actionGeneration;
@@ -337,7 +434,6 @@ export function createCatalogueReportsJourney({
         input.action === 'take-down' &&
         result.documentId === input.documentId
       ) {
-        // The security receipt does not confirm the report outcome. Refresh for its projection.
         actionState = { state: 'confirmed', result };
       } else if (
         result.kind === 'visibility' &&
@@ -355,6 +451,16 @@ export function createCatalogueReportsJourney({
       }
       command = null;
       identity.changed();
+      if (actionState.state === 'confirmed') reason = '';
+      if (
+        actionState.state === 'confirmed' &&
+        commandContext?.report.outcome === null &&
+        (result.kind === 'taken-down' ||
+          (result.kind === 'visibility' && input.action === 'hide' && result.visibility !== 'visible'))
+      ) {
+        await checkOutcome(actionState, 0);
+        return;
+      }
     } else if (outcome.state === 'uncertain') {
       actionState = { state: 'uncertain' };
       command = input;
@@ -391,11 +497,24 @@ export function createCatalogueReportsJourney({
     },
     isCurrent: () => !retired && owner.isCurrent(),
     select,
+    checkOutcome(receipt: CatalogueReportsActionState) {
+      if (
+        receipt.state === 'confirmed' &&
+        receipt.check?.state === 'waiting' &&
+        catalogueOutcomeDelay(receipt) !== null
+      )
+        return checkOutcome(receipt, receipt.check.attempt + 1);
+    },
     retryPage: () => (result.state === 'error' ? reload() : Promise.resolve()),
     refresh(receipt: CatalogueReportsCommandContext | null = null) {
       // A queue control rendered before a draft or command cannot consume the newer state.
       if (result.state !== 'loaded' || receipt !== commandContext || (!receipt && reason.length > 0))
         return Promise.resolve();
+      if (actionState.state === 'confirmed' && actionState.check) {
+        if (actionState.check.state === 'checking' || catalogueOutcomeDelay(actionState) !== null)
+          return Promise.resolve();
+        return checkOutcome(actionState, outcomeDelays.length);
+      }
       return reload();
     },
     retrySubject: () => (selectedId ? select(selectedId) : Promise.resolve()),
@@ -403,13 +522,15 @@ export function createCatalogueReportsJourney({
       if (
         retired ||
         result.state !== 'loaded' ||
-        actionState.state === 'sending' ||
-        actionState.state === 'uncertain' ||
-        actionState.state === 'confirmed' ||
-        actionState.state === 'failed'
+        catalogueActionLocked(
+          actionState,
+          commandContext,
+          reports.find((item) => item.id === selectedId),
+        )
       )
         return;
       reason = value;
+      commandContext = null;
       identity.changed();
       actionState = { state: 'idle' };
       publish();
@@ -419,10 +540,11 @@ export function createCatalogueReportsJourney({
         !owner.isCurrent() ||
         retired ||
         reportId !== selectedId ||
-        actionState.state === 'sending' ||
-        actionState.state === 'uncertain' ||
-        actionState.state === 'confirmed' ||
-        actionState.state === 'failed'
+        catalogueActionLocked(
+          actionState,
+          commandContext,
+          reports.find((item) => item.id === selectedId),
+        )
       )
         return;
       const report = reports.find((item) => item.id === reportId);

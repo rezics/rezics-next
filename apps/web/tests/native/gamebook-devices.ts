@@ -366,15 +366,18 @@ export async function readAcrossDevices(
     await saves.getByText('Progress deleted.', { exact: true }).waitFor();
     await saves.locator('a[href*="' + next + '"]').waitFor();
     expect(await saves.locator('a[href*="' + first + '"]').count()).toBe(0);
-    // The stale phone already displays Visit 01. A failed chapter read could also offer Reload.
-    const [late] = await Promise.all([saveResponse(phone, path), press(phone, 'Keep it to inspect the rail line')]);
+    // The stale phone already displays Visit 01. Observe the replacement save, not just the old heading.
+    const [late, empty] = await Promise.all([
+      saveResponse(phone, path),
+      saveResponse(phone, path, 'GET'),
+      press(phone, 'Keep it to inspect the rail line'),
+    ]);
     expect(late.status()).toBe(409);
     expect(generation).toBeGreaterThan(late.request().postDataJSON().input.generation);
-    const refresh = button(phone, 'Reload saved progress');
-    await refresh.waitFor();
-    const [empty] = await Promise.all([saveResponse(phone, path, 'GET'), refresh.click()]);
     expect(empty.status()).toBe(200);
     expect(await empty.json()).toMatchObject({ generation, revision: 0, cursor: 0, count: 0 });
+    await phone.getByText('Account progress has changed.', { exact: true }).waitFor();
+    expect(await button(phone, 'Keep it to inspect the rail line').isEnabled()).toBe(true);
     await phone.getByText('Visit 01', { exact: true }).waitFor();
     proof('Erasing one edition rejects a late device and preserves the second edition', { refused: late.status() });
     // Leave a second tab at Bob's private position. A fresh Library alone cannot catch stale in-memory visits.

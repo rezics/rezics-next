@@ -31,6 +31,23 @@ operation. Review and publication require an actor independent of the uploader.
    the package. A changed cut, subtitle or source requires a new package. Check verification
    separately from the editorial decision. After rejection, read the reason before appealing.
 
+## Use a Library clip
+
+In a private draft, choose the [.rezclip file from Library](../../../../../docs/capabilities/launcher/activity.md#make-a-local-clip)
+under **Choose source video**. Open **Preview local clip** to see any spoiler warning,
+game, build, optional package and release IDs, guide step and silent video. Check these
+labels against your intended work and check the rights for this use.
+
+**Use clip in this draft** selects only the rendered video locally. The notes stay on the device.
+To include the game, version and guide step in a chapter, choose **Add game, version and guide
+step as the first chapter**. This appears for an empty chapter list and a title of up to
+160 characters. Otherwise copy the details you need and shorten them. The spoiler label in
+the file is a local warning. Review the chapter text and any public description before transfer.
+
+Check conversion and the proposed tracks. Transfer, retention, audience and publication
+still follow the private package and independent review steps above. The original recording
+and the saved file remain independent of the submission.
+
 ## Offer a game gallery copy
 
 Open the specific trailer or gameplay entry in the game’s Global gallery.
@@ -89,7 +106,11 @@ in a Realm also requires public visibility. The work link keeps the selected Rea
 catalogue can resolve its current reading. Schedule within the rights window. For a
 replacement, choose an active or scheduled release on the same work. The confirmation
 shows the previous release and the proposed package. Replacement preserves
-the previous audience, Realm, Context and featured setting. Withdrawing one release leaves
+the previous audience, Realm, Context and featured setting. After confirmation, check
+**Previous release** and **New release**. For a scheduled switch, the previous active
+release should end when the new one starts. Studio uses the destination readback and
+one read of the previous package. Retry a failed read without publishing again. A new
+release must be unique among additions in the same scope since review. Withdrawing one release leaves
 other releases intact. Restoring it creates a new release subject to current rights.
 
 ## Restrict a work or a package
@@ -113,14 +134,17 @@ also checks the approved digest. A withdrawal or replacement pins the exact rele
 
 ## Recover a saved change
 
-If the outcome is unknown, keep the visit open and choose **Retry the same operation**.
-Studio retains the request, expected revisions and idempotency key together. After a
-revision conflict, reload and inspect the current state before acting.
+If Studio cannot confirm a change or the revision has changed, it checks the named submission
+or work once and keeps the original form. Compare the current record before giving up your edits.
+The current state alone cannot prove which request succeeded. **Retry the same operation** uses
+the original input, expected revisions and idempotency key to recover an unknown result.
+Studio never sends that request again on its own.
 
-When Studio says the change was saved, use **Refresh**. This reads the current record.
-After a saved transfer start, leave the file open in this tab. Conversion can continue
-only on the same empty session with the expected revision, cut and plan. After a saved
-submission for verification, Studio clears its upload checkpoint. Refresh to see progress.
+An acknowledged change without a record triggers a fresh read. If that read fails, **Retry**
+reads only the record. A new submission without a returned ID opens **My videos**.
+Keep the file in this tab after a saved transfer start. Conversion can continue only on
+the same empty session with the expected revision, cut and plan. Submitting for verification
+clears the upload checkpoint and starts checking progress.
 
 ## Work per visit
 
@@ -129,14 +153,16 @@ submission. A direct work visit reads one Subject preview and one policy without
 submissions. A gallery intake reads one additional holder preview and checks the named placement
 and its current limits once per selection. The queue never looks up individual gallery placements.
 A work action from a submission reads the policy only when opened and refreshes
-the submission on success. Queue and replacement pages scan up to 12 records. The part
-inventory reads up to 128 rows. A cut comparison reads one resolver page per action, including
-the disclosed external destinations on the first page and up to 12 hosted releases per page.
-Studio groups by cut ID within that page after resolving conflicting provider claims. Paging
-retains eight prior cursor positions and one page of results per list. Follow the next page
-even when the current page has no eligible replacement.
+the submission on success. Queue and replacement pages scan up to 12 records each. Part
+inventory pages hold up to 128 rows. A cut comparison includes disclosed external destinations
+on the first page and up to 12 hosted releases per page. Studio groups by cut ID within that
+page after resolving conflicting provider claims. These lists read up to four pages per turn
+through empty results, including pages with no eligible replacement. They stop at the first
+choice and retain eight prior visible positions and one page of results per list.
 Each selected Realm uses the existing signed-in setup read, one Realm plus at most one
-action batch. A visible verifying submission refreshes after ten seconds. No background list polling runs.
+action batch. Verification checks one submission at ten-second intervals, up to five times.
+The checks pause while hidden or offline and stop during a decision, on failure or when
+verification ends. **Refresh** can start another bounded check after the limit.
 
 A transfer keeps the [producer](../../video/producer/README.md) window of two parts.
 A master download streams one authorized part at a time to a user-selected file.

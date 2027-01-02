@@ -117,6 +117,20 @@
       ]
     },
     {
+      "path": "apps/blog/src",
+      "extensions": [".ts", ".tsx"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    { "path": "apps/web/.storybook/catalogues.ts", "extensions": [".ts"] },
+    {
       "path": "apps/web/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql", ".css", ".json", ".svg"],
       "exclude": [
@@ -220,6 +234,7 @@
         "**/stories/**"
       ]
     },
+    { "path": "apps/developer-hub/src", "extensions": [".ts", ".css", ".html"] },
     {
       "path": "apps/handbook/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg", ".astro"],
@@ -315,6 +330,58 @@
     {
       "path": "apps/web/public/sdk",
       "extensions": [".ts", ".js"]
+    },
+    {
+      "path": "packages/blog-cli/src",
+      "extensions": [".ts", ".tsx"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/blog-runtime/src",
+      "extensions": [".ts", ".tsx", ".css"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/blog-theme/src",
+      "extensions": [".ts", ".tsx", ".css"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/blog/src",
+      "extensions": [".ts", ".tsx"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
     },
     {
       "path": "packages/auth-contract/src",
@@ -551,14 +618,24 @@
       "extensions": [".ts"],
       "exclude": []
     },
+    { "path": "scripts/development-sites.ts", "extensions": [".ts"] },
     {
       "path": "scripts/docs-research.ts",
       "extensions": [".ts"]
     },
     {
+      "path": "scripts/guide-search.ts",
+      "extensions": [".ts"]
+    },
+    {
       "path": "scripts/handbook.ts",
       "extensions": [".ts"]
-    }
+    },
+    {
+      "path": "scripts/journeys/index.ts",
+      "extensions": [".ts"]
+    },
+    { "path": "scripts/journeys/read.ts", "extensions": [".ts"] }
   ],
   "modules": [
     {
@@ -1066,7 +1143,9 @@
         "kernel-search-contract",
         "kernel-semantic-contract",
         "search-text",
-        "kernel-problem"
+        "kernel-problem",
+        "blog",
+        "auth-contract"
       ],
       "capabilities": ["content"],
       "postgresPaths": ["services/kernel/src/content/**"],
@@ -2160,6 +2239,7 @@
       ],
       "publicEntries": [
         "services/kernel/src/presence/authority.ts",
+        "services/kernel/src/presence/play.ts",
         "services/kernel/src/presence/ports.ts",
         "services/kernel/src/presence/runtime.ts",
         "services/kernel/src/presence/service.ts",
@@ -2738,6 +2818,7 @@
         "apps/web/src/library/resources/page.tsx",
         "apps/web/src/library/collections/editor/collection-add-review.tsx",
         "apps/web/src/library/collections/collection-choice.ts",
+        "apps/web/src/library/collections/collection-visit-pages.tsx",
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
         "apps/web/src/library/continue/chapter-marks.ts",
         "apps/web/src/library/continue/chapter-mark-sync.ts",
@@ -2873,11 +2954,14 @@
         "apps/web/src/library/save-destination-page.ts",
         "apps/web/src/library/subject-slot-contract.ts",
         "apps/web/src/library/subject-slot-read.ts",
+        "apps/web/src/library/game-backlog/session-fields.tsx",
+        "apps/web/src/library/playlog.ts",
         "apps/web/src/library/released-profile.ts",
         "apps/web/src/library/realm-follow.server.ts",
         "apps/web/src/library/home-follow.tsx",
         "apps/web/src/library/continue/video-position-sync.ts",
-        "apps/web/src/library/video-positions.tsx"
+        "apps/web/src/library/video-positions.tsx",
+        "apps/web/src/library/wish-alerts/poll.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -2907,6 +2991,7 @@
         "apps/web/src/library/private-follow-counts-page.tsx",
         "apps/web/src/library/page-status.tsx",
         "apps/web/src/library/game-backlog/visual-novels.tsx",
+        "apps/web/src/library/wish-alerts/inbox.tsx",
         "apps/web/src/library/reading-shelf/view.tsx",
         "apps/web/src/library/record-entries.tsx",
         "apps/web/src/library/saved-records.tsx",
@@ -3012,18 +3097,34 @@
       "kind": "UI/transport library",
       "owner": "search",
       "paths": [
+        "apps/web/src/search/read-batches.ts",
+        "apps/web/src/search/read-sparse-windows.ts",
+        "apps/web/src/search/search-window/progress.tsx",
+        "apps/web/src/search/use-sparse-navigation.ts",
         "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
-        "apps/web/src/search/search-retry-focus.ts"
+        "apps/web/src/search/search-retry-focus.ts",
+        "apps/web/src/search/use-admitted-page-trail.ts",
+        "apps/web/src/search/visited-page-navigation.tsx",
+        "apps/web/src/search/visited-pages.ts"
       ],
       "publicEntries": [
+        "apps/web/src/search/read-batches.ts",
+        "apps/web/src/search/read-sparse-windows.ts",
+        "apps/web/src/search/search-window/progress.tsx",
+        "apps/web/src/search/use-sparse-navigation.ts",
         "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
-        "apps/web/src/search/search-retry-focus.ts"
+        "apps/web/src/search/search-retry-focus.ts",
+        "apps/web/src/search/use-admitted-page-trail.ts",
+        "apps/web/src/search/visited-page-navigation.tsx",
+        "apps/web/src/search/visited-pages.ts"
       ],
       "allowedDependencies": ["ui", "web-localization"],
       "capabilities": []
@@ -3043,6 +3144,10 @@
         "apps/web/src/features/catalogue/source-concept-explorer/meaning.tsx"
       ],
       "excludes": [
+        "apps/web/src/search/read-batches.ts",
+        "apps/web/src/search/read-sparse-windows.ts",
+        "apps/web/src/search/search-window/progress.tsx",
+        "apps/web/src/search/use-sparse-navigation.ts",
         "apps/web/src/search/operator-preference.ts",
         "apps/web/src/search/personal-recovery/**",
         "apps/web/src/features/pages/curation-opening-read/**",
@@ -3070,21 +3175,33 @@
         "apps/web/src/features/pages/source-concept-view.tsx",
         "apps/web/src/features/pages/catalogue-detail-view.tsx",
         "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
         "apps/web/src/search/search-retry-focus.ts",
+        "apps/web/src/search/use-admitted-page-trail.ts",
+        "apps/web/src/search/visited-page-navigation.tsx",
+        "apps/web/src/search/visited-pages.ts",
         "apps/web/src/features/pages/agent-actions.ts",
         "apps/web/src/features/pages/agent.tsx",
         "apps/web/src/features/pages/agent-queries.ts",
         "apps/web/src/features/pages/agent-reader.tsx"
       ],
       "publicEntries": [
+        "apps/web/src/features/pages/account-list-progress.tsx",
+        "apps/web/src/features/pages/catalogue-read.ts",
+        "apps/web/src/features/pages/rating-retry-admission.ts",
+        "apps/web/src/search/search-recovery.ts",
         "apps/web/src/features/pages/connect-choices.server.ts",
         "apps/web/src/features/pages/connect-discussions.server.ts",
         "apps/web/src/features/pages/script-release.server.ts",
         "apps/web/src/search/discovery-public-links.ts",
+        "apps/web/src/search/events/timeline.tsx",
+        "apps/web/src/search/events/relation-fields.tsx",
+        "apps/web/src/search/events/page.tsx",
         "apps/web/src/features/pages/subject-community-navigation.ts",
+        "apps/web/src/features/pages/forward-credit-return.ts",
         "apps/web/src/features/pages/subject-discussion-actions.ts",
         "apps/web/src/features/pages/subject-discussion-view.tsx",
         "apps/web/src/features/pages/showcase-people/presentation.tsx",
@@ -3178,7 +3295,6 @@
         "apps/web/src/features/pages/source-concept-reading/works-route.ts",
         "apps/web/src/features/pages/home-route-view.tsx",
         "apps/web/src/features/pages/subject-page-composition.ts",
-        "apps/web/src/search/catalogue-page-navigation.tsx",
         "apps/web/src/search/catalogue-scope.tsx",
         "apps/web/src/search/header-search/preset.tsx",
         "apps/web/src/search/header-search/page-find.ts",
@@ -3187,8 +3303,6 @@
         "apps/web/src/search/results.tsx",
         "apps/web/src/search/search-read-timeout.ts",
         "apps/web/src/search/typeahead.tsx",
-        "apps/web/src/search/visited-page-navigation.tsx",
-        "apps/web/src/search/visited-pages.ts",
         "apps/web/src/features/pages/subject-page-cover.tsx",
         "apps/web/src/features/pages/work-shelf.tsx",
         "apps/web/src/search/advanced-admission.ts",
@@ -3573,6 +3687,7 @@
         "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
+        "apps/web/src/settings/mounted-preferences.ts",
         "apps/web/src/inbox/index.ts",
         "apps/web/src/inbox/watched-replies.ts",
         "apps/web/src/settings/auth-management.ts",
@@ -3627,6 +3742,7 @@
         "apps/web/src/settings/settings-page.tsx"
       ],
       "allowedDependencies": [
+        "development-sites",
         "web-presence",
         "auth-contract",
         "client",
@@ -3644,6 +3760,7 @@
         "web-publishing-references",
         "web-account-reference",
         "web-localization",
+        "web-search-presentation",
         "web-settings-navigation",
         "web-settings-session"
       ],
@@ -3695,6 +3812,7 @@
         "web-app",
         "web-content",
         "web-search",
+        "web-search-presentation",
         "content-edition-contract",
         "web-localization"
       ],
@@ -3716,6 +3834,12 @@
         "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
+        "apps/web/src/community/realm-community/pin-refresh.ts",
+        "apps/web/src/moderation/reports-read.ts",
+        "apps/web/src/ratings/personal-questions/uncertain-answer.tsx",
+        "apps/web/src/threads/hosted-reading-body.tsx",
+        "apps/web/src/threads/own-drafts/inventory.ts",
+        "apps/web/src/threads/own-drafts/preparation.tsx",
         "apps/web/src/threads/thread-href.ts",
         "apps/web/src/threads/authoring-limits.ts",
         "apps/web/src/threads/post-link.ts",
@@ -3723,6 +3847,7 @@
         "apps/web/src/threads/subject-discussion-selection.ts",
         "apps/web/src/threads/board-question-status.ts",
         "apps/web/src/threads/publication-scope.ts",
+        "apps/web/src/threads/play-review.tsx",
         "apps/web/src/threads/answer-origin.ts",
         "apps/web/src/threads/prose-prefix.ts",
         "apps/web/src/threads/subject-boards/preview-scope.tsx",
@@ -3897,7 +4022,10 @@
         "apps/web/src/media/share-card-projection.ts",
         "apps/web/src/media/cover-metadata.ts",
         "apps/web/src/video/transport/index.ts",
-        "apps/web/src/video/transport/native.ts"
+        "apps/web/src/video/transport/native.ts",
+        "apps/web/src/threads/reply-entry.tsx",
+        "apps/web/src/threads/portable-writing-controls.tsx",
+        "apps/web/src/threads/blog-image-upload.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
@@ -3987,7 +4115,8 @@
         "web-search-presentation",
         "web-asset-labels",
         "web-settings-navigation",
-        "web-routed-id"
+        "web-routed-id",
+        "blog"
       ],
       "capabilities": ["content-pages"]
     },
@@ -4008,6 +4137,7 @@
         "web-app",
         "web-localization",
         "web-search",
+        "web-search-presentation",
         "web-semantic"
       ],
       "capabilities": ["import-pages"]
@@ -4056,6 +4186,7 @@
         "apps/web/src/subject/introduction-choices.ts"
       ],
       "publicEntries": [
+        "apps/web/src/features/zones/manage/model.ts",
         "apps/web/src/features/catalogue/type-directory.ts",
         "apps/web/src/features/catalogue/collection-designation.tsx",
         "apps/web/src/features/catalogue/isbn-edition-facts.tsx",
@@ -4069,6 +4200,8 @@
         "apps/web/src/features/catalogue/game-create-path.ts",
         "apps/web/src/features/catalogue/game-reader/entry.tsx",
         "apps/web/src/features/catalogue/game-reader/model.ts",
+        "apps/web/src/features/catalogue/game-reader/release-match.ts",
+        "apps/web/src/features/catalogue/specialist-layout.ts",
         "apps/web/src/features/catalogue/game-reader/reading/lead.tsx",
         "apps/web/src/features/catalogue/manga-reader/entry.tsx",
         "apps/web/src/features/catalogue/manga-reader/model.ts",
@@ -4395,7 +4528,8 @@
         "web-content",
         "web-localization",
         "web-opening-scenario",
-        "web-search"
+        "web-search",
+        "web-search-presentation"
       ],
       "capabilities": ["opening-participation", "opening-studio"],
       "excludes": ["apps/web/src/openings-studio/scenario-sync.ts", "apps/web/src/openings-studio/scenario.ts"]
@@ -4429,6 +4563,7 @@
         "web-content",
         "web-library",
         "web-localization",
+        "web-search-presentation",
         "web-performance"
       ],
       "capabilities": ["staff-workspace"]
@@ -4459,6 +4594,7 @@
         "web-public-collection-discovery-contract",
         "web-search",
         "web-search-contract",
+        "web-search-presentation",
         "subject-canonical-lifetime",
         "web-semantic",
         "web-staff",
@@ -4580,6 +4716,7 @@
         "apps/web/src/subject/introduction-choices.ts"
       ],
       "publicEntries": [
+        "apps/web/src/editor/localized-document-body.tsx",
         "apps/web/src/account-sync/dispatcher.ts",
         "apps/web/src/account-sync/index.tsx",
         "apps/web/src/account-sync/selection.tsx",
@@ -4601,6 +4738,7 @@
         "apps/web/src/features/feed/feed-results.tsx",
         "apps/web/src/features/feed/pill-class.ts",
         "apps/web/src/features/feed/work-byline.tsx",
+        "apps/web/src/features/feed/book-card-tags.tsx",
         "apps/web/src/books/catalogue/shelf-link.tsx",
         "apps/web/src/books/catalogue/route.tsx",
         "apps/web/src/books/catalogue/zone-bar.tsx",
@@ -4710,6 +4848,7 @@
         "apps/web/src/editor/labels.ts",
         "apps/web/src/editor/command-labels.ts",
         "apps/web/src/editor/preference-version.ts",
+        "apps/web/src/editor/browser-writing-preference.ts",
         "apps/web/src/books/catalogue/isbn-intake.ts",
         "apps/web/src/atlas/atlas-block.ts",
         "apps/web/src/atlas/address.ts",
@@ -4774,6 +4913,7 @@
         "apps/web/src/shell/product-navigation.ts",
         "apps/web/src/shell/reviewed-text.ts",
         "apps/web/src/subject/choice-search.ts",
+        "apps/web/src/subject/event-time.ts",
         "apps/web/src/subject/pasted-reference.ts",
         "apps/web/src/subject/step-locator.ts",
         "apps/web/src/books/catalogue/empty-shelf.tsx",
@@ -4818,6 +4958,8 @@
         "apps/web/src/shell/zone-panels.tsx",
         "apps/web/src/shell/cover-credit.tsx",
         "apps/web/src/shell/history-return-focus.ts",
+        "apps/web/src/shell/list-return.ts",
+        "apps/web/src/shell/use-document-withdrawal.ts",
         "apps/web/src/shell/navigation.ts",
         "apps/web/src/shell/page-content.tsx",
         "apps/web/src/shell/closed.tsx",
@@ -4871,6 +5013,7 @@
         "apps/web/src/books/reader/estimates.ts",
         "apps/web/src/books/reader/link.tsx",
         "apps/web/src/books/reader/native-contents.tsx",
+        "apps/web/src/books/reader/native-passage-bookmarks.ts",
         "apps/web/src/books/reader/native-source.ts",
         "apps/web/src/books/reader/native-visit.ts",
         "apps/web/src/books/reader/public-opening-value.ts",
@@ -4890,7 +5033,10 @@
         "apps/web/src/subject/relation-summary.ts",
         "apps/web/src/knowledge/subject-discovery.tsx",
         "apps/web/src/discovery/occupations.ts",
+        "apps/web/src/economy/amount.ts",
         "apps/web/src/economy/library-offers.tsx",
+        "apps/web/src/economy/wish-offers.ts",
+        "apps/web/src/open-source-market/game-links.ts",
         "apps/web/src/favorites/address.ts",
         "apps/web/src/favorites/menu.tsx",
         "apps/web/src/favorites/post.ts",
@@ -4925,7 +5071,8 @@
         "apps/web/src/video/comments.tsx",
         "apps/web/src/video/document-editor.tsx",
         "apps/web/src/account-sync/labels.ts",
-        "apps/web/src/video/pasted-link.ts"
+        "apps/web/src/video/pasted-link.ts",
+        "apps/web/src/blog/bridge/links.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4935,6 +5082,10 @@
         "apps/web/src/atlas/studio.tsx",
         "apps/web/src/benchmarks/address.ts",
         "apps/web/src/benchmarks/workspace.tsx",
+        "apps/web/src/blog/admin/index.ts",
+        "apps/web/src/blog/bridge/routes.ts",
+        "apps/web/src/blog/bridge/viewer.tsx",
+        "apps/web/src/blog/editor/index.ts",
         "apps/web/src/books/opening-count-review.tsx",
         "apps/web/src/books/reader/downloaded-chapters.tsx",
         "apps/web/src/books/reader/native-offline.tsx",
@@ -4979,6 +5130,7 @@
         "apps/web/src/messaging/realtime-port.ts",
         "apps/web/src/narrata/play-route.ts",
         "apps/web/src/narrata/playback.tsx",
+        "apps/web/src/open-source-market/project-builds.tsx",
         "apps/web/src/open-source-market/project-release.tsx",
         "apps/web/src/platform/exposure/actions.ts",
         "apps/web/src/platform/exposure/page.tsx",
@@ -5004,6 +5156,7 @@
         "apps/web/src/studio/video/visit.tsx"
       ],
       "allowedDependencies": [
+        "development-sites",
         "interactive-web",
         "web-presence",
         "account-sync",
@@ -5036,6 +5189,7 @@
         "web-performance-verification-contract",
         "web-search",
         "web-search-contract",
+        "web-search-presentation",
         "web-semantic",
         "conversation-export",
         "geo-contract",
@@ -5049,7 +5203,9 @@
         "web-localization",
         "web-asset-labels",
         "web-settings-navigation",
-        "web-routed-id"
+        "web-routed-id",
+        "blog",
+        "blog-theme"
       ],
       "capabilities": ["web-interface"]
     },
@@ -5115,12 +5271,37 @@
       "capabilities": ["game-save-connection"]
     },
     {
+      "id": "development-sites",
+      "kind": "contract",
+      "owner": "platform",
+      "paths": ["scripts/development-sites.ts", "apps/web/.storybook/catalogues.ts"],
+      "publicEntries": ["scripts/development-sites.ts", "apps/web/.storybook/catalogues.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "developer-hub",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["apps/developer-hub/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["development-sites"],
+      "capabilities": []
+    },
+    {
       "id": "handbook",
       "kind": "adapter",
       "owner": "platform",
-      "paths": ["apps/handbook/src/**", "scripts/docs-research.ts", "scripts/handbook.ts"],
+      "paths": [
+        "apps/handbook/src/**",
+        "scripts/docs-research.ts",
+        "scripts/guide-search.ts",
+        "scripts/handbook.ts",
+        "scripts/journeys/index.ts",
+        "scripts/journeys/read.ts"
+      ],
       "publicEntries": [],
-      "allowedDependencies": ["ui"],
+      "allowedDependencies": ["development-sites", "ui"],
       "capabilities": ["handbook-publishing"]
     },
     {
@@ -5513,6 +5694,51 @@
       "capabilities": []
     },
     {
+      "id": "blog",
+      "kind": "core",
+      "owner": "content",
+      "paths": ["packages/blog/src/**"],
+      "publicEntries": ["@rezics/blog", "@rezics/blog/feeds"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": ["publisher-page-contract", "page-classification"]
+    },
+    {
+      "id": "blog-theme",
+      "kind": "UI/transport library",
+      "owner": "content",
+      "paths": ["packages/blog-theme/src/**"],
+      "publicEntries": ["@rezics/blog-theme", "@rezics/blog-theme/styles.css"],
+      "allowedDependencies": ["blog", "editor"],
+      "capabilities": ["blog-themes"]
+    },
+    {
+      "id": "blog-runtime",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["packages/blog-runtime/src/**"],
+      "publicEntries": ["@rezics/blog-runtime", "@rezics/blog-runtime/bundle"],
+      "allowedDependencies": ["blog", "blog-theme", "client", "document", "document-schema", "editor"],
+      "capabilities": ["blog-site-rendering"]
+    },
+    {
+      "id": "blog-cli",
+      "kind": "composition root",
+      "owner": "content",
+      "paths": ["packages/blog-cli/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["blog", "blog-runtime", "blog-theme", "client", "document"],
+      "capabilities": ["blog-author-cli"]
+    },
+    {
+      "id": "blog-server",
+      "kind": "composition root",
+      "owner": "content",
+      "paths": ["apps/blog/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["blog-runtime"],
+      "capabilities": ["standalone-blog-site"]
+    },
+    {
       "id": "openings",
       "kind": "core",
       "owner": "content",
@@ -5729,7 +5955,7 @@
         "@rezics/definitions/rating-target",
         "@rezics/definitions/vndb-work-tag-snapshot"
       ],
-      "allowedDependencies": ["document-schema"],
+      "allowedDependencies": ["calendar-contract", "document-schema"],
       "capabilities": ["definitions"]
     },
     {
@@ -5863,12 +6089,22 @@
       "capabilities": ["document-rendering"]
     },
     {
+      "id": "calendar-contract",
+      "kind": "contract",
+      "owner": "semantic",
+      "paths": ["packages/filter/src/calendar-date.ts"],
+      "publicEntries": ["@rezics/filter/calendar"],
+      "allowedDependencies": [],
+      "capabilities": ["calendar-intervals"]
+    },
+    {
       "id": "filter",
       "kind": "core",
       "owner": "semantic",
       "paths": ["packages/filter/src/**"],
+      "excludes": ["packages/filter/src/calendar-date.ts"],
       "publicEntries": ["@rezics/filter"],
-      "allowedDependencies": [],
+      "allowedDependencies": ["calendar-contract"],
       "capabilities": ["filtering"]
     },
     {
@@ -5968,12 +6204,16 @@
         "@rezics/client/music-library",
         "@rezics/client/subject-choice",
         "@rezics/client/about-search",
+        "@rezics/client/event-search",
         "@rezics/client/feed-tuning",
         "@rezics/client/offline-queue",
         "@rezics/client/problem",
         "@rezics/client/question-management-schemas",
         "@rezics/client/reading-finish",
-        "@rezics/client/video"
+        "@rezics/client/video",
+        "@rezics/client/blog",
+        "@rezics/client/agent",
+        "@rezics/client/personal-store"
       ],
       "allowedDependencies": [
         "library-contract",
@@ -6002,7 +6242,8 @@
         "operations",
         "operations-resource",
         "progress",
-        "search-text"
+        "search-text",
+        "blog"
       ],
       "capabilities": ["typed-client"]
     },

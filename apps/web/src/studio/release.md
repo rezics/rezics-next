@@ -26,9 +26,10 @@ keep their recovery controls.
 
 Open **Review one chapter for publication** on a released original Book and choose
 **Compare outlines**. This optional [serial review](../../../../docs/research/product-visits/releaseaudit.md)
-can start before any chapters have been selected. Use **Continue comparison** until all
-three lists finish. Retry a failed page in place. Only then do **Draft only** and
-**Published only** have a meaning. Withheld slots remain present and unverifiable.
+can start before any chapters have been selected. It follows the two outlines and
+saved drafts together. Stop and resume in place or retry an interrupted page. Only
+the complete comparison can identify **Draft only** and **Published only**.
+Withheld slots remain present and unverifiable.
 
 - Filter by title or by a one-based position in either outline. Numbers include parts.
   The same placement ID joins both sides even after a move or rename. A position change
@@ -37,24 +38,28 @@ three lists finish. Retry a failed page in place. Only then do **Draft only** an
 - **Open saved draft** visits a newer or otherwise different private save at that
   placement in another tab. A private save does not change the chosen outline version.
   Counts include saved chapter drafts outside the outline. Only placements get rows.
-- **Compare translations** checks the language lists for one paired chapter. Continue
-  until both finish. Language differences found so far stay in the filter for this
+- **Compare translations** follows both language lists for one paired chapter.
+  Language differences found so far stay in the filter for this
   comparison. An unchecked chapter may still have different translations.
 - **Review correction** and **Review addition** reopen the observed chapter in the
   [single-chapter workflow](outline-editing.md#review-and-publish-one-exact-chapter).
-  Reread the exact version, choose any required destination and review before confirming.
+  The exact version opens with the selection. Choose the destination and review before confirming.
   A correction keeps the published placement and title. Use whole-Book preparation for
   structural changes. Reader links require anonymous release admission and open the
   exact published occurrence in another tab. The reader checks access again.
 
 **Back to comparison** keeps the filter and placement for this visit. Leave an active
-review with **Edit review** first. Refresh after other edits. A changed outline or release
-invalidates the comparison. Saving an unattached private revision need not advance either
-outline, so the observed list of saved drafts can age independently.
+review with **Edit review** first. If the draft or release changes during the initial
+scan, a comparison without a chapter choice or outstanding command starts over once
+with the current outlines. A second change or a choice already in progress requires
+a fresh review. Reopen the overview to see newer unattached private saves, which
+can change independently of either outline.
 
-Each step reads at most 12 pages of 20 headers per stream, with a viewer and pointer
-check before continuing and at completion. Each translation step reads up to one page
-on each side. The comparison retains metadata and opaque cursors in visit memory.
+Each run follows up to three groups of 12 pages of 20 headers per stream. It checks
+the viewer and both pointers at each group and before reporting a result. A translation
+run reads up to four pages on each side. Hidden or offline visits pause before the
+next read. **Continue comparison** resumes after a stop or at the run limit.
+The comparison retains metadata and opaque cursors in visit memory.
 The join and filters are linear in the observed headers. Only ten rows render at once.
 No chapter bodies are scanned. The action reopens the original pages and verifies the
 selected occurrence and version. The point command still checks both expected revisions.
@@ -116,13 +121,14 @@ state and, for revoke, the exact receipt ID. Whole-release preparation is unchan
 ## Private Book release preparation
 
 Choose **Prepare the whole Book** and review the exact draft and latest release record. A record can
-describe a withdrawal. **Use these exact versions** fixes the catalogue, draft and expected release
-for this preparation. Choose **Start whole-draft preparation** or prepare an explicit selection.
-The new stage starts paused. Choose **Resume preparation** to advance through the saved sources.
+describe a withdrawal. Choosing the whole draft or starting a selection binds both displayed versions.
+Whole-draft preparation and freezing a nonempty selection run through native pages in sequence.
 Only a candidate with complete coverage offers **Seal private candidate**. Activation is separate.
 
-**Resume preparation** changes in place to **Pause after this step** so a keyboard user can
-pause while an advance is waiting for its reply. The issued step settles and the loop stops before sending another.
+**Pause after this step** lets an issued step settle before stopping. Resume in place or from
+a reopened stage. A matching retry resumes a previously requested build only after acknowledgement.
+Hidden or offline visits wait between steps. An unchanged public checkpoint pauses the build,
+except while the server advances up to 64 consecutive private gamebook or language pages.
 If the author moves focus while waiting, the phase update preserves that choice.
 An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to
 the private Studio URL. Placements, command bodies and credentials stay out of browser storage and the address.
@@ -142,20 +148,24 @@ under current admission. Activation remains a separate outcome.
 
 ### Selected release preparation
 
-Selected release preparation uses the same lifecycle with one exact draft outline window and one pending
-page batch. Each batch keeps its routed ID, idempotency key and exact operands until acknowledged; an unknown append
-must resolve before navigation, new choices or freeze. Only native counts describe retained input, including duplicate
-settlement. Input must be nonempty and explicitly frozen before building; withdrawal remains the separate action.
-Ancestors must be selected explicitly, and native incomplete, missing-ancestor and stale-source results require fresh
-review and a new stage. Account, source, draft and visit replacement retire the window and discard late replies.
-Collecting progress returns only the stage's immutable source revision, expected draft and expected release
-IDs. After reload, Studio reads the current owned Book, compares both current pointers, then opens one bounded outline
-page at the retained source revision. A changed pointer requires fresh review; native append checks both pointers,
-while an exact prior receipt still replays. Older receipts can omit these additive IDs; the client reads fresh
-progress for the binding before opening a page. No current draft is substituted and no selected-ID listing is added.
+Choose chapters from one exact draft outline page. Studio proposes the required parts by name
+before submitting any new choices. Clearing a chapter drops its unused suggestions. A proposed
+batch contains at most 20 current rows and 492 previously seen part addresses with their titles.
+If ancestry cannot be confirmed, save the current choices and include any missing parts from their
+pages. Native settlement enforces explicit closure and rejects duplicates or missing targets.
 
-After reload, the acknowledged count and the current draft page show what can be continued. Checkboxes only
-represent unsent choices on that page. Technical details hold input and stage identifiers, placement and parent
+**Add and prepare selection** closes the nonempty selection after the exact batch is acknowledged.
+**Add and go to next page** uses the same receipt to open the next outline window. An interrupted
+batch keeps its operands, destination and original key until resolved. With saved choices and
+no new checks, **Prepare saved selection** continues the stage. Withdrawal is a separate action.
+
+After reload, Studio checks the current owner and both pinned versions before opening the original
+draft. When the visit cannot account for every saved ID in its bounded memory, it checks only
+the available addresses on the current page against native progress. Saved rows stay checked and
+cannot be submitted again. The stage lock compares the observed input count on append and freeze.
+A changed stage stops the operation. Session, source or visit changes retire any outstanding work.
+
+Technical details hold input and stage identifiers, placement and parent
 addresses and the source document. Available chapter choices show the pinned default body revision and its
 declared language from that outline page.
 Adding an occurrence submits its default body and all associated language alternatives together.
@@ -167,18 +177,40 @@ operations. `hosted-release-activation-actions.ts` binds the existing injectable
 that transport to `HostedReleasePreparationEntry.activation`. Point publication stays independent.
 One visit retains the exact catalogue, stage, source,
 sealed candidate generation and previous release.
-Each explicit check advances one native page of at most 20 targets; pause retains the candidate, and a native restart
-uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
-The final Activate action is separate. Progress, pass identity and decimal counts come from native replies.
+Choose **Check this sealed candidate** once to check the entire authority pass.
+Studio advances one page of at most 20 targets at a time while the visit is visible and online.
+Pause lets the issued step finish. Resume continues the same pass. Refusal, an unknown result, stalled counts, restart and session changes stop the loop.
+A native restart uses explicit advance to reset authority without preparing or sealing again. Readiness never activates a release.
+The final Activate action is separate. After a receipt, verify the current publication and
+public reader automatically. Keep manual readback for failed verification or a mismatch. A lost
+activation response checks current publication once without inferring a receipt or admitting a reader. Progress, pass identity and decimal counts come from native replies.
 
 Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
 page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
-the returned source revision and publication before showing added, changed or removed chapter-language targets.
+the returned source revision and publication before showing outline and chapter-language changes.
+When a page contains only outline changes, stop for review. Match by occurrence ID and show the part
+or chapter, its parent and the one-based position in each full outline, including parts. A move
+or a renamed part alone does not indicate a changed chapter body.
 Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
 order. A details-only change requires matching source kind, source IDs, revision and digest.
 Show the change, language, titles and default or alternative role first. Technical details provide the exact
 occurrence, source IDs, revisions and digests for both sides. Unavailable entries carry no language or body
-metadata. A page can contain no changes and still have a continuation.
+metadata. Once the author requests changes, Studio advances through unchanged pages until
+there is a change or the review ends. Pause after a step or reopen the sealed preparation on this
+device, including after closing the tab. Choose **Continue comparison** to resume or **Return to
+the first page** to start over. A page with changes reopens at its start until the author requests
+another page. Each open review keeps its own current position and up to eight prior addresses.
+Count each successfully read window, including unchanged ones. Returning to an earlier page stops
+at that exact window. A saved position without local visit history reopens without a page number.
+
+Studio saves one opaque checkpoint per account, authentication epoch and Book in local storage.
+It requires the same stage, candidate generation, source revision and previous publication.
+The hint distinguishes a paused scan from a page the writer chose to revisit.
+A retry or a new visit stops on that page even when it contains no changes.
+No title, chapter text or permission travels with it. The server rechecks the selection and access
+on each read. A rejected position clears the hint and offers the first page. A changed selection
+requires reopening preparation. Temporary read failures allow retry at the same position.
+If device storage is unavailable the position lasts for this visit.
 Comparison reads never advance the authority pass or send an activation command. If the opening is private,
 the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
 A Book started from a Post keeps the article publication flow.
@@ -190,7 +222,7 @@ admission can offer the shared reader link. The sealed candidate supplies nonemp
 generation. Readback retry does not resend activation or discard its receipt. A changed current release, private
 opening, absent public admission or empty candidate offers no link. Session, credential, source, catalogue, stage,
 candidate or locale replacement retires the visit, aborts its requests and discards private effects and late replies.
-The private URL and device hint carry a stage locator. The activation command, key and receipt stay in memory.
+The private URL carries the stage locator. The activation command, key and receipt stay in memory.
 
 Content owns the [activation semantics](../../../../services/kernel/src/content/hosted-preparation.md#release-candidate-disposition-and-acceptance)
 and the producer mounted by `hosted-chapters-routes.ts`. The generated stage at

@@ -103,7 +103,9 @@ export function discoveryPage(
     ],
   };
   const paging: AssetPaging = {
-    next: result.next ? zoneVisitHref({ ...visit, cursor: result.next, focus: node }) : undefined,
+    current: visit.cursor,
+    offered: result.next,
+    href: (cursor) => (cursor ? zoneVisitHref({ ...visit, cursor, focus: node }) : scope.href(selection)),
   };
   const spotlights = tiles
     .filter((tile) => tile.cover)
@@ -128,7 +130,6 @@ export function discoveryPage(
     paging,
     spotlights,
     feature,
-    first: visit.cursor ? scope.href(selection) : undefined,
   };
 }
 export type NativeAssetPage = NonNullable<ReturnType<typeof discoveryPage>>;
@@ -236,7 +237,7 @@ export function ZoneAssetPage({
   pinned: boolean;
   embedded: boolean;
 }) {
-  const { scope, first } = page;
+  const { scope } = page;
   return (
     <>
       {embedded ? (
@@ -261,16 +262,6 @@ export function ZoneAssetPage({
           sort={page.sort}
           paging={page.paging}
           pinned={pinned}
-          tools={
-            first && (
-              <a
-                className="ui-touch-target inline-flex items-center gap-1 text-sm font-medium hover:underline"
-                href={first}
-              >
-                {m.zone_directory_first_page()}
-              </a>
-            )
-          }
         />
       )}
     </>

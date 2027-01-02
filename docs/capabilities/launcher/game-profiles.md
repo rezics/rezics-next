@@ -1,12 +1,12 @@
 # Portable game profiles
 
-Open **REZICS online**, choose **Game profiles**, select the local installation and choose
-**Read private profiles**. The [application data service](../../../services/kernel/src/application-data/README.md)
+Open **REZICS online** and choose **Game profiles**. Private profiles load automatically.
+Select the local installation to see its links and compatible options. The [application data service](../../../services/kernel/src/application-data/README.md)
 requires permission for this account. Reading makes no local game changes.
 
 ## Connect two computers
 
-On the first computer, create a separate profile. Enter a name, edition and patch that will help you
+On the first computer, create a separate profile. Check the suggested game name and enter an edition and patch that will help you
 recognize this copy later. Review the game type, optional Subject and portable fields, then choose
 **Create and link**. A second installation gets its own profile even if both editions have the same
 Subject. You can also create a profile without any Subject link.
@@ -65,10 +65,15 @@ preserves both copies of the profile. **Save to cloud** replaces the cloud mod l
 local one after confirmation. Review providers separately in Extensions. Check the publisher,
 licence and digest for each missing release before obtaining it separately. A withdrawn artifact must remain
 unresolved until an exact trusted copy is available. There is no automatic download, installation,
-removal or substitution. With matching bytes, **Apply next change** confirms one local operation
-through the normal loader or Minecraft review. Check all dependent changes before confirming.
-Compare again until the enabled files and order match. A cancelled review leaves completed steps
-in place. Reopening reads actual installed state.
+removal or substitution. With matching bytes, **Apply reviewed changes** confirms one operation.
+For list and script loaders, review the complete enabled order, disabled files and configuration
+before and after the edit. Launcher checks each installed file and provider again, writes the new
+configuration atomically and keeps one exact checkpoint. Use the loader’s restore action before
+another edit to return to that checkpoint. A changed configuration stops restore.
+
+Rename loaders and Minecraft still require individual reviewed operations. Check all dependent
+changes before confirming and compare again until the enabled files agree. A cancelled review
+leaves completed steps in place. Reopening reads actual installed state.
 
 The service accepts at most 512 distinct artifacts and 64 requirements per artifact, 2,048 manual
 collection members and 192 KiB per record. Repair unidentified or damaged files before exporting.

@@ -185,6 +185,63 @@ test('correcting an application release replaces its parent while a compilation 
   );
 }, 180_000);
 
+test('competing edition corrections share the compact parent head and publish only the winner', async () => {
+  const property = 'schema:exampleOfWork';
+  const old = await fixture.createSubject('schema:Book', 'First attributed work');
+  const edition = await fixture.createSubject('bf:Instance', 'Corrected edition', {
+    [property]: [cited(property, old.id, '/edition/first')],
+  });
+  const choices = [];
+  for (const name of ['second', 'third']) {
+    const work = await fixture.createSubject('schema:Book', name);
+    const proposed = body(
+      await fixture.request(
+        'editor', 'POST', `/v1/subjects/${edition.id}/candidates`,
+        { statement: cited(property, work.id, `/edition/${name}`) }, discoveryKey(),
+      ),
+      201,
+    );
+    const candidate = proposed.candidate as string;
+    body(
+      await fixture.request(
+        'acceptor', 'POST', `/v1/subjects/${edition.id}/candidates/${candidate}:accept`,
+        { context: GLOBAL_CONTEXT, expected_head: null }, discoveryKey(),
+      ),
+      200,
+    );
+    choices.push({ work, candidate });
+  }
+  const path = `/v1/subjects/${edition.id}/candidates?property=schema%3AexampleOfWork`;
+  const listing = body(await fixture.request('editor', 'GET', path), 200);
+  expect(listing.adoption).toMatchObject({ head: 1 });
+  expect(listing.candidates).toHaveLength(3);
+  body(await fixture.request('editor', 'GET', `${path}&target=${old.id}`), 400);
+  await fixture.catchUp([old, edition, ...choices.map((choice) => choice.work)]);
+  expect(await incoming(old, property, 'bf:Instance')).toEqual([edition.id]);
+  const results = await Promise.all(
+    choices.map(({ candidate }) =>
+      fixture.request(
+        'acceptor', 'POST', `/v1/subjects/${edition.id}:adopt`,
+        {
+          context: GLOBAL_CONTEXT, property, mode: 'replace',
+          selection: [{ candidate, rank: 'normal' }], expected_head: 1,
+        },
+        discoveryKey(),
+      ),
+    ),
+  );
+  expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+  const winner = results.findIndex((result) => result.status === 200);
+  expect(results[1 - winner]!.body.code).toBe('stale_editorial_head');
+  await fixture.catchUp([edition]);
+  expect((await exact(edition)).statements[property]?.map((fact) => fact.value.content)).toEqual([
+    choices[winner]!.work.id,
+  ]);
+  expect(await incoming(old, property, 'bf:Instance')).toEqual([]);
+  expect(await incoming(choices[1 - winner]!.work, property, 'bf:Instance')).toEqual([]);
+  expect(await incoming(choices[winner]!.work, property, 'bf:Instance')).toEqual([edition.id]);
+}, 180_000);
+
 test('a model release links back to a model and family even when the app has the same name', async () => {
   const family = await fixture.createSubject('rezics:AIModelFamily', 'Drift');
   const model = await fixture.createSubject('rezics:AIModel', 'Drift 2');

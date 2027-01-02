@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { DisclosureSection } from '@rezics/ui/native-disclosure';
 import {
   serverLimits,
@@ -188,10 +189,13 @@ export function LocalList({
           : 'No matches. Try another name or address.'}
       </div>
       <ServerRows rows={matches.slice(offset, offset + size)} actions={actions} />
-      <Pager
-        cursor={offset ? String(offset) : undefined}
-        previous={() => change(offset - size)}
-        next={offset + size < matches.length ? () => change(offset + size) : undefined}
+      <OffsetPageNavigation
+        label="Servers"
+        offset={offset}
+        size={size}
+        total={matches.length}
+        onOffsetChange={change}
+        showRange={false}
       />
     </>
   );

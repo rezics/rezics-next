@@ -165,7 +165,7 @@ test('first empty statements differ from requested empty pages, including empty 
       expect(emptyHeading(page.host)).toBe(m.statement_line_page_reader_page_empty());
       expect(page.host.textContent).not.toContain(m.statement_line_page_reader_first_empty());
       expect(page.host.querySelectorAll('nav a')).toHaveLength(continuation ? 2 : 1);
-      expect([...link(page.host, m.statements_restart_lines()).searchParams]).toEqual([['from', from]]);
+      expect([...link(page.host, m.library_collections_first_page()).searchParams]).toEqual([['from', from]]);
     }
     await page.show(empty(false, next));
     expect(emptyHeading(page.host)).toBe(m.statement_line_page_reader_page_empty());
@@ -183,8 +183,8 @@ test('first next refresh and list-return links preserve every opaque operand and
       await page.show({ ...view, from: retainedFrom });
       const retained = retainedFrom ? [['from', retainedFrom]] : [];
       for (const [label, expected] of [
-        [m.statements_restart_lines(), retained],
-        [m.statements_next_lines(), [['cursor', next], ...retained]],
+        [m.library_collections_first_page(), retained],
+        [m.prq_next(), [['cursor', next], ...retained]],
         [m.statements_refresh(), [['cursor', cursor], ...retained]],
       ] as const) {
         const target = link(page.host, label);

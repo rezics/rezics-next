@@ -1,4 +1,4 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { m } from '../paraglide/messages.js';
 export function Pages({
   page,
@@ -11,30 +11,13 @@ export function Pages({
   change: (p: number) => void;
   disabled: boolean;
 }) {
-  if (total <= 1) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <Button
-        type="button"
-        className="ui-control"
-        variant="outline"
-        disabled={disabled || !page}
-        onClick={() => change(page - 1)}
-      >
-        {m.library_import_previous_page()}
-      </Button>
-      <span>
-        {page + 1} / {total}
-      </span>
-      <Button
-        type="button"
-        className="ui-control"
-        variant="outline"
-        disabled={disabled || page + 1 >= total}
-        onClick={() => change(page + 1)}
-      >
-        {m.footprint_next()}
-      </Button>
-    </div>
+    <CataloguePageNavigation
+      page={page + 1}
+      pages={total}
+      disabled={disabled}
+      labels={{ navigation: m.footprint_title(), previous: m.library_import_previous_page(), next: m.footprint_next() }}
+      onPageChange={(target) => change(target - 1)}
+    />
   );
 }

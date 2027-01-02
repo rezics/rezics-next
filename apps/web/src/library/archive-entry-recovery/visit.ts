@@ -27,12 +27,14 @@ export type RecoveryReadTarget = Readonly<{
 }>;
 export type RecoveryReaderPath = Readonly<{
   current: number | null;
+  position: number;
   previous: readonly number[];
   staged: RecoveryReadTarget | null;
   generation: number;
 }>;
 type MutableReaderPath = {
   current: number | null;
+  position: number;
   previous: number[];
   staged: RecoveryReadTarget | null;
   generation: number;
@@ -55,11 +57,18 @@ export type RecoveryApplyOutcome = 'complete' | 'uncertain' | 'recoverable' | 's
 
 const retainsOriginal = (phase: Phase) => phase === 'uncertain' || phase === 'recoverable';
 const predecessorLimit = 8;
-const emptyReaderPath = (): MutableReaderPath => ({ current: null, previous: [], staged: null, generation: 0 });
+const emptyReaderPath = (): MutableReaderPath => ({
+  current: null,
+  position: 1,
+  previous: [],
+  staged: null,
+  generation: 0,
+});
 
 function readerPathSnapshot(path: MutableReaderPath): RecoveryReaderPath {
   return Object.freeze({
     current: path.current,
+    position: path.position,
     previous: Object.freeze([...path.previous]),
     staged: path.staged === null ? null : Object.freeze({ ...path.staged }),
     generation: path.generation,
@@ -268,10 +277,17 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
 
   #admitRead(path: MutableReaderPath) {
     const target = path.staged!;
-    if (target.direction === 'first') path.previous = [];
-    else if (target.direction === 'next' && path.current !== null)
+    if (target.direction === 'first') {
+      path.previous = [];
+      path.position = 1;
+    } else if (target.direction === 'next' && path.current !== null) {
       path.previous = [...path.previous, path.current].slice(-predecessorLimit);
-    else if (target.direction === 'previous') path.previous = path.previous.slice(0, -1);
+      path.position++;
+    } else if (target.direction === 'previous') {
+      const at = path.previous.lastIndexOf(target.after);
+      path.position -= path.previous.length - at;
+      path.previous = path.previous.slice(0, at);
+    }
     path.current = target.after;
     path.staged = null;
     path.generation++;
@@ -289,6 +305,7 @@ export class ArchiveRecoveryVisit<Upload, Row, Choice, Confirm, Result, PageCont
   #resetResultsPath(after: number | null) {
     this.#resultsPath = {
       current: after,
+      position: 1,
       previous: [],
       staged: null,
       generation: this.#resultsPath.generation + 1,

@@ -82,6 +82,8 @@ test('keyboard recovery keeps its focus boundary and pointer recovery does not t
     upvote.click();
   });
   await settle(writes[0]!, new Error('lost'));
+  expect(window.document.activeElement).toBe(upvote);
+  await settle(reads[0]!, new Error('observation interrupted'));
   const retry = button(m.editorial_retry());
   expect(window.document.activeElement).toBe(retry);
   await act(async () => {
@@ -89,7 +91,7 @@ test('keyboard recovery keeps its focus boundary and pointer recovery does not t
     retry.click();
   });
   await settle(writes[1]!, { ok: true });
-  await settle(reads[0]!, { ok: true, counts: { upvote: 2, downvote: 4 }, value: 'downvote' });
+  await settle(reads[1]!, { ok: true, counts: { upvote: 2, downvote: 4 }, value: 'downvote' });
   const boundary = host.querySelector<HTMLElement>('[role="group"][tabindex="-1"]')!;
   expect(window.document.activeElement).toBe(boundary);
   const external = window.document.createElement('input');
@@ -102,5 +104,6 @@ test('keyboard recovery keeps its focus boundary and pointer recovery does not t
   });
   external.focus();
   await settle(writes[2]!, new Error('lost'));
+  await settle(reads[2]!, new Error('observation interrupted'));
   expect(window.document.activeElement).toBe(external);
 });

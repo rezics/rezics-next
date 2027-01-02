@@ -1,9 +1,9 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DialogFooter } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useManuscriptList } from './manuscript-list.ts';
-import { PassageNavigation } from './passage-navigation.tsx';
 import type { DestinationPage, DestinationQuery } from './scene-move.ts';
 
 const pageSize = 40;
@@ -31,7 +31,6 @@ export function MoveDestinations({
   const start = Math.floor(active / pageSize) * pageSize;
   const page = result?.query === query && result.start === start ? result : undefined;
   const total = page?.total ?? 0;
-  const end = Math.min(total, start + pageSize);
 
   useEffect(() => {
     if (failed) return;
@@ -135,14 +134,13 @@ export function MoveDestinations({
           Back
         </Button>
         {total > pageSize ? (
-          <PassageNavigation
-            previous="Previous destinations"
-            next="Next destinations"
-            onPrevious={start ? () => move(start - pageSize) : undefined}
-            onNext={end < total ? () => move(end) : undefined}
-          >
-            {start + 1}–{end} of {total}
-          </PassageNavigation>
+          <OffsetPageNavigation
+            label="Destinations"
+            offset={start}
+            size={pageSize}
+            total={total}
+            onOffsetChange={move}
+          />
         ) : (
           page && (
             <span role="status" className="text-xs text-muted-foreground">

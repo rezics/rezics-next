@@ -1,3 +1,6 @@
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -11,7 +14,8 @@ import {
 } from './subject-classification-window';
 
 type Page = ClassificationPosition & {
-  history: (string | null)[];
+  trail: PageTrail;
+  exact?: boolean;
   result?: ClassificationWindow | 'failed';
 };
 type Move = (action: () => void) => void;
@@ -24,10 +28,11 @@ type Options = {
   source: unknown;
   address?: string | undefined;
   initial?: ClassificationPosition | undefined;
+  empty?: (property: string, window: ClassificationWindow) => boolean;
   read?: ClassificationWindowReader | undefined;
 };
 
-/** One explicit request per movement. Only the current page and eight prior coordinates survive. */
+/** A return rechecks one named position. Ordinary browsing follows only undisclosed windows. */
 export function useClassificationBrowser({
   subject,
   locale,
@@ -36,50 +41,69 @@ export function useClassificationBrowser({
   source,
   address,
   initial,
+  empty,
   read = readClassificationWindow,
 }: Options) {
   const scope = useMemo(() => ({}), [subject, locale, viewer, realm, source, address, read]);
   const [visit, setVisit] = useState<{ scope: object; address?: string | undefined; page?: Page }>(() => ({
     scope,
     address,
-    ...(initial && { page: { ...initial, history: [] } }),
+    ...(initial && { page: { ...initial, exact: true, trail: startTrail(initial.cursor ?? undefined) } }),
   }));
   if (visit.scope !== scope)
     setVisit({
       scope,
       address,
-      ...(address !== visit.address && initial && { page: { ...initial, history: [] } }),
+      ...(address !== visit.address &&
+        initial && { page: { ...initial, exact: true, trail: startTrail(initial.cursor ?? undefined) } }),
     });
   const page = visit.scope === scope ? visit.page : undefined;
   useEffect(() => {
     if (!page || page.result) return;
     const work = new AbortController();
+    let attempted = page.cursor;
     function settle(result: ClassificationWindow | 'failed') {
       if (!work.signal.aborted)
-        setVisit((current) => (current === visit ? { ...current, page: { ...page!, result } } : current));
+        setVisit((current) =>
+          current === visit ? { ...current, page: { ...page!, cursor: attempted, result } } : current,
+        );
     }
-    void read(
-      {
-        id: subject.id,
-        release: subject.release,
-        revision: subject.revision,
-        context: subject.context,
-        locale,
-        realm,
-        viewer,
-        property: page.property,
-        cursor: page.cursor,
+    void readSparseWindows({
+      signal: work.signal,
+      cursor: page.cursor,
+      prior: page.trail.prior,
+      read: (cursor, signal) => {
+        attempted = cursor;
+        return read(
+          {
+            id: subject.id,
+            release: subject.release,
+            revision: subject.revision,
+            context: subject.context,
+            locale,
+            realm,
+            viewer,
+            property: page.property,
+            cursor,
+          },
+          signal,
+        );
       },
-      work.signal,
-    ).then(settle, () => settle('failed'));
+      next: (value) =>
+        !page.exact && (empty ? empty(page.property, value) : !value.statements.length) ? value.next : null,
+    }).then(
+      (turn) => settle(turn.reason === 'cycle' ? 'failed' : turn.value),
+      () => settle('failed'),
+    );
     return () => work.abort();
-  }, [page, visit, subject, locale, realm, viewer, read]);
+  }, [page, visit, subject, locale, realm, viewer, read, empty]);
 
   function show(next?: Page) {
     setVisit((current) => (current === visit ? { scope, address, ...(next && { page: next }) } : current));
   }
   const result = page?.result && page.result !== 'failed' ? page.result : undefined;
-  const first = (property: string, cursor: string | null = null) => show({ property, cursor, history: [] });
+  const first = (property: string, cursor?: string | null) =>
+    show({ property, cursor: cursor ?? null, exact: cursor !== undefined, trail: startTrail(cursor ?? undefined) });
   const o = { locale: locale as never };
   const notice =
     page && !result ? (
@@ -93,7 +117,9 @@ export function useClassificationBrowser({
             className="ui-control-sm"
             variant="outline"
             size="sm"
-            onClick={() => show({ property: page.property, cursor: page.cursor, history: page.history })}
+            onClick={() =>
+              show({ property: page.property, cursor: page.cursor, trail: page.trail, exact: !!page.exact })
+            }
           >
             {m.subject_view_retry({}, o)}
           </Button>
@@ -102,48 +128,25 @@ export function useClassificationBrowser({
     ) : undefined;
   function navigation(move: Move, disabled = false, label = m.subject_work_tag_navigation({}, o)): ReactNode {
     if (!page || (!page.cursor && !result?.next)) return null;
-    const { cursor, property, history } = page;
+    const { cursor, property, trail } = page;
     return (
-      <nav className="flex flex-wrap items-center gap-2" aria-label={label}>
-        {cursor !== null && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={disabled}
-            onClick={() =>
-              move(() =>
-                history.length
-                  ? show({ property, cursor: history.at(-1)!, history: history.slice(0, -1) })
-                  : first(property),
-              )
-            }
-          >
-            {history.length ? m.subject_connections_previous({}, o) : m.subject_view_restart({}, o)}
-          </Button>
-        )}
-        {result?.next && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={disabled}
-            onClick={() =>
-              move(() =>
-                show({
-                  property,
-                  cursor: result.next,
-                  history: [...history, cursor].slice(-8),
-                }),
-              )
-            }
-          >
-            {m.subject_connections_next({}, o)}
-          </Button>
-        )}
-      </nav>
+      <VisitedPageNavigation
+        section={label}
+        locale={locale}
+        current={cursor ?? undefined}
+        offered={result?.next}
+        trail={trail}
+        busy={disabled}
+        onSelect={(target, direction) =>
+          move(() =>
+            show({
+              property,
+              cursor: target ?? null,
+              trail: advanceTrail(trail, cursor ?? undefined, target, direction),
+            }),
+          )
+        }
+      />
     );
   }
   function chooser(fields: ClassificationField[], move: Move) {

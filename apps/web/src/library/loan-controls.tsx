@@ -12,17 +12,11 @@ import { LoanCommandIntent, dispatchForCopy, type LoanCommand, type LoansOrigin 
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import type { LoanSaved } from './loans-read';
+import { LoanConflict } from './loan-conflict';
+import { LoanReceipt, type RecordedLoan } from './loan-receipt';
 import type { CopyItem } from './copies-read';
 import { useLoanHolding } from './loan-holding';
-import {
-  LoanFacts,
-  LoanReferences,
-  LoanIdentity,
-  SelectedCopyIdentity,
-  type LoanItem,
-  loanFailure,
-} from './loan-reading';
+import { LoanFacts, LoanIdentity, SelectedCopyIdentity, type LoanItem, loanFailure } from './loan-reading';
 import { loanVoidCopy } from './loans-void-copy';
 
 // The picker includes its minimum. Only an undated loan may use the start day itself.
@@ -39,15 +33,15 @@ export function LoanControls({
   today,
   originating,
   disabled = false,
+  visible = true,
   returnOnly = false,
   onRefresh,
   readVersion = 0,
   onLockChange,
-  onCreated,
-  savedReceipt,
   onSaved,
   onInvalidHolding,
   exactRefresh,
+  hasReceipt = false,
   cutoff,
   restart,
   editorScopeId,
@@ -58,17 +52,17 @@ export function LoanControls({
   today: string | null;
   originating: LoansOrigin;
   disabled?: boolean;
+  visible?: boolean;
   returnOnly?: boolean;
   onRefresh: (trigger: HTMLButtonElement, reason?: 'holding') => void;
   readVersion?: number;
   onLockChange?: (locked: boolean) => void;
   onInvalidHolding?: (item: LoanItem) => void;
-  savedReceipt?: LoanSaved | undefined;
-  onSaved?: (item: LoanItem, result: LoanSaved) => void;
-  onCreated?: ((open: true) => void) | undefined;
+  onSaved?: (recorded: RecordedLoan) => void;
   cutoff?: string | undefined;
   restart?: boolean;
-  exactRefresh?: { label: string; receiptHelp: string };
+  exactRefresh?: boolean;
+  hasReceipt?: boolean;
   editorScopeId?: string | undefined;
 }) {
   const copyId = item?.loan.copyId ?? copy?.id;
@@ -107,7 +101,7 @@ export function LoanControls({
   const id = useId();
   const formHeading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const receipt = useRef<HTMLParagraphElement>(null);
+  const notified = useRef<RecordedLoan['saved'] | null>(null);
   const controls = useRef<HTMLDivElement>(null);
   const receiptFocus = useRef(false);
   const previousReadVersion = useRef(readVersion);
@@ -127,12 +121,6 @@ export function LoanControls({
     }
   }, [copyId, machine, originating, readVersion, state.phase]);
   useLayoutEffect(() => {
-    // A receipt blocks disposal immediately. Only a fresh loan lookup can clear that advice.
-    if (state.phase !== 'saved' || !machine.current()) return;
-    if (state.intent.operation === 'create') onCreated?.(true);
-    else if (item) onSaved?.(item, state.result);
-  }, [state, machine, item, onCreated, onSaved]);
-  useLayoutEffect(() => {
     onLockChange?.(locked);
   }, [locked, onLockChange]);
   useEffect(() => {
@@ -151,12 +139,13 @@ export function LoanControls({
     } else trigger.current?.focus();
   }, [operation]);
   useLayoutEffect(() => {
-    if (state.phase !== 'saved' || !receiptFocus.current) return;
-    receiptFocus.current = false;
+    if (state.phase !== 'saved' || notified.current === state.result || !machine.current()) return;
+    notified.current = state.result;
     const region = controls.current;
-    if (!machine.current() || !region?.isConnected || region.closest('[hidden]')) return;
-    receipt.current?.focus();
-  }, [machine, state.phase]);
+    const focus = receiptFocus.current && !!region?.isConnected && !region.closest('[hidden]');
+    receiptFocus.current = false;
+    onSaved?.({ saved: state.result, previous: item, focus });
+  }, [machine, state, item, onSaved]);
   if (!current || state.phase === 'retired') return null;
 
   const choose = (value: LoanCommand['operation'], button: HTMLButtonElement) => {
@@ -195,61 +184,22 @@ export function LoanControls({
           : m.library_loans_return();
   const canEdit = state.phase === 'idle' && !disabled;
 
-  const saved = state.phase === 'saved' ? state.result : savedReceipt;
-  const acknowledged = saved && item && item.loan.id === saved.loan.id && item.loan.copyId === saved.loan.copyId;
-  if (saved)
+  if (state.phase === 'saved')
     return (
-      <div
-        ref={controls}
-        data-slot="loan-receipt"
-        data-operation={operation}
-        className="min-w-0 space-y-3 rounded-lg bg-muted/50 p-4"
-      >
-        <p
-          ref={receipt}
-          tabIndex={-1}
-          role="status"
-          aria-describedby={`${id}-receipt-ids`}
-          className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {m.library_loans_receipt()}
-        </p>
-        {acknowledged ? (
-          <LoanIdentity item={item} confirmation receiptId={`${id}-receipt-ids`}>
-            {holding}
-          </LoanIdentity>
-        ) : copy && copy.id === saved.loan.copyId ? (
-          <SelectedCopyIdentity copy={copy} loan={saved.loan} id={`${id}-receipt-ids`} />
-        ) : (
-          <LoanReferences id={`${id}-receipt-ids`} loan={saved.loan} />
-        )}
-        <LoanFacts loan={saved.loan} today={saved.boundary.today} />
-        {acknowledged && item.loan.dueOn && (
-          <CalendarCorrection
-            day={item.loan.dueOn}
-            id={item.loan.id}
-            next={loanCalendarDate(saved.loan) ? (saved.loan.dueOn ?? undefined) : undefined}
+      <div ref={controls}>
+        {!onSaved && (
+          <LoanReceipt
+            recorded={{ saved: state.result, previous: item, focus: receiptFocus.current }}
+            item={item}
+            copy={copy}
           />
-        )}
-        <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          disabled={disabled}
-          onClick={(event) => !disabled && machine.current() && onRefresh(event.currentTarget)}
-        >
-          {restart ? loansFilterCopy(getLocale()).restart : (exactRefresh?.label ?? m.library_loans_refresh())}
-        </Button>
-        {acknowledged && !needsRefresh && loanCalendarDate(saved.loan) && originating.isCurrent('copy.list') && (
-          <LoanEvent item={{ ...item, loan: saved.loan }} origin={originating} disabled={disabled || checking} />
         )}
       </div>
     );
 
   return (
     <div ref={controls} className="min-w-0 space-y-4">
-      {!operation && (!inspectedCopy || typeof detail === 'string') && holding}
+      {!operation && ((!inspectedCopy && !hasReceipt) || typeof detail === 'string') && holding}
       <div hidden={!!operation} className="space-y-3">
         <div className="flex flex-wrap gap-3">
           {copy && !loan ? (
@@ -305,7 +255,8 @@ export function LoanControls({
                     : m.library_loans_copy_unavailable_action()}
             </p>
           ) : null}
-          {exactRefresh || (!inspectedCopy && (needsRefresh || detail === 'unavailable')) ? (
+          {(exactRefresh && !hasReceipt && openLoan && !canExtend && !canReturn && !canVoid) ||
+          (!inspectedCopy && (needsRefresh || detail === 'unavailable')) ? (
             <Button
               type="button"
               variant={needsRefresh ? 'default' : 'outline'}
@@ -318,7 +269,11 @@ export function LoanControls({
                 onRefresh(event.currentTarget, 'holding')
               }
             >
-              {restart ? loansFilterCopy(getLocale()).restart : (exactRefresh?.label ?? m.library_loans_refresh())}
+              {restart
+                ? loansFilterCopy(getLocale()).restart
+                : exactRefresh
+                  ? m.library_loan_exact_refresh()
+                  : m.library_loans_refresh()}
             </Button>
           ) : null}
         </div>
@@ -335,7 +290,7 @@ export function LoanControls({
               origin={originating}
               disabled={disabled || checking}
             />
-          ) : loan.state === 'returned' || loan.state === 'voided' ? (
+          ) : !hasReceipt && (loan.state === 'returned' || loan.state === 'voided') ? (
             <CalendarCorrection day={loan.dueOn} id={loan.id} />
           ) : null)}
       </div>
@@ -495,14 +450,32 @@ export function LoanControls({
                   {m.library_loans_correct()}
                 </Button>
               ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={(event) => machine.current() && onRefresh(event.currentTarget)}
-              >
-                {m.library_loans_refresh()}
-              </Button>
+              {state.result.reason === 'conflict' &&
+              state.intent.operation !== 'create' &&
+              loan &&
+              state.intent.input.loanId === loan.id &&
+              state.intent.input.revision === loan.revision &&
+              originating.viewer &&
+              originating.isCurrent('copy.list') ? (
+                <LoanConflict
+                  key={JSON.stringify([originating.viewer, getLocale(), loan.id, loan.copyId, loan.revision])}
+                  original={loan}
+                  viewer={originating.viewer}
+                  locale={getLocale()}
+                  current={() => machine.current() && originating.isCurrent('copy.list')}
+                  visible={visible && !disabled}
+                  onDiscard={onRefresh}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  onClick={(event) => machine.current() && onRefresh(event.currentTarget)}
+                >
+                  {m.library_loans_refresh()}
+                </Button>
+              )}
             </div>
           ) : null}
           <div className="flex flex-wrap gap-3">

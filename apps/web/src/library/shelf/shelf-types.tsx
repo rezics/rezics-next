@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
@@ -203,11 +204,14 @@ function OwnerShelfTypes({
             {page.types.some((choice) => !choice.label) ? (
               <p className="text-sm">{m.library_type_name_unavailable()}</p>
             ) : null}
-            {page.next ? (
-              <Button className="ui-control" variant="outline" onClick={() => void read('next', page.next!)}>
-                {m.library_types_next()}
-              </Button>
-            ) : null}
+            <VisitedPageNavigation
+              {...navigation.current.position}
+              offered={page.next}
+              locale={locale}
+              section={m.library_types_heading()}
+              footer
+              onSelect={(cursor, movement) => void read(movement, cursor)}
+            />
           </>
         ) : page ? (
           <div className="space-y-2">
@@ -227,12 +231,12 @@ function OwnerShelfTypes({
             </Button>
           </div>
         ) : null}
-        {navigation.current.hasPrevious && !busy ? (
+        {page?.state !== 'loaded' && navigation.current.hasPrevious && !busy ? (
           <Button className="ui-control" variant="outline" onClick={() => void read('previous')}>
             {m.library_collections_previous()}
           </Button>
         ) : null}
-        {navigation.current.hasFirst && !busy ? (
+        {page?.state !== 'loaded' && navigation.current.hasFirst && !busy ? (
           <Button className="ui-control" variant="outline" onClick={() => void read('first')}>
             {m.library_types_first()}
           </Button>

@@ -121,6 +121,9 @@ type Scenario = {
   translationWithdrawn?: boolean;
   movedBookmark?: boolean;
   removed?: boolean;
+  sameName?: boolean;
+  interruptRemoval?: boolean;
+  removals: Map<string, string>;
   empty?: boolean;
   failure?: boolean;
   denied?: boolean;
@@ -129,7 +132,13 @@ type Scenario = {
 };
 let active: (Scenario & { reader: string }) | undefined;
 export function preparePassageDirectory(reader = chapterReaderId) {
-  const fixture = { reader, savedRelease: groups[5]!.entry.publicationRevisionId, reads: 0, bodies: [] };
+  const fixture = {
+    reader,
+    savedRelease: groups[5]!.entry.publicationRevisionId,
+    reads: 0,
+    bodies: [],
+    removals: new Map<string, string>(),
+  };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -196,7 +205,39 @@ function catalogue({ entry, book, resolve, occurrenceId, base }: (typeof groups)
   };
 }
 
+function bookmarkRows(group: (typeof groups)[number], scenario: Scenario) {
+  if (scenario.empty || (scenario.removed && group === groups[5])) return [];
+  const rows = [...group.entry.rows];
+  if (scenario.sameName && group === groups[0]) rows.push({ ...rows[0]!, id: id(group.base + 9) });
+  return rows.filter((row) => !scenario.removals.has(row.id));
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/libraryPassageBookmarks:remove',
+    story: async ({ request }) => {
+      const scenario = active;
+      if (!scenario) return;
+      if (!admitted(request)) return { status: 403, code: 'denied' };
+      const key = request.headers.get('idempotency-key');
+      const { catalogueId, publicationRevisionId, id } = (await request.json()) as Record<string, string>;
+      const group = groups.find(
+        ({ entry }) => entry.catalogueId === catalogueId && entry.publicationRevisionId === publicationRevisionId,
+      );
+      if (!key || !id || !group) return { status: 400, code: 'invalid_request' };
+      const receipt = scenario.removals.get(id);
+      if (receipt && receipt !== key) return { status: 422, code: 'idempotency_conflict' };
+      if (!receipt && !bookmarkRows(group, scenario).some((row) => row.id === id))
+        return { status: 404, code: 'not_found' };
+      scenario.removals.set(id, key);
+      if (scenario.interruptRemoval) {
+        scenario.interruptRemoval = false;
+        return { status: 503, code: 'unavailable' };
+      }
+      return { status: 200, state: 'ready' };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/libraryPassageBookmarks/directory',
@@ -207,11 +248,14 @@ export const routes: FakeRoute[] = [
       const continuation = new URL(request.url).searchParams.get('cursor');
       if (continuation && continuation !== cursor) return { status: 400, code: 'invalid_cursor' };
       if (active.failure) return { status: 503, code: 'unavailable' };
-      const available = active.removed ? groups.filter((group) => group !== groups[5]) : groups;
+      const scenario = active;
+      const available = groups
+        .map((group) => ({ ...group.entry, rows: bookmarkRows(group, scenario) }))
+        .filter((entry) => entry.rows.length > 0);
       return {
         status: 200,
-        items: available.slice(continuation ? 4 : 0, continuation ? 8 : 4).map((group) => group.entry),
-        nextCursor: continuation ? null : cursor,
+        items: available.slice(continuation ? 4 : 0, continuation ? 8 : 4),
+        nextCursor: continuation || available.length <= 4 ? null : cursor,
       };
     },
   },
@@ -229,6 +273,7 @@ export const routes: FakeRoute[] = [
       );
       if (!group) return { status: 404, code: 'not_found' };
       active.reads++;
+      const rows = bookmarkRows(group, active);
       const { address } = await group.resolve();
       // The old paragraph still exists, but the bookmark now points one paragraph earlier.
       if (active?.movedBookmark && group === groups[0])
@@ -236,7 +281,13 @@ export const routes: FakeRoute[] = [
       return {
         status: 200,
         state: 'ready',
-        rows: active?.empty || (active?.removed && group === groups[5]) ? [] : [{ ...group.entry.rows[0], address }],
+        rows: rows.map((row) => ({
+          ...row,
+          address:
+            row.id === group.entry.rows[0]!.id
+              ? address
+              : { ...address, documentPosition: { blockId: address.targetRevisionId + '-2', offset: 0 } },
+        })),
       };
     },
   },

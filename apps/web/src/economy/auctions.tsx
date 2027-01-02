@@ -1,3 +1,4 @@
+import { useAuctionStatus, type AuctionReader } from './auction-status';
 import { assetAmount, formatEconomyAmount } from './amount';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ItemIdentity, marketReferences } from './item-identity';
@@ -216,7 +217,9 @@ function AuctionList({
 }
 
 export function AuctionView({
-  data,
+  data: initial,
+  readAt,
+  readAuction,
   search,
   locale,
   subject,
@@ -229,6 +232,8 @@ export function AuctionView({
   readAccepted,
 }: {
   data: AuctionViewData;
+  readAt?: number;
+  readAuction?: AuctionReader | undefined;
   search: MarketSearch;
   locale: string;
   subject: string;
@@ -250,6 +255,7 @@ export function AuctionView({
   );
   const [attempt, setAttempt] = useState<{
     command: AuctionCommand;
+    refusedAt?: number | undefined;
     status: Parameters<typeof CommandStatus>[0]['status'];
   } | null>(null);
   const sending = attempt?.status === null;
@@ -297,10 +303,22 @@ export function AuctionView({
     const result = await submit(command);
     inFlight.current = false;
     if (result.kind !== 'uncertain' && result.kind !== 'denied') storage.accept(command);
-    setAttempt({ command, status: result.kind });
+    setAttempt({ command, status: result.kind, refusedAt: readAt });
     if (result.kind === 'accepted') currentReceipt.current?.(result.id);
   }
 
+  const refusedCancel =
+    status === 'conflict' &&
+    attempt?.command.kind === 'cancel-auction' &&
+    attempt.command.auction === search.auction &&
+    attempt.refusedAt === readAt;
+  const data = useAuctionStatus(
+    initial,
+    canReadDetails ? search.auction : undefined,
+    readAt,
+    refusedCancel,
+    readAuction,
+  );
   const selected = canReadDetails && data.selected?.auctionId === search.auction ? data.selected : null;
   const offers = auctionReferences(data.open.auctions, locale, false);
   const receipts = auctionReferences(data.own?.auctions ?? [], locale, true);
@@ -362,7 +380,13 @@ export function AuctionView({
       {waiting && <p role="status">{m.economy_auction_submitted()}</p>}
       {(pending || (status && !acceptedBid)) && (
         <div ref={feedback} tabIndex={-1} className="scroll-mt-24 space-y-3 border-s-2 ps-4">
-          <CommandStatus status={status} />
+          {refusedCancel ? (
+            <p className="text-sm" role="alert">
+              {m.economy_auction_cancel_conflict()}
+            </p>
+          ) : (
+            <CommandStatus status={status} />
+          )}
           {pending && (
             <>
               {pending.review ? (
@@ -438,7 +462,7 @@ export function AuctionView({
                   className="ui-control-sm"
                   size="sm"
                   variant="outline"
-                  disabled={disabled}
+                  disabled={disabled || refusedCancel}
                   onClick={() =>
                     void send({
                       kind: 'cancel-auction',

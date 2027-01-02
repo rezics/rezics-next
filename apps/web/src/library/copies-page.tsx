@@ -1,3 +1,5 @@
+import { useSparseNavigation } from '../search/use-sparse-navigation';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { CopyPlatform, copyPlatformPeers } from './copy-platform';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -1660,6 +1662,56 @@ function LoadedCopiesPage({
       setCopies((current) => current.filter((item) => item.id !== next.id));
     }
   }
+  const firstPageSearch = {
+    ...(page.subjectId ? { subjectId: page.subjectId } : {}),
+    ...(page.kind ? { kind: page.kind } : {}),
+    ...(page.status ? { status: page.status } : {}),
+    ...locationSearch,
+  };
+  const currentPageCursor =
+    windows?.current !== undefined
+      ? (windows.current ?? undefined)
+      : page.cursorRestarted
+        ? undefined
+        : (page.requestedCursor ?? undefined);
+  const pageLocation = (cursor: string | undefined) => ({
+    to: '/library/copies' as const,
+    search: { ...firstPageSearch, ...(cursor === undefined ? {} : { cursor }) },
+  });
+  const [stayed, setStayed] = useState(false);
+  const sparse = useSparseNavigation({
+    turn: windows?.sparse,
+    cursor: currentPageCursor ?? null,
+    prior: windows?.trail.prior,
+    next:
+      windows?.current !== undefined &&
+      !windows.pending &&
+      !stayed &&
+      !page.cursorRestarted &&
+      !page.inventoryState &&
+      !failure &&
+      !page.copies.length &&
+      !copies.length &&
+      !changed &&
+      !removed &&
+      editing === undefined &&
+      !scanning &&
+      !walking &&
+      currentPage('copy.list')
+        ? page.next
+        : null,
+    replace: (cursor) => {
+      if (!currentPage('copy.list') || !windows) return;
+      const focused = root.current?.ownerDocument.activeElement;
+      const keyboard = focused?.id === 'copies-inventory-heading';
+      if ((focused && root.current?.contains(focused) && !keyboard) || !windows.move('skip', cursor, keyboard)) {
+        setStayed(true);
+        return;
+      }
+      void router.navigate({ ...pageLocation(cursor), replace: true });
+    },
+  });
+  const searching = sparse.pending || windows?.replacing;
   const canScan = originating?.viewer && currentPage('copy.list') && page.inventoryState !== 'forbidden';
   if (walking && canScan && originating) {
     return (
@@ -1718,18 +1770,9 @@ function LoadedCopiesPage({
       m.library_copy_location() + ': ' + (page.locationState ? m.catalogue_terms_absent() : page.location || '“”'),
     );
   }
-  const firstPageSearch = {
-    ...(page.subjectId ? { subjectId: page.subjectId } : {}),
-    ...(page.kind ? { kind: page.kind } : {}),
-    ...(page.status ? { status: page.status } : {}),
-    ...locationSearch,
-  };
   const firstPageEmpty = !page.requestedCursor && !page.next && !page.copies.length && !changed;
   const scopeEmpty =
     !!page.subjectId && !page.inventoryState && firstPageEmpty && !copies.length && !predicateFilters.length;
-  const recoverable = Boolean(page.requestedCursor) || (!copies.length && !firstPageEmpty);
-  const firstAvailable = windows?.current !== undefined ? windows.current !== null : recoverable;
-  const previousAvailable = windows?.previous !== undefined;
   const commonUnavailable =
     copies.length > 1 && copies.every((copy) => (copy.readingContext?.state ?? 'unavailable') === 'unavailable');
   const platforms = copyPlatformPeers(copies);
@@ -1758,6 +1801,9 @@ function LoadedCopiesPage({
   return (
     <div
       ref={root}
+      onInputCapture={() => {
+        if (sparse.pending) setStayed(true);
+      }}
       className="@container/copies min-w-0 max-w-5xl space-y-2 sm:space-y-4 text-foreground [overflow-wrap:anywhere]"
     >
       <PersonalToolReturn />
@@ -2028,6 +2074,10 @@ function LoadedCopiesPage({
             </Button>
           ) : null}
         </div>
+      ) : searching ? (
+        <p role="status">{m.library_copy_lookup_loading()}</p>
+      ) : sparse.cycle ? (
+        <p role="status">{m.search_window_repeated()}</p>
       ) : scopeEmpty ? null : (
         <ResultEmptyState
           locale={getLocale()}
@@ -2043,72 +2093,25 @@ function LoadedCopiesPage({
           }
         />
       )}
-      {windows?.pending && onRetryInventory && !page.inventoryState ? (
+      {windows?.pending && !searching && onRetryInventory && !page.inventoryState ? (
         <Button type="button" variant="outline" className={controlWrap} onClick={onRetryInventory}>
           {m.library_window_retry()}
         </Button>
       ) : null}
-      {!windows?.pending && !page.inventoryState && (page.next || firstAvailable || previousAvailable) ? (
+      {!searching && !windows?.pending && !page.inventoryState && (page.next || currentPageCursor) ? (
         <Exposure operation="copy.list">
-          <nav aria-label={m.library_copy_heading()} className="flex flex-wrap items-center gap-3">
-            {previousAvailable ? (
-              <Link
-                to="/library/copies"
-                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
-                activeOptions={{ exact: true }}
-                search={{
-                  ...firstPageSearch,
-                  ...(windows?.previous === null || windows?.previous === undefined
-                    ? {}
-                    : { cursor: windows.previous }),
-                }}
-                onClick={(event) => {
-                  if (!currentPage('copy.list')) {
-                    event.preventDefault();
-                    return;
-                  }
-                  if (windows && !windows.move('previous', windows.previous!, event.detail === 0))
-                    event.preventDefault();
-                }}
-              >
-                {m.library_label_previous_page()}
-              </Link>
-            ) : null}
-            {firstAvailable ? (
-              <Link
-                to="/library/copies"
-                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
-                activeOptions={{ exact: true }}
-                search={firstPageSearch}
-                onClick={(event) => {
-                  if (!currentPage('copy.list')) {
-                    event.preventDefault();
-                    return;
-                  }
-                  if (windows && !windows.move('first', null, event.detail === 0)) event.preventDefault();
-                }}
-              >
-                {m.library_collections_first_page()}
-              </Link>
-            ) : null}
-            {page.next ? (
-              <Link
-                to="/library/copies"
-                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
-                activeOptions={{ exact: true }}
-                onClick={(event) => {
-                  if (!currentPage('copy.list')) {
-                    event.preventDefault();
-                    return;
-                  }
-                  if (windows && !windows.move('more', page.next, event.detail === 0)) event.preventDefault();
-                }}
-                search={{ ...firstPageSearch, cursor: page.next }}
-              >
-                {m.library_copy_more()}
-              </Link>
-            ) : null}
-          </nav>
+          <VisitedPageNavigation
+            section={m.library_copy_heading()}
+            current={currentPageCursor}
+            offered={sparse.cycle ? null : page.next}
+            trail={windows?.trail}
+            href={(cursor) => router.buildLocation(pageLocation(cursor)).publicHref}
+            onMove={({ keyboard }, cursor, move) => {
+              if (!currentPage('copy.list')) return;
+              if (windows && !windows.move(move === 'next' ? 'more' : move, cursor ?? null, keyboard)) return;
+              void router.navigate(pageLocation(cursor));
+            }}
+          />
         </Exposure>
       ) : null}
       {removed ? (

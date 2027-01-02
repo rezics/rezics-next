@@ -115,6 +115,7 @@ export const readSettingsPage = createServerFn({ method: 'GET' }).handler(async 
   setResponseHeader('cache-control', 'private, no-store');
   const request = getRequest();
   const page = await loadSettingsPage(kernelClient(), request, env as Partial<SessionEnv>, {
+    signal: request.signal,
     mediaFailure: settingsMediaFailure,
   });
   if (!page.signedIn) return page;

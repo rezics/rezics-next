@@ -185,7 +185,9 @@ The review fixes the text at the time of the check. Include ordered releases, re
 publishers, evidence types, report dates, methods, conditions, observations, units, sample counts
 when known, comparisons and Web links back to the selected scopes. Leave external references in
 the linked reports. Names stay local. A note needs fresh opt-in on every review. Copy or download only on request.
-A concurrent local change invalidates the review. The browser keeps no export history in the sheet.
+A later evidence check with different facts starts a fresh preview in the open review and resets the
+note choice. A concurrent local sheet change invalidates the review. Closing it reveals the latest sheet.
+The browser keeps no export history in the sheet.
 Links resolve under the next reader's access. A plain text copy may outlive access or withdrawal.
 
 ### Report operations
@@ -210,7 +212,12 @@ select only report rows and active contributors. [Disclosure](../../services/ker
 checks the complete set of public references before comparing the requested reports in order.
 The standalone page has `reports`, optional `comparison` and `nextCursor`. The HTTP response also
 has empty `items` and `providers` arrays. Neither path loads task data or looks up a provider.
-Withdrawal checks ownership even when a reference has since been hidden. Versions, entries
+Only the contributor with account read access can use `view=reports&mine=1` with an optional
+cursor. The [receipt list](../../services/kernel/src/content/benchmark-reports/receipts.sql)
+seeks 13 active rows in the account partition and checks references for up to 12. Its cursor
+belongs to this owner list. Return only report IDs, submission times and current availability
+in `receipts`, with empty reports, items and providers. A hidden reference keeps its report out
+of all evidence and comparison reads. Withdrawal checks ownership even when a reference has since been hidden. Versions, entries
 and reports move to [account Trash](accounts/deletion.md). Withdrawing a version stops new
 work and hides all its entries and judgments. Retracting an entry also hides its responses.
 Clearing or expiry preserves the source, submissions, votes and evidence in custody. Restore
@@ -265,8 +272,10 @@ visibility again. A withdrawal can change the next page.
 
 Account cursors expire after 15 minutes. Anonymous cursors have no time expiry. An invalid or mismatched
 token returns `400 invalid_cursor`. An expired cursor or changed source returns `409 stale_cursor`.
-Use **Back to the first page** with the same filters. API clients restart by omitting `cursor` and
-discarding earlier page positions. Retry a temporary outage at the existing position.
+Discard earlier positions and restart by omitting `cursor` with the same filters. Web does this
+once, including when a comparison’s other page has expired. Reports, Versions and My submissions
+follow up to three additional empty windows per page within ten seconds. A remaining continuation
+still offers **Next page**. Retry a temporary outage at the existing position.
 
 ## REZICS Judgment
 

@@ -1,6 +1,7 @@
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { type SetUncertain, useUncertainMembership } from './standing';
 import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
 import { MemberReviewTarget, ManagementReview } from './management-ui';
@@ -10,11 +11,13 @@ type Selected = Extract<MemberSelectionRead, { kind: 'ready' }>;
 type State = { kind: 'idle' | 'rejected' } | { kind: 'review' | 'submitting' | 'unknown'; intent: MemberRemovalIntent };
 
 export function MemberRemoval({
+  setUncertain,
   address,
   selected,
   realmLabel,
   submit,
 }: {
+  setUncertain: SetUncertain;
   address: MemberSelectionAddress;
   selected: Selected;
   realmLabel: string;
@@ -26,6 +29,7 @@ export function MemberRemoval({
   const restoreFocus = useRef(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const review = state.kind === 'review' || state.kind === 'submitting' || state.kind === 'unknown';
+  useUncertainMembership(state.kind === 'unknown' ? address : null, setUncertain);
   useMemberRefreshBlock(review);
   const unresolved = state.kind === 'submitting' || state.kind === 'unknown';
   useAuthoringDeparture(

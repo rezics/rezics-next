@@ -22,10 +22,21 @@ export function observeRelayHealth(pool: Pool) {
 
 // A durable page worker has no outbox checkpoint. Report actual settled polls
 // without manufacturing a watermark or inferring that an account was erased.
-export function registerPageObservation(pool: Pool, consumer: string) {
+export type PageLag = {
+  publishedAt?: number;
+  oldestPreparedAt?: number | null;
+  oldestDeliveryAt?: number | null;
+  lastSweepAt?: number | null;
+  maxSweepMs?: number;
+  pendingHomes?: number;
+  oldestPendingAt?: number | null;
+  stalledHomes?: number;
+};
+
+export function registerPageObservation(pool: Pool, consumer: string, lag?: () => PageLag) {
   const rows = observations.get(pool);
   if (!rows) return;
-  const observation = new PageObservation(consumer);
+  const observation = new PageObservation(consumer, lag);
   rows.add(observation);
   return { observation, retire: () => rows.delete(observation) };
 }
@@ -36,7 +47,10 @@ class PageObservation {
   private lastFailure: { at: number; kind: 'poll' } | null = null;
   private failures = 0;
 
-  constructor(private readonly consumer: string) {}
+  constructor(
+    private readonly consumer: string,
+    private readonly lag?: () => PageLag,
+  ) {}
 
   settle(at: number, active: boolean) {
     this.polledAt = at;
@@ -58,7 +72,7 @@ class PageObservation {
           : this.active
             ? 'working'
             : 'idle';
-    return { consumer, state, polledAt, lastFailure, failures };
+    return { consumer, state, polledAt, lastFailure, failures, ...this.lag?.() };
   }
 }
 

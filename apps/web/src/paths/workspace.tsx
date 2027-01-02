@@ -110,12 +110,14 @@ function BindingRow({
 
 function Names({
   page,
+  viewer,
   namespace,
   root,
   open,
   search,
 }: {
   page: PathPage<PathBinding>;
+  viewer: string;
   namespace: PathNamespace | null;
   root: string | undefined;
   open: OpenEditor | undefined;
@@ -142,6 +144,9 @@ function Names({
         </p>
       )}
       <PageLinks
+        roots={!namespace}
+        section={namespace ? m.paths_names() : m.paths_root_names()}
+        viewer={viewer}
         after={namespace ? after : rootsAfter}
         next={page.next}
         href={(cursor) =>
@@ -201,7 +206,7 @@ function Entrances({
       </NativeDisclosureSummary>
       <div className="pb-2">
         <p className={mutedClass}>{m.paths_primary_hint()}</p>
-        <Names page={page} namespace={null} root={undefined} open={open} search={search} />
+        <Names page={page} viewer={data.viewer} namespace={null} root={undefined} open={open} search={search} />
         {add}
       </div>
     </details>
@@ -264,6 +269,8 @@ function Organizations({
       </ul>
       {!peers.length && <p role="status">{m.paths_no_matches()}</p>}
       <PageLinks
+        section={m.managed_organizations_title()}
+        viewer={data.viewer}
         after={search.after}
         next={data.next}
         href={(after) => pathManagerHref(getLocale(), { ...scope, owners: 'yes', ...(after ? { after } : {}) })}
@@ -362,6 +369,8 @@ function NamespaceList({
           </p>
         )}
         <PageLinks
+          section={m.paths_namespaces()}
+          viewer={data.viewer}
           after={search.after}
           next={data.namespaces.next}
           href={(after) => pathManagerHref(locale, { ...scope, ...(after ? { after } : {}) })}
@@ -507,7 +516,14 @@ function NamespaceDetail({
             </Button>
           )}
         </form>
-        <Names page={bindings} namespace={namespace} root={root} open={canEdit ? open : undefined} search={search} />
+        <Names
+          page={bindings}
+          viewer={data.viewer}
+          namespace={namespace}
+          root={root}
+          open={canEdit ? open : undefined}
+          search={search}
+        />
       </section>
     </>
   );

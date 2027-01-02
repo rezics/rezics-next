@@ -7,10 +7,12 @@ import { useShellPhoneNavigation, useShellWorkspaceNavigation } from './contextu
 export function WorkspaceSectionButton({
   label,
   current,
+  position,
   compact = false,
 }: {
   label: string;
   current: string;
+  position?: string | undefined;
   compact?: boolean;
 }) {
   const phone = useShellPhoneNavigation();
@@ -21,7 +23,7 @@ export function WorkspaceSectionButton({
       type="button"
       variant={compact ? 'ghost' : 'outline'}
       aria-haspopup="dialog"
-      aria-label={`${label} · ${current}`}
+      aria-label={[label, position, current].filter(Boolean).join(' · ')}
       className={cn(
         'h-auto min-h-11 min-w-0 max-w-full whitespace-normal md:hidden',
         compact && 'px-1 text-sm font-medium',
@@ -29,6 +31,7 @@ export function WorkspaceSectionButton({
       onClick={(event) => phone.current?.(event.currentTarget)}
     >
       <span className="min-w-0 text-start wrap-anywhere">{compact ? label : current}</span>
+      {compact && position && <span className="shrink-0 text-muted-foreground tabular-nums">{position}</span>}
       <ChevronDown aria-hidden="true" />
     </Button>
   );

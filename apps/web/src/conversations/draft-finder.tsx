@@ -1,3 +1,4 @@
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { archiveOccurrences, findArchiveTurns } from '@rezics/conversation-export';
 import type { ConversationDraft, ConversationSummary } from '@rezics/document/conversation';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -48,15 +49,28 @@ export function DraftFinder({
     browserSessionOwner.getSnapshot,
     browserSessionOwner.getServerSnapshot,
   );
+  // Only a branch the reader opened from this exact submitted selection can resume it.
+  const resume =
+    lookup.destination &&
+    lookup.ids.includes(lookup.destination.draftId) &&
+    lookup.ids.length <= limit &&
+    !!lookup.phrase.trim() &&
+    items.some((item) => lookup.destination?.draftId === item.id);
+  const [resuming, setResuming] = useState(!!resume);
   const [submitted, submit] = useState<typeof owner>();
+  useVisibleRead(owner, resuming ? 0 : null, () => {
+    if (resume && owner === browserSessionOwner.getSnapshot()) submit(owner);
+    setResuming(false);
+  });
   const active = submitted && submitted === owner;
   const area = useRef<HTMLDivElement>(null);
   const selected = items.filter((item) => lookup.ids.includes(item.id));
   useLayoutEffect(() => {
-    const target = area.current?.querySelector<HTMLElement>(active ? 'h3' : 'input[type=search]');
+    if (resuming) return;
+    const target = area.current?.querySelector<HTMLElement>(active ? 'h2' : 'input[type=search]');
     target?.focus({ preventScroll: true });
     area.current?.scrollIntoView({ block: 'start' });
-  }, [active]);
+  }, [active, resuming]);
   function open(destination: Destination) {
     if (owner !== browserSessionOwner.getSnapshot()) return;
     // The editor reads the draft again. Only positions travel with this visit.
@@ -68,14 +82,16 @@ export function DraftFinder({
   return (
     <div ref={area} className="grid min-w-0 scroll-mt-32 gap-3">
       <div className={row + ' justify-between'}>
-        <h3 tabIndex={-1} className="font-semibold outline-none">
+        <h2 tabIndex={-1} className="font-semibold outline-none">
           {m.conversation_lookup_title()}
-        </h3>
+        </h2>
         <Button type="button" variant="ghost" onClick={() => remember(undefined)}>
           {m.conversation_close()}
         </Button>
       </div>
-      {active ? (
+      {resuming ? (
+        <p role="status">{m.studio_workspace_loading()}</p>
+      ) : active ? (
         <>
           <div className={row}>
             <bdi className="font-medium">“{lookup.phrase}”</bdi>
@@ -216,7 +232,7 @@ function DraftResults({
   }
   const area = useRef<HTMLDivElement>(null);
   function focus(id: string) {
-    const heading = area.current?.querySelector<HTMLElement>('[data-result="' + id + '"] h4');
+    const heading = area.current?.querySelector<HTMLElement>('[data-result="' + id + '"] h3');
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView({ block: 'center' });
   }
@@ -277,9 +293,9 @@ function DraftResults({
         <div ref={status} tabIndex={-1} className="grid min-w-0 justify-items-start gap-2 border-t py-3">
           {returned ? (
             <>
-              <h4 className="font-semibold">
+              <h3 className="font-semibold">
                 <bdi>{returned.pick.title}</bdi> · {choiceLabel(returned.pick)}
-              </h4>
+              </h3>
               <bdi>
                 {returned.excerpt.before}
                 <strong>{returned.excerpt.match}</strong>
@@ -312,10 +328,10 @@ function DraftResults({
       {selected.map((item) => (
         <section key={item.id} data-result={item.id} className="grid min-w-0 gap-2 border-t py-3">
           <header className={row + ' justify-between'}>
-            <h4 tabIndex={-1} className="min-w-0 flex-1 font-semibold outline-none">
+            <h3 tabIndex={-1} className="min-w-0 flex-1 font-semibold outline-none">
               <span className="text-muted-foreground">#{items.indexOf(item) + 1} · </span>
               <bdi>{item.title}</bdi>
-            </h4>
+            </h3>
             <ResourceIdentifier value={item.id} peers={peers.get(item.id)} />
           </header>
           {failed.has(item.id) ? (

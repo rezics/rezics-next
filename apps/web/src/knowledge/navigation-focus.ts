@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { navigationActivation, type KnowledgeActivation } from './navigation-activation';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 
@@ -11,7 +12,7 @@ export type KnowledgeNavigationFocusReturn = Readonly<{
   placementId?: string;
 }>;
 
-type ReadingSnapshot = Readonly<{ state: string; frontier: Readonly<{ request: object }> }>;
+type ReadingSnapshot = Readonly<{ state: string; frontier: Readonly<{ request: object }>; initiatedBy?: object }>;
 
 /** Share focus ownership between the inventory, plain outline and organization-enabled outline. */
 export function useKnowledgeNavigationOrientation<Snapshot extends ReadingSnapshot>(
@@ -30,8 +31,8 @@ export function useKnowledgeNavigationOrientation<Snapshot extends ReadingSnapsh
   const boundary = useRef<HTMLElement>(null);
   const selected = useRef<HTMLAnchorElement>(null);
   const [orientation] = useState(() => restored?.orientation ?? createKnowledgeNavigationFocus());
-  const requested = useRef<{ snapshot: Snapshot; returning: boolean } | undefined>(
-    restored?.orientation ? { snapshot, returning: true } : undefined,
+  const requested = useRef<{ request: object; returning: boolean } | undefined>(
+    restored?.orientation ? { request: snapshot.frontier.request, returning: true } : undefined,
   );
   const owner = useRef({ getSnapshot, embedded, selectedDocumentId });
   const generation = useRef(0);
@@ -62,16 +63,10 @@ export function useKnowledgeNavigationOrientation<Snapshot extends ReadingSnapsh
       orientation.cancel();
       return;
     }
-    if (
-      snapshot.state === 'preparing' &&
-      (snapshot === pending.snapshot ||
-        (pending.returning && snapshot.frontier.request === pending.snapshot.frontier.request))
-    ) {
-      pending.snapshot = snapshot;
-      return;
-    }
+    const same = (snapshot.initiatedBy ?? snapshot.frontier.request) === pending.request;
+    if (snapshot.state === 'preparing' && same) return;
     requested.current = undefined;
-    if (snapshot.state === 'preparing' || snapshot.frontier.request !== pending.snapshot.frontier.request) {
+    if (!same) {
       orientation.cancel();
       return;
     }
@@ -80,16 +75,22 @@ export function useKnowledgeNavigationOrientation<Snapshot extends ReadingSnapsh
     );
   }, [snapshot, getSnapshot, embedded, selectedDocumentId, orientation]);
 
-  const activate = (event: MouseEvent<HTMLElement>, action: () => void) => {
+  const activate = (event: KnowledgeActivation, action: () => void) => {
     requested.current = undefined;
     orientation.cancel();
     if (snapshot !== getSnapshot()) return;
-    const orient = orientation.request(event.currentTarget, !embedded && event.detail === 0);
+    const { trigger, keyboard } = navigationActivation(event);
+    const orient = orientation.request(trigger, !embedded && keyboard);
     action();
     const started = getSnapshot();
     if (orient && started !== snapshot && started.state === 'preparing')
-      requested.current = { snapshot: started, returning: false };
+      requested.current = { request: started.initiatedBy ?? started.frontier.request, returning: false };
     else orientation.cancel();
   };
-  return { boundary, selected, activate };
+  // Expanding normally leaves focus on its control. A replaced outline can remove that control entirely.
+  const trackReplacement = (event: KnowledgeActivation, request: object) => {
+    const { trigger, keyboard } = navigationActivation(event);
+    if (orientation.request(trigger, !embedded && keyboard)) requested.current = { request, returning: false };
+  };
+  return { boundary, selected, activate, trackReplacement };
 }

@@ -19,7 +19,7 @@ you have the same edition.
 4. Review the comparison and submit. [Check the decision](#check-a-proposal-after-review).
    If you submitted the wrong evidence, look for **Withdraw contribution** on the receipt.
 
-In the sample catalogue, [review the Cartographer proposal](https://storybook.rezics.com/?path=/story/pages-catalogue-character-classification-family--compare-keywords).
+In the sample catalogue, [review the Cartographer proposal](https://storybook.rezics.dev/?path=/story/pages-catalogue-character-classification-family--compare-keywords).
 Check which other keywords would stay on the character.
 
 An editor can accept a proposal before selecting it for display. **Global** is the shared

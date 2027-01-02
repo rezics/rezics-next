@@ -7,6 +7,7 @@ import { ArrowRight, EyeOff, Pin, PinOff, RefreshCw, RotateCcw, Shuffle, X } fro
 import { Fragment, useContext, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { rememberCursor, seenCursor, type CursorHistory } from '../search/visited-pages';
 import { discoverySearchHref } from '../search/search-params';
 import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
 import { websiteSignInHref } from '../session/return-target';
@@ -86,7 +87,10 @@ function shelfReason(plan: BookPlan, interests: Interest[]) {
   return plan.kind === 'explore' ? m.feeds_topic_zone() : m.books_discovery_browse();
 }
 
+type PreviewWindow = { page: TopicPage; cursor: string | undefined; history: CursorHistory | undefined };
+
 type FailedRead = {
+  receipt: number;
   key: string;
   label: string;
   metadata?: true;
@@ -149,8 +153,7 @@ function SampleTopicLinks({
   );
 }
 
-/** A combined page is atomic. Only an explicit retry after preparation can open
- * the two independent first pages, each retaining its own wait and retry. */
+// A cold combined page can split into two independent reads after its native delay.
 function useBookFacets(origin: ReturnType<typeof useReaderCurrentOrigin>, locale: string, enabled: boolean) {
   const [separate, setSeparate] = useState(false);
   const properties: readonly (BookFacet['property'] | undefined)[] = !enabled
@@ -189,11 +192,12 @@ function useBookFacets(origin: ReturnType<typeof useReaderCurrentOrigin>, locale
       key: property ?? 'facets',
       label: !property ? tag + ' · ' + genre : property === 'schema:genre' ? genre : tag,
       metadata: true,
+      receipt: query.dataUpdatedAt,
       failure: result ?? { state: 'preparing' },
       busy: query.isFetching,
       retry: () => {
         if (!property && result?.state === 'preparing') setSeparate(true);
-        else void query.refetch();
+        else void query.refetch({ cancelRefetch: false });
       },
     });
     return [];
@@ -326,37 +330,55 @@ function Discovery({
         return {
           ...queryOptions,
           queryKey,
-          queryFn: async ({ signal }: { signal: AbortSignal }): Promise<TopicPage> => {
-            const actions = await import('./actions');
-            if (!('topic' in plan))
-              return actions.loadCataloguePreview({
-                data: {
-                  locale,
-                  selection: cataloguePreviewQuery(plan, day),
-                  language,
-                  ...(frontier ? { cursor: frontier } : {}),
-                },
+          queryFn: async ({ signal }: { signal: AbortSignal }): Promise<PreviewWindow> => {
+            const prior = origin.client.getQueryData<PreviewWindow>(queryKey);
+            const previous = prior?.page;
+            const next = previous?.state === 'ready' && !previous.books.length ? previous.next : undefined;
+            const cursor =
+              next ?? (previous?.state === 'preparing' ? previous.cursor : undefined) ?? prior?.cursor ?? frontier;
+            const history = next ? rememberCursor(prior?.history, next) : prior?.history;
+            const current = () => origin.boundary.active && origin.boundary.mounted && origin.boundary.lease.current();
+            const read = async (): Promise<TopicPage> => {
+              const actions = await import('./actions');
+              if (!('topic' in plan))
+                return actions.loadCataloguePreview({
+                  data: {
+                    locale,
+                    selection: cataloguePreviewQuery(plan, day),
+                    language,
+                    ...(cursor ? { cursor } : {}),
+                  },
+                  signal,
+                });
+              const data = {
+                locale,
+                ...topicQuery(plan.topic),
+                ...(host ? { revision: host.revision } : {}),
+                ...(cursor ? { cursor } : {}),
+              };
+              if (!personal) return actions.loadGuestZoneTopic({ data, signal });
+              const token = origin.credential(0);
+              assertReaderCurrent(() => origin.current(0), signal);
+              if (!token || !origin.subject) return { state: 'denied' };
+              const page = await actions.loadTopic({
+                data: { ...data, subject: origin.subject },
+                headers: { 'X-CSRF-Token': token },
                 signal,
               });
-            const prior = origin.client.getQueryData<TopicPage>(queryKey);
-            const cursor = prior?.state === 'preparing' ? prior.cursor : undefined;
-            const data = {
-              locale,
-              ...topicQuery(plan.topic),
-              ...(host ? { revision: host.revision } : {}),
-              ...(cursor ? { cursor } : {}),
+              assertReaderCurrent(() => origin.current(0), signal);
+              return page;
             };
-            if (!personal) return actions.loadGuestZoneTopic({ data, signal });
-            const token = origin.credential(0);
-            assertReaderCurrent(() => origin.current(0), signal);
-            if (!token || !origin.subject) return { state: 'denied' };
-            const page = await actions.loadTopic({
-              data: { ...data, subject: origin.subject },
-              headers: { 'X-CSRF-Token': token },
-              signal,
-            });
-            assertReaderCurrent(() => origin.current(0), signal);
-            return page;
+            assertReaderCurrent(current, signal);
+            const page = await read();
+            assertReaderCurrent(current, signal);
+            if (page.state === 'restart') return { page, cursor: undefined, history: undefined };
+            if (
+              page.state === 'ready' &&
+              page.next &&
+              (page.next === cursor || page.next === frontier || seenCursor(history, page.next))
+            )
+              return { page: { state: 'restart' }, cursor: undefined, history: undefined };
+            return { page, cursor, history };
           },
         };
       }),
@@ -365,7 +387,12 @@ function Discovery({
   );
   const pages = plans.map((plan, index) => {
     const query = results[index]!;
-    const page: TopicPage | undefined = query.isError ? { state: 'unavailable' } : query.data;
+    const result: TopicPage | undefined = query.isError ? { state: 'unavailable' } : query.data?.page;
+    // Keep a shelf's continuation under its original key until it supplies at least one work.
+    const page =
+      result?.state === 'ready' && !result.books.length && result.next
+        ? { state: 'preparing' as const, cursor: result.next }
+        : result;
     if (page?.state === 'ready' && (plan.kind === 'all' || plan.kind === 'text')) {
       const preview = bookPreview(
         page.books,
@@ -566,16 +593,17 @@ function Discovery({
         key: plan.key,
         label: nameOf(plan),
         failure: page,
+        receipt: query.dataUpdatedAt,
         busy: query.isFetching,
         retry: () => {
           if (page.state === 'restart' && view.windows?.[previewKey(plan, locale)]?.cursor)
             advance(plan, { offset: 0 });
-          else void query.refetch();
+          else void query.refetch({ cancelRefetch: false });
         },
       },
     ];
   });
-  // A cold index can block both topics and all visible shelves. One manual retry can restore that visit.
+  // Coalesce simultaneous waits for the same shelves, using the latest of their deadlines.
   const together = (reads: FailedRead[]) =>
     reads.length > 1 && reads.every(({ failure }) => failure.state === 'preparing');
   const failures = [...shelfFailures, ...facets.failures];
@@ -737,11 +765,14 @@ function Discovery({
                   : undefined
             }
             failure={{ ...failure, retryAt }}
+            receipt={JSON.stringify(reads.map(({ key, receipt }) => [key, receipt]))}
             label={reads.length === 1 ? label : undefined}
             busy={reads.some((read) => read.busy)}
             retry={(keyboard) => {
-              if (metadata) setView({ ...view, checkedTopics: true });
-              else if (reads.length === 1 && leading && shelves.length > 1) setView({ ...view, active: key });
+              if (!origin.boundary.active || !origin.boundary.mounted || !origin.boundary.lease.current()) return;
+              if (metadata && failure.state !== 'preparing') setView((view) => ({ ...view, checkedTopics: true }));
+              else if (failure.state !== 'preparing' && reads.length === 1 && leading && shelves.length > 1)
+                setView({ ...view, active: key });
               if (keyboard) nextFocus.current = { key: metadata ? 'facets' : key, control: 'openKey' };
               for (const read of reads) read.retry();
             }}

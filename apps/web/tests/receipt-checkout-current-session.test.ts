@@ -18,6 +18,13 @@ const session = {
   calls: 0,
   failure: undefined as Error | undefined,
 };
+async function currentCredential() {
+  session.calls++;
+  if (session.failure) throw session.failure;
+  return session.status === 'active'
+    ? { status: 'active', accessToken: session.token, subject: session.subject, csrfToken }
+    : { status: session.status, csrfToken };
+}
 const env = {
   KERNEL_ORIGIN: 'https://kernel.test',
   SITE_ORIGINS: origin,
@@ -29,13 +36,8 @@ const env = {
   SESSIONS: {
     idFromName: (id: string) => id,
     get: () => ({
-      credential: async () => {
-        session.calls++;
-        if (session.failure) throw session.failure;
-        return session.status === 'active'
-          ? { status: 'active', accessToken: session.token, subject: session.subject, csrfToken }
-          : { status: session.status, csrfToken };
-      },
+      credential: currentCredential,
+      credentialIfFresh: currentCredential,
       signedIn: async () =>
         session.status === 'active'
           ? { signedIn: true, subject: session.subject, csrfToken }
@@ -51,6 +53,8 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
 }));
 const { loadOrder, loadOrderPage, orderStatusResponse } = await import('../src/checkout/order.server');
+const { loadBuyerEntitlementCurrent, loadBuyerEntitlementsCurrent } = await import('../src/checkout/entitlement-read');
+const { kernelClient } = await import('../src/kernel/client');
 const { startCheckout } = await import('../src/checkout/start');
 
 function pageRequest() {
@@ -121,6 +125,51 @@ function nativeHarness() {
 function restrictive(calls: Request[]) {
   for (const call of calls) expect([call.cache, call.redirect]).toEqual(['no-store', 'manual']);
 }
+
+test('a receipt reads only its current buyer’s association and grant, with no read under a replacement buyer', async () => {
+  const h = nativeHarness();
+  try {
+    const status = () => {
+      const page = pageRequest();
+      page.headers.set('X-Receipt-Buyer', buyer);
+      return orderStatusResponse(page, paid.order.id);
+    };
+    const access = (token = csrfToken) => {
+      const page = pageRequest();
+      page.headers.set('X-Receipt-Buyer', buyer);
+      page.headers.set('X-CSRF-Token', token);
+      return loadBuyerEntitlementCurrent(kernelClient(), page, env, {
+        id: paid.order.entitlementId,
+        locale: 'en',
+        receiptBuyer: buyer,
+      });
+    };
+    expect(await (await status()).json()).toEqual({
+      id: paid.order.id,
+      offerId: paid.order.offerId,
+      settlement: 'paid',
+      entitlementId: paid.order.entitlementId,
+    });
+    expect((await access()).page).toMatchObject({ kind: 'ready', data: mappedEntitlement });
+    expect((await access('B'.repeat(22))).page).toEqual({ kind: 'denied' });
+    session.subject = other;
+    expect((await status()).status).toBe(404);
+    expect(await access()).toMatchObject({ sessionSubject: null, page: { kind: 'denied' } });
+    const pendingPage = pageRequest();
+    pendingPage.headers.set('X-Receipt-Buyer', buyer);
+    expect(await loadBuyerEntitlementsCurrent(kernelClient(), pendingPage, env, { locale: 'en' })).toMatchObject({
+      sessionSubject: null,
+      page: { kind: 'denied' },
+    });
+    expect(h.calls.map((r) => new URL(r.url).pathname)).toEqual([
+      `/v1/orders/${paid.order.id}`,
+      `/v1/entitlements/${paid.order.entitlementId}`,
+    ]);
+    restrictive(h.calls);
+  } finally {
+    h.restore();
+  }
+});
 
 // UNRUN: actual session preparation and generated HTTP client; no native/provider/integration proof.
 test('cached receipts and status renew admission before disclosure, retaining bounded healthy reads', async () => {

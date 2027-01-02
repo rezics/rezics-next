@@ -39,6 +39,10 @@ policy and draft. Uncertain saves keep the original patch and key. A confirmed m
 Notification edit/reset advice follows the current `account:update` observation; commands still recheck
 authority before receipt lookup.
 
+A visible conflict without a usable current catalogue, a stale confirmation or a lost transport
+response starts one current read. Keep the submitted command distinct from this comparison until the
+owner acknowledges it. Reload remains available for blocked advice or failed readback.
+
 A failed current read retires action advice and keeps a transport-uncertain original available for
 inspection; only a successful reacquisition that supplies current advice can permit its exact replay. A validated
 replay receipt ends replay actionability even if its follow-up read fails: retain it as historical confirmation, allow
@@ -115,6 +119,10 @@ Keep the existing thread watch toggle on the thread page.
 A withheld target can still have an admitted removal. The receipt clears
 only a row matching its watch ID, kind and expected revision. Removing a
 newer subscription requires another command.
+
+After an uncertain stop or revision conflict, the visible panel checks its current kind and cursor
+once unless a retry deadline applies. Hide superseded rows while checking. Preserve the original
+revision, exact command and batch counts. A later subscription at the same ID needs a separate decision.
 
 Keep a refused replay unresolved. Drop any denied disclosure and offer a
 deliberate read to reacquire advice. A refresh cannot acknowledge a removal

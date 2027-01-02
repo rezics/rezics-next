@@ -31,6 +31,7 @@ export type WorkPartsScenario =
   | 'actions-unavailable'
   | 'current'
   | 'partial'
+  | 'created-episode'
   | 'empty'
   | 'denied'
   | 'stale'
@@ -53,7 +54,8 @@ const secondCandidateId = '00000000-0000-4000-8000-000000000807';
 export function workPartsFixture(initialScenario: WorkPartsScenario = 'current', locale = 'en') {
   let scenario = initialScenario;
   let actionsFailed = false;
-  const noPosition = scenario === 'no-position';
+  const noPosition = scenario === 'no-position' || scenario === 'created-episode';
+  const continued = () => scenario === 'partial' || scenario === 'created-episode';
   const property = noPosition ? 'schema:isPartOf' : 'wdt:P179';
   const release = bundledRelease;
   const anchor: SubjectRead = structuredClone({
@@ -89,7 +91,7 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
       ...structuredClone(anchor.subject),
       id: workPartId,
       type: noPosition ? 'schema:Episode' : 'schema:Book',
-      labels: { en: 'Volume Two' },
+      labels: { en: initialScenario === 'created-episode' ? 'First episode' : 'Volume Two' },
       statements: { [property]: [structuredClone(original)] },
     },
     related: { [workPartsId]: { type: anchor.subject.type, labels: anchor.subject.labels } },
@@ -114,7 +116,14 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
       ...structuredClone(anchor.subject),
       id: otherPart,
       type: noPosition ? 'schema:Episode' : 'schema:Book',
-      labels: { en: initialScenario === 'partial' ? 'Volume Ten' : 'Volume Special' },
+      labels: {
+        en:
+          initialScenario === 'created-episode'
+            ? 'Return to the island'
+            : initialScenario === 'partial'
+              ? 'Volume Ten'
+              : 'Volume Special',
+      },
       statements: { [property]: [structuredClone(secondOriginal)] },
     },
     related: { [workPartsId]: { type: anchor.subject.type, labels: anchor.subject.labels } },
@@ -193,8 +202,8 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
       stream,
       rows: rows(),
       labels: partLabels(release, rows(), locale),
-      next: scenario === 'partial' ? 'native-next' : null,
-      count: { value: scenario === 'partial' ? 2 : rows().length, exact: scenario !== 'partial' },
+      next: continued() ? 'native-next' : null,
+      count: { value: continued() ? 2 : rows().length, exact: !continued() },
       caughtUp: scenario !== 'pending',
       session: 'parts-session',
       episodeCreate: seriesEpisodeEntry(release, anchor.subject.type),
@@ -257,8 +266,8 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
             summary: row.summary,
             related: { [id]: { ...summary(id, anchor.subject.labels.en!), type, types: [type] } },
           })),
-          next: scenario === 'partial' && !second ? 'native-next' : null,
-          count: { value: scenario === 'partial' ? 2 : rows().length, exact: scenario !== 'partial' },
+          next: continued() && !second ? 'native-next' : null,
+          count: { value: continued() ? 2 : rows().length, exact: !continued() },
           freshness: { consistency: 'eventual', target_seconds: 10, caught_up: scenario !== 'pending' },
         });
       }
@@ -287,8 +296,8 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
             type: holder.subject.type,
             label: row.summary?.label?.value ?? '',
           })),
-          next: scenario === 'partial' && !second ? 'native-next' : null,
-          count: { value: scenario === 'partial' ? 2 : rows().length, exact: scenario !== 'partial' },
+          next: continued() && !second ? 'native-next' : null,
+          count: { value: continued() ? 2 : rows().length, exact: !continued() },
           freshness: { consistency: 'eventual', target_seconds: 10, caught_up: scenario !== 'pending' },
         });
       }

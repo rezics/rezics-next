@@ -188,7 +188,7 @@ export function SearchSort(props: SearchSortProps) {
   };
   return (
     <OrderChoices
-      key={JSON.stringify({
+      dialogOwner={JSON.stringify({
         locale,
         executed,
         viewer,
@@ -204,6 +204,7 @@ export function SearchSort(props: SearchSortProps) {
 }
 
 function OrderChoices({
+  dialogOwner,
   state,
   sort,
   locale,
@@ -216,12 +217,14 @@ function OrderChoices({
   formAction,
   hrefForState,
   onNavigate,
-}: SearchSortProps & { state: SearchLoaderDeps }) {
+}: SearchSortProps & { state: SearchLoaderDeps; dialogOwner: string }) {
   const hydrated = useHydrated();
   const trigger = useRef<HTMLButtonElement>(null);
   const fallback = useRef<HTMLDetailsElement>(null);
-  const [open, setOpen] = useState(false);
-  const [initialPopulation, setInitialPopulation] = useState<string>();
+  // Navigation closes the menu. Only the population editor belongs to a particular observation.
+  const [dialog, setDialog] = useState<{ owner: string; initialPopulation?: string }>();
+  if (dialog && dialog.owner !== dialogOwner) setDialog(undefined);
+  const setOpen = (open: boolean) => setDialog(open ? { owner: dialogOwner } : undefined);
   const warning = useId();
   const options = { locale: locale as Locale };
   const label = m.search_sort_label({}, options);
@@ -242,9 +245,8 @@ function OrderChoices({
   useLayoutEffect(() => {
     const field = fallback.current?.querySelector<HTMLSelectElement>(`select[name="${RATING_POPULATION_FIELD}"]`);
     if (!field || field.value === (state.ratingPopulation ?? '')) return;
-    setInitialPopulation(field.value);
-    setOpen(true);
-  }, [state.ratingPopulation]);
+    setDialog({ owner: dialogOwner, initialPopulation: field.value });
+  }, [state.ratingPopulation, dialogOwner]);
 
   if (choices.length === 1 && sort === 'relevance' && !blocked) return null;
   const button = (
@@ -282,11 +284,12 @@ function OrderChoices({
   const href = (order: RatingOrder) => searchSortHref(locale, state, order, undefined, hrefFor);
   const form = canChoose && (
     <RatingForm
+      key={dialogOwner}
       state={state}
       locale={locale}
       action={action}
       restartHref={hrefFor({ ...state, cursor: undefined })}
-      initialPopulation={initialPopulation}
+      initialPopulation={dialog?.initialPopulation}
       viewer={hydrated && picker ? viewer : undefined}
       confirmed={confirmed}
       ratingPopulations={ratingPopulations}
@@ -342,7 +345,11 @@ function OrderChoices({
                     return;
                   if (!onNavigate) return;
                   event.preventDefault();
-                  if (sort !== order) onNavigate(event.currentTarget.getAttribute('href')!);
+                  if (sort !== order) {
+                    // A route selection dismisses the menu without returning focus. This control stays in place.
+                    trigger.current?.focus({ preventScroll: true });
+                    onNavigate(event.currentTarget.getAttribute('href')!);
+                  }
                 }}
               />
             }
@@ -358,7 +365,7 @@ function OrderChoices({
       </SortSelector>
       {canChoose && (
         <ResponsiveDialog
-          open={open}
+          open={dialog?.owner === dialogOwner}
           onOpenChange={setOpen}
           title={m.search_sort_rating({}, options)}
           description={null}

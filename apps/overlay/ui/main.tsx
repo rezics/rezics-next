@@ -9,6 +9,7 @@ import {
   type Session,
 } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
+import { navigateController, type ControllerAction } from '@rezics/ui/hooks/controller-navigation';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -19,6 +20,7 @@ type OverlayState = {
   mode: 'hidden' | 'hud' | 'interactive';
   session: OverlaySession | null;
   shortcut?: OverlayShortcut;
+  controller?: 'south' | 'east' | 'south-large' | 'east-large' | null;
   interactionId: number | null;
 };
 type Command =
@@ -91,13 +93,26 @@ function Overlay() {
     return () => window.removeEventListener('keydown', dismiss);
   }, [interactive, sessionId, interactionId]);
 
+  const controller = view.controller;
+  const primary = controller?.startsWith('east') ? 'east' : 'south';
+  useEffect(() => {
+    if (!controller || !interactive || !sessionId || interactionId == null) return;
+    const handle = (event: Event) => {
+      const { detail } = event as CustomEvent<{ interactionId: number; action: ControllerAction }>;
+      if (detail.interactionId !== interactionId) return;
+      navigateController(detail.action, { primary, back: () => post({ type: 'hide', sessionId, interactionId }) });
+    };
+    window.addEventListener('rezics-controller', handle);
+    return () => window.removeEventListener('rezics-controller', handle);
+  }, [controller, primary, interactive, sessionId, interactionId]);
+
   if (!session || mode === 'hidden') return null;
 
   if (!interactive) {
     return (
       <aside className="hud">
         <span>{session.title}</span>
-        <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
+        <Kbd>{controller ? 'View + Menu' : overlayShortcutLabels[shortcut]}</Kbd>
       </aside>
     );
   }
@@ -129,7 +144,7 @@ function Overlay() {
   }
 
   return (
-    <main className="panel" aria-labelledby="game-title" onKeyDown={wrapTab}>
+    <main className="panel" data-controller={controller} aria-labelledby="game-title" onKeyDown={wrapTab}>
       <header className="panel-header">
         <h1
           id="game-title"
@@ -140,6 +155,11 @@ function Overlay() {
         >
           {session.title}
         </h1>
+        {controller && (
+          <p className="pad-tips">
+            D-pad Move · {primary === 'south' ? 'A Select · B Back' : 'B Select · A Back'} · LB/RB Scroll
+          </p>
+        )}
         <div className="panel-actions">
           <Button size="lg" className="ui-control-lg" onClick={() => post({ type: 'hide', ...panel })}>
             Return to game <Kbd>Esc</Kbd>
@@ -158,6 +178,7 @@ function Overlay() {
           Clicks pass through the pinned view. <br />
           <span hidden={!!selectionLost}>
             Reopen with <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
+            {controller && ' or hold View + Menu'}
           </span>
           <span role="status">
             {selectionLost === 'panel'
@@ -168,7 +189,7 @@ function Overlay() {
       </header>
 
       {(session.destinations.length > 0 || !!session.panels?.length) && (
-        <div className="panel-scroll" role="region" aria-label="Overlay content" tabIndex={0}>
+        <div className="panel-scroll" data-controller-scroll="" role="region" aria-label="Overlay content" tabIndex={0}>
           {session.destinations.length > 0 && (
             <nav aria-label="Open in browser" className="game-links">
               <h2>Open in browser</h2>

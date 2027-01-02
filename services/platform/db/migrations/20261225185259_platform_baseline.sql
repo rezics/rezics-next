@@ -106,12 +106,12 @@ CREATE FUNCTION access.agent_identity_recovery_valid(i access.agent_identity_int
     AND r.principal_id=a.requested_by AND r.command_kind=i.native_command_kind
     AND r.idempotency_key=i.native_receipt_key AND r.transaction_id=a.source_transaction_id
     AND r.epoch=a.source_epoch AND r.position=a.source_position AND r.payload_state='present'
-    AND r.xmin::text<>pg_current_xact_id()::text
+    AND r.xmin<>pg_current_xact_id()::xid
   JOIN core.receipt c ON c.partition_no=a.source_partition AND c.principal_kind='account'
     AND c.principal_id=a.requested_by AND c.command_kind='access.agent-identity.recover'
     AND c.idempotency_key=a.recovery_receipt_key
     AND c.transaction_id=a.recovery_transaction_id AND c.epoch=a.recovery_epoch
-    AND c.position=a.recovery_position AND c.xmin::text=pg_current_xact_id()::text
+    AND c.position=a.recovery_position AND c.xmin=pg_current_xact_id()::xid
     AND c.payload_state='present'
     AND c.request_digest=sha256(convert_to(format('[%s,%s,%s,%s,%s,%s]',
       to_json(i.delivery_key),to_json(i.source_transaction_id::text),i.source_epoch,
@@ -121,12 +121,12 @@ CREATE FUNCTION access.agent_identity_recovery_valid(i access.agent_identity_int
   JOIN access.agent_identity_intent v ON v.route=i.route AND v.account_id=i.account_id
     AND v.direction='account-agent.verify' AND v.receipt_id=i.verification_receipt_id
     AND v.intent_digest=a.verification_intent_digest AND NOT v.minimized
-    AND v.xmin::text<>pg_current_xact_id()::text
+    AND v.xmin<>pg_current_xact_id()::xid
     AND v.source_epoch=i.source_epoch AND v.catalogue_id=i.catalogue_id
     AND v.source_position<r.position
     AND v.agent_id=i.agent_id AND v.account_kind=i.account_kind AND v.release=i.release
   WHERE (a.route,a.account_id,a.direction,a.receipt_id)=(i.route,i.account_id,i.direction,i.receipt_id)
-    AND a.xmin::text=pg_current_xact_id()::text
+    AND a.xmin=pg_current_xact_id()::xid
     AND a.requested_by=i.requested_by AND a.decided_by IS NOT DISTINCT FROM i.decided_by
     AND a.source_partition=i.source_partition AND a.source_epoch=i.source_epoch
     AND a.source_position=i.source_position AND a.source_transaction_id=i.source_transaction_id
@@ -309,7 +309,7 @@ DECLARE i core.agent_identity_inventory;
 BEGIN
  SELECT * INTO i FROM core.agent_identity_inventory WHERE partition_no=NEW.partition_no AND source_route=NEW.source_route
    AND source_account_id=NEW.source_account_id AND source_direction=NEW.source_direction AND source_receipt_id=NEW.source_receipt_id
-   AND xmin::text=pg_current_xact_id()::text FOR UPDATE;
+   AND xmin=pg_current_xact_id()::xid FOR UPDATE;
  IF NOT FOUND OR i.state<>'declared' OR
    (NEW.source_digest,NEW.source_epoch,NEW.source_position,NEW.source_transaction_id,NEW.receiver_epoch,NEW.domain_generation)
    IS DISTINCT FROM (i.source_digest,i.source_epoch,i.source_position,i.source_transaction_id,i.receiver_epoch,i.domain_generation) THEN

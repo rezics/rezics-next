@@ -1,8 +1,9 @@
+import type { SparseTurn } from '../../search/use-sparse-navigation';
 import type { ShelfSort } from './shelf-params';
 import type { PersonalLibraryAddress } from './personal-library-server';
 
 export type ShelfPosition = string | number | null;
-type Movement = { position: ShelfPosition; kind: 'next' | 'previous' | 'first' | 'page'; focus: boolean };
+type Movement = { position: ShelfPosition; kind: 'next' | 'previous' | 'first' | 'page' | 'skip'; focus: boolean };
 export function entriesWindowSource({ cursor: _, page: _page, ...source }: PersonalLibraryAddress) {
   return JSON.stringify(source);
 }
@@ -18,6 +19,8 @@ export class EntriesWindowNavigation {
   private admitted = false;
   pending: Movement | undefined;
   private focusTarget: ShelfPosition | undefined;
+  private advancing: object | undefined;
+  sparse: SparseTurn<string | number> = {};
 
   attach(client: object) {
     if (this.client !== client) this.leave();
@@ -30,6 +33,8 @@ export class EntriesWindowNavigation {
     this.current = null;
     this.ordinal = undefined;
     this.admitted = false;
+    this.advancing = undefined;
+    this.sparse = {};
     this.pending = undefined;
     this.focusTarget = undefined;
   }
@@ -50,8 +55,21 @@ export class EntriesWindowNavigation {
   get previous(): ShelfPosition | undefined {
     return this.predecessors.at(-1);
   }
+  /** Only the initial visit or a forward move can pass over a page. A refresh keeps the chosen address. */
+  follows(position: ShelfPosition, read: object) {
+    if (this.pending)
+      return this.pending.position === position && (this.pending.kind === 'skip' || this.pending.kind === 'next');
+    return this.admitted ? this.current === position && this.advancing === read : position === null;
+  }
+  stopFollowing() {
+    if (!this.advancing) return false;
+    this.advancing = undefined;
+    return true;
+  }
   stage(kind: Movement['kind'], position: ShelfPosition, focus: boolean) {
     if (this.pending) return false;
+    if (kind !== 'skip') this.sparse = {};
+    this.advancing = undefined;
     this.pending = { kind, position, focus };
     return true;
   }
@@ -62,7 +80,8 @@ export class EntriesWindowNavigation {
   failed() {
     this.cancelFocus();
   }
-  admit(position: ShelfPosition, reset: boolean) {
+  admit(position: ShelfPosition, reset: boolean, advancing?: object) {
+    this.advancing = advancing;
     const target = reset ? null : position;
     const pending = this.pending;
     if (reset) {
@@ -106,7 +125,9 @@ export type EntriesWindowControls = {
   number?: number | undefined;
   first: boolean;
   busy: boolean;
-  move: (kind: Movement['kind'], position: ShelfPosition, keyboard: boolean) => void;
+  finding?: boolean;
+  cycle?: boolean;
+  move: (kind: Exclude<Movement['kind'], 'skip'>, position: ShelfPosition, keyboard: boolean) => void;
 };
 
 /** Edit only the page coordinate; unknown query parameters and the hash keep their address meaning. */

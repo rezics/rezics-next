@@ -2038,6 +2038,13 @@ CREATE INDEX inference_review_queue ON economy.inference USING btree (book_id, r
 
 
 --
+-- Name: market_delivered_generation; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE UNIQUE INDEX market_delivered_generation ON economy.market_item_listing USING btree (home_id, item_id, generation) WHERE (phase = 'delivered'::text);
+
+
+--
 -- Name: market_item_holder_page; Type: INDEX; Schema: economy; Owner: -
 --
 

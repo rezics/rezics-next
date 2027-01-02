@@ -1,15 +1,15 @@
 import type { Pool } from 'pg';
-import { registerPageObservation } from '../events/relay-health.ts';
+import { registerPageObservation, type PageLag } from '../events/relay-health.ts';
 import type { WorkService } from './contract/index.ts';
 
 /** Run one bounded page at a time. The domain owns its claim, cursor and
  * recovery rules. Stopping never abandons a page or waits out an idle timer. */
 export function startPageService(
   pool: Pool,
-  options: { consumer: string; activeMs: number; idleMs: number; retryMs?: number },
+  options: { consumer: string; activeMs: number; idleMs: number; retryMs?: number; lag?: () => PageLag },
   step: () => Promise<boolean>,
 ): WorkService {
-  const monitor = registerPageObservation(pool, options.consumer);
+  const monitor = registerPageObservation(pool, options.consumer, options.lag);
   let stopped = false;
   let wake: (() => void) | undefined;
   async function run() {

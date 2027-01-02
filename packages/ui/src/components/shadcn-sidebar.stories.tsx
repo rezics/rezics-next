@@ -53,7 +53,7 @@ const Shell = ({
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton isActive tooltip="Home" render={<a href="#home" />}>
+                <SidebarMenuButton isActive aria-current="page" tooltip="Home" render={<a href="#home" />}>
                   <HomeIcon />
                   <span>Home</span>
                 </SidebarMenuButton>

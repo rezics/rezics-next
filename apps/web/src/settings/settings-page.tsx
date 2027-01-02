@@ -53,6 +53,7 @@ import { ReadingNavigation, SettingsNavigationProvider, useSettingsNavigationOwn
 import { DisplayPreferences } from './display-preferences';
 import { SearchPreferences } from './search-preferences';
 import { RecordDefaults } from './record-defaults';
+import { BrowserWritingPrivacy } from './browser-writing-privacy';
 import { EditorPreferencesCard } from './editor-preferences-card';
 import { confirmAccountPreferenceVersion } from '../editor/preference-version';
 import { NotificationsCard } from './notifications';
@@ -80,7 +81,8 @@ import {
 } from './sections-navigation';
 import { ManagedAccountDetail } from './managed-account-detail';
 import { managedAccountTarget, managedAccountsBackHref } from './managed-account-detail-read';
-import { readSettingsPage, saveNotifications, savePreferences } from './actions';
+import { saveNotifications, savePreferences } from './actions';
+import { readMountedPreferences } from './mounted-preferences';
 import type { ReadingIO } from './reading-preferences';
 import type { NotificationEditorIO } from './notification-recovery';
 import { SettingsSessionContext, useSettingsSessionOwner } from './settings-session-owner';
@@ -94,8 +96,10 @@ import {
 import { SettingsReturnProvider, useSettingsProfileReturn, type SettingsSectionFocus } from './settings-return-context';
 import type { SettingsContentPort } from './ports/content';
 
+type PreferenceProjection = Pick<Extract<SettingsPage, { preferences: unknown }>, 'preferences' | 'page'>;
+
 type PreferenceIO = {
-  read: ReadingIO['read'];
+  read: typeof readMountedPreferences;
   saveReading: (input: Parameters<ReadingIO['save']>[0], csrfToken: string) => ReturnType<ReadingIO['save']>;
   saveNotifications: (
     input: Parameters<NotificationEditorIO['save']>[0],
@@ -137,7 +141,7 @@ export function ManagedAccountSelectionUnavailable({
 }
 
 const nativePreferences: PreferenceIO = {
-  read: () => readSettingsPage(),
+  read: readMountedPreferences,
   saveReading: (data, token) => savePreferences({ data, headers: { 'X-CSRF-Token': token } }),
   saveNotifications: (data, token) => saveNotifications({ data, headers: { 'X-CSRF-Token': token } }),
 };
@@ -149,25 +153,54 @@ export function accountPreferenceIO(
   confirmed: (version: number) => void,
   transport: PreferenceIO = nativePreferences,
   readCurrent: () => boolean = () => !!credential(),
+  observe?: (projection: PreferenceProjection) => void,
 ): {
   reading: ReadingIO;
   shelf: ReadingIO;
   editor: ReadingIO;
   notifications: NotificationEditorIO & { confirmed: (version: number) => void };
 } {
-  const read = async () => {
-    if (!readCurrent()) throw new Error('Settings viewer unavailable');
-    const page = await transport.read();
-    if (!readCurrent() || (page.signedIn && page.accountId !== accountId)) throw new Error('Settings viewer changed');
+  let pending: { request: Promise<SettingsPage>; signal: AbortSignal | undefined } | undefined;
+  const read = async (signal?: AbortSignal) => {
+    if (signal?.aborted || !readCurrent()) throw new Error('Settings viewer unavailable');
+    // Quick section changes can share one account GET. A completed write always needs a subsequent read.
+    const token = credential();
+    if (!pending || pending.signal?.aborted) {
+      const expected = token ? { expectedReader: accountId, expectedCredential: token } : undefined;
+      pending = { request: transport.read(signal, expected), signal };
+    }
+    const current = pending;
+    let page: SettingsPage;
+    try {
+      page = await current.request;
+    } finally {
+      if (pending === current) pending = undefined;
+    }
+    if (signal?.aborted || !readCurrent() || token !== credential() || (page.signedIn && page.accountId !== accountId))
+      throw new Error('Settings viewer changed');
+    // A shared revision alone cannot authorize a sibling form. Reuse only the current GET's own values and advice.
+    if (
+      'preferences' in page &&
+      page.preferences.advice?.allowedActions.read.allowed &&
+      Number.isSafeInteger(page.preferences.version)
+    ) {
+      observe?.({
+        preferences: page.preferences,
+        ...(page.notifications && page.page?.version === page.preferences.version ? { page: page.page } : {}),
+      });
+    }
     return page;
   };
   const notify = (version: number) => {
     if (readCurrent()) confirmed(version);
   };
+  const settled = () => {
+    pending = undefined;
+  };
   const save: ReadingIO['save'] = async (input) => {
     const token = credential();
     if (!token) return { ok: false, reason: 'forbidden' };
-    const result = await transport.saveReading(input, token);
+    const result = await transport.saveReading(input, token).finally(settled);
     if (credential() !== token) throw new Error('Settings viewer changed');
     return result;
   };
@@ -182,7 +215,7 @@ export function accountPreferenceIO(
       save: async (input) => {
         const token = credential();
         if (!token) return { ok: false, reason: 'forbidden' };
-        const result = await transport.saveNotifications(input, token);
+        const result = await transport.saveNotifications(input, token).finally(settled);
         if (credential() !== token) throw new Error('Settings viewer changed');
         return result;
       },
@@ -329,10 +362,12 @@ function RetainedSettingsPanel({
 
 /** The Settings route owns the one-shot browser-history locator for a disclosed watch visit. */
 export function SettingsWatchesOwner({
+  active = true,
   io,
   mutedDiscussionsIO,
   initialReturn,
 }: {
+  active?: boolean;
   io?: WatchManagementIO | undefined;
   mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   initialReturn?: WatchReturnReceipt | null;
@@ -378,7 +413,13 @@ export function SettingsWatchesOwner({
   // Keep both inventories mounted when the reader explicitly switches between the two anchors.
   const mutedFirst = location.hash === 'muted-discussions';
   const watches = (
-    <WatchesSection key="watches" io={io} initialReturn={localReturn.receipt} onVisitTarget={visitWatchTarget} />
+    <WatchesSection
+      key="watches"
+      active={active}
+      io={io}
+      initialReturn={localReturn.receipt}
+      onVisitTarget={visitWatchTarget}
+    />
   );
   const muted = <MutedDiscussionsSection key="muted" io={mutedDiscussionsIO} requested={mutedFirst} />;
   return (
@@ -422,6 +463,15 @@ function SettingsSections({
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
   const collectionsAdmitted = collectionsAdmission === 'available';
   const verificationAdmitted = useSettingsOperation('agent_verification.request');
+  const gameSavesPanel = useRef<HTMLDetailsElement>(null);
+  const [trashVisit, setTrashVisit] = useState(1);
+  function openGameSaves() {
+    const panel = gameSavesPanel.current;
+    if (!panel) return;
+    panel.open = true;
+    panel.querySelector('summary')?.focus();
+    panel.scrollIntoView({ block: 'center' });
+  }
   const gameSavesAdmitted = useSettingsOperation('game_save.read');
   const { subject: verificationAccountId } = useSettingsSession();
   const queryClient = useQueryClient();
@@ -440,6 +490,11 @@ function SettingsSections({
   const router = useRouter();
   const [selection, setSelection] = useState<SectionSelection | null>(null);
   const [version, setVersion] = useState('preferences' in page ? page.preferences.version : 0);
+  const [observed, setObserved] = useState<PreferenceProjection>();
+  const latest =
+    observed?.preferences.version === version && 'preferences' in page && version > page.preferences.version
+      ? observed
+      : undefined;
   const owner = useSettingsSessionOwner(csrfToken, page.accountId)!;
   const hostedLabel = useHostedDisplayAccess(page.accountId, hydrated && owner.isCurrent())
     ? m.settings_display_ai_hosted({ option: m.ai_hosted_title() })
@@ -454,6 +509,13 @@ function SettingsSections({
       },
       preferenceIO,
       owner.readCurrent,
+      (next) =>
+        setObserved((previous) =>
+          previous &&
+          (previous.preferences === next.preferences || previous.preferences.version > next.preferences.version)
+            ? previous
+            : next,
+        ),
     );
   });
   const notificationError = new URL(location.publicHref, 'https://rezics.local').searchParams.has('notificationError');
@@ -473,9 +535,6 @@ function SettingsSections({
   }, [page, owner]);
   const sections = settingsSections({
     notifications: 'preferences' in page,
-    collections: collectionsAdmitted,
-    recordDefaults: 'preferences' in page,
-    presence: !!PresenceSettings,
     verification: !!verificationAccountId,
     readingState: 'preferences' in page ? undefined : page.state,
   });
@@ -577,7 +636,8 @@ function SettingsSections({
         {'preferences' in page ? (
           <ReadingNavigation csrfToken={csrfToken}>
             <ReadingCard
-              initial={page.preferences}
+              active={selected === 'reading'}
+              initial={latest?.preferences ?? page.preferences}
               version={version}
               csrfToken={csrfToken}
               io={io.reading}
@@ -611,7 +671,7 @@ function SettingsSections({
         <DisplayPreferences hostedLabel={hostedLabel} />
         {'preferences' in page ? (
           <EditorPreferencesCard
-            initial={page.preferences}
+            initial={latest?.preferences ?? page.preferences}
             version={version}
             io={io.editor}
             onVersionChange={io.notifications.confirmed}
@@ -652,7 +712,8 @@ function SettingsSections({
       <section id="shelf" aria-labelledby="settings-shelf-heading" className="scroll-mt-20">
         {'preferences' in page ? (
           <ShelfCard
-            initial={page.preferences}
+            active={selected === 'shelf'}
+            initial={latest?.preferences ?? page.preferences}
             version={version}
             csrfToken={csrfToken}
             io={io.shelf}
@@ -680,8 +741,9 @@ function SettingsSections({
         <section id="notifications" aria-label={m.inbox_notification_preferences()} className="scroll-mt-20">
           {page.page && page.notifications ? (
             <NotificationsCard
+              active={selected === 'notifications'}
               key={csrfToken}
-              initial={page.page}
+              initial={latest?.page ?? page.page}
               version={version}
               csrfToken={csrfToken}
               io={io.notifications}
@@ -706,21 +768,31 @@ function SettingsSections({
         </section>
       ) : null,
     watches: (
-      <SettingsWatchesOwner io={watchesIO} mutedDiscussionsIO={mutedDiscussionsIO} initialReturn={watchReturn} />
+      <SettingsWatchesOwner
+        active={selected === 'watches'}
+        io={watchesIO}
+        mutedDiscussionsIO={mutedDiscussionsIO}
+        initialReturn={watchReturn}
+      />
     ),
     privacy: (
       <div className="space-y-6">
         {PresenceSettings && owner.isCurrent() && <PresenceSettings key={page.accountId} accountId={page.accountId} />}
         {'preferences' in page && (
           <RecordDefaults
-            initial={page.preferences}
+            version={version}
+            active={selected === 'privacy'}
+            initial={latest?.preferences ?? page.preferences}
             io={io.shelf}
             enabled={
-              !!csrfToken && owner.isCurrent() && page.preferences.advice?.allowedActions.update.allowed === true
+              !!csrfToken &&
+              owner.isCurrent() &&
+              (latest?.preferences ?? page.preferences).advice?.allowedActions.update.allowed === true
             }
             onVersionChange={io.notifications.confirmed}
           />
         )}
+        <BrowserWritingPrivacy />
         <PrivacySection />
       </div>
     ),
@@ -778,7 +850,36 @@ function SettingsSections({
                   csrfToken={csrfToken}
                   requested={hash === 'contribution-progress'}
                 />
-                {gameSavesAdmitted && owner.isCurrent() && <GameSaveSettings owner={owner} />}
+                {gameSavesAdmitted && owner.isCurrent() && (
+                  <GameSaveSettings
+                    owner={owner}
+                    disclosure={gameSavesPanel}
+                    trashLink={
+                      <Link
+                        to="/settings"
+                        hash="trash"
+                        preload={false}
+                        className="ui-control inline-flex items-center text-sm font-medium underline underline-offset-4"
+                        onClick={(event) => {
+                          if (!owner.isCurrent()) event.preventDefault();
+                          else if (
+                            hash === 'trash' &&
+                            !event.altKey &&
+                            !event.ctrlKey &&
+                            !event.metaKey &&
+                            !event.shiftKey &&
+                            event.button === 0
+                          ) {
+                            event.preventDefault();
+                            setTrashVisit((visit) => visit + 1);
+                          }
+                        }}
+                      >
+                        {m.trash_title()}
+                      </Link>
+                    }
+                  />
+                )}
               </>
             )}
             {selected === 'account' && owner.isCurrent() && (
@@ -797,8 +898,8 @@ function SettingsSections({
             )}
             {selected === 'account' && owner.isCurrent() && (
               <Fragment key={page.accountId}>
-                <SyncSelection owner={page.accountId} />
-                <TrashPanel owner={owner} />
+                <SyncSelection owner={page.accountId} openGameSaves={gameSavesAdmitted ? openGameSaves : undefined} />
+                <TrashPanel owner={owner} requested={hash === 'trash' ? trashVisit : 0} />
               </Fragment>
             )}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
@@ -1056,6 +1157,11 @@ function OwnedSettingsPage({
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
   const { PageHeading } = useSettingsShell();
+  const [observed, setObserved] = useState<PreferenceProjection>();
+  const latest =
+    observed?.preferences.version === version && 'preferences' in page && version > page.preferences.version
+      ? observed
+      : undefined;
   const owner = useSettingsSessionOwner(csrfToken, page.accountId)!;
   const header = useRef<HTMLElement>(null);
   const [returnEntry] = useState(() =>

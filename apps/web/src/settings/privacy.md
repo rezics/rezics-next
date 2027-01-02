@@ -7,6 +7,19 @@ and changing how sensitive material is displayed. A default cannot retroactively
 publish an existing record. The [Library](../library/README.md) owns membership
 and the interpretation of a saved view.
 
+## Local drafts
+
+Open **Settings → Privacy → Local drafts** to control automatic saving and recovery for posts, reviews and replies.
+The switch affects every tab and account using this browser profile. Other users of the same profile can read
+local storage. Switching it off keeps existing copies. [Writing recovery](../threads/writing-recovery.md#browser-only-writing-recovery)
+covers the title and body. Choose **More tools → Clear draft** in the editor to remove a draft.
+
+**Recover unfinished chapters in the same tab** is a separate browser setting. A previous opt-out
+from automatic writing recovery also starts this setting off. Turning off chapter recovery clears
+this tab’s copies and invalidates copies elsewhere in this browser profile. Anyone with access to
+this tab’s storage may read the unencrypted text, including concealed passages.
+[Chapter recovery and limits](../studio/manuscript-workspace.md#recovery-and-private-access)
+
 ## Online status and activity
 
 Open **Settings → Privacy** to manage the signed-in account's [Presence controls](../accounts/presence.tsx).
@@ -25,12 +38,17 @@ Collection privacy uses the existing private owner inventory and native `collect
 built-ins remain inspectable and read-only without a command revision.
 Selecting visibility starts a local choice. Show the confirmed audience, the proposed audience and who can
 see curator notes before the owner saves that row. Returning to the confirmed choice cancels an unsent draft.
-An uncertain request keeps its original input and key. During recovery, show the last confirmed value
+On a conflict or lost response, check that Collection once when the owner still has read access.
+Keep the proposed choice for review. A service refusal, failed read or active retry delay keeps
+manual recovery. An uncertain request keeps its original input and key. During recovery, show the last confirmed value
 alongside the request and any newer draft. The title opens the collection, and Back can focus the same
 admitted link in the freshly loaded owner window. The shared URL carries no account or draft state.
 
 Presence, record preferences and the Collection inventory each make Privacy available independently.
-Record defaults have a separate Save and departure decision. A default applies to a future action.
+Record defaults have a separate Save and departure decision. A lost reply checks the same account’s
+current preferences once when visible. Show the confirmed audience next to each submitted choice.
+Even a match cannot confirm the write. Keep its exact key for an explicit retry. A failed check
+offers a read retry first. Respect a refusal or requested wait. A default applies to a future action.
 For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
 does not update any future default. From Privacy, open earlier public records
 in the owner’s list with the appropriate filter. Keep the departure decision for unsaved settings.
@@ -108,8 +126,8 @@ disables edits. Keep independently valid saved values visible.
   scopes by URI. Keep them removable and preserve untouched values. The
   returned limits govern key length and the merged map of up to 32 scopes.
 - Remove one override with `{ layouts: { [type]: null } }`. Reset the
-  whole Shelf with `shelf: null`. A conflict reload refreshes clean fields
-  and advice while preserving dirty choices for review.
+  whole Shelf with `shelf: null`. A conflict checks current fields
+  and advice once while preserving dirty choices for review.
 - Keep the exact original payload and key through an uncertain outcome.
   A later catalogue cannot rewrite them. An account or credential
   replacement retires private choices, drafts, advice and pending callbacks.
@@ -136,7 +154,7 @@ follow-up read fails, so recovery reloads current values without replaying that 
 
 Keep unsaved Shelf choices is a local review resolution beside Discard. It rebases clean fields onto the
 current snapshot and retains only later local intent. It never writes, mints a command key, or treats
-matching current values as a committed original. Save stays a separate command against that version. An
+matching current values as a committed original. The ordinary Save button also accepts a reviewed draft directly at that version. An
 unresolved original is unchanged. A confirmed receipt consumes its operands so they cannot roll back a newer
 current snapshot; a later edit remains. Reset review keeps later edits and drops pre-reset choices.
 
@@ -153,6 +171,22 @@ Existing Save, uncertain original custody and the single Stay/Leave owner remain
 - Bound: one current 20-row DTO, eight predecessor coordinates, one staged target. Previous, Next, First and exact Retry are view operations; they never edit a layout, draft or original command.
 - Growth check: existing Shelf type-defaults recovery and type-window suites. Nested native type-index work stays with Library; Settings reports request and retained-coordinate bounds only.
 
+## Shared account preferences
+
+Reading, Notifications, Shelf, visibility defaults and editor preferences share one account version.
+A current Settings read can update untouched fields with the values and advice returned together for this
+viewer. A version alone cannot supply another section's values. If the active form lacks the
+matching response, Reading, Notifications, Shelf and visibility defaults each request one current read
+on selection. Overlapping sections share an in-flight read until a command completes. Hidden sections wait. An unsuccessful read retains explicit retry. A delayed response
+cannot lower the shared version or reach a replacement viewer. Mounted Settings and editor reads
+with a browser credential bind the account and exact session in private request headers. A changed
+account or credential stops before the native read. These reads do not refresh a session. Initial
+route reads and read-only sessions keep their existing authorization.
+
+A sibling update never submits or discards a local choice. Keep a pending command, conflict or draft
+with its editor. A visibility receipt remains final if the subsequent current read fails. Retry reads
+only, under the same account and a separate ten-second deadline.
+
 ## Reading
 
 `/settings#reading` inspects the confirmed spoiler and suitability pair, changes an allowed setting, and recovers a
@@ -166,6 +200,10 @@ Write authority is the owner `update` action composed with the current session c
 after the response. An unresolved original patch and key stay until acknowledgement is certain. A readable-but-not-editable
 result can refresh current values without clearing that original. Session retirement clears private drafts; a stale
 response cannot restore edit authority.
+
+A visible conflict or transport loss starts one current read without a second click. A matching
+value alone cannot settle an unacknowledged command. Its original retry remains deliberate. A failed read,
+a structured server refusal or a retry delay leaves the appropriate recovery with the viewer.
 
 Retry-After is captured once on receipt as an absolute deadline in the mounted editor. Read and unresolved-write delays
 remain separate: editing or reading current values does not clear a command wait. Expiry only enables deliberate

@@ -1,4 +1,5 @@
 import { subjectMatchText, type MatchAtom } from './match-atoms.ts';
+import { projectEventTime, type EventProjection } from './event-projection.ts';
 import { calendarInterval, isCalendarDate } from '@rezics/filter';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { normalizePublicRatingFigure } from './rating-source.ts';
@@ -44,6 +45,8 @@ export type SubjectDocument = {
   statements: string[];
   /** One entry per facet-capable statement, in source order, with exact duplicates removed. */
   facts: SubjectFact[];
+  /** Selected Global time, never the effective value in an editorial Context. */
+  event?: EventProjection;
   /** Declared relation facet overflow properties and internal index coverage markers. */
   relation_facet_overflow?: string[];
   /** Active public Collections listing this subject. Omitted unless counts are supplied. */
@@ -198,6 +201,7 @@ function subjectDocument(partition: number, subject: IndexedSubject, credit: Cre
           subjectId: subject.id,
         });
   const characterPostings = bookCharacterPostings(subject);
+  const event = projectEventTime(subject.statements);
   const labels = [...subject.labels].sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : 0));
   return {
     id: subject.id,
@@ -208,6 +212,7 @@ function subjectDocument(partition: number, subject: IndexedSubject, credit: Cre
     name_sort: labels[0]?.value ?? MISSING_NAME,
     statements: uniqueValues(subject.statements.map((item) => `${item.property}=${item.value}`)),
     facts: subjectFacts(subject.statements),
+    ...(event && { event }),
     ...documentTextFields(subject, partition),
     ...(rating === undefined ? {} : { rating_score: rating.score, rating_prior_epoch: rating.priorEpoch }),
     ...(!characterPostings.length && !subject.relationFacetOverflow?.length

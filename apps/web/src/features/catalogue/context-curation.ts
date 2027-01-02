@@ -66,7 +66,7 @@ export async function readContextCuration(
     const admitted = new Set(definitions.types[reading.data.subject.type]?.properties ?? []);
     const fields = Object.entries(definitions.properties).flatMap(([id, definition]) => {
       if (!admitted.has(id)) return [];
-      if (relationHasTargetSlot(id, definition.relation) && id !== property) return [];
+      if (relationHasTargetSlot(id, definition.relation, reading.data.subject.type) && id !== property) return [];
       const label = pickText(definition.labels, locale).text;
       return label ? [{ id, label, multivalued: definition.multivalued === true }] : [];
     });
@@ -75,7 +75,7 @@ export async function readContextCuration(
       ? { ...competition.data, candidates: competition.data.candidates.filter(candidateHasPayload) }
       : null;
     if (property && !fields.some((entry) => entry.id === property)) return candidateFailure(400);
-    const relation = property !== undefined && relationHasTargetSlot(property, field?.relation);
+    const relation = property !== undefined && relationHasTargetSlot(property, field?.relation, reading.data.subject.type);
     const metadata = relationFields(definitions, reading.data.subject.type, locale).find(
       (entry) => entry.id === property,
     );

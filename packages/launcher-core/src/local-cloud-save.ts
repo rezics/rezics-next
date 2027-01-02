@@ -1,12 +1,14 @@
+import { nativeBuildIdentity, type OpenSourceInstallation } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import { pathOverlaps, type LocalInstance, type StoredInstance } from './instances.ts';
+import { managedHome, pathOverlaps, type LocalInstance, type StoredInstance } from './instances.ts';
+import { managedSaveDirectory } from './open-source-release/receipt.ts';
 import { localSaveNames } from './local-save-names.ts';
 import { checkSaveLocation } from './plugins/local-game-plugin.ts';
-import { storagePath } from './storage.ts';
+import { pathnameId, storagePath } from './storage.ts';
 
 export class LocalSaveProblem extends Error {}
 
@@ -26,6 +28,30 @@ function digest(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
+// A portable release can use different directories on different platforms.
+// Local-only builds can still export a backup for recovery on that exact build.
+export function nativeSaveScope(release?: OpenSourceInstallation, saves = release?.saves) {
+  if (!release || !saves?.portable) return null;
+  return digest([release.packageId, release.releaseId, release.version, saves.format]);
+}
+
+export function managedBackupScope(game?: LocalInstance) {
+  const release = game?.openSource;
+  if (!release) return;
+  const { saves } = release.artifact;
+  return (
+    nativeSaveScope(release, saves) ??
+    digest([
+      release.packageId,
+      release.releaseId,
+      release.version,
+      nativeBuildIdentity(release.artifact),
+      saves?.format,
+      saves?.directory,
+    ])
+  );
+}
+
 // Only an explicit, existing save directory can opt in. The persistent fingerprint stays on this PC.
 // The review additionally binds the live directory identities so replacing a folder expires consent.
 export async function localSaveFolder(
@@ -34,23 +60,35 @@ export async function localSaveFolder(
 ): Promise<LocalSaveFolder | undefined> {
   if (!context) return;
   const { game, dataDir } = context;
-  const { id, executable, workingDirectory, saveDirectory: path } = game;
-  if (game.kind !== 'local' || game.openSource || !path || !isAbsolute(path)) return;
+  const { id, executable, workingDirectory, openSource } = game;
+  const declared = managedSaveDirectory(openSource?.artifact);
+  if (
+    openSource &&
+    (!declared ||
+      openSource.artifact.saves?.portable !== true ||
+      workingDirectory !== join(managedHome(game, join(dataDir, 'instances', pathnameId(id))), 'game'))
+  )
+    return;
+  const path = declared ? join(workingDirectory, declared) : game.saveDirectory;
+  if (game.kind !== 'local' || !path || !isAbsolute(path)) return;
   const name = basename(path);
   if (name.startsWith('.') || broad.test(name) || sensitive.test(name) || dirname(path) === dirname(dirname(path)))
     return;
   try {
     const profile = await storagePath(dataDir);
-    checkSaveLocation(path, profile, game);
+    if (!declared) checkSaveLocation(path, profile, game);
     // An ordinary offline backup never enumerates the Library. At transfer and restore time, also
     // exclude other installations' configured roots without scanning their files.
     if (phase === 'transfer') {
       for (const other of await context.activeGames()) {
         if (other.id === id || other.kind === 'minecraft') continue;
-        checkSaveLocation(path, profile, other);
+        if (!declared) checkSaveLocation(path, profile, other);
+        else if (pathOverlaps(path, other.executable) || pathOverlaps(path, other.workingDirectory)) return;
         const root =
           other.saveDirectory ??
-          (other.kind === 'local' ? join(other.workingDirectory, 'saves') : join(other.workingDirectory, 'game', 'saves'));
+          (other.kind === 'local'
+            ? join(other.workingDirectory, 'saves')
+            : join(other.workingDirectory, 'game', 'saves'));
         if (pathOverlaps(path, root)) return;
       }
     }
@@ -63,7 +101,11 @@ export async function localSaveFolder(
         return [info.dev.toString(), info.ino.toString()];
       }),
     );
-    const source = digest([id, executable, workingDirectory, path]);
+    // A verified move may change the managed home. Keep the original release's
+    // backups eligible, but bind every pending review to the live location below.
+    const source = openSource
+      ? digest([id, managedBackupScope(game), declared])
+      : digest([id, executable, workingDirectory, path]);
     return { path, source, revision: digest([game, identities]) };
   } catch {
     return;
@@ -111,7 +153,9 @@ export function inspectLocalSaveBytes() {
     if (prefix.length < 4) prefix += text.slice(0, 4 - prefix.length);
     const sample = tail + text;
     if (prefix.startsWith('PK\x03\x04'))
-      throw new LocalSaveProblem('ZIP-based saves stay in local Save history. Launcher cannot inspect the files inside.');
+      throw new LocalSaveProblem(
+        'ZIP-based saves stay in local Save history. Launcher cannot inspect the files inside.',
+      );
     if (binary.test(prefix) || secretField.test(sample)) throw new LocalSaveProblem(unsafe);
     tail = sample.slice(-96);
   };

@@ -1,3 +1,4 @@
+import { reviewCommand } from './manuscript-controls.ts';
 import { expect } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 
@@ -18,7 +19,7 @@ export async function repairPrivateChoice(page: Page, text: Locator) {
     await page.getByRole('listbox').waitFor({ state: 'hidden' });
   };
   const trial = async (name: 'Play from opening' | 'Replay after edits') => {
-    await press('Play draft');
+    await (await reviewCommand(page, 'Play draft')).hover();
     await page.getByText(name, { exact: true }).last().click();
     await dialog.getByText(/Includes unsaved edits/).waitFor();
   };
@@ -29,6 +30,7 @@ export async function repairPrivateChoice(page: Page, text: Locator) {
 
   await text.click();
   await page.keyboard.press('End');
+  await press('Insert');
   await press('Reader choice');
   for (const [index, value] of [climb, hide].entries())
     await dialog.locator('[data-option-row]').nth(index).locator('textarea').first().fill(value);
@@ -56,7 +58,7 @@ export async function repairPrivateChoice(page: Page, text: Locator) {
   await tower();
   await press('Back to editing', dialog);
 
-  await press('Play draft');
+  await (await reviewCommand(page, 'Play draft')).hover();
   await page.getByText('Route inspector', { exact: true }).last().click();
   await dialog.locator('summary').filter({ hasText: 'References' }).click();
   await dialog.getByRole('button', { name: /curfew = 0/ }).press('Enter');

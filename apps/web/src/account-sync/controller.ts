@@ -13,6 +13,7 @@ import {
   setSyncEnabled,
   syncAllowed,
   deliveryHints,
+  deliveryStatus,
   journal,
   clearRemote,
   reconcile,
@@ -149,7 +150,7 @@ class Controller {
       else this.publish(off);
     } else if (event.key === this.key + ':changed' && syncAllowed(this.key) && signedIn(this.owner)) {
       this.refresh();
-      this.wake();
+      this.localChange();
     }
   };
   refresh() {
@@ -223,13 +224,14 @@ class Controller {
         choice,
       );
       if (signal.aborted || !signedIn(this.owner)) return;
-      completed = !this.#again && !result.wrote && !result.conflicts.length;
+      const status = deliveryStatus(result, this.#again);
+      completed = status === 'current';
       this.#failures = 0;
       if (!this.#again) this.#changedHere = false;
       urgent = result.wrote;
       this.publish({
         enabled: true,
-        status: result.conflicts.length ? 'conflict' : 'current',
+        status,
         conflicts: result.conflicts,
         ...(result.cursor ? { cursor: result.cursor } : {}),
       });

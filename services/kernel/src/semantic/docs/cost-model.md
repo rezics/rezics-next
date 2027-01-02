@@ -14,6 +14,10 @@ For variable-size subject payloads add B shared blocks, where B is the total pay
 Each write command refuses more than 512 submitted facts before SQL. The subject's `current_facts` cap counts descriptive facts only. Each slot's `log_seq` stops at 33, and only an expand row may use 33. Term corrections allocate fresh immutable
 slots and use indexed current heads, so current reads do not fold old term history. Head pointers and revision
 field/language support locators contain no text; term text retains the existing fact producer/minimizer plumbing.
+After validating the resulting terms, a correction compares at most 512 current and 512 resulting field and
+language pairs. It sorts changed languages within each field and refuses more than 512 changes before allocating
+a source set. Deletions consume a source entry even when they add no facts. An alias list consumes one entry
+regardless of the number of aliases. Each entry can reference both its prior and its current revision.
 `pageSubjects` enforces 1 <= s <= 100 at read entry (default 25) and fetches s + 1 subjects by primary key. A batched read refuses more than 256 ids before SQL.
 For batches, g is the number of nonempty partitions, at most min(i, 4096), and P is the largest touched partition; for authorization, G is resource permission rows, U membership-history rows examined, q candidate organizations, and A total Access rows.
 A sourced batch has at most 100 commands. T is the number of distinct source tuples among the candidates a read would show, bounded by the statements on that page. A command checks each tuple partition separately. A reader with a [shared snapshot](../current-relations-cost.md) can verify every addressed home together and read up to 100 exact tuples per statement on that database.

@@ -53,30 +53,23 @@ test('verification departures preserve all reviewed drafts and original commands
           state: 'ready',
           value: {
             requests: page ? [row('next-target')] : [row(request.id), row('other-target')],
-            next: 'next',
+            next: page ? null : 'next',
           },
         }}
         operations={allowed ? ['verification_request.approve', 'verification_request.reject'] : []}
         submit={caller}
         refresh={() => refreshes++}
-        canPrevious={history.length > 0}
-        next={() => {
+        current={page ? 'next' : undefined}
+        trail={{ page: page + 1, prior: history.map(() => undefined) }}
+        readPage={(_, direction) => {
           movements++;
-          history.push(page);
-          page++;
-          rerenderReview();
-        }}
-        previous={() => {
-          if (history.length) {
-            movements++;
-            page = history.pop()!;
+          if (direction === 'next') {
+            history.push(page);
+            page++;
+          } else {
+            history.length = 0;
+            page = 0;
           }
-          rerenderReview();
-        }}
-        first={() => {
-          movements++;
-          history.length = 0;
-          page = 0;
           rerenderReview();
         }}
       />
@@ -155,7 +148,7 @@ test('verification departures preserve all reviewed drafts and original commands
     await chooseSelect(selectTrigger(host), m.av_reject());
     await formSubmit();
     expect(unload()).toBe(true);
-    const next = button(m.av_next_page());
+    const next = button('2');
     await click(next);
     expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
     await choose(false);
@@ -177,7 +170,7 @@ test('verification departures preserve all reviewed drafts and original commands
     await formSubmit();
     expect(host.textContent).toContain(m.av_confirm({ action: m.av_reject() }));
     expect(unload()).toBe(true);
-    const previous = await waitFor(() => button(m.av_previous_page(), host));
+    const previous = await waitFor(() => button('1', host));
     await keyClick(previous);
     expect(page).toBe(1);
     expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
@@ -190,7 +183,7 @@ test('verification departures preserve all reviewed drafts and original commands
     expect(fields()[0]!.value).toBe('Second window draft');
     expect(selectValue(selectTrigger(host))).toBe('reject');
     expect(host.textContent).toContain(m.av_confirm({ action: m.av_reject() }));
-    await click(await waitFor(() => button(m.av_previous_page(), host)));
+    await click(await waitFor(() => button('1', host)));
     await choose(true, true);
     expect(page).toBe(0);
     expect(history).toEqual([]);
@@ -224,7 +217,7 @@ test('verification departures preserve all reviewed drafts and original commands
     await click(host.querySelector<HTMLAnchorElement>('a[href="/en/review/account-verifications"]')!);
     expect(router.state.location.pathname).toBe('/en/review/account-verifications');
     await fill(0, 'Detached window reason');
-    const detachedNext = button(m.av_next_page());
+    const detachedNext = button('2');
     const selectedHistory = [...history];
     const selectedPage = page;
     const selectedMovements = movements;

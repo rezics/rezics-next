@@ -128,7 +128,7 @@ function dateHistory(): DateHistory {
   };
 }
 
-function fixture(uncertain: boolean, matchingEditions: boolean, dates: boolean): GoodreadsPort {
+function fixture(uncertain: boolean, matchingEditions: boolean, dates: boolean, expired: boolean): GoodreadsPort {
   const second = matchingEditions
     ? { id: reprint, label: paperback }
     : { id: illustrated.id, label: illustrated.labels.en! };
@@ -138,6 +138,10 @@ function fixture(uncertain: boolean, matchingEditions: boolean, dates: boolean):
   let added: Choice | undefined;
   return {
     ...(dates && { history: dateHistory() }),
+    status: async ({ targetId }) => ({
+      kind: 'ok',
+      value: { targetId, state: added?.targetId === targetId ? added.state : null },
+    }),
     preview: async ({ csv }) =>
       csv !== (dates ? datedSample : sample)
         ? { kind: 'refused', status: 422 }
@@ -217,6 +221,7 @@ function fixture(uncertain: boolean, matchingEditions: boolean, dates: boolean):
       if (body.rows.length !== 1 || !row) throw new Error('Expected only the reviewed edition');
       added = choices.get(row.reviewToken);
       if (!added) throw new Error('Missing reviewed edition');
+      if (expired) return { kind: 'refused', status: 409 };
       return {
         kind: 'ok',
         value: { rows: [{ ordinal: 0, ...added, outcome: 'applied' }] },
@@ -229,6 +234,7 @@ function GoodreadsStory({
   uncertain = false,
   catalogue = false,
   matchingEditions = false,
+  expired = false,
   transfer = false,
   resume = false,
   dates = false,
@@ -237,13 +243,14 @@ function GoodreadsStory({
   uncertain?: boolean;
   catalogue?: boolean;
   matchingEditions?: boolean;
+  expired?: boolean;
   transfer?: boolean;
   resume?: boolean;
   dates?: boolean;
   shelves?: boolean;
 }) {
   const [port] = useState(() =>
-    transfer || shelves ? transferFixture(uncertain, shelves) : fixture(uncertain, matchingEditions, dates),
+    transfer || shelves ? transferFixture(uncertain, shelves) : fixture(uncertain, matchingEditions, dates, expired),
   );
   const [visit] = useState<VndbVisit>(() => {
     const controller = new AbortController();
@@ -410,6 +417,20 @@ export const PreviewAndConfirm: Story = {
   },
 };
 
+export const ExpiredConfirmation: Story = {
+  args: { catalogue: true, expired: true },
+  play: async ({ canvasElement }) => {
+    await review(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_goodreads_apply() }));
+    await expect(await canvas.findByText(m.library_goodreads_recheck())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: m.library_goodreads_refresh() })).toBeNull();
+    await expect(canvas.queryByText(m.rw_portability_results({ applied: 1, total: 1 }))).toBeNull();
+  },
+};
+
 export const RetryOriginal: Story = {
   args: { uncertain: true, catalogue: true },
   play: async ({ canvasElement }) => {
@@ -422,6 +443,7 @@ export const RetryOriginal: Story = {
     await expect(canvas.queryByRole('button', { name: m.library_goodreads_discard() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_retry_command() }));
     await expect(await canvas.findByText(m.rw_portability_results({ applied: 1, total: 1 }))).toBeVisible();
+    await expect(await canvas.findByText('Read', { selector: 'bdi' })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.library_anilist_return_library() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/library$/),

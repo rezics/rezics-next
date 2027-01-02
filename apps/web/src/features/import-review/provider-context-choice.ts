@@ -1,3 +1,4 @@
+import type { PageTrail } from '../../search/visited-pages';
 import type { identifierPreview } from '@rezics/ui/short-identifier';
 import { pickText } from '@rezics/composition';
 import type { ContextChoices, ContextChoiceFailure, ContextChoiceRead } from './provider-context-contract';
@@ -9,7 +10,10 @@ export type ProviderContextChoice = {
   preview?: ReturnType<typeof identifierPreview> | undefined;
 };
 /** Only the query and page addresses survive form edits. Directory entries must be read again. */
-export type ProviderContextLookup = { query: string; pages: (string | undefined)[] };
+export type ProviderContextLookup = {
+  query: string;
+  position?: { current: string | undefined; trail: PageTrail };
+};
 export type ProviderContextSource = {
   search(input: { query: string; cursor?: string }): Promise<ContextChoices | ContextChoiceFailure>;
   resolve(id: string): Promise<ContextChoiceRead>;

@@ -13,7 +13,7 @@ import { editorLabels } from '../editor/labels';
 import { BoardEditor } from '../threads/subject-boards/editor';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { detailHref, languageCode } from './address';
-import { TemplateError } from './api';
+import { CurrentVersion, changedTemplate } from './current-version';
 import { kindNames } from './common';
 import { distinctTags, draftCommand, metadataValid, startDraft, type DraftSource } from './draft';
 import { FieldMenu, SubjectSelection, TemplateFields } from './fields';
@@ -82,7 +82,7 @@ function DraftEditor(props: Props) {
   const visit = useTemplateVisit();
   const write = useTemplateWrite();
   // An intervening gallery refresh must not advance this draft's optimistic concurrency token.
-  const [source] = useState<DraftSource>(props);
+  const [source, accept] = useState<DraftSource>(props);
   const [seed] = useState(() => startDraft(source, locale));
   const [draft, edit] = useState(seed);
   const [generation, replace] = useState(0);
@@ -118,9 +118,11 @@ function DraftEditor(props: Props) {
     else props.cancel();
   }
   useImperativeHandle(props.dismissRef, () => cancel);
-  function save() {
-    if (!canSave || !fresh.current) return;
-    void write.send(draftCommand(source, draft), (result) => {
+  const conflict = !!card && changedTemplate(write.failure);
+  function save(target: DraftSource) {
+    if (!canSave || !fresh.current || !visit.current()) return;
+    accept(target);
+    void write.send(draftCommand(target, draft), (result) => {
       departure.release();
       if (props.onSaved) props.onSaved(result.id);
       else window.location.assign(detailHref(locale, result.id, result.revision));
@@ -261,25 +263,36 @@ function DraftEditor(props: Props) {
       <p className="text-sm text-muted-foreground">
         {source.fork ? m.tpl_gallery_copy_note() : m.tpl_gallery_draft_note()}
       </p>
+      {conflict && card && (
+        <CurrentVersion
+          source={card}
+          save={(next) =>
+            source.fork ? null : (
+              <Button
+                type="button"
+                className={actionClass + ' h-auto whitespace-normal'}
+                disabled={!canSave}
+                onClick={() => save({ ...source, card: next })}
+              >
+                {m.tpl_gallery_save_after({ revision: next.revision })}
+              </Button>
+            )
+          }
+        />
+      )}
       <ActionBar
         label={m.library_entry_actions({ title: draft.title.trim() || m.tpl_gallery_title() })}
         className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 justify-end gap-2 border-t bg-background py-3"
-        context={write.notice}
+        context={conflict ? null : write.notice}
         primary={
-          <Button className={actionClass} type="button" disabled={!canSave} onClick={save}>
-            <Save aria-hidden />
-            {m.studio_workspace_save()}
-          </Button>
+          !conflict && (
+            <Button className={actionClass} type="button" disabled={!canSave} onClick={() => save(source)}>
+              <Save aria-hidden />
+              {m.studio_workspace_save()}
+            </Button>
+          )
         }
       >
-        {card &&
-        write.failure instanceof TemplateError &&
-        write.failure.status === 409 &&
-        write.failure.code !== 'template_read_only' ? (
-          <a className="text-sm underline" target="_blank" rel="noopener" href={detailHref(locale, card.id)}>
-            {m.tpl_gallery_latest()}
-          </a>
-        ) : null}
         {props.cancel ? (
           <Button type="button" variant="ghost" className={actionClass} disabled={write.busy} onClick={cancel}>
             {m.action_cancel()}

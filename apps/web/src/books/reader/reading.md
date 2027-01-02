@@ -36,7 +36,8 @@ shortened chapter title clickable and include chapter details in the menu if tha
 accepted reading against the live placement, keeping that placement for the return to Contents.
 Printed numbers help seek candidates. Titles and numbers alone never establish a match. If the return
 or printed position misses, [look up the exact occurrence](../../../../../services/kernel/src/semantic/chapter-discovery.md)
-in its holder, release and language. Continue each sparse preparation using its cursor. The title and
+in its holder, release and language. Follow up to 128 fresh cursors per activation while visible and
+online. Stop checking to stay here. A future activation can resume at the last cursor. The title and
 discussion actions share that position on retry. Only an exhausted search proves absence. Explain it in
 place and keep the current passage open.
 In both reading modes the only **Contents** button sits by the chapter slider. The other footer
@@ -52,8 +53,8 @@ The [tree](reading-tree.ts) flattens the expanded branches into one scroll area.
 titles and render only the viewport plus nearby rows. Seek each ancestor and the active chapter
 by occurrence in the selected release. Load earlier and later windows at the edges, preserving the
 visible occurrence when rows are prepended. [Title search](../../../../../packages/reader/src/title-search.ts)
-uses an index when available and walks sibling metadata otherwise. Both directions offer an explicit
-step at the edge. Keep partial results through an interruption. **Retry** resumes at the failed window.
+uses an index when available and walks sibling metadata otherwise. Both directions automatically
+cross empty batches and offer an explicit step at the edge of existing results. Keep partial results through an interruption. **Retry** resumes at the failed window.
 Search again after a visit expires. The standalone
 [contents visit](contents.md) keeps its own return position and cursor history.
 
@@ -167,7 +168,9 @@ automatic turns. Only the active article owns actions, anchors and saved positio
 Crossing into that text changes the active title, Contents selection, tools and progress together. Preserve the
 visible part of the incoming text and any immersive phone view. Skip automatic checkpoint restoration on that
 crossing so backtracking can reach the end of the previous chapter. **Continue reading** can still return to
-the saved passage. Only an explicit save updates it.
+the saved passage. Only an explicit save updates it. For an ordinary chapter the
+[temporary tab return](progress.md#return-in-the-same-tab) can reopen the visible passage after
+a trip to the work.
 
 The installed reader replaces the current history entry on a continuous turn and admits the new canonical address
 through the usual route loader. The next mount may take over the body already being read in that same crossing
@@ -270,9 +273,14 @@ address travels independently of `returnParent`, `returnCursor` and chooser retu
 again on return. An invalid work return is discarded and the exact chapter can still open. Studio supplies exact
 public release links from its publication surface. The reader owns its outline and uses the installed Library checkpoint port.
 
-[ContentsPagination](contents-pagination.tsx) renders Previous, First, More and Retry for the reader outline
-and standalone publication chooser. The route supplies links with exact continuation addresses. The reader outline keeps
-its requesting-row focus marker. The controls wrap and use a 44-pixel minimum target height on narrow screens.
+[ContentsPagination](contents-pagination.tsx) numbers the windows of up to 20 rows already revealed in one
+outline branch. A page number, Page Up or Page Down within its controls, or a jump through an ellipsis
+revisits those rows locally. **More in this level** at the end reads the next native continuation, which
+can be empty. Retry repeats the exact failed read. The reader keeps each chapter’s original return cursor.
+
+The publication chooser uses [visited page links](../../search/visited-page-navigation.tsx) with exact
+addresses. From a shared continuation whose number is unknown, use First page to restart or follow
+the offered next link. See [chooser bounds and return](verification.md#bounds-and-evidence).
 
 ## Reading display preferences
 
@@ -312,7 +320,7 @@ interactive story visits use the browser layout.
 The [account layout](display-account.tsx) keeps each choice separately.
 If the phone changes size to 22 offline and desktop changes the width, both
 edits can travel on reconnect. If desktop also chooses 19, **Review changes**
-asks which size to keep. The [adapter](display-sync.ts) accepts one of eight
+shows both sizes in Reader and in Settings so you can choose which to keep. The [adapter](display-sync.ts) accepts one of eight
 known fields per record. The shared [sync controls](../../account-sync/index.tsx)
 handle stopping and clearing the account copy. The browser copy and each
 account’s local copy remain separate.

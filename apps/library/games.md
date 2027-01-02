@@ -5,6 +5,12 @@
 Use the [terminal host](host.md) and choose an explicit Library profile. Start with `list-installed`.
 Use existing instance IDs for changes. For games installed from a REZICS release, see [packages](packages.md).
 
+## Install a local game pack
+
+Open an imported local game and select **Game packs** for a Factorio locale mod, Mindustry data mod
+or Terraria resource pack. The [game pack guide](../../docs/capabilities/launcher/game-packs.md)
+covers the desktop shop receipt picker, terminal review, installation inventory and removal.
+
 ## Multiplayer servers
 
 The [server browser](../../docs/capabilities/launcher/game-servers.md) and the host share the same profile.
@@ -80,6 +86,9 @@ The command and desktop local game import reject an executable already registere
 even with a different working folder. Open the existing installation or restore it from the archive.
 Use `import-vn` for visual novels.
 
+[Game storage](packages.md#copy-move-unlink-or-uninstall) distinguishes uninstall, unlink and move. An entry marked
+`removed: "uninstalled"` needs a confirmed install of the same published release to return to play.
+
 Use `list-installed` to select instances, `archive-local-games` to move them to Archived instances, and
 `list-archived-local-games` to find them there. Use `restore-archived-local-games` to bring them back.
 Both change commands take a JSON array of objects with an `instanceId`. Each result includes its input
@@ -137,8 +146,10 @@ to games started after the change. Capture is off by default and records complet
 to a REZICS Subject.
 
 Pass a JSON file with `file` set to a new absolute `.jsonl` path to `export-footprints`. The host exports
-the same local format as the desktop, keeps existing destination files and returns the exported path.
-The user can import it from Footprints on the REZICS website.
+the same local format as the desktop, keeps existing destination files and returns `file`, `records`,
+`volumes` and the sibling `manifest` filename. Each JSONL file holds up to 50,000 sessions or 16 MiB,
+including its header. Keep the files together. The manifest lists filenames, record counts, byte counts
+and SHA-256 digests in order. Review each JSONL file in Footprints on the REZICS website.
 
 ## Visual novel settings
 
@@ -174,17 +185,19 @@ before choosing **Game is closed**. With direct play, **Force stop** instead clo
 game immediately after confirmation and may discard unsaved progress.
 
 For a [Steam shortcut](../../docs/capabilities/launcher/steam-shortcuts.md), `steam-play <instance-id>` uses the
-running host when available. With a free profile it owns one direct session through shutdown and
+running host when available. With a free profile it owns one session through shutdown and
 after-exit work. Keep a signed-in host open for Minecraft.
 
 For `start-game`, open REZICS Library or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
 then send commands to that same profile from another terminal. The running host owns the game process,
-the Overlay and work after game exit. Terminal launches use direct play.
+the Overlay and work after game exit. Terminal launches use the installation’s saved tracking choice.
 
-A [desktop launch with child tracking](../../docs/capabilities/launcher/local-game.md#when-another-program-starts-the-game)
+A [launch with child tracking](../../docs/capabilities/launcher/local-game.md#when-another-program-starts-the-game)
 has a `session.lifetime` in `game-status`. These sessions reject `stop-game`. A `job` PID belongs to the
 observer. A `manual` PID belongs to the starting program. Zero means no verified attachment remains.
-Use the desktop to confirm game closure when prompted. An interrupted session can coexist with idle
+When the desktop owns the profile, confirm closure in Active game. For a terminal-owned
+session, first verify the game and all helpers are closed and saving has finished. Only then use
+`confirm-game-closed` with the exact waiting ID. Never infer closure from the starter exiting. An interrupted session can coexist with idle
 host work after a restart. Close the terminal host and open that profile in desktop to clear it.
 
 | Command                   | Argument and result                                                                                                                                                  |
@@ -194,10 +207,11 @@ host work after a restart. Close the terminal host and open that profile in desk
 | `game-status`             | No argument. Returns the current `session` or `null`, host `work` state and `overlay` status.                                                                        |
 | `launch-report`           | Instance ID. Returns the last launch state, exit code, signal and optional issue kind and recovery action, or `null` before the first launch.                        |
 | `launch-log`              | Instance ID. Returns the same filtered text as **Copy diagnostics**, or `null` before the first launch.                                                              |
+| `confirm-game-closed`     | Exact waiting session ID from `game-status` after checking closure. Available for terminal launches, including during scheduled shutdown. |
 | `stop-game`               | The exact live direct session ID. Force-stops its process. Wait for `game-status` to report `idle` before assuming that after-exit work has finished.                |
 | `restart-overlay`         | The exact live session ID. Requests a restart and returns the current Overlay status.                                                                                |
 | `overlay-preferences`     | No argument. Returns whether Overlay starts with games and the saved shortcut. Works while the profile is idle.                                                      |
-| `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut`, or both. Returns the saved preferences and applies them to the current game.                                           |
+| `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut` or local `controller` with `primary` (`south` or `east`), boolean `large` and boolean `overlay`. Returns the saved preferences and applies them to the current game.                                           |
 | `set-overlay-shortcut`    | JSON file with the live `sessionId` and `shortcut`. Use `ctrl-shift-space`, `ctrl-shift-f9` or `ctrl-shift-f10`.                                                     |
 
 An unavailable Overlay reports its startup or attachment failure in `game-status` while the game continues.

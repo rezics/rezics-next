@@ -166,20 +166,23 @@ export function FollowingInspection({
               <div className="min-w-0 space-y-5 pt-3">
                 <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
                   <p>{targetKind}</p>
-                  <p>{m.following_reading_remove_meaning()}</p>
+                  <p>
+                    {follow.targetType === 'page'
+                      ? m.blog_reading_library_remove_meaning()
+                      : m.following_reading_remove_meaning()}
+                  </p>
                 </div>
                 <dl className="min-w-0 space-y-4">
                   <FollowingReference
                     label={
-                      follow.targetType === 'realm'
-                        ? m.following_reading_realm_id()
-                        : follow.targetType === 'collection'
-                          ? m.following_reading_collection_id()
-                          : follow.targetType === 'zone'
-                            ? m.following_reading_zone_id()
-                            : follow.targetType === 'realm_category'
-                              ? m.library_follow_count_context_id_label()
-                              : m.following_reading_subject_id()
+                      {
+                        realm: m.following_reading_realm_id,
+                        collection: m.following_reading_collection_id,
+                        zone: m.following_reading_zone_id,
+                        page: m.blog_reading_library_page_id,
+                        realm_category: m.library_follow_count_context_id_label,
+                        subject: m.following_reading_subject_id,
+                      }[follow.targetType]()
                     }
                     value={follow.targetId}
                     current={selection.current}
@@ -263,7 +266,7 @@ export function FollowingInspection({
                 ? m.following_reading_open_realm()
                 : m.following_reading_open({ title: ready?.title ?? selection.row.linkTitle })}
             </a>
-            {follow.target && follow.target.id === follow.targetId && follow.targetType !== 'realm_category' && (
+            {follow.target && follow.target.id === follow.targetId && (
               <SidebarItemActions kind={follow.target.accountKind ?? follow.targetType} id={follow.targetId} />
             )}
           </div>

@@ -1,3 +1,7 @@
+import { useRouter } from '@tanstack/react-router';
+import { useAdmittedPageTrail } from '../../../../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../../../../search/visited-page-navigation';
+import type { PageTrail } from '../../../../search/visited-pages';
 import { ResourceDetails } from '../../../../resource-details';
 import { cn } from '@rezics/ui/utils';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -63,6 +67,7 @@ function resultText(reason: Extract<PublicationResult, { ok: false }>['reason'])
 
 type PublicationViewProps = {
   page: PublicationPage;
+  trail?: PageTrail;
   submit: PublicationSubmit;
   onReload?: () => void;
   isCurrent?: () => boolean;
@@ -115,6 +120,7 @@ type IntentState = {
 /** A source read is selection context; only a complete native command response is a publication result. */
 function PublicationIntentView({
   page,
+  trail,
   submit,
   onReload,
   isCurrent = () => true,
@@ -126,6 +132,7 @@ function PublicationIntentView({
   modeNavigation,
   queryAction,
 }: PublicationViewProps) {
+  const router = useRouter({ warn: false });
   const source = page.source;
   const ready = source.state === 'ready';
   const candidates = ready ? publicationCandidates(source.page) : [];
@@ -169,7 +176,13 @@ function PublicationIntentView({
       ...previous,
       sourceKey,
       // A new read cannot replace a dispatched command, even when its selected IDs disappear.
-      ...(previous.attempt ? {} : { selected: [], confirmed: false, result: null }),
+      ...(previous.attempt
+        ? {}
+        : {
+            selected: [],
+            confirmed: false,
+            result: previous.result?.ok === false && previous.result.reason === 'stale' ? previous.result : null,
+          }),
     }));
   }, [sourceKey]);
   const { selected, confirmed, result, complete, publishedReview, busy } = state;
@@ -184,8 +197,9 @@ function PublicationIntentView({
   const ratio = rowRatio(candidates.map((member) => member.subject));
   // A refusal on a later retry proves nothing about the original dispatch's commit.
   const unknown = state.attempt?.uncertain === true;
-  const refused = result?.ok === false && !unknown;
+  const refused = !!state.attempt && result?.ok === false && !unknown;
   const locked = busy || unknown || refused;
+  const refreshingReview = !state.attempt && result?.ok === false && result.reason === 'stale';
   const base = `/${getLocale()}/collections/${encodeURIComponent(page.address.id)}`;
   const review = isCurrent()
     ? (state.attempt?.review ?? (ready ? publicationReview(source.page, source.revision, selected) : null))
@@ -223,7 +237,7 @@ function PublicationIntentView({
       (!ready && !uncertain) ||
       !origin.confirmed ||
       origin.busy ||
-      (origin.result?.ok === false && !uncertain) ||
+      (origin.attempt && origin.result?.ok === false && !uncertain) ||
       (uncertain && !origin.attempt)
     )
       return;
@@ -261,8 +275,13 @@ function PublicationIntentView({
     if (!active.current || !isCurrent()) return;
     const settle = (outcome: PublicationResult) => {
       if (!active.current || !isOwnerCurrent()) return;
+      if (current.current.attempt?.token !== capturedAttempt.token) return;
+      if (!outcome.ok && outcome.reason === 'stale' && !current.current.attempt.uncertain && onReload && isCurrent()) {
+        update((previous) => ({ ...previous, result: outcome, busy: false, confirmed: false, attempt: null }));
+        onReload();
+        return;
+      }
       update((previous) => {
-        if (previous.attempt?.token !== capturedAttempt.token) return previous;
         if (outcome.ok)
           return {
             ...previous,
@@ -410,7 +429,9 @@ function PublicationIntentView({
           onChange={(event) => {
             if (!isCurrent()) return;
             const confirmed = event.target.checked;
-            update((previous) => (previous.busy || previous.attempt ? previous : { ...previous, confirmed }));
+            update((previous) =>
+              previous.busy || previous.attempt ? previous : { ...previous, confirmed, result: null },
+            );
           }}
         />
         <span className="min-w-0 break-words">
@@ -433,7 +454,7 @@ function PublicationIntentView({
         >
           {unknown ? m.library_publication_retry() : m.library_publication_publish()}
         </Button>
-        {onReload && !busy ? (
+        {onReload && !busy && !refreshingReview ? (
           <Button type="button" variant="outline" className="ui-control text-start" onClick={reload}>
             {m.library_collection_reload()}
           </Button>
@@ -473,15 +494,21 @@ function PublicationIntentView({
   ) : undefined;
 
   const continuation =
-    ready && source.page.next && !locked ? (
+    ready && (page.address.cursor || source.page.next) && !locked ? (
       <div className="space-y-1" data-publication-continuation>
-        <p className="text-sm text-muted-foreground">{m.library_publication_more_pages()}</p>
-        <a
-          className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
-          href={`${base}/publish?${new URLSearchParams({ cursor: source.page.next })}`}
-        >
-          {m.library_publication_next()}
-        </a>
+        {source.page.next && <p className="text-sm text-muted-foreground">{m.library_publication_more_pages()}</p>}
+        <VisitedPageNavigation
+          section={m.library_publication_choose()}
+          current={page.address.cursor}
+          offered={source.page.next}
+          trail={trail}
+          href={(cursor) => (cursor ? `${base}/publish?${new URLSearchParams({ cursor })}` : `${base}/publish`)}
+          onMove={({ href }) => {
+            if (!active.current || !isCurrent() || current.current.busy) return;
+            if (!router) return false;
+            void router.navigate({ href });
+          }}
+        />
       </div>
     ) : undefined;
 
@@ -584,6 +611,7 @@ function PublicationIntentView({
       help={mode === 'selected' ? m.collection_workbench_publication_help() : undefined}
       busy={busy}
       sourceKey={sourceKey}
+      refreshingReview={refreshingReview}
       unavailable={unavailable}
       selection={selection}
       review={reviewContent}
@@ -703,6 +731,19 @@ function CurrentPublicationPage({
             state: owner.isCurrent() && !query.isFetching && data?.source.state === 'denied' ? 'denied' : 'unavailable',
           },
         };
+  const trail = useAdmittedPageTrail(
+    JSON.stringify([
+      subject,
+      owner.observation?.id,
+      getLocale(),
+      address.id,
+      page.source.state === 'ready' ? page.source.revision : null,
+    ]),
+    address.cursor,
+    page.source.state === 'ready' ? (page.source.page.next ?? null) : null,
+    page.source.state === 'ready' && owner.observation ? 'ready' : page.source.state === 'denied' ? 'reset' : 'pending',
+    'collection-publication',
+  );
   const mode: CollectionPublicationWorkspaceMode =
     page.builtin || (wholeQuery && page.source.state === 'ready') ? 'query' : 'selected';
   const querySource =
@@ -747,6 +788,7 @@ function CurrentPublicationPage({
       ) : null}
       <CollectionPublicationPageView
         page={page}
+        trail={trail}
         mode={mode}
         modeNavigation={modeNavigation}
         queryAction={

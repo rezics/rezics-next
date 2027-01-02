@@ -5,17 +5,14 @@ import { usePageVisitHost } from '../visit-host-port';
 import { subjectHref } from '../../../subject/load-subject';
 import type { QuotationRead } from '../../catalogue/quotation';
 import type { QuotationTransport } from '../quotation-view';
+import type { PageMove } from '../../../search/visited-pages';
 
 type Intent = Parameters<QuotationTransport['read']>[0];
 type Success = Extract<QuotationRead, { ok: true }>;
 type Failure = Extract<QuotationRead, { ok: false }>;
-type Page = {
-  cursor?: string | undefined;
-  session?: string | undefined;
-  quote?: string | undefined;
-  context?: string | undefined;
-  selection?: Selection | undefined;
-};
+// Only intent crosses the transport boundary. The ordinal survives clipping the previous descriptor.
+type Page = { intent: Intent; number: number };
+type SavedPage = Page & { selection?: Selection | undefined };
 type Selection = {
   quote: string;
   observation?: string | undefined;
@@ -26,8 +23,8 @@ type Selection = {
   revision?: number | undefined;
 };
 type Visit = {
-  intent: Intent;
-  previous?: Page | undefined;
+  page: Page;
+  previous?: SavedPage | undefined;
   phase: 'loading' | 'ready' | 'failed';
   result?: QuotationRead | undefined;
   observation: number;
@@ -45,9 +42,8 @@ let receipt:
       context: string;
       reader: string;
       readerGeneration: number;
-      page: Page;
-      selection?: Selection | undefined;
-      previous?: Page | undefined;
+      page: SavedPage;
+      previous?: SavedPage | undefined;
       origin?: string | undefined;
       place?: string | undefined;
       current: () => boolean;
@@ -162,6 +158,7 @@ export function useQuotationVisit(props: {
   const router = useRouter({ warn: false });
   const localToken = useId();
   const selectedRef = useRef<HTMLHeadingElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const transport = useRef(props.transport);
   transport.current = props.transport;
   const sequence = useRef(0);
@@ -176,7 +173,7 @@ export function useQuotationVisit(props: {
     return saved?.token === returnToken &&
       saved.id === id &&
       saved.locale === locale &&
-      saved.page.quote === quote &&
+      saved.page.intent.quote === quote &&
       (!props.context || saved.context === props.context) &&
       saved.current()
       ? saved
@@ -196,16 +193,19 @@ export function useQuotationVisit(props: {
   const work = useCandidateReading(readingAddress);
   const address = `${id}:${locale}:${context}`;
   const safeOrigin = safePath(props.returnTo) ?? restoration?.origin;
-  const [text, setText] = useState<string | undefined>(restoration?.selection?.statementId);
+  const [text, setText] = useState<string | undefined>(restoration?.page.selection?.statementId);
   const restorePending = useRef(!!restoration);
-  const selectedIntent = useRef<Selection | undefined>(restoration?.selection);
+  const selectedIntent = useRef<Selection | undefined>(restoration?.page.selection);
   const chosenText = useRef(text);
   chosenText.current = text;
   const [visit, setVisit] = useState<Visit>(() => ({
-    intent: restoration?.page ?? {
-      ...(!lostReceipt ? { quote: quote ?? (initial?.ok ? initial.selected?.id : undefined) } : {}),
-      session: initialResult?.ok ? initialResult.session : undefined,
-      context,
+    page: restoration?.page ?? {
+      number: 1,
+      intent: {
+        ...(!lostReceipt ? { quote: quote ?? (initial?.ok ? initial.selected?.id : undefined) } : {}),
+        session: initialResult?.ok ? initialResult.session : undefined,
+        context,
+      },
     },
     previous: restoration?.previous,
     phase:
@@ -235,19 +235,20 @@ export function useQuotationVisit(props: {
   }
 
   async function request(
-    intent: Intent,
-    previous?: Page,
+    page: Page,
+    previous?: SavedPage,
     focusSelected = false,
     push = false,
     expectedSelection?: Selection | null,
   ) {
     if (!work.active() || !mounted.current) return;
     receipt = undefined;
+    const { intent, number } = page;
     const owner = ++sequence.current;
     const expected =
       expectedSelection === undefined
         ? restorePending.current
-          ? restoration?.selection
+          ? restoration?.page.selection
           : undefined
         : expectedSelection;
     if (!expected) {
@@ -259,7 +260,7 @@ export function useQuotationVisit(props: {
       focusSelected || restorePending.current
         ? { owner, element: document.activeElement, place: restorePending.current ? restoration?.place : undefined }
         : undefined;
-    publish({ intent: requestIntent, previous, phase: 'loading', observation: owner });
+    publish({ page: { intent: requestIntent, number }, previous, phase: 'loading', observation: owner });
     let result: QuotationRead;
     try {
       result = await transport.current.read(requestIntent);
@@ -284,9 +285,12 @@ export function useQuotationVisit(props: {
       selectedIntent.current = expected;
     }
     publish({
-      intent: {
-        ...requestIntent,
-        ...(result.ok ? { session: result.session, quote: result.selected?.id ?? intent.quote } : {}),
+      page: {
+        number,
+        intent: {
+          ...requestIntent,
+          ...(result.ok ? { session: result.session, quote: result.selected?.id ?? intent.quote } : {}),
+        },
       },
       previous,
       phase: result.ok ? 'ready' : 'failed',
@@ -306,7 +310,11 @@ export function useQuotationVisit(props: {
     document.addEventListener('focusin', focusElsewhere);
     // Supplied native data remains initial data: never refetch it on mount.
     if ((initial === undefined || restoration) && restoration !== null)
-      void request(restoration?.page ?? { quote, context }, restoration?.previous, !!restoration);
+      void request(
+        restoration?.page ?? { number: 1, intent: { quote, context } },
+        restoration?.previous,
+        !!restoration,
+      );
     return () => {
       mounted.current = false;
       sequence.current += 1;
@@ -321,12 +329,13 @@ export function useQuotationVisit(props: {
     // A URL is only selection intent. Without an admitted descriptor it starts at page one.
     const retained = current.current;
     const onCurrentPage = quote && retained.result?.ok && retained.result.rows.some((row) => row.id === quote);
-    const onPreviousPage = quote && retained.previous?.quote === quote;
-    void request(
-      onCurrentPage ? { ...retained.intent, quote } : onPreviousPage ? retained.previous! : { quote },
-      onCurrentPage ? retained.previous : undefined,
-      true,
-    );
+    if (onCurrentPage) {
+      void request({ ...retained.page, intent: { ...retained.page.intent, quote } }, retained.previous, true);
+    } else if (quote && retained.previous?.intent.quote === quote) {
+      void request(retained.previous, undefined, true, false, retained.previous.selection ?? null);
+    } else {
+      void request({ number: 1, intent: { quote } }, undefined, true);
+    }
   }, [quote]);
 
   useLayoutEffect(() => {
@@ -337,12 +346,12 @@ export function useQuotationVisit(props: {
       work.active() &&
       mounted.current &&
       visit.result?.ok &&
-      visit.result.selected &&
+      visit.result.admitted &&
       (document.activeElement === ticket.element ||
         (!ticket.element?.isConnected && document.activeElement === document.body))
     ) {
       const heading = selectedRef.current;
-      if (!heading) return;
+      if (!heading) return resultsRef.current?.focus();
       const link = ticket.place ? returnLink(heading, ticket.place) : undefined;
       (link ?? heading).focus();
     }
@@ -363,6 +372,7 @@ export function useQuotationVisit(props: {
     const link = event.target instanceof Element ? event.target.closest('a') : null;
     const href = link?.getAttribute('href');
     if (
+      current.current !== visit ||
       !read?.selected ||
       !link ||
       !href?.startsWith('/') ||
@@ -394,8 +404,7 @@ export function useQuotationVisit(props: {
       context,
       reader,
       readerGeneration,
-      page: { ...current.current.intent, quote: read.selected.id },
-      selection: selectionOf(read, selected, locale),
+      page: { ...visit.page, selection: selectionOf(read, selected, locale) },
       previous: current.current.previous,
       origin: safeOrigin,
       place: read.selected.observation && link === document.activeElement ? linkPlace(link) : undefined,
@@ -416,35 +425,47 @@ export function useQuotationVisit(props: {
     chooseText: (id?: string) => setText(id),
     error,
     selectedRef,
+    resultsRef,
     safeOrigin,
     returnHref,
     depart,
     loading: visit.phase === 'loading',
     observation: visit.observation,
-    hasPrevious: !!visit.previous,
     select: (selected: string) =>
-      read?.rows.some((row) => row.id === selected)
-        ? request({ ...current.current.intent, quote: selected, session: read.session }, visit.previous, true, true)
-        : Promise.resolve(),
-    more: () =>
-      read?.next
+      current.current === visit && read?.rows.some((row) => row.id === selected)
         ? request(
-            { cursor: read.next, session: read.session },
-            { ...current.current.intent, quote: read.selected?.id, selection: selectedIntent.current },
+            { ...visit.page, intent: { ...visit.page.intent, quote: selected, session: read.session } },
+            visit.previous,
             true,
             true,
           )
         : Promise.resolve(),
-    previous: () => {
-      if (!visit.previous) return Promise.resolve();
-      const { selection, ...intent } = visit.previous;
-      return request(intent, undefined, true, true, selection ?? null);
+    paging: {
+      current: visit.page.intent.cursor,
+      offered: read?.next,
+      trail: { page: visit.page.number, prior: visit.previous ? [visit.previous.intent.cursor] : [] },
+      onSelect(target: string | undefined, move: PageMove) {
+        if (!read?.admitted || current.current !== visit) return;
+        if (move === 'next') {
+          if (!target || target !== read.next) return;
+          void request(
+            { number: visit.page.number + 1, intent: { cursor: target, session: read.session } },
+            { ...visit.page, selection: selectedIntent.current },
+            true,
+            true,
+          );
+        } else if (visit.previous && target === visit.previous.intent.cursor) {
+          void request(visit.previous, undefined, true, true, visit.previous.selection ?? null);
+        } else if (move === 'first') {
+          void request({ number: 1, intent: {} }, undefined, true, true, null);
+        }
+      },
     },
-    restart: () => request({}, undefined, false, true, null),
-    refresh: () => request(current.current.intent, current.current.previous, false, false, selectedIntent.current),
+    restart: () => request({ number: 1, intent: {} }, undefined, false, true, null),
+    refresh: () => request(visit.page, visit.previous, false, false, selectedIntent.current),
     retry: () =>
       error?.reason === 'unavailable'
-        ? request(current.current.intent, current.current.previous, false, false, selectedIntent.current)
+        ? request(visit.page, visit.previous, false, false, selectedIntent.current)
         : Promise.resolve(),
   };
 }

@@ -120,6 +120,21 @@ test('a private draft cannot silently edit a shared list, even when the caller s
   expect(sent.map((r) => r.method)).toEqual(['GET']);
 });
 
+test('clearing a chapter destination never sends the observed note', async () => {
+  const { call, sent } = host([current(), json(200, { member: second }, { 'Library-Collection-Revision': '7' })]);
+  const change = {
+    ...reviewed(),
+    collectionId,
+    memberId: second.id,
+    expectedVisibility: 'private',
+    revision: 6,
+    destination: null,
+  };
+  await expect(call('collection_member_update', { ...change, note: null })).rejects.toThrow('Invalid arguments');
+  expect(await call('collection_member_update', change)).toMatchObject({ collectionRevision: 7 });
+  expect(await sent[1]!.json()).toEqual({ destination: null });
+});
+
 test('manual order survives a pending and empty page, then a lost move of the second occurrence replays its exact first anchor', async () => {
   const { call, sent } = host([
     json(200, { members: [first], next }),

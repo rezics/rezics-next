@@ -40,22 +40,24 @@ Incomplete coverage stays visible independently of rows and pagination. `partial
 `unavailable` means only the reported home is covered, and `complete` is a native census claim rather than an
 inference from an empty page. Empty sparse pages retain their native continuation.
 
-While browsing, **More books** follows one native continuation, even on empty pages.
-**Previous page** revisits a recent address and **First page** starts over. The
-[inventory visit](hosted-inventory.ts) uses [version navigation](version-navigation.ts)
-for up to eight previous addresses, retaining no past pages. Previous rows remain visible
+The [inventory visit](hosted-inventory.ts) offers the next native continuation even on empty pages.
+Show page numbers for that continuation and up to eight preceding addresses in the same traversal.
+A gap selects one of those addresses in one read. Returning to the first page starts over.
+A restored cursor without a known rank keeps relative actions until the author starts over.
+Previous rows remain visible
 and inactive during paging. Failure clears them. The page title filter still applies to
 publication history and chapter drafts.
 
 ### Find a book across pages
 
 In [Works](../../../../docs/products/creation/studio.md#find-a-book-in-works), typing a title
-or choosing an opening status starts at the beginning of the admitted inventory. Book 21
-after a full page and an empty one previously took two manual advances. Now one
-[search step](work-search.ts) follows up to five native pages, reusing the current page
-when opening the search. Each page admits up to 20 summaries, with a 20-second deadline
-per additional read. Changes to the title and opening filters scan this group locally.
-Search sends no query text and requests no book bodies.
+or choosing an opening status starts at the beginning of the admitted inventory. The first
+[search group](work-search.ts) follows up to five pages, reusing the opening page when possible.
+A settled filter with no matches checks up to four more groups and stops on the first matching
+page, an interruption or exhaustion. Stop or resume at the last admitted point. The search yields
+between reads while hidden or offline. Each page admits up to 20 summaries, with a 20-second
+deadline per additional read. Editing the filter in the first group stays local. Editing it later
+returns to the beginning. Search sends no query text and requests no book bodies.
 
 [Search results](work-search-view.tsx) show up to 12 matches at a time. The range counts
 visible books traversed, including nonmatches. It can shift after catalogue changes.
@@ -114,7 +116,9 @@ Post/thread/revision, body, media and native metadata, and relies on the Post po
 It changes neither native permissions nor publication.
 
 One replacing page retains at most 20 metadata rows and one opaque continuation. No list/body is prefetched, no ID
-entry is required, and no document body is stored by the picker. Sparse/preparing pages retain continuation; failed
+entry is required, and no document body is stored by the picker. The [account list](../threads/own-drafts/README.md)
+checks incomplete indexing and skips up to three windows with no eligible opening. Stop cancels
+the next check and any pending repair read. Selecting a visible draft does the same. Failed
 pages retry their exact cursor. Replacement, close, stale/denied selection, session replacement (including the same
 account) and departure retire former rows and abort or fence late results. Dirty, invalid, pending or uploading
 editor work and unresolved commands hold selection. The shared controller opens only after its existing clean-editor

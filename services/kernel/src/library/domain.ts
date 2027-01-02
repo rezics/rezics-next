@@ -61,6 +61,7 @@ export type MembersPreparationReaderInput = Readonly<{
 export type MembersPreparationReaderResult = PreparedMembersRead;
 export type MembersPreparationState = PreparationStepState;
 
+export { createPageFollowTargetAdapter, type ReadFollowablePage } from './adapters/page-follow-target.ts';
 export { createZoneFollowTargetAdapter } from './adapters/zone-follow-target.ts';
 export { createRealmCategoryFollowTargetAdapter } from './adapters/realm-category-follow-target.ts';
 export type { ReadFollowableZone } from './adapters/zone-follow-target.ts';

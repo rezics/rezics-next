@@ -22,6 +22,10 @@ import {
   commitEconomyCommand,
   readEconomyFundingIntent,
   readEconomyPage,
+  readEconomySpotSettlements,
+  readEconomyAuctionStatus,
+  readEconomyListingRelease,
+  readEconomyTradeStatus,
   readEconomyTransferRecipient,
 } from './server';
 import { SpotView } from './spot';
@@ -176,6 +180,28 @@ export function EconomyCurrent({
     void client.cancelQueries({ queryKey, exact: true });
     client.setQueryData(queryKey, { kind: 'denied' });
   }
+  async function observeReceipt<T extends { kind: string }>(
+    signal: AbortSignal,
+    read: () => Promise<T>,
+  ): Promise<T | { kind: 'changed' }> {
+    const active = () => {
+      const state = client.getQueryState(queryKey);
+      return (
+        !signal.aborted &&
+        stillOwns() &&
+        !!state &&
+        state.dataUpdatedAt === page.dataUpdatedAt &&
+        state.fetchStatus === 'idle' &&
+        state.data === data
+      );
+    };
+    if (!active()) return { kind: 'changed' };
+    const result = await read();
+    if (!active()) return { kind: 'changed' };
+    if (result.kind === 'denied') withdrawAccess();
+    if (result.kind === 'missing') client.setQueryData(queryKey, { kind: 'missing' });
+    return result;
+  }
   const submit: SubmitEconomyCommand = async (command) => {
     if (!stillOwns() || !session.csrfToken) return { kind: 'denied' };
     try {
@@ -220,10 +246,20 @@ export function EconomyCurrent({
       ? {
           shop: data.admission.shop && session.csrfToken && AccountPicker && (
             <AssetShop
-              key={JSON.stringify([observation.id, data.admission.shop, destination.search.shopSubject])}
+              key={JSON.stringify([
+                observation.id,
+                data.admission.shop,
+                destination.search.shopSubject,
+                destination.search.shopOffer,
+                destination.search.shopStamp,
+                destination.search.shopOrder,
+              ])}
               AccountPicker={AccountPicker}
               admission={data.admission.shop}
               shopSubject={destination.search.shopSubject}
+              shopOffer={destination.search.shopOffer}
+              shopStamp={destination.search.shopStamp}
+              shopOrder={destination.search.shopOrder}
               subject={observation.subject}
               locale={locale}
               stillOwns={stillOwns}
@@ -316,12 +352,41 @@ export function EconomyCurrent({
       {data.kind === 'giveaways' && destination.kind === 'giveaways' && data.admission.giveaways && (
         <Giveaways
           page={data.data}
+          observedAt={page.dataUpdatedAt}
           host={data.host}
           search={destination.search}
           subject={observation.subject}
           locale={locale}
           admission={data.admission.giveaways}
-          refresh={refresh}
+          observe={async (signal) => {
+            if (!session.csrfToken) return false;
+            const readSignal = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+            const current = await observeReceipt(readSignal, () =>
+              readEconomyPage({
+                data: {
+                  subject: observation.subject,
+                  locale,
+                  address: {
+                    kind: 'giveaways',
+                    search: { ...(data.host && { view: 'host' }), ...(data.after && { after: data.after }) },
+                  },
+                  giveawayHost: data.host,
+                },
+                headers: { 'X-CSRF-Token': session.csrfToken! },
+                signal: readSignal,
+              }),
+            ).catch(() => null);
+            if (
+              current?.kind !== 'giveaways' ||
+              current.host !== data.host ||
+              current.after !== data.after ||
+              !stillOwns() ||
+              readSignal.aborted
+            )
+              return false;
+            client.setQueryData(queryKey, current);
+            return true;
+          }}
           stillOwns={stillOwns}
           canSubmit={!!session.csrfToken}
           request={async (request, signal) => {
@@ -379,6 +444,15 @@ export function EconomyCurrent({
           }}
           submit={submit}
           refresh={refresh}
+          readAt={page.dataUpdatedAt}
+          readSettlements={
+            page.isFetching
+              ? undefined
+              : (visit, signal) =>
+                  observeReceipt(signal, () =>
+                    readEconomySpotSettlements({ data: { subject: observation.subject, locale, ...visit }, signal }),
+                  )
+          }
           readAccepted={(instrument, order) => {
             if (stillOwns())
               window.location.assign(economyHref(locale, { kind: 'market', search: { instrument, order } }));
@@ -397,6 +471,15 @@ export function EconomyCurrent({
       )}
       {data.kind === 'auctions' && destination.kind === 'market' && navigateMarket && (
         <AuctionView
+          readAt={page.dataUpdatedAt}
+          readAuction={
+            page.isFetching || !data.admission.readAuction
+              ? undefined
+              : (auctionId, signal) =>
+                  observeReceipt(signal, () =>
+                    readEconomyAuctionStatus({ data: { subject: observation.subject, locale, auctionId }, signal }),
+                  )
+          }
           key={`${observation.subject}:${href}`}
           data={data.data}
           search={destination.search}
@@ -427,6 +510,15 @@ export function EconomyCurrent({
       )}
       {data.kind === 'items' && destination.kind === 'market' && (
         <ItemView
+          readAt={page.dataUpdatedAt}
+          readTrade={
+            page.isFetching
+              ? undefined
+              : (tradeId, signal) =>
+                  observeReceipt(signal, () =>
+                    readEconomyTradeStatus({ data: { subject: observation.subject, locale, tradeId }, signal }),
+                  )
+          }
           seller={
             data.seller &&
             navigateMarket && (
@@ -435,6 +527,7 @@ export function EconomyCurrent({
                   observation.subject,
                   data.admission.listItem,
                   data.admission.cancelListing,
+                  destination.search.cancelledListing,
                   data.seller.ownedItem,
                 ])}
                 search={destination.search}
@@ -443,6 +536,20 @@ export function EconomyCurrent({
                 subject={observation.subject}
                 canList={!!session.csrfToken && data.admission.listItem}
                 canCancel={!!session.csrfToken && data.admission.cancelListing}
+                canPrice={!!data.admission.readPaymentAssets}
+                readAt={page.dataUpdatedAt}
+                readRelease={
+                  page.isFetching || !session.csrfToken
+                    ? undefined
+                    : (itemId, signal) =>
+                        observeReceipt(signal, () =>
+                          readEconomyListingRelease({
+                            data: { subject: observation.subject, locale, itemId },
+                            headers: { 'X-CSRF-Token': session.csrfToken! },
+                            signal,
+                          }),
+                        )
+                }
                 findItem={(item, copy) => readSellerItem(item, undefined, copy)}
                 submit={submit}
                 readAccepted={(command, listingId) =>

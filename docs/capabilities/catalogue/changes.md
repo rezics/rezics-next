@@ -11,12 +11,15 @@ Open **History** beside Details on a book overview to visit `/subjects/{id}/{slu
 On an author profile, History follows the author. Open the book before looking for its edits.
 To find a French description, look for **Summary · French** in the list or **Jump to a revision**.
 A French name and an English summary on the same row describe two separate changes.
-Jump moves focus among loaded records. Choose **More revisions** to look further back.
+Jump moves focus among loaded records. A filter with no loaded matches looks further back automatically
+within the five-page history window. Opening the list, filtering and **More revisions** each read at most
+four pages, stopping at the first new match. Other revisions stay available when the filter clears.
+Choose **More revisions** to look further back. A repeated address stops the search and offers a fresh start.
 A failed continuation offers **Retry** in the same place and keeps the loaded rows.
 
 This private, no-store, noindex companion page starts reads after browser session preparation. It follows
-the native revisions list and its opaque continuation unchanged, including an empty page with another
-continuation. An independent current public subject read supplies its identity, title and return address.
+the native revisions list and its opaque continuations. An exact revision link reads its explanation
+directly, without looking through earlier pages. An independent current public subject read supplies its identity, title and return address.
 
 Public identity includes the current cover when the same Subject summary supplies one. Returning to the work
 focuses History, reopening reading tools only when the original link was inside them. No decision, cursor

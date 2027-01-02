@@ -181,7 +181,8 @@ and `{member}` for one occurrence. Recheck current grants on every write, includ
 | Read metadata | `GET ?curatorAccountId=…` or `GET /{id}` | Compare the supplied kind and cover source in the directory or detail. |
 | Edit metadata | `PATCH /{id}` | Supply the current numeric revision and changed fields. Omitted fields keep their values. |
 | Add an occurrence | `POST /{id}/members` | Supply the typed `target`. Optional fields are `expectedVisibility`, `destination`, `note` and `after`. Send a reviewed private revision as a quoted `If-Match` value. Keep the member returned with 201. |
-| Edit a note or reorder | `PATCH /{id}/members/{member}` or `POST /{id}/members/{member}:move` | Send the note or `after` with the reviewed parent revision in `If-Match`. Keep the member and any returned `Library-Collection-Revision`. |
+| Edit a note or chapter destination | `PATCH /{id}/members/{member}` | Send only `note` or only `destination` with the reviewed parent revision in `If-Match`. Null clears that field. Keep the member and any returned `Library-Collection-Revision`. |
+| Reorder | `POST /{id}/members/{member}:move` | Supply `after` for a specific anchor and the reviewed parent revision in `If-Match`. Keep the member and returned `Library-Collection-Revision`. |
 | Remove | `DELETE /{id}/members/{member}?revision=…` | The 204 response carries `Library-Collection-Member-Deletion-Id` and `Library-Collection-Member-Deletion-Revision`. |
 | Undo removal | `POST /{id}/members/{member}:restore` | Send the same occurrence’s deletion headers as `deletionId` and numeric `revision`. |
 | [Remove or transfer several](#batch-removal-and-cross-collection-move) | `POST /{id}/members:batchRemove` or `POST /{id}/members:move` | Send `revision` and `memberIds`. Keep each deletion receipt for removal. For transfer include `destinationCollectionId`, `destinationRevision` and `after`. Read both parents and the moved members. |

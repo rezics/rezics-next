@@ -8,7 +8,8 @@ import { ContentNotFoundError, type ContentReadDependencies } from '../content/r
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { mutualFollowAudience } from '../library/followed-accounts.ts';
-import { MESSAGING_GATE } from '../messaging/contract.ts';
+import { MessagingStore } from '../messaging/store.ts';
+import { MessagingError, MESSAGING_GATE } from '../messaging/contract.ts';
 import { activeTypingRoster } from '../messaging/presence.ts';
 import { routeOf } from '../route/route.ts';
 import type { CandidateSet, PresenceAuthority, PresenceReader, TopicAccess } from './ports.ts';
@@ -256,4 +257,70 @@ export function createPresenceAuthority(deps: ContentReadDependencies): Presence
     read: (reader, topics) => access(reader, topics, false),
     disclose,
   };
+}
+
+/** Bind the two accepted tenures and both privacy revisions. Hiding and then showing
+ * presence again cannot reactivate an earlier invitation. */
+export async function playPair(
+  deps: ContentReadDependencies,
+  reader: PresenceReader,
+  input: { conversationId: string; membershipId: string },
+) {
+  requireReader(reader);
+  if (!(await admitted(deps, reader, MESSAGING_GATE, 'account:update'))) throw new ProblemError('forbidden');
+  const canUseMutual = await admitted(deps, reader, 'personal_library', 'follow:list');
+  return withBoundedReadOnlyTransaction(
+    deps.pool,
+    reader.deadline,
+    async (client) => {
+      const viewer = reader.actor.accountId;
+      const detail = await new MessagingStore(client, viewer).detail(input.conversationId).catch((error: unknown) => {
+        if (error instanceof MessagingError) throw new ProblemError('forbidden');
+        throw error;
+      });
+      const peer = detail.peerAccountId;
+      if (
+        !peer ||
+        detail.kind !== 'direct' ||
+        detail.state !== 'open' ||
+        detail.membershipId !== input.membershipId ||
+        detail.members.length !== 2 ||
+        detail.members.some((member) => member.membership !== 'active') ||
+        !(await readExplicitExposureGrant(client, MESSAGING_GATE, viewer)) ||
+        !(await readExplicitExposureGrant(client, MESSAGING_GATE, peer))
+      )
+        throw new ProblemError('forbidden');
+      const accounts = await readPresenceAccounts(client, reader.actor, [peer]);
+      const a = accounts.get(viewer);
+      const b = accounts.get(peer);
+      if (!a || !b) throw new ProblemError('forbidden');
+      const left = preferenceState(a),
+        right = preferenceState(b);
+      if (
+        left.value.invisible ||
+        right.value.invisible ||
+        left.value.visibility === 'nobody' ||
+        right.value.visibility === 'nobody' ||
+        left.value.hiddenAccountIds.includes(peer) ||
+        right.value.hiddenAccountIds.includes(viewer)
+      )
+        throw new ProblemError('forbidden');
+      if (left.value.visibility === 'mutual' || right.value.visibility === 'mutual') {
+        if (!canUseMutual) throw new ProblemError('forbidden');
+        const targets = await presenceFollowTargets(client, [a, b]);
+        const owner = targets.get(viewer),
+          other = targets.get(peer);
+        if (!owner || !other || !(await mutualFollowAudience(client, owner, other)))
+          throw new ProblemError('forbidden');
+      }
+      const fence = detail.members
+        .map(({ accountId, membershipId }) =>
+          [accountId, membershipId, accountId === viewer ? left.version : right.version].join(':'),
+        )
+        .sort()
+        .join('/');
+      return { viewer, fence };
+    },
+    { signal: reader.signal },
+  );
 }

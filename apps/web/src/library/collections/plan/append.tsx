@@ -1,3 +1,6 @@
+import { VisitedPageNavigation } from '../../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../../../search/visited-pages';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -24,7 +27,7 @@ type Run = {
   order: number[];
   added: number;
   pending?: string;
-  stale?: boolean;
+  stale?: 'waiting' | 'retry';
 };
 
 export function AppendPlan({
@@ -49,13 +52,16 @@ export function AppendPlan({
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
-  const [page, setPage] = useState<Page>();
+  const [page, setPage] = useState<Page & { pages: CursorPage[] }>();
   const [run, setRun] = useState<Run>();
   const [error, setError] = useState('');
   const permitted = () =>
     admission.current('collection.list') &&
     admission.current('collection.get') &&
     admission.current('collection_member.create');
+  useVisibleRead(run, open && !busy && run?.stale === 'waiting' && permitted() ? 0 : null, () => {
+    if (run?.stale === 'waiting' && permitted()) review(run.target.id);
+  });
   if (!permitted()) return null;
   const done = run && run.added === run.order.length;
   function token() {
@@ -81,21 +87,24 @@ export function AppendPlan({
     }
   }
 
-  function browse(cursor: string | null = null) {
+  function browse(pages: CursorPage[] = firstCursorPage()) {
+    const cursor = pages.at(-1)?.cursor ?? null;
     void perform(async () => {
       setPage(undefined);
       const result = await planLists({ data: { viewer, title: title.trim(), cursor }, headers: token() });
       if (!permitted()) return;
       if (!result) setError(m.library_collections_read_failed());
-      else setPage(result);
+      else setPage({ ...result, pages });
     });
   }
 
   function review(collectionId: string) {
     void perform(async () => {
+      // A refusal or a recovered append permits one destination read. Keep a failed read deliberate.
+      if (run?.stale === 'waiting') setRun({ ...run, stale: 'retry' });
       const target = await reviewPlanList({ data: { viewer, collectionId }, headers: token() });
       if (!permitted()) return;
-      if (!target) {
+      if (!target || target.id !== collectionId) {
         setError(copy.changed);
         return;
       }
@@ -128,7 +137,7 @@ export function AppendPlan({
           result.reason !== 'unavailable' &&
           (!pending || result.reason === 'conflict' || result.reason === 'full')
         ) {
-          setRun({ target, order, added, stale: true });
+          setRun({ target, order, added, stale: result.reason === 'conflict' ? 'waiting' : 'retry' });
           setError(result.reason === 'full' ? m.library_collection_full() : copy.changed);
         }
         return;
@@ -137,7 +146,7 @@ export function AppendPlan({
       setRun(current);
       // Retry settles only the uncertain step. Review the untouched suffix before starting more writes.
       if (pending && current.added < order.length) {
-        setRun({ ...current, stale: true });
+        setRun({ ...current, stale: 'waiting' });
         return;
       }
     }
@@ -246,23 +255,17 @@ export function AppendPlan({
                   </li>
                 ))}
               </ul>
-              {page.next && (
-                <Button
-                  type="button"
-                  className="ui-control"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => browse(page.next)}
-                >
-                  {m.library_collection_move_more_destinations()}
-                </Button>
-              )}
+              <VisitedPageNavigation
+                section={m.library_collections_search()}
+                busy={busy}
+                {...cursorPageNavigation(page.pages, page.next, browse)}
+              />
             </>
           )}
           {run && (
             <>
               <div className="flex flex-wrap gap-2">
-                {done ? null : run.stale ? (
+                {done || run.stale === 'waiting' ? null : run.stale ? (
                   <Button
                     type="button"
                     className="ui-control h-auto max-w-full whitespace-normal py-2"

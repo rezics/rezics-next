@@ -190,7 +190,12 @@ export function Storage({
       ) : (
         <>
           {current.value.subject && (
-            <SubjectStorage key={current.value.subject.subjectId} subject={current.value.subject} title={title} />
+            <SubjectStorage
+              current={!!current.current}
+              key={current.value.subject.subjectId}
+              subject={current.value.subject}
+              title={title}
+            />
           )}
           {!memberView && usage && <Breakdown key={usage.ownerKind + usage.ownerId} usage={usage} input={input} />}
         </>

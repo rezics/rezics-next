@@ -29,6 +29,7 @@ import { COVER_MEDIA_WORK_DEPENDENCY, mediaEligibilityCallbacks } from './media-
 import { authorizeManuscriptImage } from './manuscript-media-read.ts';
 import type { ManuscriptMediaSelection } from './manuscript-media-selection.ts';
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
+import { blogImageReadable, blogImageWidth } from './pages/publication/media.ts';
 import { prepareKnowledgeMediaRead } from './knowledge-media-read.ts';
 
 type Row = NonNullable<Awaited<ReturnType<typeof read.run>>>;
@@ -148,9 +149,33 @@ export async function downloadMedia(
   dependencies: MediaDependencies,
   mediaId: string,
   actor: Actor,
-  variant: DownloadVariant,
+  variant: DownloadVariant | 'blog',
   context: DownloadContext,
 ): Promise<DownloadDecision> {
+  if (variant === 'blog') {
+    const route = routeOf(mediaId);
+    if (
+      route === null ||
+      context.knowledge ||
+      context.manuscript ||
+      !Number.isFinite(context.deadline) ||
+      Date.now() >= context.deadline
+    )
+      return denied;
+    try {
+      const width = await mediaParentSnapshot(dependencies.pool, route, context.deadline, (client) =>
+        blogImageWidth(client, route, mediaId),
+      );
+      if (!width) return denied;
+      return (
+        (await authorizeDownload(dependencies, mediaId, actor, `webp-${width}`, context, undefined, true))?.decision ??
+        denied
+      );
+    } catch (error) {
+      if (error instanceof GrantDeniedError) return denied;
+      throw error;
+    }
+  }
   return (await authorizeDownload(dependencies, mediaId, actor, variant, context))?.decision ?? denied;
 }
 
@@ -175,6 +200,7 @@ async function authorizeDownload(
   variant: DownloadVariant,
   context: DownloadContext,
   expected?: Row,
+  blog = false,
 ): Promise<AuthorizedDownload | null> {
   const slot = selection(variant);
   if (!slot || routeOf(mediaId) === null || !Number.isFinite(context.deadline) || Date.now() >= context.deadline)
@@ -188,12 +214,58 @@ async function authorizeDownload(
       !initial ||
       !usable(initial) ||
       routeOf(initial.container_id) !== r ||
+      (initial.purpose === 'blog-image') !== blog ||
       (context.knowledge !== undefined && initial.purpose !== 'knowledge-image') ||
       (context.manuscript !== undefined && initial.purpose !== 'manuscript-image') ||
       (expected !== undefined && signature(initial) !== signature(expected))
     )
       return null;
     const original = variant === 'original';
+    if (initial.purpose === 'blog-image') {
+      if (original || initial.state !== 'available' || initial.variant_media_type !== 'image/webp') return null;
+      const accessContext = { pool: dependencies.pool, deadline: context.deadline };
+      const account =
+        actor.kind === 'account' && actor.scopes.includes('account:read')
+          ? await accessCheck(
+              dependencies.access,
+              actor,
+              'account:read',
+              { route: route(actor.accountId), id: actor.accountId },
+              accessContext,
+            )
+          : null;
+      const source = async (client: AccessClient, time?: AuthoritativeTime) => {
+        const current = await point(client, mediaId, slot);
+        if (!current || !usable(current) || signature(current) !== signature(initial)) return false;
+        return blogImageReadable(client, actor, account, time ?? (await mintReadTime(client)), mediaId, current);
+      };
+      const resource = { route: r, id: mediaId };
+      const media = await accessCheck(
+        dependencies.access,
+        actor,
+        'media:read',
+        {
+          ...resource,
+          eligibility: createResourcePublicEligibility({
+            resource,
+            action: 'media:read',
+            async prepare() {
+              return { media: signature(initial) };
+            },
+            async verify({ client, time }) {
+              return source(client, time);
+            },
+          }),
+        },
+        accessContext,
+      );
+      return await snapshot(r, async (client) => {
+        // The release and team check is mandatory even for the original uploader's explicit Media grant.
+        const time = await mintReadTime(client, dependencies.clock);
+        if (!(await media(client, time)) || !(await source(client, time))) return null;
+        return authorizedDecision(initial, mediaId, variant, false, context.deadline);
+      });
+    }
     if (isZoneImagePurpose(initial.purpose)) {
       if (original || initial.state !== 'available' || initial.claimed_at === null || !dependencies.zoneImages)
         return null;
@@ -507,7 +579,9 @@ async function authorizeDownload(
                 author: row.visibility === 'draft' && actor.kind === 'account' && row.kind !== 'board',
               },
               async verify({ client }, reads) {
-                const currentRows = await reads.parent(() => parent.run(client, { route: r, id: row.id, kind: row.kind }));
+                const currentRows = await reads.parent(() =>
+                  parent.run(client, { route: r, id: row.id, kind: row.kind }),
+                );
                 const current = currentRows[0];
                 if (
                   !current ||
@@ -537,8 +611,9 @@ async function authorizeDownload(
     const checks: AccessCheck[] = [];
     for (const node of chain) checks.push(await prepare(node));
     const publiclyVisible =
-      !original && chain.every((node) => node.visibility === 'published')
-      && (realmId === null || realmInitial?.visibility === 'public');
+      !original &&
+      chain.every((node) => node.visibility === 'published') &&
+      (realmId === null || realmInitial?.visibility === 'public');
     const resource = { route: r, id: mediaId };
     const mediaCheck = await accessCheck(
       dependencies.access,

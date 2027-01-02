@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { alternateRevisionId, alternateText, fixedText, postId } from './edition-publication-fixtures';
@@ -19,8 +20,7 @@ const meta = {
   id: 'pages-content-creatoreditions',
   component: CreatorEditionsExample,
   parameters: { layout: 'fullscreen' },
-  args: { state: 'editions', shell: true },
-  argTypes: { shell: { control: false } },
+  args: { state: 'editions' },
 } satisfies Meta<typeof CreatorEditionsExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -113,18 +113,29 @@ export const RevisionChoice: Story = {
   },
 };
 
+export const InventoryReturn: Story = {
+  tags: ['interaction', '!dev'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pages = async () => within(await canvas.findByRole('navigation', { name: m.creator_editions_pagination() }));
+    const second = (await pages()).getByRole('link', { name: visitedPageName(2) });
+    second.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText(m.creator_editions_page_empty())).toBeVisible();
+    const inventory = await canvas.findByRole('region', { name: m.creator_editions_heading() });
+    await waitFor(() => expect(inventory).toHaveFocus());
+    await userEvent.click((await pages()).getByRole('link', { name: visitedPageName(1) }));
+    await expect(await canvas.findByRole('link', { name: publishedTitle })).toBeVisible();
+  },
+};
+
 export const Sparse: Story = {
   tags: ['interaction'],
   args: { state: 'sparse' },
   play: async ({ canvasElement }) => {
-    const region = await within(canvasElement).findByRole('region', { name: m.creator_editions_heading() });
-    const canvas = within(region);
-    await expect(await canvas.findByRole('status')).toHaveTextContent(m.creator_editions_sparse());
-    await expect(canvas.getByRole('link', { name: m.creator_editions_next() })).toHaveAttribute(
-      'href',
-      localizeHref('/editions?cursor=constructed-next-page') + '#creator-editions-inventory',
-    );
-    await expect(canvas.queryByRole('list')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: publishedTitle })).toBeVisible();
+    await expect(canvas.queryByText(m.creator_editions_sparse())).toBeNull();
   },
 };
 export const Denied: Story = { args: { state: 'denied' } };

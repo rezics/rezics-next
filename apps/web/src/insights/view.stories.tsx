@@ -1,3 +1,4 @@
+import { insightCursor, startInsightWindow, type InsightWindow } from './windows';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -57,10 +58,20 @@ const book: BookActivity = {
 const author = { kind: 'book', id: book.id } as const;
 const reviewer = { kind: 'realm', id: realm.id } as const;
 
+function requestedPage(page: Result, request: InsightWindow): Result {
+  const cursor = insightCursor(request.scope);
+  if (page.kind === 'inventory' && cursor === 'older-books')
+    return { ...page, books: [{ id: id(19), title: 'A wider sky', createdAt: book.createdAt }], next: null };
+  if (page.kind === 'version' && cursor === 'older-chapters')
+    return { ...page, items: [{ kind: 'chapter', title: 'After the thaw' }], next: null };
+  return page;
+}
+
 function InsightsExample({ scope, page }: { scope: Scope; page: Result }) {
   const [days, setDays] = useState<Days>('7');
-  const [retried, retry] = useState(false);
-  const result = retried && page.kind === 'unavailable' ? book : page;
+  const [selection, setSelection] = useState<InsightWindow>();
+  const request = selection ?? startInsightWindow(scope);
+  const result = selection && page.kind === 'unavailable' ? book : requestedPage(page, request);
   return (
     <PatternStory
       visitor="Signed In"
@@ -68,12 +79,12 @@ function InsightsExample({ scope, page }: { scope: Scope; page: Result }) {
     >
       <AppShell>
         <InsightsView
-          scope={scope}
+          request={request}
           result={result}
           days={days}
           onDays={setDays}
           busy={false}
-          onRead={() => retry(true)}
+          onRead={setSelection}
         />
       </AppShell>
     </PatternStory>
@@ -183,7 +194,7 @@ export const AuthorChoosingABook: Story = {
         { id: id(17), title: null, createdAt: book.createdAt },
         { id: id(18), title: null, createdAt: observedAt },
       ],
-      next: null,
+      next: 'older-books',
     },
   },
   play: async ({ canvasElement }) => {
@@ -196,6 +207,21 @@ export const AuthorChoosingABook: Story = {
     await expect(unnamed).toHaveLength(2);
     await expect(unnamed[0]!.textContent).not.toBe(unnamed[1]!.textContent);
     await checkBounds(article);
+    const view = within(article);
+    const next = view.getByRole('button', {
+      name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rw_insights_choose()].join(' · '),
+    });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await view.findByRole('link', { name: 'A wider sky' });
+    await expect(view.queryByRole('link', { name: book.title! })).toBeNull();
+    await expect(view.getByRole('heading', { level: 1 })).toHaveFocus();
+    await userEvent.click(
+      view.getByRole('button', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.rw_insights_choose()].join(' · '),
+      }),
+    );
+    await view.findByRole('link', { name: book.title! });
   },
 };
 export const ReleaseAndWithdrawal: Story = {
@@ -280,13 +306,31 @@ export const ExactOutline: Story = {
       title: book.title,
       revisionId: id(11),
       withdrawn: false,
-      next: null,
+      next: 'older-chapters',
       items: [
         { kind: 'part', title: 'Part two · The crossing' },
         { kind: 'chapter', title: 'City lights on the frozen lake' },
         { kind: 'chapter', title: null },
       ],
     },
+  },
+  play: async ({ canvasElement }) => {
+    const article = await within(canvasElement).findByRole('article');
+    const view = within(article);
+    await userEvent.click(
+      view.getByRole('button', {
+        name: [m.search_window_next(), m.library_window_number({ page: 2 }), m.rw_insights_version()].join(' · '),
+      }),
+    );
+    await view.findByText('After the thaw');
+    await expect(view.queryByText('City lights on the frozen lake')).toBeNull();
+    await checkBounds(article);
+    await userEvent.click(
+      view.getByRole('button', {
+        name: [m.search_window_previous(), m.library_window_number({ page: 1 }), m.rw_insights_version()].join(' · '),
+      }),
+    );
+    await view.findByText('City lights on the frozen lake');
   },
 };
 

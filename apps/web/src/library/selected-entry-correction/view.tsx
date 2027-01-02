@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { getLocale } from '../../paraglide/runtime.js';
 import { displayLibraryTitle } from '../title';
 import { selectionIdentity } from '../selection-identity';
@@ -450,22 +451,13 @@ export function CorrectionReview({
               confirm={() => void run(() => controller.confirm(page.page * 4 + index))}
             />
           ))}
-          {page.pageCount > 1 && (
-            <nav aria-label={m.library_selected_correction_pages()} className="flex flex-wrap gap-2">
-              {Array.from({ length: page.pageCount }, (_, number) => (
-                <Button
-                  key={number}
-                  aria-current={number === page.page ? 'page' : undefined}
-                  variant="outline"
-                  className={button}
-                  disabled={state.busy || !!state.command}
-                  onClick={() => void controller.reopen(number)}
-                >
-                  {number + 1}
-                </Button>
-              ))}
-            </nav>
-          )}
+          <CataloguePageNavigation
+            page={page.page + 1}
+            pages={page.pageCount}
+            labels={{ navigation: m.library_selected_correction_pages() }}
+            disabled={state.busy || !!state.command}
+            onPageChange={(target) => void controller.reopen(target - 1)}
+          />
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className={button} disabled={state.busy} onClick={() => void controller.reopen()}>
               {m.library_selected_correction_reopen()}

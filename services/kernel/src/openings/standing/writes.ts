@@ -43,6 +43,9 @@ async function remove(
   return saved;
 }
 
+// Resolve the existing ID only after the failed command transaction has rolled back.
+export class DuplicateStandingTarget extends Error {}
+
 export async function writeStanding(
   db: AccessClient,
   account_id: string,
@@ -65,6 +68,7 @@ export async function writeStanding(
       revision === undefined
         ? await db.query<OpeningReceipt>(createSql.sql, nativeQueryValues(createSql, params))
         : await db.query<OpeningReceipt>(updateSql.sql, nativeQueryValues(updateSql, { ...params, revision }));
+    if (!result.rows.length && revision === undefined) throw new DuplicateStandingTarget();
     return result.rows[0] ?? conflict();
   } catch (error) {
     if (
@@ -74,7 +78,7 @@ export async function writeStanding(
       'constraint' in error &&
       error.constraint === 'standing_target'
     )
-      conflict();
+      throw new DuplicateStandingTarget();
     throw error;
   }
 }

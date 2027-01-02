@@ -261,6 +261,7 @@ test('assign, unassign and restore use one idempotent write and the server-provi
     sessionEnv(),
     {
       intent: 'assign',
+      expectedLabelRevision: 7,
       subjectId,
       labelId,
       idempotencyKey: assignKey,
@@ -271,7 +272,7 @@ test('assign, unassign and restore use one idempotent write and the server-provi
   expect(requests.at(-1)).toMatchObject({
     method: 'POST',
     path: `/v1/libraryLabels/${labelId}:assign`,
-    body: { subjectId },
+    body: { subjectId, expectedLabelRevision: 7 },
     key: JSON.stringify(assignKey),
     authorization: 'Bearer native-web-token',
   });
@@ -367,7 +368,7 @@ test('a new label prepares separate creation and assignment steps with distinct 
   ]);
   expect(requests[0]).toMatchObject({ query: { q: 'New reading list', limit: '20' } });
   expect(requests[1]).toMatchObject({ body: { name: 'New reading list' }, key: JSON.stringify(createKey) });
-  expect(requests[2]).toMatchObject({ body: { subjectId }, key: JSON.stringify(assignKey) });
+  expect(requests[2]).toMatchObject({ body: { subjectId, expectedLabelRevision: 1 }, key: JSON.stringify(assignKey) });
 });
 
 test('capacity and each restore refusal remain distinct mutation results', async () => {
@@ -422,6 +423,7 @@ test('a capacity refusal leaves the assignment rows shown in the subject slot un
     sessionEnv(),
     {
       intent: 'assign',
+      expectedLabelRevision: 7,
       subjectId,
       labelId: '0192f3a0-6c1e-7b2a-9d4e-000000000333',
       idempotencyKey: crypto.randomUUID(),

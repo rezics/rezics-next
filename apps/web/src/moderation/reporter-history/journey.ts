@@ -6,28 +6,35 @@ import {
   type PrivateReaderNavigation,
   type PrivateReaderRead,
 } from '../private-reader-lifetime';
-import { reporterHistoryQuery, type ReporterHistoryQuery } from './model';
+import { privateReaderHeaders, samePrivateReader } from '../private-reader-origin';
+import { historyReadScope, reporterHistoryQuery, type ReporterHistoryQuery } from './model';
 import type { ReporterHistoryResult } from './read';
 import {
   createHistoryCoordinates,
   routeHistoryCoordinates,
   type HistoryCoordinates,
+  type HistoryContinuation,
   type Movement,
 } from './coordinates';
 
 export type ReporterHistoryRead = PrivateReaderRead & { result: ReporterHistoryResult };
-export type ReporterHistoryReader = (query: ReporterHistoryQuery) => Promise<ReporterHistoryRead>;
+const preparationDelays = [1500, 3000, 6000];
+export type ReporterHistoryReader = (
+  query: ReporterHistoryQuery,
+  headers?: HeadersInit,
+) => Promise<ReporterHistoryRead>;
 export type ReporterHistoryVisit = ReporterHistoryRead & {
   query: ReporterHistoryQuery;
   locale: string;
   generation: string;
   browserReader?: BrowserReader;
   movement?: symbol;
+  visited?: readonly (string | null)[];
 };
 export type ReporterHistoryNavigation = PrivateReaderNavigation & {
   /** Served routes commit operands and prepare a new visit. They never invoke this visit's local reader. */
   coordinates?: HistoryCoordinates;
-  request?: (query: ReporterHistoryQuery) => Promise<void>;
+  request?: (query: ReporterHistoryQuery, following?: HistoryContinuation) => Promise<void>;
   openStatus?: (reportId: string, cursor?: string) => Promise<void>;
 };
 export type ReporterHistoryState = ReporterHistoryResult | { state: 'loading' | 'retired' };
@@ -47,6 +54,7 @@ export async function prepareReporterHistoryVisit(
   const coordinates = routeHistoryCoordinates(cache);
   coordinates.eligible(locale);
   const movement = coordinates.capture(operands);
+  const following = coordinates.continuation(operands);
   const browser = browserObservation(cache).getSnapshot();
   const query = Object.freeze(reporterHistoryQuery(operands));
   const response = await preparePrivateReaderRead(
@@ -54,25 +62,41 @@ export async function prepareReporterHistoryVisit(
     key(query, locale),
     async () => {
       try {
-        return await read(query);
+        if (!following) return await read(query);
+        const headers = await privateReaderHeaders(following.origin, historyReadScope(query));
+        const denied = { readerOrigin: null, result: { state: 'denied' as const } };
+        if (!following.current() || signal?.aborted) return denied;
+        const next = await read(query, headers);
+        if (!following.current() || signal?.aborted) return denied;
+        if (next.readerOrigin && !samePrivateReader(following.origin, next.readerOrigin)) return denied;
+        if (
+          next.result.state === 'loaded' &&
+          (!next.readerOrigin || next.result.nativeSourceFingerprint !== following.source)
+        )
+          return denied;
+        return next;
       } catch {
         return { readerOrigin: null, result: unavailable };
       }
     },
     signal,
   );
+  const retired =
+    response.readerBinding.retired || (following && (!following.current() || response.result.state === 'denied'));
   return {
     ...response,
-    result: response.readerBinding.retired ? { state: 'denied' } : response.result,
+    ...(retired ? { readerBinding: { ...response.readerBinding, retired: true } } : {}),
+    result: retired ? { state: 'denied' } : response.result,
     query,
     locale,
     generation: crypto.randomUUID(),
     ...(movement ? { movement } : {}),
+    ...(following ? { visited: following.visited } : {}),
     ...(typeof window !== 'undefined' && browser.state === 'signed-in' ? { browserReader: browser.observation } : {}),
   };
 }
 
-/** One visit, one replacement page and one exact selection. No polling, prefetch or accumulated history. */
+/** One visit, one replacement page and one exact selection. No prefetch or accumulated rows. */
 export function createReporterHistoryJourney(
   cache: QueryClient,
   initial: ReporterHistoryVisit,
@@ -94,6 +118,7 @@ export function createReporterHistoryJourney(
   let result: ReporterHistoryState = initial.result;
   let query = originalQuery;
   let pending = query;
+  let visited = initial.visited ?? [];
   let source = initial.result.state === 'loaded' ? initial.result.nativeSourceFingerprint : null;
   let serverResult: ReporterHistoryState = readerOrigin ? initial.result : unavailable;
   let busy = false;
@@ -134,8 +159,9 @@ export function createReporterHistoryJourney(
     return result;
   };
   const current = () => healthy() && owner.isCurrent();
-  async function request(operands: ReporterHistoryQuery, movement?: Movement) {
+  async function request(operands: ReporterHistoryQuery, movement?: Movement, following?: HistoryContinuation) {
     if (!current() || busy) return;
+    visited = following?.visited ?? [];
     if (movement) coordinates.stage(operands, movement);
     movementTicket = coordinates.capture(operands);
     busy = true;
@@ -149,7 +175,7 @@ export function createReporterHistoryJourney(
       intentional = true;
       owner.retire();
       try {
-        await navigation.request(pending);
+        await navigation.request(pending, following);
       } catch {
         intentional = false;
         coordinates.retire(coordinateOwner);
@@ -157,7 +183,9 @@ export function createReporterHistoryJourney(
       return;
     }
     try {
-      const next = await read(pending);
+      const headers = following ? await privateReaderHeaders(following.origin, historyReadScope(pending)) : undefined;
+      if (!current() || !owner.owns(ticket) || attempt !== generation) return;
+      const next = headers ? await read(pending, headers) : await read(pending);
       if (!current() || !owner.owns(ticket) || attempt !== generation) return;
       if (!next.readerOrigin && next.result.state === 'unavailable') return publish(unavailable);
       if (!(await owner.accepts(next))) return owner.retire();
@@ -176,6 +204,37 @@ export function createReporterHistoryJourney(
   }
   return {
     snapshot,
+    continuation(value: ReporterHistoryState, returnId?: string) {
+      if (!readerOrigin || value.state !== 'loaded' || value.page.entries.length) return null;
+      const { page, nativeSourceFingerprint } = value;
+      const preparing = page.state === 'preparing';
+      let target = query;
+      if (!preparing) {
+        const cursor = page.nextCursor;
+        if (cursor === null || query.reportId !== undefined || returnId) return null;
+        if (
+          !cursor ||
+          cursor === query.cursor ||
+          visited.includes(cursor) ||
+          coordinates.trail().prior.includes(cursor)
+        )
+          return 'cycle' as const;
+        target = { cursor };
+      }
+      const delay = preparationDelays[visited.length];
+      if (delay === undefined) return null;
+      return {
+        delay: preparing ? delay : 0,
+        run: () => {
+          if (snapshot() !== value || !current() || busy) return;
+          return request(target, preparing ? undefined : 'replace', {
+            origin: readerOrigin,
+            source: nativeSourceFingerprint,
+            visited: [...visited, query.cursor ?? null],
+          });
+        },
+      };
+    },
     openStatus: async (reportId: string, cursor?: string) => {
       const selected = snapshot();
       if (
@@ -239,8 +298,9 @@ export function createReporterHistoryJourney(
         ? request({ ...query, cursor: value.page.nextCursor }, 'next')
         : Promise.resolve();
     },
-    previous: () => {
-      const target = coordinates.previous();
+    trail: coordinates.trail,
+    previous: (cursor?: string) => {
+      const target = coordinates.previous(cursor);
       return snapshot().state === 'loaded' && target ? request(target, 'previous') : Promise.resolve();
     },
     hasPrevious: () => coordinates.previous() !== undefined,

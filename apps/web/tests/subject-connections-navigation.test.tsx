@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
@@ -256,18 +257,18 @@ test('mounted pages go forward, back through an empty terminal, and return to th
     await render(read);
     const characters = () => host.querySelector('[aria-labelledby="connections-characters"]')!;
     expect(characters().querySelector(`[data-work-statement="${id(10)}"]`)).toBeTruthy();
-    await act(async () => button(characters(), 'Next page').click());
+    await act(async () => pageButton(characters(), 'next')!.click());
     expect(calls.at(-1)?.selection?.characters?.cursor).toBe('appearance-page-2');
     await render(read, undefined, undefined, { spoilerLevel: 2 });
     expect(calls).toHaveLength(2);
     expect(pendingSignal.aborted).toBe(false);
     await act(async () => settle());
-    expect(characters().textContent).toContain('Page 2');
+    expect(characters().querySelector('[aria-current=page]')?.getAttribute('aria-label')).toBe('Page 2');
     expect(characters().querySelector(`[data-work-statement="${id(11)}"]`)).toBeTruthy();
-    await act(async () => button(characters(), 'Next page').click());
-    expect(characters().textContent).toContain('Page 3');
+    await act(async () => pageButton(characters(), 'next')!.click());
+    expect(characters().querySelector('[aria-current=page]')?.getAttribute('aria-label')).toBe('Page 3');
     expect(characters().textContent).toContain('No visible entries on this page.');
-    await act(async () => button(characters(), 'Previous page').click());
+    await act(async () => pageButton(characters(), 'previous')!.click());
     expect(calls.at(-1)?.selection?.characters).toMatchObject({ cursor: 'appearance-page-2', reading: 'b'.repeat(64) });
     const work = characters().querySelector<HTMLAnchorElement>(
       `[data-work-statement="${id(11)}"] a[href*="/subjects/${id(2)}/"]`,
@@ -286,18 +287,18 @@ test('mounted pages go forward, back through an empty terminal, and return to th
     await render(read, returned);
     expect(calls.at(-1)?.selection?.characters).toMatchObject({ cursor: 'appearance-page-2', reading: 'b'.repeat(64) });
     expect(document.activeElement?.closest('[data-work-statement]')?.getAttribute('data-work-statement')).toBe(id(11));
-    expect(button(characters(), 'Previous page')).toBeTruthy();
+    expect(pageButton(characters(), 'previous')!).toBeTruthy();
     const creditSelect = () => selectTrigger(host.querySelector('[aria-labelledby="connections-credits"]')!);
     await chooseSelect(creditSelect(), 'Crew · Outgoing');
     expect(calls.at(-1)?.selection?.credits).toEqual({ stream: otherCredit.key });
-    expect(host.querySelector('[aria-labelledby="connections-credits"]')?.textContent).toContain('Page 1');
+    expect(pageButton(host.querySelector('[aria-labelledby="connections-credits"]')!, 'previous')).toBeUndefined();
     expect(host.querySelector('[aria-labelledby="connections-credits"] [data-slot="character-work-visit"]')).toBeNull();
     const before = calls.length;
     await render(read, returned, undefined, { spoilerLevel: 2, suitability: 'show' });
     expect(creditSelect().textContent).toBe('Crew · Outgoing');
     expect(calls).toHaveLength(before);
     delay = true;
-    await act(async () => button(characters(), 'Previous page').click());
+    await act(async () => pageButton(characters(), 'previous')!.click());
     await render(read, returned, undefined, { spoilerLevel: 2, suitability: 'blur' });
     await render(read, returned, undefined, { spoilerLevel: 2, suitability: 'show' });
     expect(pendingSignal.aborted).toBe(true);
@@ -321,16 +322,16 @@ test('a failed Previous keeps its page number and retries the same address with 
     };
     await render(read);
     const characters = () => host.querySelector('[aria-labelledby="connections-characters"]')!;
-    await act(async () => button(characters(), 'Next page').click());
+    await act(async () => pageButton(characters(), 'next')!.click());
     failPrevious = true;
-    await act(async () => button(characters(), 'Previous page').click());
+    await act(async () => pageButton(characters(), 'previous')!.click());
     expect(characters().textContent).toContain('Page 2');
     expect(characters().textContent).toContain('This relation is unavailable.');
     expect(characters().textContent).not.toContain('This section could not be loaded.');
     failPrevious = false;
     await act(async () => button(characters(), 'Retry').click());
     expect(calls.at(-1)?.selection?.characters).toEqual({ stream: appearance.key, reading: 'a'.repeat(64) });
-    expect(characters().textContent).toContain('Page 1');
+    expect(characters().querySelector('[aria-current=page]')?.getAttribute('aria-label')).toBe('Page 1');
     expect(characters().querySelector(`[data-work-statement="${id(10)}"]`)).toBeTruthy();
   }));
 

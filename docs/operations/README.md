@@ -8,7 +8,7 @@ environment before acting. A deployment can succeed while a product remains clos
 | Qualify a pinned candidate or an independent product | [Release qualification](release.md) |
 | Inspect, stage, deploy or roll back hosted products | [Release tools](../../tools/release/README.md) |
 | Publish desktop clients, Browser, Vault or updates | [Application releases](../../tools/release/applications.md) |
-| Publish the documentation or interface catalogue | [Handbook](../../apps/handbook/README.md) · [Storybook](../development/storybook/publication.md) |
+| Publish developer tools | [Developer Hub](../../apps/developer-hub/README.md) · [Handbook](../../apps/handbook/README.md) · [Storybook](../development/storybook/publication.md) |
 | Restore data and replay erasures before returning traffic | [Database recovery](database-restore.md) |
 | Prepare a development stack | [Local services](../development/local-stack.md) |
 
@@ -16,7 +16,7 @@ environment before acting. A deployment can succeed while a product remains clos
 
 Pin the Cloudflare CLI (`cf`) once in the [root devDependencies](../../package.json). Run
 `bun install --frozen-lockfile` at the repository root. Filtered installs for deployment must include
-`--filter rezics`. Both sites run the root CLI with Node.js from their own project directories.
+`--filter rezics`. All sites run the root CLI with Node.js from their own project directories.
 Use [Cloudflare profiles](https://developers.cloudflare.com/cf/get-started/) for interactive work.
 Keep development credentials in the primary checkout's private vault. Store production credentials
 outside Git on the operator host. Select the token issuer only for provisioning. Check the active
@@ -24,6 +24,7 @@ identity with `cf auth whoami` and verify the token's grant on the selected Work
 
 | GitHub environment | Worker | Project directory | Built assets relative to project | Publication |
 | --- | --- | --- | --- | --- |
+| `developer-hub` | `rezics-developer-hub` | [apps/developer-hub](../../apps/developer-hub/cloudflare.config.ts) | `dist` | [Hub publication](../../apps/developer-hub/README.md#publish) |
 | `handbook` | `rezics-docs` | [apps/handbook](../../apps/handbook/cloudflare.config.ts) | `dist` | [Push to dev or manual](../../apps/handbook/README.md#publish-manually) |
 | `storybook` | `rezics-storybook` | [apps/web/.storybook](../../apps/web/.storybook/cloudflare.config.ts) | `../storybook-static` | [Push to dev or manual](../development/storybook/publication.md#publication-transport) |
 
@@ -53,3 +54,20 @@ Verify the live site using its publication procedure afterwards.
 ```sh
 cf workers deployments create --worker "$WORKER" --strategy percentage --versions '[{"version_id":"<version-id>","percentage":100}]' --dry-run
 ```
+
+## Developer domains
+
+Keep public developer tools on the following origins. Use the [origin registry](../../scripts/development-sites.ts)
+in code. Product sites and private operator services keep their own addresses.
+
+| Public origin | Serves |
+| --- | --- |
+| [rezics.dev](https://rezics.dev/) | Developer Hub and local search |
+| [handbook.rezics.dev](https://handbook.rezics.dev/) | Handbook, engineering reference and reader journeys |
+| [storybook.rezics.dev](https://storybook.rezics.dev/) | Six Storybook catalogues |
+| [storybook-media.rezics.dev](https://storybook-media.rezics.dev/art/observatory.jpg) | Public fixtures from the `rezics-storybook-media` R2 bucket |
+
+Bind one custom domain to each site. Keep the media bucket public for cross-origin GET and HEAD
+requests from Storybook. Use `cf deploy <assets> --dry-run` to prepare the output, then
+`cf workers triggers deploy --prebuilt --dry-run` and `cf workers triggers deploy --prebuilt`
+to change only the Worker bindings. Keep routing and bucket changes outside the site workflows.

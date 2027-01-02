@@ -1,3 +1,4 @@
+import { CataloguePageNavigation } from './catalogue-page-navigation';
 import { useId, useState } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ConditionPresetInspection, ConditionPresetName } from './condition-preset';
@@ -130,31 +131,17 @@ function SavedFilterPicker({ catalogue, value, locale, canSelect, onSelect }: Pi
           {adding ? m.condition_saved_filter_add({}, options) : m.condition_preset_replace({}, options)}
         </Button>
       </div>
-      {window.last > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!window.page}
-            onClick={() => setPage(window.page - 1)}
-          >
-            {m.condition_preset_previous({}, options)}
-          </Button>
-          <span role="status">
-            {m.condition_preset_window({ page: window.page + 1, pages: window.last + 1 }, options)}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={window.page === window.last}
-            onClick={() => setPage(window.page + 1)}
-          >
-            {m.condition_preset_next({}, options)}
-          </Button>
-        </div>
-      )}
+      <CataloguePageNavigation
+        locale={locale}
+        page={window.page + 1}
+        pages={window.last + 1}
+        labels={{
+          navigation: m.condition_preset_narrow({}, options),
+          previous: m.condition_preset_previous({}, options),
+          next: m.condition_preset_next({}, options),
+        }}
+        onPageChange={(target) => setPage(target - 1)}
+      />
       {selected && (
         <div key={selected}>
           <ConditionPresetName id={selected} catalogue={catalogue} />

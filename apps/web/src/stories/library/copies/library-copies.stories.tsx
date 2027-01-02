@@ -199,7 +199,9 @@ function preparePlatformInventory(regional = false) {
         : platformCopies.map(({ subject }) => subject).slice(0, 2);
     const matches = options.filter(({ label }) => label.toLowerCase().includes(query));
     const paged = regional && !platform && url.searchParams.has('page');
-    const offset = url.searchParams.has('cursor') ? 1 : 0;
+    if (paged && !url.searchParams.has('cursor'))
+      return Response.json({ subjects: [], types: {}, next: 'first-regional-match' });
+    const offset = url.searchParams.get('cursor') === 'second-release' ? 1 : 0;
     return Response.json({
       subjects: (paged ? matches.slice(offset, offset + 1) : matches).map(({ id, type, label }) => ({
         id,
@@ -226,7 +228,8 @@ function prepareRegionalInventory() {
   return preparePlatformInventory(true);
 }
 
-// Search for Signals. The European copy is on the next platform page, behind the two Japanese copies.
+// Search for Signals, then all matches. An empty first page precedes the Japanese release.
+// The European copy is on the next platform page, behind the two Japanese copies.
 export const RegionalEditions: Story = {
   name: 'Two releases on the same shelf',
   render: () => (
@@ -242,6 +245,32 @@ export const RegionalEditions: Story = {
       prepareFixture={prepareRegionalInventory}
     />
   ),
+};
+
+export const RegionalMatch: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Find a regional edition after a gap',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={
+        pagePaths['library-copies'] +
+        '?platformId=' +
+        holdingPlatforms[0].id +
+        '&subjectId=' +
+        regionalReleases[1].id +
+        '&kind=physical&status=owned&location=Window%20shelf'
+      }
+      prepareFixture={prepareRegionalInventory}
+    />
+  ),
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const copy = regionalCopies().at(-1)!;
+    await waitFor(() => expect(canvasElement.querySelector('[data-copy-row="' + copy.id + '"]')).toBeVisible());
+    expect(canvas.queryByText(m.library_copy_page_empty())).toBeNull();
+  },
 };
 
 export const UnavailableEdition: Story = {
@@ -707,9 +736,11 @@ export const EmptyLaterPage: Story = {
     const canvas = within(canvasElement);
     expect(await canvas.findByRole('status')).toHaveTextContent(m.library_copy_page_empty());
     expect(canvas.queryByText(m.library_copy_empty())).not.toBeInTheDocument();
-    const first = await canvas.findByRole('link', { name: m.library_collections_first_page() });
+    const first = await canvas.findByRole('link', {
+      name: (name) => name.startsWith(m.library_collections_first_page()),
+    });
     expect(new URL(first.getAttribute('href')!, window.location.href).searchParams.has('cursor')).toBe(false);
-    expect(canvas.queryByRole('link', { name: m.library_copy_more() })).not.toBeInTheDocument();
+    expect(canvas.queryByRole('link', { name: (name) => name.startsWith(m.prq_next()) })).not.toBeInTheDocument();
     expect(canvas.getByRole('button', { name: m.library_copy_add() })).toBeVisible();
   },
 };
@@ -721,7 +752,9 @@ export const FilteredEmptyLaterPage: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.library_copy_page_empty());
     expect(canvas.queryByText(m.library_copy_filtered_empty())).not.toBeInTheDocument();
-    const first = await canvas.findByRole('link', { name: m.library_collections_first_page() });
+    const first = await canvas.findByRole('link', {
+      name: (name) => name.startsWith(m.library_collections_first_page()),
+    });
     const target = new URL(first.getAttribute('href')!, window.location.href);
     expect(target.searchParams.get('subjectId')).toBe(recording.copies[0]!.subjectId);
     expect(target.searchParams.has('cursor')).toBe(false);
@@ -737,8 +770,10 @@ export const LongLaterPage: Story = {
     const canvas = within(canvasElement);
     const copy = within(await canvas.findByRole('listitem'));
     expect(copy.getByRole('heading', { level: 2 })).toBeVisible();
-    await expect(await canvas.findByRole('link', { name: m.library_collections_first_page() })).toBeVisible();
-    await expect(await canvas.findByRole('link', { name: m.library_copy_more() })).toBeVisible();
+    await expect(
+      await canvas.findByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: (name) => name.startsWith(m.prq_next()) })).toBeVisible();
     expect(canvas.getByText(m.library_copy_history_notice())).toBeVisible();
     expect(canvas.queryByText(m.library_copy_page_empty())).not.toBeInTheDocument();
   },
@@ -750,7 +785,9 @@ export const UnavailableLaterPage: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 2, name: m.library_subject_unavailable() });
-    await expect(await canvas.findByRole('link', { name: m.library_collections_first_page() })).toBeVisible();
+    await expect(
+      await canvas.findByRole('link', { name: (name) => name.startsWith(m.library_collections_first_page()) }),
+    ).toBeVisible();
     const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
     await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
     await closeHistory(canvasElement);

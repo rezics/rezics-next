@@ -71,7 +71,7 @@ test('Previous, First and exact Retry traverse three windows without consuming f
   expect(state.predecessors).toEqual([]);
 });
 
-test('a sparse shelf page permits More and a different shelf retires window history', () => {
+test('an empty shelf page yields its number to the match and a different shelf retires the path', () => {
   const location = 'Exact shelf';
   const first = copiesAddress({ location, kind: 'print' }, 'en');
   const initial = admitCopiesWindowRead(createCopiesWindows(first, 'r0', 1), first, 'r0', 1, {
@@ -80,10 +80,16 @@ test('a sparse shelf page permits More and a different shelf retires window hist
     next: 'sparse-next',
   }).state;
   const second = copiesAddress({ location, kind: 'print', cursor: 'sparse-next' }, 'en');
-  const moving = stageCopiesWindowMove(initial, first, 'more', 'sparse-next', false);
+  const moving = stageCopiesWindowMove(initial, first, 'skip', 'sparse-next', false);
   const next = admit(reconcileCopiesWindows(moving, second, 'r1', 1, true), second, 'r1');
   expect(next.current).toBe('sparse-next');
-  expect(next.predecessors).toEqual([null]);
+  expect(next.predecessors).toEqual([]);
+  expect(next.page).toBe(1);
+  const third = copiesAddress({ location, kind: 'print', cursor: 'another' }, 'en');
+  const more = stageCopiesWindowMove(next, second, 'more', 'another', false);
+  const reached = admit(reconcileCopiesWindows(more, third, 'r2', 1, true), third, 'r2');
+  expect(reached.predecessors).toEqual(['sparse-next']);
+  expect(reached.page).toBe(2);
   const unassigned = copiesAddress({ locationState: 'unassigned', kind: 'print' }, 'en');
   const changed = reconcileCopiesWindows(next, unassigned, 'r2', 1, true);
   expect(changed.current).toBeUndefined();

@@ -121,8 +121,8 @@ the observed publication and revision. It repeats the [owner preview](publicatio
 same saved head and verifies the original proof. Each body uses the existing 2 MiB canonical
 read limit. The comparison fetches no revision history, related documents or image bytes.
 Hiding the page drops the pair. Returning requires fresh reads. An interrupted check, lost
-access or a different selection clears the review. Use **Check for updates** before starting
-again. Session retirement ends the visit. Only the separate publish command can change the
+access or a different selection clears the review. A changed selection reloads the private head once.
+If the observation fails, use **Check for updates** before starting again. Session retirement ends the visit. Only the separate publish command can change the
 selection and the server rechecks its preconditions.
 
 ### Review changed references
@@ -715,7 +715,11 @@ Every public copy, including one started from a live URL, carries the displayed 
 `projectionSha256` as `expectedPublicationId` and `expectedProjectionSha256`. A 412 with `source_changed`
 retires the source reading, review and retained download. Read again at the original address and confirm
 a new copy. An exact citation stays closed if the same revision was republished under another publication.
-A destination structure conflict only calls for a fresh placement review. A generic denial or absence could
+The visible notebook, parent and copy scope form the review. Confirm the private copy there. A confirmed
+destination structure conflict drops the old confirmation and reads the same parent once. Check the revised
+destination before confirming again. A rejected continuation can restart once at that level. Missing parents
+never redirect the copy to the root. An uncertain result retains the original request for explicit retry.
+A generic denial or absence could
 describe the private destination, so it retires the transfer controls without claiming the public source
 disappeared. A source-only export refusal may retire that source reading. Session or reader replacement
 closes all old transfer controls and their retained bytes.

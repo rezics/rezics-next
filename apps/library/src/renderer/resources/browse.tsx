@@ -13,6 +13,7 @@ import {
 import { useEffect, useMemo } from 'react';
 import { Failure, Pending } from '../actions';
 import { resourceInWorkspace, workspaceResources, type Workspace } from '../workspace-model';
+import type { ResourceRead } from './read-window';
 import { Source, scopeName, usePageWindow } from './shared';
 
 export type ResourceRow = { ref: LibraryRef; item: LibraryResource; preview?: LibraryPreview };
@@ -37,10 +38,15 @@ function key(ref: LibraryRef) {
 }
 
 // Several targets may share a definition. Keep the exact target from each reverse match.
-async function definitions(api: LibraryDesktopApi, page: BindingPage<LibraryRef>): Promise<BindingPage<Match>> {
+async function definitions(
+  api: LibraryDesktopApi,
+  page: BindingPage<LibraryRef>,
+  signal?: AbortSignal,
+): Promise<BindingPage<Match>> {
   const unique = [...new Map(page.items.map((ref) => [key(ref), ref])).values()];
   const records = new Map<string, Omit<ResourceRow, 'ref'> | null | undefined>();
   for (let at = 0; at < unique.length; at += 4) {
+    signal?.throwIfAborted();
     await Promise.all(
       unique.slice(at, at + 4).map(async (ref) => {
         const page = await api.shelf({ scope: ref.scope, resourceId: ref.resourceId }).catch(() => undefined);
@@ -59,7 +65,7 @@ async function definitions(api: LibraryDesktopApi, page: BindingPage<LibraryRef>
   };
 }
 
-type Read = (cursor?: string) => Promise<BindingPage<Match>>;
+type Read = ResourceRead<Match>;
 
 function useWindow(request: Request, scope: LibraryScope | undefined, read: Read | undefined) {
   const { active, unavailable, blocked } = request;
@@ -67,6 +73,7 @@ function useWindow(request: Request, scope: LibraryScope | undefined, read: Read
   const { data, error, pending, reload, cursor, navigation } = usePageWindow(read, label, {
     active,
     version: request.version,
+    followEmpty: !!scope || !!request.identify,
   });
   // Pending and failed reads must never expose an earlier authorized result.
   const result = !pending && !error ? data : undefined;
@@ -114,7 +121,7 @@ function useWindow(request: Request, scope: LibraryScope | undefined, read: Read
 }
 
 function useSource(request: Request, scope: LibraryScope | undefined) {
-  const { api, filter, kind, query, identify, workspace } = request;
+  const { api, filter, kind, query, identify, workspace, accountId, team } = request;
   const automatic =
     workspace.rule !== 'manual' &&
     !(workspace.rule === 'games' && kind && kind !== 'game') &&
@@ -123,8 +130,8 @@ function useSource(request: Request, scope: LibraryScope | undefined) {
   const type = workspace.rule === 'games' ? 'game' : kind;
   const read = useMemo<Read | undefined>(() => {
     if (!scope || !enabled) return;
-    return async (cursor) => {
-      if (identify) return definitions(api, await api.identify(scope, identify, cursor));
+    return async (cursor, signal) => {
+      if (identify) return definitions(api, await api.identify(scope, identify, cursor), signal);
       const page = await api.shelf({
         scope,
         query,
@@ -134,15 +141,17 @@ function useSource(request: Request, scope: LibraryScope | undefined) {
       });
       return {
         next: page.next,
-        items: page.items.map((entry) => ({ ...entry, ref: { scope, resourceId: entry.item.id } })),
+        items: page.items
+          .map((entry) => ({ ...entry, ref: { scope, resourceId: entry.item.id } }))
+          .filter(({ ref, item }) => resourceInWorkspace(workspace, accountId, ref, item.kind)),
       };
     };
-  }, [api, enabled, scope, identify, query, type]);
+  }, [api, enabled, scope, identify, query, type, workspace, accountId, team]);
   return useWindow(request, scope, read);
 }
 
 // The regular reverse lookup covers local, personal and the selected team. For other
-// teams, consume one authorized page at a time and expose only explicit workspace members.
+// teams, expose only explicit workspace members and let the reader choose to move to a different team.
 function includedLocations(
   api: LibraryDesktopApi,
   refs: LibraryRef[],
@@ -158,7 +167,7 @@ function includedLocations(
   }
   const groups = [...scopes.entries()];
   if (!groups.length) return;
-  return async (cursor) => {
+  return async (cursor, signal) => {
     // This cursor stays in this visit. The inner cursor belongs solely to the current team.
     const [index, after]: [number, string | null] = cursor ? JSON.parse(cursor) : [0, null];
     const [scope, members] = groups[index]!;
@@ -169,11 +178,16 @@ function includedLocations(
         ? JSON.stringify([index + 1, null])
         : null;
     if (!page) return { items: [{ ref: members.values().next().value!, item: null, unavailable: true }], next };
-    return definitions(api, {
-      ...page,
-      items: page.items.filter((ref) => ref.scope === scope && members.has(ref.resourceId)),
-      next,
-    });
+    const matches = await definitions(
+      api,
+      {
+        ...page,
+        items: page.items.filter((ref) => ref.scope === scope && members.has(ref.resourceId)),
+        next,
+      },
+      signal,
+    );
+    return next && !page.next ? { ...matches, nextTeam: true } : matches;
   };
 }
 
@@ -224,11 +238,11 @@ export function useResourceRows(request: Request) {
       for (const row of items) {
         const { item, ref } = row;
         if (failures.has(ref.scope)) continue;
-        if (!identify && !resourceInWorkspace(workspace, accountId, ref, item.kind)) continue;
         if (
           !identify &&
           items === included.rows &&
-          !matchesLibraryQuery(item, { scope: ref.scope, query, ...(kind && { kind }) })
+          (!resourceInWorkspace(workspace, accountId, ref, item.kind) ||
+            !matchesLibraryQuery(item, { scope: ref.scope, query, ...(kind && { kind }) }))
         )
           continue;
         const id = key(ref) + '/' + (ref.targetId ?? '');

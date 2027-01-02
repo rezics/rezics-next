@@ -5,7 +5,7 @@ import {
   type NativeSuggestionPage,
   type SuggestionResult,
 } from './header-search/suggestion-page';
-import { suggestionParameters, validateSuggestQuery, type SuggestQuery } from './suggestion-query';
+import { withPickerTargets, suggestionParameters, validateSuggestQuery, type SuggestQuery } from './suggestion-query';
 
 /** Read once with the supplied credential and signal. Never retry anonymously. */
 export async function readSubjectSuggestions(
@@ -53,11 +53,12 @@ export async function suggestSubjects(
   const { viewerCredential } = await import('../session/request.ts');
   const params = new URL(request.url).searchParams;
   const locale = requestedLocale ?? params.get('locale') ?? requestLocale(request) ?? 'en';
-  const parameters = suggestionParameters(query, params, locale);
+  const current = params.get('picker') === 'relation' ? await readRelease() : undefined;
+  const { parameters, targets } = suggestionParameters(query, params, locale, current?.types);
   // The release is cached by digest; a failed read leaves the suggestions without type names.
   const [result, release] = await Promise.all([
     readSubjectSuggestions(kernelClient(locale), parameters, viewerCredential(request), request.signal),
-    readRelease().catch(() => undefined),
+    current ?? readRelease().catch(() => undefined),
   ]);
   if (parameters.release && (!release || release.digest !== parameters.release))
     throw release ? problem(409, 'search_restart_required', 'Search definitions changed') : dependencyUnavailable();
@@ -65,5 +66,5 @@ export async function suggestSubjects(
   for (const subject of result.subjects)
     if (release && Object.hasOwn(release.types, subject.type))
       types[subject.type] = release.types[subject.type]?.labels ?? {};
-  return { ...result, types };
+  return withPickerTargets({ ...result, types }, targets);
 }

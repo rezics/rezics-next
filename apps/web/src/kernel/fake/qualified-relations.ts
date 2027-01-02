@@ -1,3 +1,6 @@
+import type { Release } from '@rezics/definitions';
+import { createReleasedRelationDirectionResolver } from '@rezics/definitions/contract';
+import definitions from '../recorded/definitions-release.json';
 import {
   PAGE_GLOBAL_CONTEXT,
   planReads,
@@ -86,6 +89,9 @@ export function qualifiedRelationsPage(
       },
     ],
   };
+  const type = options.retryCastOnce ? 'schema:Movie' : 'schema:Book';
+  if (options.retryCastOnce)
+    document.content = document.content.filter((node) => node.type === 'SubjectHeader' || node.type === 'Credits');
   const plan = planReads(platformRegistry, document, {
     subject: qualifiedSubject.id,
     context,
@@ -100,6 +106,7 @@ export function qualifiedRelationsPage(
         body: {
           subject: {
             ...fixtures.subjects[0],
+            type,
             id: qualifiedSubject.id,
             context: context.id,
             labels: { en: qualifiedSubject.label },
@@ -182,22 +189,38 @@ export function qualifiedRelationsPage(
     context,
     ...(options.continuation ? { continuation: options.continuation } : {}),
     profile: 'qualified-cast',
-    template: { scope: 'type', key: 'schema:Book' },
+    template: { scope: 'type', key: type },
+    ...(options.retryCastOnce
+      ? {
+          catalogue: {
+            state: 'released',
+            type,
+            digest: release,
+            directions: [
+              createReleasedRelationDirectionResolver(definitions.release as Release, release).resolve(
+                type,
+                'wdt:P725',
+                'forward',
+              ),
+            ],
+          },
+        }
+      : {}),
     document,
     reads,
   } as SubjectPageData;
 }
 async function page({ request }: { request: Request }) {
   const body = (await request.json()) as {
-    target?: { subject?: string; realm?: string };
+    target?: { subject?: string; realm?: string; view?: string };
     continuation?: PageContinuation;
   };
   if (body.target?.subject !== qualifiedSubject.id) return;
-  const retryCast = body.target.realm === qualifiedRealm;
+  const retryCast = body.target.view === 'credits' && body.target.realm === qualifiedRealm;
   if (!body.continuation && retryCast) retryCastAttempted = false;
   if (retryCast && body.continuation?.cursor === 'retry-cast-once' && !retryCastAttempted) {
     retryCastAttempted = true;
-    throw new TypeError('Network connection lost');
+    return { status: 429, code: 'rate_limited' };
   }
   return {
     status: 200,

@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./blog": "./src/blog.ts",
     "./problem": "./src/problem.ts",
     "./offline-queue": "./src/offline-queue.ts",
     "./account-key": "./src/account-key.ts",
@@ -21,6 +22,7 @@
     "./interactive-post": "./src/interactive-post.ts",
     "./music-library": "./src/music-library.ts",
     "./about-search": "./src/about-search.ts",
+    "./event-search": "./src/event-search.ts",
     "./subject-choice": "./src/subject-choice.ts",
     "./video": "./src/video.ts",
     "./distribution": "./src/distribution.ts",
@@ -39,7 +41,8 @@
     "./collection-designation": "./src/collection-designation.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",
     "./conversation-agent": "./src/conversation-agent.ts",
-    "./question-management-schemas": "./src/question-management-schemas.ts"
+    "./question-management-schemas": "./src/question-management-schemas.ts",
+    "./personal-store": "./src/personal-store.ts"
   },
   "scripts": {
     "check": "bun check --no-script -p tsconfig.json && bun test",
@@ -49,6 +52,7 @@
     "@elysia/eden": "2.0.0-rc.2",
     "@noble/hashes": "2.5.1",
     "@rezics/access": "workspace:*",
+    "@rezics/blog": "workspace:*",
     "@rezics/auth-contract": "workspace:*",
     "@rezics/composition": "workspace:*",
     "@rezics/definitions": "workspace:*",

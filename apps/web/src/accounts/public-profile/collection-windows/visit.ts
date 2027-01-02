@@ -1,3 +1,5 @@
+import type { SparseTurn } from '../../../search/use-sparse-navigation';
+import { startTrail, advanceTrail } from '../../../search/visited-pages';
 import type { AnyRouter } from '@tanstack/react-router';
 
 export type Coordinate = string | null;
@@ -6,8 +8,13 @@ export type Movement = 'next' | 'previous' | 'first';
 /** Coordinates only: no predecessor response, Collection or preview survives replacement. */
 export class CollectionVisit {
   live = true;
+  sparse: SparseTurn = {};
   coordinates: Coordinate[] = [];
-  target: { cursor: Coordinate; movement: Movement } | null = null;
+  private page: number | null = null;
+  get trail() {
+    return { page: this.page, prior: this.coordinates.slice(0, -1).map((cursor) => cursor ?? undefined) };
+  }
+  target: { cursor: Coordinate; movement: Movement; replacing?: true } | null = null;
   pending = false;
   private cancelHandoff: (() => void) | undefined;
   private handoff: (() => void) | undefined;
@@ -15,10 +22,6 @@ export class CollectionVisit {
   get current(): Coordinate {
     return this.coordinates.at(-1) ?? null;
   }
-  get previous(): Coordinate | undefined {
-    return this.coordinates.at(-2);
-  }
-
   retire() {
     this.live = false;
     this.coordinates = [];
@@ -35,7 +38,10 @@ export class CollectionVisit {
   begin(movement: Movement, cursor: Coordinate, activator: HTMLElement) {
     if (!this.live || this.pending) return false;
     this.cancelFocus();
-    this.target = { cursor, movement };
+    if (this.target?.cursor !== cursor || !this.target.replacing) {
+      this.sparse = {};
+      this.target = { cursor, movement };
+    }
     this.pending = true;
     const document = activator.ownerDocument;
     const cancel = () => this.cancelFocus();
@@ -57,6 +63,13 @@ export class CollectionVisit {
     return true;
   }
 
+  replace(cursor: string) {
+    if (!this.live || this.pending) return false;
+    this.target = { cursor, movement: 'next', replacing: true };
+    this.pending = true;
+    return true;
+  }
+
   receive(cursor: Coordinate, admitted: boolean) {
     if (!this.live) return;
     this.pending = false;
@@ -66,10 +79,13 @@ export class CollectionVisit {
     }
     const target = this.target;
     if (target && target.cursor === cursor) {
-      if (target.movement === 'first') this.coordinates = [null];
-      else if (target.movement === 'previous') this.coordinates.pop();
-      else if (!this.coordinates.length || this.current !== cursor)
-        this.coordinates = [...this.coordinates, cursor].slice(-9);
+      const trail = target.replacing
+        ? this.trail
+        : this.coordinates.length
+          ? advanceTrail(this.trail, this.current ?? undefined, cursor ?? undefined, target.movement)
+          : startTrail(cursor ?? undefined);
+      this.coordinates = [...trail.prior.map((value) => value ?? null), cursor];
+      this.page = trail.page;
       this.target = null;
       const focus = this.handoff;
       this.cancelFocus();
@@ -77,6 +93,7 @@ export class CollectionVisit {
     } else if (!this.coordinates.length || this.current !== cursor) {
       // A direct address, including browser history, does not invent a predecessor.
       this.coordinates = [cursor];
+      this.page = startTrail(cursor ?? undefined).page;
       this.target = null;
       this.cancelFocus();
     }

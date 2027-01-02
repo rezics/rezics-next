@@ -356,11 +356,12 @@ test('outline child creation refreshes only the selected parent and requires a n
     await view.setInput(title, 'Exact child note');
     await view.click(view.button('Place the new document here'));
     await view.click(view.button('Create document'));
-    await view.findText('The notebook structure changed.');
+    await view.findText(m.knowledge_private_structure_changed());
     expect(title.value).toBe('Exact child note');
     expect(view.button('Create document').disabled).toBe(true);
-    await view.click(view.button(m.knowledge_private_retry()));
     await view.findText(shortenIdentifier(nextStructureRevisionId));
+    expect(reads).toBe(2);
+    expect(documents).toHaveLength(1);
     expect(view.button('Create document').disabled).toBe(true);
     await view.click(view.button('Place the new document here'));
     await view.click(view.button('Create document'));

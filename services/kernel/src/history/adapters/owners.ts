@@ -12,6 +12,7 @@ import {
 } from './watch-consumers.ts';
 import { registerCommunityPollHistoryConsumers } from './community-poll-consumers.ts';
 import { registerManuscriptEditorHistoryConsumers } from './manuscript-editor-consumers.ts';
+import { registerPageHistoryConsumers } from './page-consumers.ts';
 import { registerSemanticLinkHistoryConsumer } from './semantic-link-consumer.ts';
 import { searchObservationSource } from './handles.ts';
 import { registerHistoryWriterFamilies } from './writer-families.ts';
@@ -68,6 +69,7 @@ export function registerHistoryOwners(history: HistoryRegistry, pool: Pool) {
     registerPrivateFileHistoryConsumers(history);
     registerCommunityPollHistoryConsumers(history);
     registerManuscriptEditorHistoryConsumers(history);
+    registerPageHistoryConsumers(history);
     registerSemanticLinkHistoryConsumer(history);
     history.registerOwner({
       name: 'library.entry.retention.purge',

@@ -39,7 +39,12 @@ conversation membership separately. A closed or denied read retires the protecte
 
 The optional browser alert uses a generic Messaging title and starts disabled. Enabling the setting requests
 permission from the browser. The workspace suppresses alerts for replayed messages and refreshes the shared
-account preference across devices.
+account preference across devices. After an interrupted save, discard any alert observation started
+before the response settled. A fresh delivery read can confirm the requested setting without another write.
+
+Play together inspects the current invitation on open and once more if an invitation change
+loses its reply or conflicts. Inspection cannot join, disclose the server or send a message.
+Retain matching build and mod details only with the same invitation. A rate limit stops recovery.
 
 The [Kernel Messaging contract](../../../../services/kernel/src/messaging/README.md) owns API, membership and
 message retention behavior. [Page stories](../../.storybook/coverage/community.md#messages) exercise
@@ -60,7 +65,10 @@ Directory search matches name, handle (with or without @) or group title in load
 memory for this visit, outside the URL, requests and storage. Unread uses positive unread counts on active
 memberships. To review shows incoming requests and group invitations. Sent requests remain in All. Closed
 conversations follow open ones, with a read-only label where prior history is available. Each section retains
-native ordering. Load more and retry use the native cursor, including with no matches.
+native ordering. Typing and changing filters only narrow the loaded rows. After Load more, follow the
+native cursor while no new matching row appears and all prior pages fit within the four-page window.
+Stop on an edit, a change of visit, a repeat or a failure. An empty first directory or invitation list
+can follow the same path. Never open a conversation, request history or choose a group to fill the list.
 
 Returning from a conversation keeps the query and filter and focuses the original link. If reading or resolving
 a request removed the row, focus returns to the active filter, or to the heading in an unfiltered list.
@@ -176,3 +184,13 @@ storage writes or background directory walks are needed to find replies.
   describes default sections that appear when populated. Apply that conditional visibility to a filter
   alongside Unread. Preserve REZICS membership checks and visit lifetime. Room identity alone cannot distinguish
   a group rejoin, and browser storage would outlive the private visit.
+
+## Play together
+
+In an accepted direct chat, open **Play together** to check for or create a five-minute invitation.
+Choose **Send** on the previewed reminder to notify your guest. That ordinary text message contains
+no server details and preserves any separate message draft. The invitation itself lives only in
+[Presence](../../../../services/kernel/src/presence/README.md#private-play-invitations).
+Guests enter their own version and comma-separated mods. The dialog compares them before acceptance.
+If they match, accept once to copy the address or room code into the game. Nothing runs or installs
+automatically. Mark a full server promptly. Reported seats and installed mods are player-supplied.

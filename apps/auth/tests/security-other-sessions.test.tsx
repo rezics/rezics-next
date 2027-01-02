@@ -78,20 +78,28 @@ test('review keeps the current session, takes one confirmation and refreshes aft
   expect(ui.calls).toHaveLength(1);
 });
 
-test('uncertainty gets one deliberate current read and never turns absence into command success', async () => {
+test('uncertainty gets one current read and never turns absence into command success', async () => {
   const ui = await mount();
   await click(ui.host, action());
   await click(ui.host, confirm());
   await flush(() => ui.write.resolve({ kind: 'unknown' }));
-  expect(ui.reads()).toBe(0);
-  expect(ui.host.textContent).toContain(m.auth_security_session_unknown());
+  expect(ui.host.textContent).toContain(m.auth_security_target_checking());
   expect(button(ui.host, action())!.disabled).toBe(true);
   expect(button(ui.host, confirm())).toBeUndefined();
-  await click(ui.host, m.auth_security_check_current());
   expect(ui.reads()).toBe(1);
   await flush(() => ui.read.resolve(ready()));
   expect(ui.host.textContent).toContain(m.auth_security_other_sessions_only_current());
   expect(ui.host.textContent).not.toContain(m.auth_security_other_sessions_complete({ count: 1 }));
+  expect(ui.calls).toHaveLength(1);
+});
+
+test('a requested wait suppresses the automatic check without unlocking another command', async () => {
+  const ui = await mount();
+  await click(ui.host, action());
+  await click(ui.host, confirm());
+  await flush(() => ui.write.resolve({ kind: 'unknown', wait: true }));
+  expect(ui.reads()).toBe(0);
+  expect(button(ui.host, action())!.disabled).toBe(true);
   expect(ui.calls).toHaveLength(1);
 });
 
@@ -116,7 +124,6 @@ test('readback for a different session clears the old account view', async () =>
   await click(other.host, action());
   await click(other.host, confirm());
   await flush(() => other.write.resolve({ kind: 'unknown' }));
-  await click(other.host, m.auth_security_check_current());
   const result = ready();
   if (result.kind !== 'ready' || result.page.sessions.kind !== 'ready') throw new Error('fixture');
   result.page.viewer.session_id = 'replacement';

@@ -17,7 +17,6 @@ import {
   loadCreatorEditions,
   type CreatorEditionsPage,
 } from '../../../content-editions/creator-editions';
-import { CreatorEditionsView } from '../../../content-editions/creator-editions-view';
 import { CreatorEditionsRoute } from '../../../content-editions/creator-editions-route';
 import { requireSignedIn } from '../../../session/guard';
 import { AppShell } from '../../../shell/shell';
@@ -93,13 +92,7 @@ export function creatorEditionsFixture(state: CreatorEditionsExampleState): Crea
   return { kind: state };
 }
 
-export function CreatorEditionsExample({
-  state = 'editions',
-  shell = false,
-}: {
-  state?: CreatorEditionsExampleState;
-  shell?: boolean;
-}) {
+export function CreatorEditionsExample({ state = 'editions' }: { state?: CreatorEditionsExampleState }) {
   const page = creatorEditionsFixture(state);
   const cursor = state === 'sparse' ? 'constructed-current-page' : undefined;
   const url = localizeUrl(new URL(`/editions${cursor ? `?cursor=${cursor}` : ''}`, 'https://site.example'));
@@ -161,23 +154,31 @@ export function CreatorEditionsExample({
       path: '/editions/',
       validateSearch: creatorEditionsRouteSearch,
       loaderDeps: ({ search }) => search,
-      loader: async () => {
+      loader: async ({ deps }) => {
         const saved = (await fixture)?.currentEdition();
-        const editions = page.kind === 'ready' ? page.editions : [];
+        const current = state === 'sparse' && !deps.cursor ? creatorEditionsFixture('editions') : page;
+        const editions = current.kind === 'ready' ? current.editions : [];
+        const last = deps.cursor === 'constructed-next-page';
         return page.kind === 'ready'
           ? loadCreatorEditions(
               {
                 get: async () => ({
                   status: 200,
                   data: {
-                    editions: saved ? [saved, ...editions.filter((e) => e.editionId !== saved.editionId)] : editions,
-                    next: page.next,
+                    editions: last
+                      ? state === 'sparse'
+                        ? [publishedEditionFixture]
+                        : []
+                      : saved
+                        ? [saved, ...editions.filter((e) => e.editionId !== saved.editionId)]
+                        : editions,
+                    next: last ? null : page.next,
                   },
                 }),
               },
               creatorEditionFixture.creatorAccountId,
               'Bearer constructed-story-creator',
-              cursor ? { cursor } : {},
+              deps.cursor ? { cursor: deps.cursor } : {},
             )
           : page;
       },
@@ -191,13 +192,9 @@ export function CreatorEditionsExample({
     });
     return { router, queryClient };
   }, [entry, state]);
-  return shell ? (
+  return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>
-  ) : (
-    <div className="p-4 sm:p-8">
-      <CreatorEditionsView page={page} {...(cursor ? { cursor } : {})} />
-    </div>
   );
 }

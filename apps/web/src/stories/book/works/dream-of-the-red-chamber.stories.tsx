@@ -1,3 +1,4 @@
+import type { PageStoryContext } from '../../page';
 import { ReadingLayoutContext, type ReadingLayout } from '../../../books/reader/reading-layout';
 import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { openReaderPanel } from '../../support/reader-panel';
@@ -13,6 +14,7 @@ import { classicBook, classicFixtureId, classicSummary } from '../../../kernel/f
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
+import { visitedPageName } from '../../support/visited-page-name';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { bookShelfState } from '../../support/book-shelf';
@@ -110,6 +112,74 @@ export const ReadingContents: Story = {
 export const LocateContents: Story = {
   name: 'Open the table of contents from the shelf',
   render: () => <ClassicBookStory view="contents" fragment="book-contents" />,
+};
+
+let readingVisit: PageStoryContext | undefined;
+function keepVisit(visit: PageStoryContext) {
+  readingVisit = visit;
+  return () => {
+    if (readingVisit === visit) readingVisit = undefined;
+  };
+}
+
+export const ReadAgain: Story = {
+  name: 'Interaction · return to a chapter without saving it',
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <ReadingLayoutContext value={{ mode: 'scroll' }}>
+      <ClassicBookStory member={false} onReady={keepVisit} />
+    </ReadingLayoutContext>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const read = () => canvas.findByRole('link', { name: m.book_subject_read() });
+    const original = (await read()).getAttribute('href')!;
+    await userEvent.click(await read());
+    await canvas.findByRole('article');
+    const steps = canvasElement.querySelector<HTMLElement>('[data-slot="chapter-steps"]')!;
+    const next = await within(steps).findByRole('link', { name: (name) => name.startsWith(m.book_reader_next()) });
+    next.focus({ preventScroll: true });
+    await userEvent.keyboard('{Enter}');
+    const active = () => canvasElement.querySelector<HTMLElement>('article[aria-labelledby]')!;
+    await waitFor(() =>
+      expect(active().querySelector('[data-block-id]')?.getAttribute('data-block-id')).toContain(
+        catalogueStressId(34002),
+      ),
+    );
+    const paragraph = active().querySelectorAll<HTMLElement>('p[data-block-id]')[16]!;
+    const viewport = canvasElement.ownerDocument.defaultView!;
+    viewport.scrollBy({ top: paragraph.getBoundingClientRect().top - 36, behavior: 'instant' });
+    const returnToWork = async () => {
+      const back = await canvas.findByRole('link', { name: m.publication_back() });
+      back.focus({ preventScroll: true });
+      await userEvent.keyboard('{Enter}');
+      await expect(await read()).toHaveAttribute('href', original);
+    };
+    const restored = () =>
+      waitFor(
+        () => {
+          const block = active().querySelector<HTMLElement>(`[data-block-id="${paragraph.dataset.blockId}"]`)!;
+          expect(block.getBoundingClientRect().top).toBeGreaterThan(-100);
+          expect(block.getBoundingClientRect().top).toBeLessThan(180);
+        },
+        { timeout: 5000 },
+      );
+    await returnToWork();
+    await userEvent.click(await read());
+    await restored();
+    await returnToWork();
+    if (!readingVisit) throw new Error('Missing the mounted reader');
+    readingVisit.router.history.back();
+    await restored();
+    // The same public chapter selected explicitly still opens at its heading.
+    await returnToWork();
+    await readingVisit.router.navigate({ href: original });
+    await waitFor(() =>
+      expect(active().querySelector('[data-block-id]')?.getAttribute('data-block-id')).toContain(
+        catalogueStressId(34001),
+      ),
+    );
+  },
 };
 
 export const SignedOut: Story = {
@@ -556,7 +626,9 @@ export const Discussion: Story = {
     );
     const discussions = within(feed);
     const picker = await discussions.findByText(m.thread_search_replies());
-    const next = discussions.getByRole('link', { name: m.subject_community_more() });
+    const pages = discussions.getAllByRole('link', { name: visitedPageName(2) });
+    await expect(pages).toHaveLength(2);
+    const next = pages[1]!;
     const first = feed.querySelector('ol > li')!;
     await expect(picker.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(first.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -569,6 +641,27 @@ export const Discussion: Story = {
     await expect(
       discussions.getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
     ).toBeVisible();
+  },
+};
+
+export const DiscussionPages: Story = {
+  name: 'Discussion · return from a later page',
+  tags: ['!dev', 'interaction'],
+  render: () => <ClassicBookStory view="discussion" />,
+  play: async (context) => {
+    await atView(context, 'discussion');
+    const canvas = within(context.canvasElement);
+    const feed = () => canvas.getByRole('region', { name: m.subject_discussion_feed() });
+    const pager = () => within(feed()).getByRole('navigation', { name: m.subject_discussion_feed() });
+    within(pager())
+      .getByRole('link', { name: visitedPageName(2) })
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(pager().querySelector('[aria-current="page"]')).toHaveTextContent('2'));
+    await waitFor(() => expect(feed()).toHaveFocus());
+    await userEvent.click(within(pager()).getByRole('link', { name: visitedPageName(1) }));
+    await waitFor(() => expect(pager().querySelector('[aria-current="page"]')).toHaveTextContent('1'));
+    await expect(within(feed()).getByRole('link', { name: openingReview })).toBeVisible();
   },
 };
 
@@ -658,6 +751,24 @@ export const FindUnansweredDiscussion: Story = {
   },
 };
 
+export const EmptyDiscussionWindows: Story = {
+  name: 'Discussion · skip hidden openings and Realms together',
+  tags: ['interaction'],
+  render: () => (
+    <ClassicBookStory
+      view="discussion"
+      query="sort=oldest&communityCursor=undisclosed-feed&realmsCursor=undisclosed-realms"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: chamberRealm.title }, { timeout: 15000 })).toBeVisible();
+    await expect(canvasElement.querySelector('#subject-community-feed [data-content-item-link]')).toBeVisible();
+    const next = canvasElement.querySelector<HTMLAnchorElement>('#subject-community-feed a[rel="next"]')!;
+    await expect(next).toHaveAttribute('href', expect.stringContaining('realmsCursor=visible-realms'));
+    await expect(next).toHaveAttribute('href', expect.stringContaining('sort=oldest'));
+  },
+};
 export const ExpiredDiscussion: Story = {
   name: 'Discussion · expired page in oldest first order',
   render: () => <ClassicBookStory view="discussion" query="sort=oldest&communityCursor=expired" />,
@@ -811,7 +922,7 @@ export const Reviews: Story = {
     await expect(row).not.toHaveTextContent('License');
     const second = canvas.getByRole('link', { name: 'The conversations between the poems' }).closest('article')!;
     await expect(second).toHaveTextContent('Gwen Field');
-    await expect(canvas.getByRole('link', { name: m.work_reviews_more() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: visitedPageName(2) })).toHaveAttribute(
       'href',
       expect.stringContaining('cursor='),
     );
@@ -914,7 +1025,7 @@ export const ExpandReview: Story = {
     await atView(context, 'reviews');
     const firstPage = context.canvasElement.querySelectorAll('[data-slot="review-list"] article').length;
     const laterTitle = chamberReviewExamples[firstPage - 1]!.title;
-    await userEvent.click(canvas.getByRole('link', { name: m.work_reviews_more() }));
+    await userEvent.click(canvas.getByRole('link', { name: visitedPageName(2) }));
     await expect(await canvas.findByRole('link', { name: laterTitle })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'A family seen from inside its household' })).toBeNull();
   },

@@ -1,5 +1,6 @@
 import { ActionBar } from '@rezics/ui/toolbar';
 import { clickDownloadLink } from '../shell/local-download';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -81,11 +82,13 @@ export function PortableWritingToolbar({ transfer }: { transfer: PortableWriting
 }
 
 export function PortableWritingControls({
+  dialog = false,
   transfer,
   signal,
   disabled,
   phase,
 }: {
+  dialog?: boolean;
   transfer: PortableWriting;
   signal: AbortSignal;
   disabled: boolean;
@@ -104,10 +107,14 @@ export function PortableWritingControls({
     copyField.current?.select();
   }, [state.download, state.open]);
   if (!state.open) return null;
-  return (
+  const content = (
     <div
       ref={host}
-      className="mt-4 min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
+      className={
+        dialog
+          ? 'min-w-0 space-y-4 wrap-anywhere'
+          : 'mt-4 min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]'
+      }
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -116,8 +123,17 @@ export function PortableWritingControls({
         }
       }}
     >
-      <h2 className="font-medium">{m.thread_portable_heading()}</h2>
-      <p className="text-sm text-muted-foreground">{m.thread_portable_privacy()}</p>
+      {dialog ? (
+        <>
+          <DialogTitle>{m.thread_portable_heading()}</DialogTitle>
+          <DialogDescription>{m.thread_portable_privacy()}</DialogDescription>
+        </>
+      ) : (
+        <>
+          <h2 className="font-medium">{m.thread_portable_heading()}</h2>
+          <p className="text-sm text-muted-foreground">{m.thread_portable_privacy()}</p>
+        </>
+      )}
       {disabled ? <p role="status">{m.thread_portable_error_busy()}</p> : null}
       {phase === 'failed' ? <p role="alert">{m.thread_portable_raw_warning()}</p> : null}
       <input
@@ -216,5 +232,17 @@ export function PortableWritingControls({
         {m.thread_portable_close()}
       </Button>
     </div>
+  );
+  return dialog ? (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) transfer.close();
+      }}
+    >
+      <DialogContent className="min-w-0 max-h-[85dvh] overflow-y-auto sm:max-w-2xl">{content}</DialogContent>
+    </Dialog>
+  ) : (
+    content
   );
 }

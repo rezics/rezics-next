@@ -397,7 +397,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
     };
     const button = (label: string) =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
-        (node) => node.textContent?.trim() === label,
+        (node) => node.textContent?.trim() === label || node.getAttribute('aria-label')?.split(' · ').includes(label),
       )!;
     const click = async (label: string) => {
       const control = button(label);
@@ -520,11 +520,11 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       await select(0, m.library_layout_table());
       await select(8, 'Books');
       const patchCount = patches.length;
-      await click(m.library_types_next());
+      await click(m.library_window_number({ page: 2 }));
       expect(host.textContent).toContain(m.settings_shelf_type_absent());
-      await click(m.library_types_next());
+      await click(m.library_window_number({ page: 3 }));
       typesMode = 'unavailable';
-      await click(m.library_collections_previous());
+      await click(m.library_window_number({ page: 2 }));
       expect(host.textContent).toContain(m.library_types_unavailable());
       typesMode = 'loaded';
       for (wrong of ['subject', 'locale', 'cursor'] as const) {
@@ -539,7 +539,7 @@ test('mounted Settings shelf editing uses native versioned adapters and retains 
       expect(selectValue(selectTrigger(host, 8))).toBe(book);
       expect(patches).toHaveLength(patchCount);
       typesMode = 'unavailable';
-      await click(m.library_types_first());
+      await click(m.library_window_number({ page: 1 }));
       typesMode = 'loaded';
       await click(m.library_types_retry());
       expect(typeCursors.slice(-2)).toEqual([undefined, undefined]);

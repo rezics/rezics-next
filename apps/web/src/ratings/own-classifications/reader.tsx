@@ -55,7 +55,7 @@ export function ClassificationsReader({
   read: OwnClassificationsReadFn;
   commands?: Omit<ClassificationCommands, 'read' | 'retire'>;
   windows?: ClassificationWindows;
-  onNext?: (frontier: ClassificationFrontier, keyboard?: boolean) => void;
+  onNext?: (frontier: ClassificationFrontier, keyboard?: boolean, replaceEmpty?: boolean) => void;
 }) {
   const latest = useRef({
     subject,
@@ -118,7 +118,6 @@ export function ClassificationsReader({
   const [focusHeading, setFocusHeading] = useState(false);
   const refresh = async (original: ClassificationFrontier) => {
     if (!current() || inFlight.current === visit || classificationAddressKey(original) !== address) return;
-    if (windows && result?.visit === visit && result.value.state === 'ready' && !windows.staged) windows.retire();
     setFocusHeading(false);
     inFlight.current = visit;
     setPending(visit);
@@ -159,6 +158,8 @@ export function ClassificationsReader({
       isCurrent={current}
       onNext={onNext}
       previous={windows?.previous(frontier) ?? null}
+      trail={windows?.trail(frontier)}
+      sparseTurn={windows?.sparse}
       focusHeading={focusHeading}
       onRetry={refresh}
       commands={

@@ -108,8 +108,12 @@ Never forward pasted URLs, look up arbitrary links on the server or infer access
 
 **My lists** at `/collections/mine` requires sign-in. Reuse the account and operation checks, private
 page read, title-prefix search, pins, layout and continuation from **My collections** in Library.
-Show manual Collections in native order. Even a window of only built-ins or rules can have a next page.
-Never scan for more rows or infer a global count. Library retains its full directory.
+Show manual Collections in native order. A window of only built-ins or rules can have a next page.
+Follow up to three admitted empty continuations for a new position, waiting when hidden or offline.
+Keep the original title, viewer and layout. Each request asks for at most 100 rows or 20 previews.
+Replace skipped addresses so Previous and browser Back reach the last visible group. Never refill a
+populated page, skip a previously shown address that became empty, or infer a global count.
+At the limit offer the native continuation. Library retains its full directory.
 
 Return from a list to the same **My lists** page and layout, even after creation, editing or a refused
 read. Check the current account and fresh rows before refocusing that list. If a new guide falls
@@ -152,8 +156,9 @@ placement. A missing placement stays unavailable. Show the affected step and off
 or skip. A hosted Read action needs its own current Reader check. Never infer a translation,
 substitute a neighboring chapter or use an earlier title as proof of access.
 
-Adding a member can include a destination. On a member note update, omit `destination` to keep
-the location, send `null` to remove it or provide a new locator for the same Chapter. Include
+Adding a member can include both a note and a destination. Edit them separately. Send only
+`note` to edit the text or only `destination` to replace the locator for the same Chapter.
+An explicit `null` clears that field. The omitted field keeps its current value. Include
 the observed Collection revision in `If-Match` for either location change. Read the new
 revision from `Library-Collection-Revision` or reload the Collection. The member ID and
 destination survive reordering and transfer to another list. A new occurrence starts without

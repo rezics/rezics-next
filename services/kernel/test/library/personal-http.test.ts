@@ -225,7 +225,7 @@ test('personal routes mount once and declare their gate in OpenAPI', () => {
     expect.objectContaining({
       name: 'targetType',
       in: 'query',
-      schema: expect.objectContaining({ enum: ['subject', 'collection', 'realm', 'zone', 'realm_category'] }),
+      schema: expect.objectContaining({ enum: ['subject', 'collection', 'realm', 'zone', 'realm_category', 'page'] }),
     }),
   );
   expect(followingParameters).toContainEqual(

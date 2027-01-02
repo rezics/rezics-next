@@ -6,6 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { economyHref, marketPages, type MarketSearch } from './address';
 import { assetAmount, formatEconomyAmount } from './amount';
 import { ResourceIdentifier } from '../resource-identifier';
+import { useTradeStatus, type TradeReader } from './trade-status';
 import { ItemIdentity, marketReferences } from './item-identity';
 import { itemReview, pendingCommand, type BuyItem } from './commands';
 import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, economyTimeText, PageMoves } from './frame';
@@ -71,7 +72,7 @@ function TradeReceipt({
         }
       />
       <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-        <span>{tradeStatus[trade.status]()}</span>
+        <span role={link ? undefined : 'status'}>{tradeStatus[trade.status]()}</span>
         {'startedAt' in trade && <EconomyTime time={new Date(Number(trade.startedAt)).toISOString()} locale={locale} />}
         {!link && (
           <ResourceIdentifier
@@ -194,7 +195,9 @@ function ItemListing({
 }
 
 export function ItemView({
-  data,
+  data: loaded,
+  readAt,
+  readTrade,
   search,
   locale,
   subject,
@@ -205,6 +208,8 @@ export function ItemView({
   readAccepted,
 }: {
   data: ItemViewData;
+  readAt?: number;
+  readTrade?: TradeReader | undefined;
   search: MarketSearch;
   locale: string;
   subject: string;
@@ -214,6 +219,7 @@ export function ItemView({
   submit: SubmitEconomyCommand;
   readAccepted: (receipt: string) => void;
 }) {
+  const data = useTradeStatus(loaded, search.receipt, readAt, readTrade);
   const [selected, setSelected] = useState<Listing | null>(null);
   const [pending, setPending] = useState(() => (canBuy ? pendingCommand(subject, 'buy-item').read() : null));
   const [status, setStatus] = useState<Parameters<typeof CommandStatus>[0]['status']>(pending ? 'uncertain' : null);

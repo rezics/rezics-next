@@ -53,7 +53,7 @@ type Input = {
   epoch: number;
   position: string;
   eventId: string;
-  time: Date;
+  time: string;
 };
 type Opening = ViewOpening & { active: boolean; published_at: string };
 type Recipient = {
@@ -89,7 +89,7 @@ function sourceInput(event: CloudEvent): Input {
   const route = routeOf(source.itemId);
   const origin = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
   const epoch = Number(origin?.[2]);
-  const time = new Date(event.time);
+  const time = event.time;
   if (
     route === null ||
     routeOf(source.threadId) !== route ||
@@ -103,7 +103,7 @@ function sourceInput(event: CloudEvent): Input {
     BigInt(event.sequence) < 1n ||
     BigInt(event.sequence) > 9223372036854775807n ||
     routeOf(event.id) === null ||
-    !Number.isFinite(time.getTime())
+    !Number.isFinite(Date.parse(time))
   )
     throw new TypeError('Invalid board-watch publication position');
   return {
@@ -147,7 +147,8 @@ async function readOpening(
         epoch: input.epoch,
         position: BigInt(input.position),
         event_id: input.eventId,
-        occurred_at: input.time.toISOString(),
+        // The source query checks the millisecond envelope witness. Delivery uses the full event time.
+        occurred_at: new Date(input.time).toISOString(),
       });
       if (!row?.board_id || !row.realm_id || !row.published_at) return null;
       const signal =
@@ -264,7 +265,7 @@ export async function processBoardWatchNoticePage(pool: Pool, access: Access, ev
 async function boardPage(pool: Pool, access: Access, input: Input, routeKey: Uint8Array) {
   const clock = accessClock(access);
   const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
-  if (input.type !== published || input.time.getTime() < clock().getTime() - NOTICE_RETENTION_MS) return null;
+  if (input.type !== published || Date.parse(input.time) < clock().getTime() - NOTICE_RETENTION_MS) return null;
   const opening = await readOpening(pool, input, deadline);
   if (!opening) return null;
   const page = await loadPage(pool, input, opening, deadline);
@@ -361,7 +362,7 @@ export function createBoardWatchNoticeEffect(pool: Pool, access: Access, routeKe
         if (!page || page.done) break;
       }
       const deps = { pool, access, routeKey, clock: accessClock(access) };
-      while (input.time.getTime() >= deps.clock().getTime() - NOTICE_RETENTION_MS) {
+      while (Date.parse(input.time) >= deps.clock().getTime() - NOTICE_RETENTION_MS) {
         const deadline = deadlineFor(BOARD_WATCH_STEP_DEADLINE_MS);
         const read = (terms?: string[], headline?: string) => readOpening(pool, input, deadline, true, terms, headline);
         if ((await dispatchDiscussionViewPage(deps, input, read, deadline)).done) return;

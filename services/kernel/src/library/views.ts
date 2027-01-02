@@ -68,6 +68,7 @@ export async function fullView<T>(
     deadline?: number;
     follow?: true;
     withholdChangedSource?: true;
+    publicFollowRecords?: boolean;
     nativeFollowTargets?: readonly import('./contract/index.ts').NativeFollowTargetAdapter[];
     followingRealms?: (
       actor: Actor,

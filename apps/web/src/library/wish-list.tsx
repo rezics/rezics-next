@@ -1,3 +1,4 @@
+import { WishAlertEditor } from './wish-alerts/editor';
 import { ListTodo, ListCheck, ListPlus } from 'lucide-react';
 import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -16,6 +17,7 @@ import type { WishCreation, WishRead } from './wish-actions';
 
 type Choice = {
   subjectId: string;
+  subjectType: string;
   assignments: SubjectLabel[];
   panel?:
     | {
@@ -292,13 +294,33 @@ function useWishControl({
       )}
     </div>
   );
-  if (host !== undefined) return resolved ?? (open ? setup() : opener);
+  const editor = choice && (
+    <WishAlertEditor
+      target={{ id: choice.subjectId, type: choice.subjectType }}
+      viewer={viewer}
+      csrf={csrf}
+      locale={locale}
+      isCurrent={isCurrent}
+    />
+  );
+  if (host !== undefined)
+    return (
+      <>
+        {resolved ?? (open ? setup() : opener)}
+        {editor}
+      </>
+    );
   return (
     <Menu
       title={m.library_wishlist()}
       trigger={opener}
       content={(close) => {
-        const control = resolved ?? setup(close);
+        const control = (
+          <>
+            {resolved ?? setup(close)}
+            {editor}
+          </>
+        );
         return choice?.panel ? choice.panel.render(control, assignment?.id) : control;
       }}
       onOpenChange={(visible) => {

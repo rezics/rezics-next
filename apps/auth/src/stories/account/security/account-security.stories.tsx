@@ -1,10 +1,15 @@
-import { PERSONAL_AGENT_CLIENT_ID, PERSONAL_AGENT_NAME, type SecurityPageSession } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  PERSONAL_AGENT_CLIENT_ID,
+  PERSONAL_AGENT_NAME,
+  type SecurityPageSession,
+} from '@rezics/auth-contract';
 import { useRef } from 'react';
 import { SecurityPage } from '../../../routes/security';
 import { PasskeyEnrollmentView } from '../../../passkey-enrollment-view';
 import { m } from '../../../paraglide/messages.js';
 import { initial, otherSessionsInitial } from './fixtures';
-import { comparisonScopes } from './device-authorization.fixture';
+import { comparisonScopes, diagnosticsRequest, launcherName } from './device-authorization.fixture';
 import type { AccountIdentitySource } from '../../../account-identity';
 import type { SecuritySource } from '../../../security-reconciliation';
 import type { SocialTransport } from '../../../security-social';
@@ -34,6 +39,7 @@ const identitySource: AccountIdentitySource = async () => ({
 });
 const unavailableIdentity: AccountIdentitySource = async () => ({ kind: 'unavailable' });
 export const Owner = {
+  globals: { visitor: 'member' },
   render: () => (
     <AuthStory>
       <SecurityPage
@@ -58,21 +64,72 @@ export const Owner = {
     </AuthStory>
   ),
 };
-function PersonalConnectionsExample() {
+function InterruptedEmailChange() {
+  const requested = useRef(false);
+  const operation = '20261201-0000-4000-8000-000000000001';
+  return (
+    <AuthStory>
+      <SecurityPage
+        identitySource={identitySource}
+        initial={initial}
+        inventorySource={emptyInventory}
+        securitySource={{
+          act: async () => ({ kind: 'failure' }),
+          read: async () => ({ kind: 'unavailable' }),
+          emailChange: async (request) => {
+            if (request.action === 'prove') {
+              requested.current = true;
+              return { kind: 'unknown' };
+            }
+            if (request.action !== 'status' || (requested.current && request.operationId !== operation))
+              return { kind: 'unavailable' };
+            return {
+              kind: 'pending',
+              operation_id: operation,
+              current_email: 'reader@example.test',
+              new_email: 'desk@example.test',
+              current_confirmed: true,
+              new_confirmed: requested.current,
+              expires_at: '2027-04-20T12:00:00Z',
+            };
+          },
+        }}
+      />
+    </AuthStory>
+  );
+}
+
+export const InterruptedMailboxProof = {
+  render: () => <InterruptedEmailChange />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, m.auth_security_email_change_begin()))).click();
+    fill(
+      await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#security-email-change-new-code')),
+      'c'.repeat(43),
+    );
+    (await waitFor(() => button(canvasElement, m.auth_security_email_change_check_code()))).click();
+    await waitFor(() => button(canvasElement, m.auth_security_email_change_review()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_security_email_change_unknown()));
+  },
+};
+
+function DeviceConnectionsExample({ library = false }: { library?: boolean }) {
   const rows = useRef<SecurityPageSession[]>([
     otherSessionsInitial.page.sessions.rows[0]!,
-    ...['a', 'b'].map((letter): SecurityPageSession => ({
+    ...(library ? ['a'] : ['a', 'b']).map((letter): SecurityPageSession => ({
       id: `4ae9c813-6d9c-45b2-${letter}6e9-b5a16197990c`,
-      client_id: PERSONAL_AGENT_CLIENT_ID,
-      client_display_name: PERSONAL_AGENT_NAME,
+      client_id: library ? DEVICE_AUTHORIZATION_CLIENT_ID : PERSONAL_AGENT_CLIENT_ID,
+      client_display_name: library ? launcherName : PERSONAL_AGENT_NAME,
       current: false,
       created_at: '2026-10-30T09:30:00Z',
       expires_at: '2026-11-29T09:30:00Z',
-      device: {
-        name: 'Reading desk',
-        scopes: [...comparisonScopes],
-        lifetime: 'extended',
-      },
+      device: library
+        ? { name: diagnosticsRequest.deviceName, scopes: [...diagnosticsRequest.scopes] }
+        : {
+            name: 'Reading desk',
+            scopes: [...comparisonScopes],
+            lifetime: 'extended',
+          },
       user_agent: null,
       revoke: 'allowed',
     })),
@@ -116,7 +173,18 @@ function PersonalConnectionsExample() {
 }
 
 export const PersonalAgentConnections = {
-  render: () => <PersonalConnectionsExample />,
+  render: () => <DeviceConnectionsExample />,
+};
+
+export const GameDiagnosticsConnection = {
+  name: 'Manage game diagnostics and extension reports separately',
+  render: () => <DeviceConnectionsExample library />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const toggle = await waitFor(() => button(canvasElement, m.auth_inventory_permissions({ count: 2 })));
+    toggle.click();
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_device_launcher_observe_detail()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_device_launcher_report_detail()));
+  },
 };
 
 function ProviderRemovalExample() {
@@ -259,6 +327,7 @@ export const Preparing = {
   ),
 };
 export const SignedOut = {
+  globals: { visitor: 'guest' },
   render: () => (
     <AuthStory>
       <SecurityPage identitySource={identitySource} initial={{ kind: 'signed-out' }} />
@@ -348,8 +417,6 @@ function recoveryStory(unavailable: boolean) {
       );
       remove.click();
       (await waitFor(() => button(canvasElement, m.auth_security_confirm_passkey()))).click();
-      await waitFor(() => canvasElement.textContent?.includes(m.auth_security_passkey_unknown()));
-      (await waitFor(() => button(canvasElement, m.auth_security_check_current()))).click();
       await waitFor(() =>
         canvasElement.textContent?.includes(
           unavailable ? m.auth_security_readback_unavailable() : m.auth_security_passkey_absent(),
@@ -388,7 +455,10 @@ const partialKeys = Array.from({ length: 32 }, (_, index) => ({
 
 function targetState(phase: 'review' | 'busy' | 'unknown' | 'present' | 'truncated') {
   const source: SecuritySource = {
-    act: () => (phase === 'busy' ? new Promise(() => {}) : Promise.resolve({ kind: 'unknown' })),
+    act: () =>
+      phase === 'busy'
+        ? new Promise(() => {})
+        : Promise.resolve({ kind: 'unknown', ...(phase === 'unknown' && { wait: true as const }) }),
     read: async () => ({
       kind: 'ready',
       sessions: initial.kind === 'ready' ? initial.sessions : [],
@@ -424,9 +494,10 @@ function targetState(phase: 'review' | 'busy' | 'unknown' | 'present' | 'truncat
       }
       (await waitFor(() => button(canvasElement, m.auth_security_confirm_passkey()))).click();
       if (phase === 'busy') return;
-      await waitFor(() => canvasElement.textContent?.includes(m.auth_security_passkey_unknown()));
-      if (phase === 'unknown') return;
-      (await waitFor(() => button(canvasElement, m.auth_security_check_current()))).click();
+      if (phase === 'unknown') {
+        await waitFor(() => canvasElement.textContent?.includes(m.auth_security_passkey_unknown()));
+        return;
+      }
       await waitFor(() =>
         canvasElement.textContent?.includes(
           phase === 'present' ? m.auth_security_passkey_present() : m.auth_security_target_incomplete(),

@@ -31,10 +31,13 @@ done
  AND NOT EXISTS(SELECT FROM access.agent_identity_reversal_settlement)
  AND NOT EXISTS(SELECT FROM access.main_authority_decision)
  AND NOT EXISTS(SELECT FROM access.main_authority_delivery)
+ AND NOT EXISTS(SELECT FROM access.main_recovery)
  AND NOT EXISTS(SELECT FROM access.main_erasure_dispatch)
  AND NOT EXISTS(SELECT FROM access.main_auth_closure_retry)
  AND NOT EXISTS(SELECT FROM access.main_erasure_receiving)
  AND NOT EXISTS(SELECT FROM access.main_erasure_evidence)
+ AND NOT EXISTS(SELECT FROM access.main_lifecycle_lag)
+ AND EXISTS(SELECT FROM access.main_lifecycle_scan WHERE partition_no=0 AND visit=0)
  AND NOT EXISTS(SELECT FROM access.main_lifecycle_checkpoint)
  AND NOT EXISTS(SELECT FROM access.main_lifecycle_delivery)
  AND NOT EXISTS(SELECT FROM access.effect_delivery)
@@ -58,7 +61,7 @@ catalog="SELECT table_schema||'.'||table_name, string_agg(column_name,',' ORDER 
  AND is_generated = 'NEVER' AND table_name NOT IN ('agent_identity_recovery','main_erasure_receiving') GROUP BY 1 ORDER BY 1"
 psqlq kernel -c "$catalog" > original
 psqlq platform -c "$catalog" > expected
-grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.(agent_identity_reversal_settlement|main_authority_delivery|main_auth_closure_retry|main_erasure_dispatch|main_lifecycle_checkpoint|main_lifecycle_delivery|effect_delivery|effect_delivery_home|organization_close_job|operator_fence_job))\|' original > selected
+grep -vE '^(core\.(subject_retention_page_v1|subject_retention_domain|subject_cleanup_v1|subject_subscription_key_v1|subject_subscription_v1|agent_identity_recovery_inventory)|access\.(agent_identity_reversal_settlement|main_authority_delivery|main_recovery|main_auth_closure_retry|main_erasure_dispatch|main_lifecycle_lag|main_lifecycle_scan|main_lifecycle_checkpoint|main_lifecycle_delivery|effect_delivery|effect_delivery_home|organization_close_job|operator_fence_job))\|' original > selected
 cmp -s expected selected || { echo 'Unexpected platform schema, transfer refused' >&2; exit 1; }
 printf '%s\n' 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' > capture
 printf '%s\n' 'BEGIN;' 'LOCK TABLE platform_control.installation IN ACCESS EXCLUSIVE MODE;' \

@@ -1,3 +1,5 @@
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import savedChoices from './hosted-publication-saved-choices.sql';
 import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { Actor, AccessClient } from '../request/access.ts';
 import {
@@ -42,7 +44,7 @@ import type {
   HostedPublicationStagingCheckpoint,
   HostedPublicationStagingLocator,
 } from './hosted-publication-staging-model.ts';
-import { HostedPublicationStagingConflictError } from './hosted-publication-staging-model.ts';
+import { HostedPublicationStagingConflictError, PREPARATION_LIFETIME_MS } from './hosted-publication-staging-model.ts';
 import {
   applyHostedVersionReleaseCandidatePage,
   beginHostedVersionReleaseCandidate,
@@ -69,6 +71,7 @@ export type HostedPublicationPreparationProgress = Readonly<{
   stageId: string;
   stage: HostedPublicationStagingCheckpoint;
   batch?: HostedPublicationStagingBatchResult;
+  savedOccurrenceIds?: string[];
   candidate: HostedPublicationPreparationCandidate | null;
   candidateReady: boolean;
 }>;
@@ -86,7 +89,6 @@ type PreparationWork = (
 type PreparationPreparation = (attempt: CommandAttempt) => Promise<unknown>;
 type StageBinding = Readonly<{ stageId: string; allowMissing: boolean }>;
 
-const PREPARATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const PREPARATION_EVENT = 'com.rezics.content.hosted-catalogue.preparation.changed.v1';
 
 function candidateProgress(checkpoint: HostedVersionReleaseCandidateCheckpoint): HostedPublicationPreparationCandidate {
@@ -277,11 +279,16 @@ export function appendHostedPublicationPreparationBatch(
   actor: Actor,
   catalogueId: string,
   stageId: string,
-  input: Readonly<{ batchId: string; occurrenceIds: readonly string[] }>,
+  input: Readonly<{ batchId: string; occurrenceIds: readonly string[]; expectedInputCount?: string | undefined }>,
   context: HostedCommandContext,
 ) {
   // The receipt and every write attempt must use the selection supplied before the first catalogue read.
-  const intent = { stageId, batchId: input.batchId, occurrenceIds: structuredClone(input.occurrenceIds) };
+  const intent = {
+    stageId,
+    batchId: input.batchId,
+    occurrenceIds: structuredClone(input.occurrenceIds),
+    ...(input.expectedInputCount === undefined ? {} : { expectedInputCount: input.expectedInputCount }),
+  };
   return preparationCommand(
     deps,
     actor,
@@ -313,6 +320,7 @@ export function freezeHostedPublicationPreparationSelection(
   actor: Actor,
   catalogueId: string,
   stageId: string,
+  expectedInputCount: string,
   context: HostedCommandContext,
 ) {
   return preparationCommand(
@@ -320,13 +328,14 @@ export function freezeHostedPublicationPreparationSelection(
     actor,
     catalogueId,
     'freeze',
-    { stageId },
+    { stageId, expectedInputCount },
     context,
     async (tx) => {
       const result = await freezeHostedPublicationSelectionWithEvidence(
         tx as AccessClient,
         actor,
         locator(catalogueId, stageId),
+        expectedInputCount,
       );
       return preparationResult(progress(catalogueId, result.checkpoint), result.changed);
     },
@@ -506,14 +515,16 @@ export function readHostedPublicationPreparationProgress(
   actor: Actor,
   catalogueId: string,
   stageId: string,
+  checkOccurrenceIds: readonly string[] | undefined,
   context: HostedCommandContext,
 ) {
+  const ids = checkOccurrenceIds?.slice();
   return preparationCommand(
     deps,
     actor,
     catalogueId,
     'progress',
-    { stageId },
+    ids ? { stageId, checkOccurrenceIds: ids } : { stageId },
     context,
     async (tx) => {
       const stageRead = await readHostedPublicationStagingProgressWithExpiry(
@@ -522,6 +533,21 @@ export function readHostedPublicationPreparationProgress(
         locator(catalogueId, stageId),
       );
       const stage = stageRead.progress;
+      if (ids && stage.state === 'collecting' && stage.mode === 'selection' && !stageRead.expired) {
+        const route = routeOf(catalogueId)!;
+        if (!ids.length || ids.length > 20) throw new HostedPublicationStagingConflictError('Invalid outline page');
+        for (const id of ids) requireRoute(id, route);
+        const saved = await nativeSourceQuery(tx as AccessClient, savedChoices, {
+          route,
+          catalogue_id: catalogueId,
+          stage_id: stageId,
+          occurrence_ids: ids,
+        });
+        return preparationResult(
+          { ...progress(catalogueId, stage), savedOccurrenceIds: saved.map((row) => row.occurrence_id) },
+          false,
+        );
+      }
       if (stage.state !== 'sealed') return preparationResult(progress(catalogueId, stage), stageRead.expired);
       const candidate = await readHostedVersionReleaseCandidateProgress(tx, actor, locator(catalogueId, stageId));
       const value = progress(catalogueId, stage, candidate === null ? null : candidateProgress(candidate));

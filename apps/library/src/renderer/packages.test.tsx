@@ -48,6 +48,7 @@ test('a delayed catalogue read shows loading feedback and a failed continuation 
       listPackages,
       listReleases: unexpected,
       readInstalledOpenSourceRelease: unexpected,
+      setGameUpdateChannel: unexpected,
       reviewOpenSourceRelease: unexpected,
       installOpenSourceRelease: unexpected,
       openOpenSourceCommit: unexpected,

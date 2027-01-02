@@ -1,3 +1,13 @@
+import { readVersionWindow } from './read-version-window';
+import { startTrail } from '../search/visited-pages';
+import {
+  admitVersionAddress,
+  initialVersionNavigation,
+  versionAddress,
+  type VersionAddress,
+  type VersionMovement,
+  type VersionNavigation,
+} from './version-navigation';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure } from './contract';
 import type { HostedOutlineWindowNative, HostedOutlineWindowPage, HostedRevision } from './hosted-contract';
@@ -11,6 +21,10 @@ export type HostedOutlineWindowState =
 /** Exact history inspection owns one page without entering the complete-tree edit adapter. */
 export class HostedOutlineWindow {
   private state: HostedOutlineWindowState = { kind: 'loading', cursor: null };
+  private paging: VersionNavigation = initialVersionNavigation();
+  get navigation() {
+    return this.paging;
+  }
   private readonly origin;
   readonly revision: HostedRevision;
   private readonly unsubscribe: () => void;
@@ -63,6 +77,7 @@ export class HostedOutlineWindow {
     this.retired = true;
     this.request?.abort();
     this.request = null;
+    this.paging = initialVersionNavigation();
     this.update({ kind: 'ended' });
   }
   dispose = () => {
@@ -72,6 +87,19 @@ export class HostedOutlineWindow {
 
   /** Retry defaults to the failed cursor. A rejected continuation never falls back to page one. */
   load = async (cursor = this.state.kind === 'ended' ? null : this.state.cursor): Promise<void> => {
+    const address =
+      this.paging.staged?.cursor === cursor
+        ? this.paging.staged
+        : cursor === null
+          ? { cursor, movement: 'first' as const }
+          : null;
+    return this.read(cursor, address);
+  };
+
+  /** Comparison must reopen the exact supplied position, even if it has become empty. */
+  loadExact = (cursor: string | null) => this.read(cursor, null);
+
+  private async read(cursor: string | null, address: VersionAddress | null) {
     if (!this.isCurrent()) {
       this.retire();
       return;
@@ -81,20 +109,46 @@ export class HostedOutlineWindow {
     this.request = request;
     this.update({ kind: 'loading', cursor });
     try {
-      const result = await this.native.readOutlineWindow({ revision: this.revision, cursor }, request.signal);
+      const group = await readVersionWindow(
+        this.paging,
+        address,
+        cursor,
+        request.signal,
+        this.isCurrent,
+        (position, signal) => this.native.readOutlineWindow({ revision: this.revision, cursor: position }, signal),
+      );
+      const { result } = group;
+      cursor = group.cursor;
+      if (address) address = { ...address, cursor };
       if (!this.isCurrent() || request.signal.aborted) {
         this.retire();
         return;
       }
+      // A matched publication chapter can supply an exact address without its rank.
+      this.paging = result.ok
+        ? address
+          ? admitVersionAddress(this.paging, address)
+          : { admitted: true, cursor, trail: startTrail(cursor ?? undefined), staged: null }
+        : { ...this.paging, staged: address };
       this.update(
         result.ok ? { kind: 'ready', cursor, page: result.value } : { kind: 'failed', cursor, error: result.error },
       );
+    } catch {
+      if (!this.isCurrent() || request.signal.aborted) return this.retire();
+      this.paging = { ...this.paging, staged: address };
+      this.update({ kind: 'failed', cursor, error: { kind: 'unavailable', message: '' } });
     } finally {
       if (this.request === request) this.request = null;
     }
-  };
+  }
 
-  next = async (): Promise<void> => {
-    if (this.state.kind === 'ready' && this.state.page.nextCursor !== null) await this.load(this.state.page.nextCursor);
+  move = async (movement: VersionMovement): Promise<void> => {
+    if (this.state.kind !== 'ready' && !(this.state.kind === 'failed' && movement === 'first')) return;
+    const address = versionAddress(
+      this.paging,
+      movement,
+      this.state.kind === 'ready' ? this.state.page.nextCursor : null,
+    );
+    if (address) await this.read(address.cursor, address);
   };
 }

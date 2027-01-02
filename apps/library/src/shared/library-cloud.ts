@@ -26,10 +26,10 @@ export type SourceDirectory =
   | { status: 'ready'; choices: SourceChoice[]; next: string | null }
   | { status: SourceProblem };
 
-export type PlatformChoice = { id: string; title: string; description?: string };
+export type PlatformChoice = { id: string; title: string; type?: string; cue?: string; description?: string };
 export type CataloguePage = { matches: PlatformChoice[]; next: string | null };
 export type SourceResults = {
-  entries: { subjectId: string; title: string | null }[];
+  entries: { subjectId: string; title: string | null; type?: string; cue?: string }[];
   metadataUnavailable: boolean;
   next: string | null;
 };
@@ -73,7 +73,7 @@ export interface CloudApi {
   listLibraryCollections(handle: string, continuation?: string): Promise<SourceDirectory>;
   selectLibrarySources(handle: string, ids: string[]): Promise<SourceReview>;
   readLibrarySource(handle: string, id: string, continuation?: string): Promise<SourcePage>;
-  saveLibrarySources(handle: string): Promise<'saved' | 'queued'>;
+  saveLibrarySources(handle: string): Promise<SourceReview | 'queued'>;
   closeLibrarySources(request: string): Promise<void>;
 }
 

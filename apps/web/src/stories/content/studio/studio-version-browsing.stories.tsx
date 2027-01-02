@@ -1,3 +1,4 @@
+import { visitedPageName } from '../../support/visited-page-name';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
@@ -293,9 +294,9 @@ export const LargeHistory: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const region = within(await canvas.findByRole('region', { name: m.studio_revision_region() }));
-    const versions = within(await region.findByRole('list'));
+    const versions = within(await region.findByRole('list', { name: m.studio_revision_heading() }));
     await expect(versions.getAllByRole('listitem')).toHaveLength(versionPageLimit);
-    await expect(region.getByRole('button', { name: m.studio_revision_next() })).toBeEnabled();
+    await expect(region.getByRole('button', { name: visitedPageName('next') })).toBeEnabled();
     await expect(region.queryByRole('heading', { name: m.studio_revision_selected() })).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-slot="post-reading-body"]')).toHaveLength(1);
   },
@@ -305,10 +306,10 @@ export const EmptyWithNext: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.thread_history_page_empty());
-    await expect(canvas.getByRole('button', { name: m.studio_revision_previous() })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.studio_revision_next() }));
+    await expect(canvas.getByRole('button', { name: visitedPageName('previous') })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: visitedPageName('next') }));
     await expect(canvas.queryByText(m.thread_history_page_empty())).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.studio_revision_previous() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: visitedPageName('previous') })).toBeEnabled();
   },
 };
 export const FailedPreviousRetry: Story = {
@@ -322,7 +323,7 @@ export const FailedPreviousRetry: Story = {
     await canvas.findByText(m.thread_history_page_empty());
     await expect(canvas.getByRole('heading', { name: m.studio_revision_heading(), level: 2 })).toHaveFocus();
     await expect(canvas.queryByRole('heading', { name: m.studio_revision_selected() })).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.studio_revision_next() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: visitedPageName('next') })).toBeEnabled();
   },
 };
 export const DirtyDraftCopyReview: Story = {
@@ -338,7 +339,7 @@ export const DirtyDraftCopyReview: Story = {
     await expect(canvas.queryByRole('button', { name: m.studio_revision_copy() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_revision_use() }));
     await userEvent.click(canvas.getByRole('button', { name: m.studio_revision_copy() }));
-    await expect(canvas.getByRole('button', { name: m.studio_revision_previous() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: visitedPageName('previous') })).toBeEnabled();
     await expect(canvas.getByRole('heading', { name: m.studio_revision_selected() })).toBeVisible();
   },
 };

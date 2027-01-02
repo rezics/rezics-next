@@ -186,6 +186,25 @@ async function readWindow<Value>(
   return { candidates, nextAnchorId, hasMore, work: tracked.work() };
 }
 
+// Seek a contiguous interval in the chosen sequence without scanning its preceding prefix.
+export async function readHostedSequenceRanks<Value>(
+  index: HostedVersionReadIndex<Value>,
+  startRank: bigint,
+  size: number,
+  count: bigint,
+) {
+  const page = await readWindow(index, {
+    direction: 'forward',
+    startRank,
+    limit: size,
+    expectedRootCount: count,
+  });
+  const result = page.candidates.slice(0, size);
+  if (result.length !== size || result.some((entry, i) => entry.rank !== startRank + BigInt(i)))
+    throw new HostedVersionReadIndexCorruptionError();
+  return result;
+}
+
 function toWirePosition(rank: bigint): number {
   if (rank < 0n || rank > BigInt(Number.MAX_SAFE_INTEGER))
     throw new RangeError('Hosted version rank exceeds the exact numeric wire range');

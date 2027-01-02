@@ -19,7 +19,7 @@ export type DecisionAppealReadback =
   | { state: 'available'; decision: ModerationDecision; nativeSourceFingerprint: string }
   | { state: 'unavailable' };
 export type AppealSubmission =
-  | { state: 'acknowledged'; readback: DecisionAppealReadback }
+  | { state: 'acknowledged'; readback: DecisionAppealReadback; receiptId?: string }
   | { state: 'invalid'; text: string }
   | { state: 'denied' }
   | { state: 'refused' }
@@ -49,7 +49,9 @@ export async function submitDecisionAppeal(id: string, text: string, reads: Appe
   const result = await reads.appeal(id, text);
   if ((result.status === 201 || result.status === 200) && !result.error) {
     const readback = await currentReadback(id, reads, result.receiptId);
-    return readback === 'denied' ? { state: 'denied' } : { state: 'acknowledged', readback };
+    return readback === 'denied'
+      ? { state: 'denied' }
+      : { state: 'acknowledged', readback, ...(result.receiptId ? { receiptId: result.receiptId } : {}) };
   }
   if ([401, 403, 404].includes(result.status)) return { state: 'denied' };
   if (result.status === 422 && Array.from(text).length > 2000) return { state: 'invalid', text };

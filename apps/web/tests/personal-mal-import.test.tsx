@@ -15,7 +15,11 @@ import type {
 } from '../src/library/personal-mal-import/contract';
 import { labelReviewRow } from '../src/library/personal-mal-import/labels.fixture';
 import { kernelMalPort } from '../src/library/personal-mal-import/native';
-import { MAL_STANDARD_QUESTION_ID, MAL_UPLOAD_BYTES } from '../src/library/personal-mal-import/contract';
+import {
+  MAL_STANDARD_QUESTION_ID,
+  MAL_STANDARD_QUESTION_REVISION,
+  MAL_UPLOAD_BYTES,
+} from '../src/library/personal-mal-import/contract';
 import type { SessionEnv } from '../src/session/client';
 import { SESSION_COOKIE } from '../src/session/cookies';
 import { libraryNavigation } from '../src/library/navigation';
@@ -67,7 +71,7 @@ const id = '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa';
 const subject = '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb';
 const secondSubject = '0192f3a0-6c1e-7b2a-9d4e-00000000cccc';
 const thirdSubject = '0192f3a0-6c1e-7b2a-9d4e-00000000eeee';
-const questionId = '0192f3a0-6c1e-7b2a-9d4e-00000000dddd';
+const questionId = MAL_STANDARD_QUESTION_ID;
 const deliveries = new Map<string, MalDeliveryCustody>();
 const custodyKey = (viewer: string) => viewer;
 const visit = (viewer = 'alice', csrf = 'csrf-1'): MalVisit => {
@@ -103,8 +107,8 @@ const question: MalQuestion = {
   id: questionId,
   realmId: null,
   meaning: 'A personal score for this work.',
-  revision: 7,
-  lifecycle: { state: 'active', revision: 7 },
+  revision: MAL_STANDARD_QUESTION_REVISION,
+  lifecycle: { state: 'active', revision: 1 },
   label: 'Personal score',
   canonicalLabel: 'Personal score',
   labelRevision: 1,
@@ -714,9 +718,10 @@ test('keep stays the default and separates MAL zero from a real native zero thro
   };
   await mount(port);
   await uploadXml('<myanimelist><manga/></myanimelist>');
-  await click(m.library_mal_read_question());
   expect(questionReads).toBe(1);
-  expect(host.textContent).toContain(m.library_mal_question_loaded({ label: question.label, revision: 7 }));
+  expect(host.textContent).toContain(
+    m.library_mal_question_loaded({ label: question.label, revision: question.revision }),
+  );
   const reviewRow = malRow(0);
   expect(reviewRow.textContent).toContain(m.library_mal_score_zero_source({ value: '0' }));
   expect(reviewRow.textContent).toContain(m.library_mal_score_source_scale({ min: 1, max: 10, step: 1 }));
@@ -763,6 +768,75 @@ test('keep stays the default and separates MAL zero from a real native zero thro
   expect(host.textContent).toContain(
     m.library_mal_vote_present({ units: 0, revision: 4, at: '2026-11-05T12:00:00.000Z' }),
   );
+});
+
+test('one owner page observes a later vote after a confirmed score without repeating the change', async () => {
+  const unavailable = async () => ({ kind: 'unavailable' as const });
+  const initial = reviewedRow(row({ target: subject, match: 'matched' }), {
+    kind: 'review',
+    key: id,
+    id,
+    input: {
+      row: 0,
+      target: subject,
+      skip: false,
+      replace: false,
+      score: { action: 'clear', questionId, questionRevision: MAL_STANDARD_QUESTION_REVISION },
+    },
+  });
+  const later = { units: 11, revision: 9, at: '2026-11-06T12:01:00.000Z' };
+  const reads: number[] = [];
+  const apply = mock<MalImportPort['apply']>(async () => ({
+    kind: 'applied',
+    result: {
+      id,
+      stopped: false,
+      remaining: [],
+      outcomes: [
+        {
+          row: 0,
+          status: 'applied',
+          applied: ['score'],
+          retained: [],
+          reason: null,
+          score: {
+            action: 'clear',
+            status: 'applied',
+            vote: { units: null, revision: 8, at: '2026-11-05T12:01:00.000Z' },
+            reason: null,
+          },
+        },
+      ],
+    },
+  }));
+  const readVote = mock<MalImportPort['readVote']>(unavailable);
+  await mount({
+    readQuestion: async () => ({ kind: 'question', question }),
+    readVote,
+    preview: async () => ({ kind: 'previewed', id }),
+    page: async ({ after }) => {
+      reads.push(after);
+      const current = reads.length === 1 ? initial : { ...initial, currentScoreVote: later };
+      return { kind: 'page', page: pageOf([current]) };
+    },
+    apply,
+    review: unavailable,
+    admitSource: unavailable,
+    cancel: unavailable,
+    delete: unavailable,
+  });
+  await uploadXml();
+  await click(m.library_mal_continue_confirm());
+  await clickLabel(m.library_import_source_privacy_confirm());
+  await clickLabel(m.library_import_source_timestamps_confirm());
+  await clickControlWithin(host, m.library_mal_score_consent());
+  await click(m.library_mal_confirm());
+  await settle();
+  expect(apply).toHaveBeenCalledTimes(1);
+  expect(reads).toEqual([0, 0]);
+  expect(readVote).not.toHaveBeenCalled();
+  expect(host.textContent).toContain(m.library_mal_vote_cleared());
+  expect(host.textContent).toContain(m.library_mal_vote_present(later));
 });
 
 test('adopt and clear use separate consent, exact retry, guarded partial results and real A/B/A replacement', async () => {
@@ -895,7 +969,6 @@ test('adopt and clear use separate consent, exact retry, guarded partial results
   const scoreDetails = button(m.library_mal_read_question())!.closest('details')!;
   await act(async () => scoreDetails.querySelector('summary')!.click());
   expect(scoreDetails.open).toBe(true);
-  await click(m.library_mal_read_question());
   expect(questionReads).toBe(1);
   expect(pageReads).toBe(1);
   await clickWithin(malRow(0), m.library_mal_read_current_vote());
@@ -918,7 +991,11 @@ test('adopt and clear use separate consent, exact retry, guarded partial results
   await clickWithin(malRow(1), m.library_mal_save_review());
   expect(reviewInputs[0]!.score).toMatchObject({ action: 'adopt', units: 16, replaceCurrent: true });
   expect(reviewInputs[1]!.score).toMatchObject({ action: 'adopt', units: 16, replaceCurrent: true });
-  expect(reviewInputs[2]!.score).toMatchObject({ action: 'clear', questionId, questionRevision: 7 });
+  expect(reviewInputs[2]!.score).toMatchObject({
+    action: 'clear',
+    questionId,
+    questionRevision: MAL_STANDARD_QUESTION_REVISION,
+  });
   expect(reviewInputs[0]!.target).toBe(subject);
   expect(reviewInputs[1]!.target).toBe(thirdSubject);
   expect(rows.map((item) => item.identifier.namespace)).toEqual([
@@ -1021,7 +1098,13 @@ test('native adapter preserves the score guard and replays an uncertain apply wi
       target: subject,
       skip: false,
       replace: false,
-      score: { action: 'adopt', questionId, questionRevision: 7, units: 16, replaceCurrent: true },
+      score: {
+        action: 'adopt',
+        questionId,
+        questionRevision: MAL_STANDARD_QUESTION_REVISION,
+        units: 16,
+        replaceCurrent: true,
+      },
     },
   };
   const nativeRow = reviewedRow(
@@ -1190,7 +1273,7 @@ test('native tag indices and reviewed label targets survive a tags-only confirma
   expect(confirmation.textContent).not.toContain(m.library_mal_state_effect({ effect: m.library_state_planned() }));
   expect(confirmation.querySelector('details')?.textContent).toContain('duplicate-source-value');
   expect(confirmation.querySelector('details')?.textContent).toContain(
-    m.library_mal_current_vote_label({ value: m.library_mal_vote_none() }),
+    m.library_mal_current_vote_label({ value: m.library_mal_vote_unavailable() }),
   );
   await click(m.library_mal_return_review());
   expect(malRow(0).querySelector<HTMLInputElement>('input[id$="-status"]')?.checked).toBe(false);
@@ -1278,11 +1361,9 @@ test('refused replacement cannot confirm a retained score review after page navi
       target: subject,
       skip: false,
       replace: false,
-      score: { action: 'clear', questionId, questionRevision: question.revision },
+      score: { action: 'clear', questionId, questionRevision: MAL_STANDARD_QUESTION_REVISION },
     },
   });
-  current.review!.score!.question.id = MAL_STANDARD_QUESTION_ID;
-  current.review!.score!.question.revision = 1;
   await mount({
     readQuestion: async () => ({ kind: 'question', question }),
     preview: async () => ({ kind: 'previewed', id }),
@@ -1295,7 +1376,6 @@ test('refused replacement cannot confirm a retained score review after page navi
   });
   await uploadXml();
   expect(button(m.library_mal_continue_confirm())?.disabled).toBe(false);
-  await click(m.library_mal_read_question());
   await click(m.library_mal_continue_confirm());
   expect(host.textContent).toContain(
     m.library_mal_question_details({
@@ -1311,7 +1391,7 @@ test('refused replacement cannot confirm a retained score review after page navi
   await click(m.library_mal_return_review());
   await click(m.library_mal_save_review());
   expect(button(m.library_mal_continue_confirm())?.disabled).toBe(true);
-  await click(m.library_mal_next_page());
+  await click(m.prq_next());
   expect(button(m.library_mal_continue_confirm())?.disabled).toBe(true);
   expect(host.textContent).toContain('secret note');
 });
@@ -1388,19 +1468,19 @@ test('MAL retains eight observed predecessors, rereads sparse pages and confirms
   const f = navigationFixture();
   await mount(f.port);
   await uploadXml();
-  expect(button(m.library_import_previous_page())?.disabled).toBe(true);
+  expect(button(m.prq_previous())).toBeUndefined();
   await clickControlWithin(malRow(0), m.library_mal_select_status());
   await click(m.library_mal_save_review());
-  for (let index = 1; index < f.coordinates.length; index += 1) await click(m.library_mal_next_page());
+  for (let index = 1; index < f.coordinates.length; index += 1) await click(m.prq_next());
   expect(f.reads.map((read) => read.after)).toEqual([0, 0, ...f.coordinates.slice(1)]);
   expect(button(m.library_mal_continue_confirm())?.disabled).toBe(true);
-  for (let index = 0; index < 8; index += 1) await click(m.library_import_previous_page());
+  for (let index = 0; index < 8; index += 1) await click(m.prq_previous());
   expect(host.textContent).toContain('Item 3');
-  expect(button(m.library_import_previous_page())?.disabled).toBe(true);
+  expect(button(m.prq_previous())).toBeUndefined();
   expect(host.textContent).toContain(m.library_import_page_history_edge());
-  await click(m.library_import_first_page());
+  await click(m.library_collections_first_page());
   expect(f.reads.at(-1)?.after).toBe(0);
-  expect(button(m.library_import_first_page())?.disabled).toBe(true);
+  expect(button(m.library_collections_first_page())).toBeUndefined();
   expect(button(m.library_mal_continue_confirm())?.disabled).toBe(false);
   const statusField = malRow(0).querySelector('[id$="-status"]')!.closest('[data-slot="field"]')!;
   expect(statusField.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
@@ -1410,11 +1490,7 @@ test('MAL retains eight observed predecessors, rereads sparse pages and confirms
   expect(document.activeElement).toBe(status);
   const navigation = host.querySelector('[data-mal-stage="review"] nav[aria-label]')!;
   expect(navigation.getAttribute('aria-label')).toBe(m.library_import_page_navigation());
-  expect([...navigation.querySelectorAll('button')].map((item) => item.textContent)).toEqual([
-    m.library_import_first_page(),
-    m.library_import_previous_page(),
-    m.library_mal_next_page(),
-  ]);
+  expect([...navigation.querySelectorAll('button')].map((item) => item.textContent)).toEqual([m.prq_next()]);
   await click(m.library_mal_continue_confirm());
   expect(
     host.querySelector('[data-mal-stage="confirm"] [data-import-chosen-target] a')?.getAttribute('href'),
@@ -1426,32 +1502,32 @@ test('MAL failed movement keeps its page and exact retry custody, and cancellati
   const f = navigationFixture();
   await mount(f.port);
   await uploadXml();
-  await click(m.library_mal_next_page());
+  await click(m.prq_next());
   f.fail('unknown');
-  await click(m.library_import_previous_page());
+  await click(m.prq_previous());
   expect(host.textContent).toContain('Item 3');
-  expect(button(m.library_import_first_page())?.disabled).toBe(true);
+  expect(button(m.library_collections_first_page())?.getAttribute('aria-disabled')).toBe('true');
   f.fail(null);
   await click(m.library_mal_retry_command());
   expect(f.reads.slice(-2).map((read) => read.after)).toEqual([0, 0]);
   expect(f.reads.at(-1)?.custody?.credential).toBe('original-reader');
-  expect(button(m.library_import_previous_page())?.disabled).toBe(true);
-  await click(m.library_mal_next_page());
+  expect(button(m.prq_previous())).toBeUndefined();
+  await click(m.prq_next());
   f.fail('unavailable');
-  await click(m.library_import_first_page());
+  await click(m.library_collections_first_page());
   expect(host.textContent).toContain('Item 3');
-  expect(button(m.library_import_previous_page())?.disabled).toBe(false);
+  expect(button(m.prq_previous())?.getAttribute('aria-disabled')).toBeNull();
   f.fail(null);
   await click(m.library_import_page_retry());
   expect(f.reads.slice(-2).map((read) => read.after)).toEqual([0, 0]);
-  await click(m.library_mal_next_page());
+  await click(m.prq_next());
   f.fail('unavailable');
   await click(m.library_mal_label_cancel());
-  expect(button(m.library_import_previous_page())?.disabled).toBe(true);
-  expect(button(m.library_mal_next_page())?.disabled).toBe(true);
+  expect(button(m.prq_previous())?.getAttribute('aria-disabled')).toBe('true');
+  expect(button(m.prq_next())?.getAttribute('aria-disabled')).toBe('true');
   f.fail(null);
   await click(m.library_import_page_retry());
-  expect(button(m.library_import_first_page())?.disabled).toBe(true);
+  expect(button(m.library_collections_first_page())).toBeUndefined();
   expect(document.activeElement).toBe(host.querySelector('[data-mal-stage="review"] p[tabindex="-1"]'));
   expect(f.applies).toEqual([]);
 });
@@ -1461,16 +1537,16 @@ test('MAL reader replacement ignores a late moved page and starts with no predec
   const current = visit();
   await mount(f.port, current);
   await uploadXml();
-  await click(m.library_mal_next_page());
+  await click(m.prq_next());
   await click(m.library_mal_discard());
   await uploadXml();
-  expect(button(m.library_import_previous_page())?.disabled).toBe(true);
+  expect(button(m.prq_previous())).toBeUndefined();
   let finish!: (value: Awaited<ReturnType<MalImportPort['page']>>) => void;
   f.port.page = () =>
     new Promise((resolve) => {
       finish = resolve;
     });
-  await click(m.library_mal_next_page());
+  await click(m.prq_next());
   current.retire();
   await mount(f.port, visit('bob', 'csrf-b'));
   await act(async () => finish({ kind: 'page', page: pageOf([row({ title: 'Retired moved page' })]) }));
@@ -1490,16 +1566,14 @@ test('MAL replacement upload and cancellation retire pending independent score r
     });
   await mount(f.port);
   await uploadXml();
-  await click(m.library_mal_read_question());
   await click(m.library_mal_read_current_vote());
   await click(m.library_mal_discard());
   await uploadXml();
-  await click(m.library_mal_read_question());
   const oldVote = { units: 19, revision: 99, at: '2026-11-05T12:00:00.000Z' };
   await act(async () => finish({ kind: 'vote', value: { kind: 'current', ...oldVote } }));
   await settle();
   expect(host.textContent).not.toContain(m.library_mal_vote_present(oldVote));
-  expect(button(m.library_import_previous_page())?.disabled).toBe(true);
+  expect(button(m.prq_previous())).toBeUndefined();
   await click(m.library_mal_read_current_vote());
   await click(m.library_mal_label_cancel());
   await act(async () => finish({ kind: 'vote', value: { kind: 'current', ...oldVote } }));

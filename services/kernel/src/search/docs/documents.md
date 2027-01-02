@@ -57,6 +57,13 @@ Content's current pointer conceals the old candidate immediately. Receiving an o
 or replacement cannot make it current. These are index observations, never coverage of undiscovered documents or
 upstream event dispatch completion. New publications may remain absent until their effect is delivered.
 
+Selecting A again after B can reuse A's publication ID. [Admission](../knowledge-discovery-admit.sql)
+keeps one due row per document and publication, clears an outstanding claim and makes it due immediately.
+An unclaimed row keeps its queue position. The [worker](../knowledge-discovery-native.ts) reads the current
+selection outside the queue transaction. Its [completion](../knowledge-discovery-finish.sql) can remove
+only the attempt it claimed, including when that read found no match. Replay costs one keyed admission
+and at most one insertion per distinct Subject. Existing associations keep their receiving sequence.
+
 The first request captures a committed per-Subject receiving sequence. Each insertion serializes that Subject's
 counter through commit. Continuations preserve this cut for the whole visit. Two disjoint indexed seeks page
 publication-time keys; at most 129 physical rows are read for 128 candidate examinations and one lookahead.

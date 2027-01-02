@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { readDraftWindow } from '../threads/own-drafts/inventory';
+import { DraftPreparation } from '../threads/own-drafts/preparation';
+import { resumableDrafts } from './creator-drafts';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { accountDraftDocument } from './account-port';
@@ -56,6 +59,8 @@ import { hostedBookAnchor, hostedOwnerBookHref } from './hosted-inventory';
 import { HostedWithdrawalEntry } from './hosted-withdrawal-entry';
 import { StudioMessage, StudioPreparing } from './visit-state';
 import type { StudioSearch } from './visit-search';
+
+const GameSandbox = lazy(() => import('./game-sandbox'));
 
 export default function StudioVisit({
   search,
@@ -134,6 +139,16 @@ export default function StudioVisit({
         csrfToken={csrfToken}
         locale={locale}
       />
+    );
+  }
+  if (search.section === 'game') {
+    if (!accountId) return <StudioMessage message={m.studio_authorization_changed({}, { locale })} />;
+    return (
+      <CreatorCenter section="game">
+        <Suspense fallback={<p role="status">{m.studio_workspace_loading({}, { locale })}</p>}>
+          <GameSandbox accountId={accountId} locale={locale} />
+        </Suspense>
+      </CreatorCenter>
     );
   }
   const section = search.books
@@ -275,13 +290,18 @@ function StudioBooksVisit({
 }
 
 type AccountWorkspaceState =
-  | { state: 'listed'; page: OwnDraftPageData; current: () => boolean }
+  | {
+      state: 'listed';
+      page: OwnDraftPageData;
+      cursor: string | null;
+      current: () => boolean;
+      refresh: (signal: AbortSignal) => void;
+    }
   | { state: 'loading'; cursor: string | null }
-  | { state: 'failed'; cursor: string | null; message: string }
+  | { state: 'failed'; cursor: string | null; epoch: number | null; message: string }
   | {
       state: 'ready';
       workspace: Parameters<typeof StudioWorkspace>[0];
-      preparing: boolean;
       resumeIssue: string | null;
     };
 
@@ -327,8 +347,11 @@ function StudioAccountWorkspace({
   resumePostId,
 }: StudioAccountProps & { visit: ReturnType<typeof useOwnDraftVisit> }) {
   const router = useRouter();
-  const requestedCursor = draftCursor ?? cursor;
-  const [attempt, setAttempt] = useState(0);
+  const entry = JSON.stringify([mode, draftCursor, cursor, resumePostId, accountId, locale]);
+  const [retry, setRetry] = useState<{ entry: string; cursor: string | null; epoch: number | null } | null>(null);
+  const requestedCursor = retry?.entry === entry ? retry.cursor : (draftCursor ?? cursor);
+  const authnEpoch = retry?.entry === entry ? retry.epoch : visit.identity.authnEpoch;
+  const attempt = retry?.entry === entry ? 1 : 0;
   const [loaded, setLoaded] = useState<AccountWorkspaceState | null>(null);
   useEffect(() => {
     if (!source || !accountId || !visit.active || visit.identity.accountId !== accountId) {
@@ -351,32 +374,54 @@ function StudioAccountWorkspace({
     const isCurrent = () => sameSource() && visit.current();
     setLoaded({ state: 'loading', cursor: requestedCursor });
     void (async () => {
-      const page = await visit.reader.list(
-        {
+      const listed = mode === 'overview' || mode === 'drafts';
+      const load = async (
+        start: string | null,
+        expected: number | null,
+        signal: AbortSignal,
+      ): Promise<OwnDraftPageData | undefined> => {
+        const current = () => !signal.aborted && isCurrent();
+        const { result, cursor, epoch } = await readDraftWindow({
+          reader: visit.reader,
           accountId,
-          ...(requestedCursor === null ? {} : { cursor: requestedCursor }),
-        },
-        controller.signal,
-      );
-      if (!isCurrent()) return;
-      if (typeof page === 'string') {
-        const message =
-          page === 'denied' ? m.own_drafts_denied({}, { locale }) : m.rw_studio_drafts_unavailable({}, { locale });
-        setLoaded({ state: 'failed', cursor: requestedCursor, message });
-        return;
-      }
-      if (page.viewer.accountId !== accountId || page.drafts.length > 20) {
-        setLoaded({
-          state: 'failed',
-          cursor: requestedCursor,
-          message: m.rw_studio_drafts_unavailable({}, { locale }),
+          authnEpoch: expected,
+          cursor: start,
+          signal,
+          current,
+          accepts: (page) => resumableDrafts(page).length > 0,
+          limit: listed ? 4 : 1,
         });
-        return;
-      }
-      if (mode === 'overview' || mode === 'drafts') {
-        setLoaded({ state: 'listed', page, current: sameSource });
-        return;
-      }
+        if (!current()) return;
+        if (typeof result === 'string') {
+          const message =
+            result === 'denied' ? m.own_drafts_denied({}, { locale }) : m.rw_studio_drafts_unavailable({}, { locale });
+          setLoaded({ state: 'failed', cursor, epoch, message });
+          return;
+        }
+        if (listed) {
+          setLoaded({
+            state: 'listed',
+            page: result.page,
+            cursor,
+            current: isCurrent,
+            refresh: (signal) => {
+              void load(cursor, epoch, signal).catch(() => {
+                if (!signal.aborted && isCurrent())
+                  setLoaded({
+                    state: 'failed',
+                    cursor,
+                    epoch,
+                    message: m.rw_studio_drafts_unavailable({}, { locale }),
+                  });
+              });
+            },
+          });
+          return;
+        }
+        return result.page;
+      };
+      const page = await load(requestedCursor, authnEpoch, controller.signal);
+      if (!page || !isCurrent()) return;
       const identity = { ...visit.identity, accountId, authnEpoch: page.viewer.authnEpoch };
       const port = createStudioAccountPort({
         identity,
@@ -410,6 +455,7 @@ function StudioAccountWorkspace({
         title: m.own_drafts_title({}, { locale }),
         profile: { kind: 'articles', seriesTitle: null },
         documents: { items: documents, nextCursor: page.next },
+        ...(requestedCursor === null ? {} : { documentCursor: requestedCursor }),
         publications: { items: [], nextCursor: null },
         ...(initialSelection ? { initialSelection } : {}),
         canCreateDraft: Boolean(visit.commands?.create),
@@ -433,7 +479,6 @@ function StudioAccountWorkspace({
             },
           },
         },
-        preparing: page.state === 'preparing',
         resumeIssue,
       });
     })().catch(() => {
@@ -441,13 +486,15 @@ function StudioAccountWorkspace({
         setLoaded({
           state: 'failed',
           cursor: requestedCursor,
+          epoch: authnEpoch,
           message: m.rw_studio_drafts_unavailable({}, { locale }),
         });
     });
     return () => controller.abort();
   }, [
     accountId,
-    attempt,
+    retry,
+    authnEpoch,
     csrfToken,
     locale,
     mode,
@@ -475,7 +522,17 @@ function StudioAccountWorkspace({
   if (loaded.state === 'listed') {
     if (!loaded.current()) return <p role="alert">{m.studio_account_visit_closed()}</p>;
     return (
-      <CreatorDrafts page={loaded.page} canCreate={Boolean(visit.commands?.create)} overview={mode === 'overview'} />
+      <CreatorDrafts
+        page={loaded.page}
+        cursor={loaded.cursor}
+        canCreate={Boolean(visit.commands?.create)}
+        overview={mode === 'overview'}
+        preparation={
+          loaded.page.state === 'preparing' ? (
+            <DraftPreparation locale={locale} receipt={loaded} refresh={loaded.refresh} />
+          ) : null
+        }
+      />
     );
   }
   if (loaded.state === 'failed')
@@ -485,14 +542,18 @@ function StudioAccountWorkspace({
           {m.rw_studio_discussion_drafts({}, { locale })}
         </h2>
         <p role="alert">{loaded.message}</p>
-        <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          onClick={() => setRetry({ entry, cursor: loaded.cursor, epoch: loaded.epoch })}
+        >
           {m.rw_studio_retry_drafts({}, { locale })}
         </Button>
       </section>
     );
   return (
     <>
-      {loaded.preparing ? <p role="status">{m.own_drafts_preparing({}, { locale })}</p> : null}
       {loaded.resumeIssue ? <p role="alert">{loaded.resumeIssue}</p> : null}
       <StudioWorkspace {...loaded.workspace} startCreating={mode === 'create'} />
     </>

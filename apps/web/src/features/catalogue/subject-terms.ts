@@ -1,7 +1,12 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { checkSubjectStructure, type Violation } from '@rezics/definitions/validate';
+import {
+  checkSubjectStructure,
+  SUBJECT_TERM_FIELDS as termFields,
+  subjectTermChanges,
+  type Violation,
+} from '@rezics/definitions/validate';
 
-export const termFields = ['labels', 'descriptions', 'aliases'] as const;
+export { termFields };
 export type TermField = (typeof termFields)[number];
 export type Terms = Pick<SubjectRead['subject'], TermField>;
 export type TermsPatch = Parameters<ReturnType<KernelClient['subjects']>['terms']['patch']>[0];
@@ -74,8 +79,16 @@ export function patchedTerms(terms: Terms, patch: TermsPatch): Terms {
   return next;
 }
 
+export function reviewTermsPatch(terms: Terms, patch: TermsPatch) {
+  const next = patchedTerms(terms, patch);
+  const errors = checkSubjectStructure(next).violations;
+  const { count, overflow } = subjectTermChanges(terms, next);
+  if (overflow && !errors.length) errors.push(overflow);
+  return { patch, errors, changeCount: count };
+}
+
 /** Only explicit edits enter the patch. Empty inputs never mean deletion. */
-export function termsPatch(terms: Terms, drafts: TermsDraft): { patch: TermsPatch; errors: Violation[] } {
+export function termsPatch(terms: Terms, drafts: TermsDraft) {
   const patch: TermsPatch = {};
   for (const [language, draft] of Object.entries(drafts)) {
     for (const field of termFields) {
@@ -86,23 +99,11 @@ export function termsPatch(terms: Terms, drafts: TermsDraft): { patch: TermsPatc
       Object.defineProperty(map, language, { value, enumerable: true, configurable: true });
     }
   }
-  return { patch, errors: checkSubjectStructure(patchedTerms(terms, patch)).violations };
+  return reviewTermsPatch(terms, patch);
 }
 
 export function hasTermsPatch(patch: TermsPatch): boolean {
   return termFields.some((field) => Object.keys(patch[field] ?? {}).length > 0);
-}
-
-/** A draft is dirty only when its patch changes the stored term map. */
-export function hasEffectiveTermsPatch(terms: Terms, drafts: TermsDraft): boolean {
-  const { patch } = termsPatch(terms, drafts);
-  return termFields.some((field) =>
-    Object.entries(patch[field] ?? {}).some(([language, value]) => {
-      const exists = Object.hasOwn(terms[field], language);
-      if (value === null || (field === 'aliases' && Array.isArray(value) && value.length === 0)) return exists;
-      return !exists || JSON.stringify(terms[field][language]) !== JSON.stringify(value);
-    }),
-  );
 }
 
 /** Closed native wire shape; current eligibility and resulting-state validation remain native. */

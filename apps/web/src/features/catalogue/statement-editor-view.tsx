@@ -7,6 +7,7 @@ import { cn } from '@rezics/ui/utils';
 import { galleryItemHref } from './subject-gallery/placement';
 import { defaultReader } from '../../subject/reader';
 import { isPostPlacement } from '@rezics/definitions/about-post';
+import { EventFields, eventFields } from './event-fields';
 import { AboutPostFields } from './about-post-fields';
 import { usePendingProperty } from './pending-property';
 import { fallbackFieldName } from './field-name';
@@ -292,6 +293,7 @@ function ScalarControl({
         <p className="text-muted-foreground">{m.correction_preserved({}, o)}</p>
       </div>
     );
+  const occurrence = definition.datatype === 'time' && eventFields(part.property.id, definition.qualifiers).length > 0;
   const bookCount = bookCountInput(part, definition);
   const measurement = assetMeasurementUnit(part.property.id, definition);
   const countUnit = bookCount
@@ -321,7 +323,17 @@ function ScalarControl({
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
         }}
         value={value}
-        onChange={(event) => update(event.target.value)}
+        onBlur={
+          occurrence && key === 'year'
+            ? () => {
+                const year = /^([+-]?)([0-9]{1,3})$/.exec(value);
+                if (year) update(year[1]! + year[2]!.padStart(4, '0'));
+              }
+            : undefined
+        }
+        onChange={(event) =>
+          update(occurrence && key === 'year' ? event.target.value.replace(/^−/, '-') : event.target.value)
+        }
       />
     </Field>
   );
@@ -372,7 +384,7 @@ function ScalarControl({
       },
     });
   };
-  const compact = compactDate && definition.datatype === 'time' && part.value.type === 'value';
+  const compact = (compactDate || occurrence) && definition.datatype === 'time' && part.value.type === 'value';
   const dateOptions = compact
     ? [
         m.correction_date_options({}, o),
@@ -669,8 +681,12 @@ function ScalarControl({
                 </SelectContent>
               </Select>
             </Field>
+            {occurrence && <p className="col-span-full text-sm text-muted-foreground">{m.event_year_hint({}, o)}</p>}
             {compact ? (
               <NativeDisclosure className="col-span-full" label={dateOptions.join(' · ')}>
+                {occurrence && (
+                  <p className="mb-2 text-sm text-muted-foreground">{m.catalogue_event_calendar_hint({}, o)}</p>
+                )}
                 {timeFields}
               </NativeDisclosure>
             ) : (
@@ -1282,6 +1298,7 @@ export function StatementFields({
     );
   }
   const definition = current.release.properties[draft.property.id];
+  const clockFields = eventFields(draft.property.id, definition?.qualifiers);
   const bookCount = definition && bookCountInput(draft, definition);
   const watch = draft.property.id === 'rezics:watchUrl' && definition?.datatype === 'url';
   // Keep the common pair of URLs together. Always reveal structured or reused evidence in full.
@@ -1645,8 +1662,21 @@ export function StatementFields({
             >
               {m.correction_qualifiers({}, o)}
             </ContentItemHeading>
+            {clockFields.length > 0 && (
+              <EventFields<SnakInput>
+                property={draft.property.id}
+                parts={draft.qualifiers ?? []}
+                locale={locale}
+                label={(key) => pageText(current.release.properties[key]?.labels, locale).text}
+                make={({ property, value }) => ({ property: { id: property.id }, value })}
+                change={(qualifiers) => {
+                  if (lifetime.active()) change({ ...draft, qualifiers });
+                }}
+              />
+            )}
             {(draft.qualifiers ?? []).map((part, index) =>
-              imageSubject && cropControlIncludes(draft, part.property.id) ? null : (
+              clockFields.includes(part.property.id) ||
+              (imageSubject && cropControlIncludes(draft, part.property.id)) ? null : (
                 <PartEditor
                   localKey={identity(part).key}
                   control={partControl}
@@ -1692,7 +1722,9 @@ export function StatementFields({
               watch={watch}
               ids={
                 definition?.qualifiers.filter((id) => {
-                  if (imageSubject && artworkQualifiers.includes(id)) return false;
+                  if (clockFields.includes(id) || (imageSubject && artworkQualifiers.includes(id))) return false;
+                  if (draft.property.id === 'wdt:P710' && id === 'wdt:P3831')
+                    return !draft.qualifiers?.some((part) => part.property.id === id);
                   if (watch && !current.release.properties[id]?.multivalued)
                     return !draft.qualifiers?.some((part) => part.property.id === id);
                   return true;

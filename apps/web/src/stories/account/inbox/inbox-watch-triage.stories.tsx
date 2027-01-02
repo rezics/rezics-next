@@ -57,11 +57,9 @@ export const Sparse: Story = {
   render: () => <InboxVisit fixture="sparse-unread" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(m.inbox_selection_sparse());
-    const next = canvas.getByRole('button', { name: m.inbox_next_page() });
-    next.focus();
-    await userEvent.keyboard('{Enter}');
     await canvas.findByRole('list', { name: m.inbox_heading() });
+    await expect(canvas.queryByRole('button', { name: m.inbox_previous_page() })).toBeNull();
+    await expect(inboxTriageStory.writes).toHaveLength(0);
   },
 };
 

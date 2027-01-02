@@ -1,6 +1,20 @@
 -- migrate:up
 -- Queue only EOF observations, including those that still await adoption.
-ALTER TABLE search.public_filter_observation ADD COLUMN literal_prefix text COLLATE "C";
+ALTER TABLE search.public_filter_observation
+  ADD COLUMN literal_prefix text COLLATE "C",
+  ADD COLUMN pending_request text COLLATE "C",
+  ADD COLUMN pending_page text COLLATE "C",
+  ADD CONSTRAINT public_filter_observation_pending_page_check CHECK (
+    (pending_request IS NULL AND pending_page IS NULL) OR
+    (((literal_prefix IS NOT NULL AND partition_no=0 AND prepared_build IS NOT NULL AND
+     prepared_generation IS NOT NULL AND prepared_generation=1) OR
+      (literal_prefix IS NULL AND prepared_build IS NULL AND prepared_generation IS NULL)) AND
+     pending_request IS NOT NULL AND pending_request ~ '^[0-9a-f]{64}$' AND
+     pending_page IS NOT NULL AND octet_length(pending_page)<=262144)
+  );
+-- A private unfinished page expires and drains with its original observation.
+CREATE INDEX public_filter_observation_pending_request ON search.public_filter_observation
+  (pending_request,expires_at DESC,observation) WHERE state='open' AND pending_request IS NOT NULL;
 CREATE INDEX public_filter_observation_literal_due ON search.public_filter_observation USING btree (literal_prefix, GREATEST(expires_at, window_retry_after), observation) WHERE (literal_prefix IS NOT NULL);
 
 -- Keep the observation, frontier and scored witnesses on the existing
@@ -144,7 +158,7 @@ BEGIN
 END
 $$;
 
-ALTER TABLE search.public_filter_observation DROP COLUMN literal_prefix;
+ALTER TABLE search.public_filter_observation DROP COLUMN pending_page, DROP COLUMN pending_request, DROP COLUMN literal_prefix;
 DROP FUNCTION search.admit_literal_step(text,text,jsonb);
 ALTER TABLE search.public_filter_preparation_segment DROP COLUMN literal_subject, DROP COLUMN literal_score_key;
 ALTER TABLE search.public_filter_prepared DROP COLUMN literal_rank,

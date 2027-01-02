@@ -19,13 +19,13 @@ current page returns its exact readable summary. Unsupported Types have an expli
 and unsupported coordinate strings never become invented values or links. No map, editor, generated declaration or
 provider mapping is added.
 
-Decision: previous navigation evicts the oldest address first at eight addresses; Start explicitly reads the selected
-stream again. Titles, qualifiers and source Subjects open in the same tab. The return address names the exact
+A page number reopens its retained address. After eight addresses, evict the oldest first.
+Page one can read the selected stream again. Titles, qualifiers and source Subjects open in the same tab. The return address names the exact
 stream, opaque cursor and row on the admitted Subject. Reopen the row only if the Context, Realm,
 revision and release still match. Make a fresh authorized read. A URL never contains a reader session,
 a cached page or permission to disclose the target. Expand the preview when needed to reveal the
 returned event. A direct return restores only the addressed page. When it has a cursor but no previous
-address, explain beside Previous page how to find earlier results from First page. Keep the selected
+address, explain beside **First page** how to find earlier results. Keep the selected
 relationship. As soon as a real previous address exists, offer that step without the explanation.
 
 ## Cost
@@ -35,8 +35,8 @@ Release reads, and at most one native relation or links page: at most four addit
 or writes. The Subject response is limited to 2 MiB. A Release keeps the existing 1,024-Type and 4,096-property bounds;
 at most 64 relation streams are accepted. Each native page has at most 20 rows, each at most 128 KiB serialized UTF-8
 JSON, and at most 2,686,976 total bytes. Opaque cursors are at most 4,096 UTF-16 units and an immediate repeat is
-unavailable. The reader retains one accepted page, up to eight accepted navigation addresses, one pending address. No historical response bodies are retained. Previous reads the original opaque address and session, with no
-calculated offsets. After oldest-first eviction, Previous stops at the earliest retained address. First page discards that
+unavailable. The reader retains one accepted page, up to eight accepted navigation addresses, one pending address. No historical response bodies are retained. Each retained destination
+reads the original opaque address and session. Omit missing positions after eviction. First page discards that
 trail on success. Stream selection discards the old cursor and trail immediately, reads that stream's start, and shows
 any retained response explicitly as the last accepted reading. Only dependency-unavailable permits that retained page;
 denied, withheld, invalid and stale responses remove it and its navigation. Retry resends only the exact unavailable

@@ -1,3 +1,4 @@
+import { useAdmittedPageTrail } from '../../../search/use-admitted-page-trail';
 import { coverSrc } from '../../../media/cover-src';
 import {
   createMemoryHistory,
@@ -104,10 +105,18 @@ function StoryRouter({
       component: () => {
         const search = useLocation().search;
         const cursor = typeof search.cursor === 'string' ? search.cursor : null;
+        const current = cursor || recovered ? page([entry(mediaIds[2]!, 'available')]) : inventory.page;
+        const trail = useAdmittedPageTrail(
+          inventory.locale,
+          cursor ?? undefined,
+          current?.nextCursor ?? null,
+          current ? 'ready' : 'reset',
+        );
         return (
           <OwnMediaInventoryWorkspace
+            trail={trail}
             state={recovered ? 'ready' : inventory.state}
-            page={cursor || recovered ? page([entry(mediaIds[2]!, 'available')]) : inventory.page}
+            page={current}
             cursor={cursor ?? null}
             subject={inventory.subject}
             locale={inventory.locale}

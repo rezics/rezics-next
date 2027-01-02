@@ -1,7 +1,9 @@
+import { useSourceRetry } from './source-retry';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowLeft, ArrowRight, ExternalLink, FileCheck2, FolderOpen } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   assetKinds,
   type AssetEntry,
@@ -37,6 +39,27 @@ function AssetResults({ api, accountId, restart }: CloudProps & { restart(): voi
   const summary = useRef<HTMLHeadingElement>(null);
   const origin = useRef<string | undefined>(undefined);
   const action = useAction();
+  const retry = useSourceRetry(action.pending);
+  const external = useRef(false);
+  const [returned, setReturned] = useState(false);
+  useEffect(() => {
+    const back = () => {
+      if (!external.current || document.visibilityState === 'hidden') return;
+      external.current = false;
+      setReturned(true);
+    };
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, []);
+  useVisibleRead(returned, returned && !action.pending && !selection ? 0 : null, () => read());
+
+  const firstPage = useEffectEvent((result: AssetPage) => {
+    if (!retry.schedule(result.status, undefined, 0, read)) setPage(result);
+  });
 
   useEffect(() => {
     const request = crypto.randomUUID();
@@ -46,7 +69,7 @@ function AssetResults({ api, accountId, restart }: CloudProps & { restart(): voi
       if (!active) return;
       handle.current = review.handle;
       const first = await api.readLibraryAssets(review.handle);
-      if (active) setPage(first);
+      if (active) firstPage(first);
     }
     void start().catch(() => {
       if (active) setPage({ status: 'unavailable' });
@@ -67,18 +90,21 @@ function AssetResults({ api, accountId, restart }: CloudProps & { restart(): voi
     }
   }, [selection, page, continuation]);
 
-  function read(next?: string) {
+  function read(next?: string, attempt = 0) {
+    external.current = false;
+    setReturned(false);
+    retry.clear();
     setPage(undefined);
     setContinuation(next);
     const reader = handle.current;
-    if (!reader || !next) {
+    if (!reader) {
       restart();
       return;
     }
     void action.run(async () => {
       try {
         const result = await api.readLibraryAssets(reader, next);
-        if (reader === handle.current) setPage(result);
+        if (reader === handle.current && !retry.schedule(result.status, next, attempt, read)) setPage(result);
       } catch {
         if (reader === handle.current) setPage({ status: 'unavailable' });
       }
@@ -86,6 +112,8 @@ function AssetResults({ api, accountId, restart }: CloudProps & { restart(): voi
   }
 
   function choose(asset: AssetEntry, id: string) {
+    external.current = false;
+    setReturned(false);
     const reader = handle.current;
     if (!reader) return;
     void action.run(async () => {
@@ -128,15 +156,21 @@ function AssetResults({ api, accountId, restart }: CloudProps & { restart(): voi
                 <ArrowLeft aria-hidden /> My assets
               </Button>
             )
-          : page && (
-              <Button size="sm" variant="outline" disabled={action.pending} onClick={() => read()}>
-                {continuation ? 'First page' : 'Refresh'}
+          : page &&
+            (continuation || page.status !== 'ready') && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={action.pending}
+                onClick={() => (page.status === 'ready' ? read() : restart())}
+              >
+                {continuation ? 'First page' : 'Retry'}
               </Button>
             )}
       </div>
       <Failure error={action.error} reveal />
       {!page ? (
-        <Pending>Reading your assets…</Pending>
+        <Pending>{retry.waiting ? 'Preparing your assets…' : 'Reading your assets…'}</Pending>
       ) : page.status !== 'ready' ? (
         <div className="grid justify-items-start gap-2">
           <p role="status">{problems[page.status]}</p>
@@ -262,7 +296,18 @@ function AssetResults({ api, accountId, restart }: CloudProps & { restart(): voi
                       variant={specific ? 'ghost' : 'outline'}
                       disabled={action.pending}
                       aria-label={link + ' for ' + label + ' on REZICS'}
-                      onClick={() => void action.run(() => api.openLibraryAsset(handle.current!, subjectId))}
+                      onClick={() =>
+                        void action.run(async () => {
+                          external.current = true;
+                          try {
+                            await api.openLibraryAsset(handle.current!, subjectId);
+                          } catch (error) {
+                            external.current = false;
+                            setReturned(false);
+                            throw error;
+                          }
+                        })
+                      }
                     >
                       {link} <ExternalLink aria-hidden />
                     </Button>

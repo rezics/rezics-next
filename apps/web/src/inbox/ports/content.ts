@@ -12,6 +12,7 @@ export type InboxThreadDestination = {
   id: string;
   title?: string | null;
   postId?: string;
+  revisionId?: string;
 };
 export type InboxContentPort = {
   mediaFailure: InboxContentFailureReader;

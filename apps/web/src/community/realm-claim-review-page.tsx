@@ -1,3 +1,5 @@
+import { useSparseNavigation } from '../search/use-sparse-navigation';
+import { useClaimRead } from './use-claim-read';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -8,6 +10,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { staffHref } from '../staff/address';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { m } from '../paraglide/messages.js';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -289,8 +292,23 @@ function RealmClaimReviewContent({
     outcome: 'refused',
     busy: false,
   };
-  const state = active ? snapshot : hidden;
-  useLoadingFeedback(state.busy, 'activity');
+  const observed = useClaimRead(
+    control,
+    snapshot,
+    active,
+    snapshot.outcome === 'uncertain' ? control.inspectOriginal : control.refresh,
+  );
+  const state = active ? observed : hidden;
+  const page = state.read.kind === 'ready' ? state.read.page : null;
+  const available = state.outcome === 'idle' || (state.outcome === 'conflict' && !state.intent);
+  const { pending, cycle } = useSparseNavigation({
+    cursor: state.cursor ?? null,
+    next: page && !page.claimRequests.length && available && !state.busy ? page.next : null,
+    replace: () => {
+      if (control.getSnapshot() === state) void control.next();
+    },
+  });
+  useLoadingFeedback(state.busy || pending, 'activity');
   useLayoutEffect(() => {
     const intent = pendingFocus.current;
     if (!intent) return;
@@ -298,7 +316,7 @@ function RealmClaimReviewContent({
       pendingFocus.current = null;
       return;
     }
-    if (state.busy) return;
+    if (state.busy || pending) return;
     if (intent.kind === 'queue') {
       pendingFocus.current = null;
       if (state.read.kind === 'ready' && state.outcome === 'approved') receiptBoundary.current?.focus();
@@ -328,7 +346,8 @@ function RealmClaimReviewContent({
     }
     if (!state.intent || !sameRequest(state.intent.source, intent.request)) {
       pendingFocus.current = null;
-      if (!state.intent && state.outcome === 'refused') recoveryBoundary.current?.focus();
+      if (!state.intent && (state.outcome === 'refused' || state.outcome === 'conflict'))
+        recoveryBoundary.current?.focus();
       return;
     }
     if (
@@ -356,11 +375,10 @@ function RealmClaimReviewContent({
     else if (state.outcome === 'conflict' || state.outcome === 'refused') {
       (recoveryBoundary.current ?? retryPageButton.current ?? refreshButton.current)?.focus();
     }
-  }, [active, lifetime, state]);
+  }, [active, lifetime, state, pending]);
   function rememberQueueActivation(detail: number) {
     pendingFocus.current = detail === 0 ? { kind: 'queue', ticket: lifetime.ticket() } : null;
   }
-  const page = state.read.kind === 'ready' ? state.read.page : null;
   const confirming = page && state.outcome === 'confirming' ? state.intent : null;
   const denied = state.read.kind === 'denied' || state.read.kind === 'signed-out' || state.read.kind === 'closed';
   const canRestart =
@@ -368,7 +386,7 @@ function RealmClaimReviewContent({
     state.read.kind === 'stale-cursor' ||
     (state.read.kind === 'unavailable' && state.outcome !== 'conflict');
   const receipt = !denied && state.outcome === 'approved' ? state.receipt : null;
-  const editable = active && !state.busy && state.outcome === 'idle';
+  const editable = active && !state.busy && !pending && available;
   const context = page?.realmPresentation?.state === 'available' ? page.realmPresentation : null;
   const showQueue = !confirming && !receipt && state.outcome !== 'sending' && state.outcome !== 'uncertain';
   const showFailure =
@@ -620,27 +638,30 @@ function RealmClaimReviewContent({
             {state.outcome === 'uncertain' && !denied ? (
               <div ref={setRecoveryBoundary} role="alert" className="space-y-3 text-sm leading-6">
                 <p>{m.realm_review_uncertain()}</p>
+                {state.busy && <p role="status">{m.realm_review_working()}</p>}
                 {state.busy ? <p role="status">{m.realm_review_working()}</p> : null}
-                <Button
-                  ref={inspectionButton}
-                  variant="outline"
-                  className={claimAction}
-                  disabled={!active || state.busy}
-                  onClick={(event) => {
-                    pendingFocus.current =
-                      event.detail === 0 && state.intent
-                        ? {
-                            kind: 'approval',
-                            ticket: lifetime.ticket(),
-                            request: state.intent.source,
-                            action: 'inspect',
-                          }
-                        : null;
-                    void control.inspectOriginal();
-                  }}
-                >
-                  {m.realm_review_inspect_original()}
-                </Button>
+                {!state.recoveryReady && !state.busy && (
+                  <Button
+                    ref={inspectionButton}
+                    variant="outline"
+                    className={claimAction}
+                    disabled={!active || state.busy}
+                    onClick={(event) => {
+                      pendingFocus.current =
+                        event.detail === 0 && state.intent
+                          ? {
+                              kind: 'approval',
+                              ticket: lifetime.ticket(),
+                              request: state.intent.source,
+                              action: 'inspect',
+                            }
+                          : null;
+                      void control.inspectOriginal();
+                    }}
+                  >
+                    {m.realm_review_inspect_original()}
+                  </Button>
+                )}
                 {state.inspection && state.intent ? (
                   <section aria-label={m.realm_review_inspect_original()} className="space-y-3 border-t pt-3">
                     <p role="status">
@@ -743,9 +764,7 @@ function RealmClaimReviewContent({
             </ContentItemFrame>
           </section>
         ) : null}
-        {page && ['conflict', 'refused'].includes(state.outcome) ? (
-          <div className="flex flex-wrap gap-2">{returnToQueue}</div>
-        ) : null}
+        {page && state.outcome === 'refused' ? <div className="flex flex-wrap gap-2">{returnToQueue}</div> : null}
         {showQueue && page ? (
           <>
             {page.claimRequests.length ? (
@@ -780,7 +799,7 @@ function RealmClaimReviewContent({
                       <Button
                         variant="outline"
                         className={claimAction}
-                        disabled={!active || state.outcome !== 'idle' || !request.approvalAdvice || !request.claimant}
+                        disabled={!active || !available || !request.approvalAdvice || !request.claimant}
                         aria-disabled={state.busy || !editable || !request.approvalAdvice || !request.claimant}
                         aria-describedby={`${id}-${request.requestId} ${id}-details-${request.requestId}`}
                         ref={
@@ -804,26 +823,32 @@ function RealmClaimReviewContent({
               </ul>
             ) : (
               <div className="space-y-2 p-2 leading-7">
-                <p className="font-medium">{page.next ? m.realm_review_sparse() : m.realm_review_empty()}</p>
-                <p className="text-sm text-muted-foreground">
-                  {page.next ? m.realm_review_sparse_help() : m.realm_review_empty_help()}
-                </p>
+                {pending || state.busy ? (
+                  <p role="status">{m.realm_review_working()}</p>
+                ) : cycle ? (
+                  <p role="alert">{m.realm_review_unavailable()}</p>
+                ) : (
+                  <>
+                    <p className="font-medium">{page.next ? m.realm_review_sparse() : m.realm_review_empty()}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {page.next ? m.realm_review_sparse_help() : m.realm_review_empty_help()}
+                    </p>
+                  </>
+                )}
               </div>
             )}
-            {page.next && state.outcome === 'idle' ? (
-              <Button
-                variant="outline"
-                className={claimAction}
-                aria-disabled={!editable}
-                onClick={(event) => {
-                  if (state.busy) return;
-                  rememberQueueActivation(event.detail);
-                  void control.next();
+            {available && !pending ? (
+              <VisitedPageNavigation
+                section={m.realm_review_queue()}
+                current={state.cursor}
+                offered={cycle ? null : page.next}
+                busy={!editable}
+                onSelect={(target, _move, _trigger, keyboard) => {
+                  rememberQueueActivation(keyboard ? 0 : 1);
+                  if (target) void control.next();
+                  else void control.restart();
                 }}
-              >
-                {m.realm_review_next()}
-                <ArrowRight aria-hidden="true" />
-              </Button>
+              />
             ) : null}
           </>
         ) : null}

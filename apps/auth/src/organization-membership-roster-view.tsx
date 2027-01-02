@@ -268,7 +268,7 @@ export function RosterPageControls({
             ) : null}
           </>
         )}
-        {!failed && navigation?.cursor === undefined ? (
+        {!failed && !navigation?.previous.length && !navigation?.truncated ? (
           <span aria-current="page" className="text-sm text-muted-foreground">
             {m.auth_members_first_page()}
           </span>

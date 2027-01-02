@@ -10,6 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import {
   bridgeForNativeHost,
+  notifyOfflineBookChange,
   readDownloadedChapters,
   subscribeOfflineBookChanges,
   watchDownloadScope,
@@ -53,7 +54,14 @@ export function DownloadedBookChapters({
     const current = bridgeForNativeHost();
     if (typeof current?.listExactChapters !== 'function') return;
     setBridge(current);
-    const stop = subscribeOfflineBookChanges(refresh);
+    const stop = subscribeOfflineBookChanges((change) => {
+      if (change.kind === 'listed' || bridgeForNativeHost() !== current) return;
+      if (change.kind === 'saved' && change.inventory && reading.current) {
+        reading.current.abort();
+        setActions(undefined);
+        setObservation({ state: 'ready', chapters: change.inventory });
+      } else refresh();
+    });
     const stopScope = watchDownloadScope(current, () => {
       setRemoving(false);
       refresh();
@@ -72,9 +80,10 @@ export function DownloadedBookChapters({
     const { signal } = controller;
     void readWithin(() => list.call(bridge), signal, 5_000)
       .then((value) => {
-        if (signal.aborted) return;
+        if (signal.aborted || bridgeForNativeHost() !== bridge) return;
         const chapters = readDownloadedChapters(value);
         setObservation(chapters ? { state: 'ready', chapters } : { state: 'unavailable' });
+        if (chapters) notifyOfflineBookChange({ kind: 'listed', inventory: chapters });
       })
       .catch(() => {
         if (!signal.aborted) setObservation({ state: 'unavailable' });

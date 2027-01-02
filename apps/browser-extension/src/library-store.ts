@@ -1,3 +1,4 @@
+import { deviceChanged } from './device-changes';
 import type { ConversationImport } from '@rezics/conversation-export';
 import { parseConversation } from '@rezics/document/conversation';
 
@@ -144,11 +145,21 @@ export function recordDetails(row: Summary) {
     .join(' · ');
 }
 
-export function listSaved(): Promise<Summary[]> {
-  return transaction('readonly', (tx) => {
-    const request = tx.objectStore('summaries').getAll();
-    return () => request.result.sort(newestFirst);
-  });
+// Select all includes every matching summary. Read the inventory in short
+// batches and abandon a superseded read before opening another transaction.
+export async function listSaved(signal?: AbortSignal): Promise<Summary[]> {
+  const rows: Summary[] = [];
+  let after: string | undefined;
+  for (;;) {
+    signal?.throwIfAborted();
+    const batch: Summary[] = await transaction('readonly', (tx) => {
+      const request = tx.objectStore('summaries').getAll(after ? IDBKeyRange.lowerBound(after, true) : undefined, 64);
+      return () => request.result;
+    });
+    rows.push(...batch);
+    if (batch.length < 64) return rows.sort(newestFirst);
+    after = batch.at(-1)!.id;
+  }
 }
 
 export async function loadSaved(id: string): Promise<ConversationImport> {
@@ -156,13 +167,14 @@ export async function loadSaved(id: string): Promise<ConversationImport> {
     const request = tx.objectStore('records').get(id);
     return () => request.result;
   });
-  if (!item) throw new Error('This conversation was removed. Refresh the list.');
+  if (!item) throw new Error('This conversation was removed.');
   parseConversation(item.conversation);
   return item;
 }
 
 export function updateSaved(add: RecordItem[], remove: string[]) {
   return transaction('readwrite', (tx) => {
+    tx.addEventListener('complete', () => deviceChanged('conversations'));
     const summaries = tx.objectStore('summaries'),
       records = tx.objectStore('records');
     for (const { item, ...row } of add) {

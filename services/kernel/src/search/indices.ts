@@ -499,6 +499,7 @@ export async function readSubjectSortFormat(
 type SubjectMappingObservation = {
   metadata: Record<string, unknown>;
   bookCharacterIndex: boolean;
+  eventIndex: boolean;
   sortFormat: number | null;
   calendarFormat: NonNullable<ReturnType<typeof readCalendarIndexFormat>>;
   creditFormat: 1;
@@ -576,8 +577,29 @@ function decodeSubjectMapping(mappings: unknown, mode: 'current' | 'historical')
   const compatible = (value: unknown, type: string) =>
     record(value) && value.type === type && value.coerce === false && value.doc_values !== false;
   const coverage = properties.relation_facet_overflow;
+  const event =
+    record(properties.event) &&
+    properties.event.enabled !== false &&
+    (properties.event.type === undefined || properties.event.type === 'object')
+      ? properties.event.properties
+      : undefined;
   return {
     metadata,
+    eventIndex:
+      metadata.event_format === 1 &&
+      record(event) &&
+      Object.entries(subjects.mappings.properties.event.properties).every(([key, expected]) => {
+        const field = event[key];
+        return (
+          record(field) &&
+          field.type === expected.type &&
+          field.index !== false &&
+          field.doc_values !== false &&
+          field.normalizer === undefined &&
+          field.ignore_above === undefined &&
+          (key !== 'reveal_at' || field.coerce === false)
+        );
+      }),
     bookCharacterIndex:
       metadata.book_character_format === 1 &&
       record(coverage) &&
@@ -625,7 +647,11 @@ function currentSortMapping(entry: Record<string, unknown>) {
 
 /** One physical observation after independent alias inventory. The Collection
  * supplies its metered transport on both the opening and the closing read. */
-export async function readSubjectSortAllocation(search: OpenSearch, prefix: string, generation: number): Promise<string> {
+export async function readSubjectSortAllocation(
+  search: OpenSearch,
+  prefix: string,
+  generation: number,
+): Promise<string> {
   const index = subjectIndexName(prefix, generation);
   let response: { status: number; body: unknown };
   try {

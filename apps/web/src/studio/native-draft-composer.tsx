@@ -5,7 +5,8 @@ import { coverSrc } from '../media/cover-src';
 import { ResourceIdentifier } from '../resource-identifier';
 import type { ArticlePublicationPresentation } from './publication-body';
 import { WritingTitle } from './writing-title';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { DraftPanel, useDraftTools } from '../editor/draft-tools';
+import { writingControlsCopy } from './writing-controls-copy';
 import {
   useEffect,
   useId,
@@ -134,12 +135,16 @@ export function NativeDraftComposer({
   const mounted = useRef(false);
   const formElement = useRef<HTMLFormElement>(null);
   const titleElement = useRef<HTMLTextAreaElement>(null);
-  const authoringSelection = useAuthoringSelection(formElement, String(generation));
+  const writingCanvas = useRef<HTMLDivElement>(null);
+  const licence = useRef<HTMLInputElement>(null);
+  const authoringSelection = useAuthoringSelection(writingCanvas, String(generation));
   const [restoreSelection, setRestoreSelection] = useState(false);
   const previouslyActive = useRef(active);
   const id = useId();
   const locale = getLocale();
   const options = { locale };
+  const controls = writingControlsCopy(locale);
+  const tools = useDraftTools(controls.properties, String(generation), () => authoringSelection.restore());
   const labels = useMemo(() => workspaceEditorLabels(locale), [locale]);
   const ownsCommand = submission !== null;
   const editingBlocked = disabled && !ownsCommand;
@@ -151,7 +156,7 @@ export function NativeDraftComposer({
     !editingRealm &&
     (form.realm === null || form.realm.viewer === viewer) &&
     previewReady &&
-    Boolean(form.title.trim() && form.licence.trim());
+    Boolean(form.title.trim());
   // Metadata edits keep the reader in place. Every structured snapshot lifecycle, including equal bytes,
   // replaces it. The identity describes only this unsent visit; it makes no persisted revision claim.
   const readerIdentity = useMemo(
@@ -259,7 +264,12 @@ export function NativeDraftComposer({
     event.preventDefault();
     const draft = currentForm.current;
     if (!current() || !activeCanvas.current || disabled || submitted.current || draft.snapshot !== 'ready') return;
-    if (!draft.title.trim() || !draft.licence.trim() || !hasDocumentContent(draft.body)) return;
+    if (!draft.title.trim() || !hasDocumentContent(draft.body)) return;
+    if (!draft.licence.trim()) {
+      tools.show();
+      licence.current?.focus();
+      return;
+    }
     if (editingRealm || (draft.realm && draft.realm.viewer !== viewer)) return;
     const placeId = draft.realm?.realmId ?? PAGE_GLOBAL_CONTEXT;
     const command: NativeDraftCreate = {
@@ -314,10 +324,6 @@ export function NativeDraftComposer({
           formElement.current?.requestSubmit();
         }
       }}
-      onInvalidCapture={(event) => {
-        const details = (event.target as HTMLElement).closest('details');
-        if (details) details.open = true;
-      }}
       aria-labelledby={`${id}-heading`}
       aria-describedby={`${id}-privacy`}
       onBlurCapture={(event) => authoringSelection.remember(event.target)}
@@ -330,37 +336,48 @@ export function NativeDraftComposer({
           {m.studio_workspace_private_help({}, options)}
         </p>
       </header>
-      <ActionBar label={m.studio_account_create({}, options)} className="studio-document-toolbar py-1!">
-        {atRisk && !(view.mode === 'preview' && previewReady) && (!ownsCommand || form.snapshot !== 'ready') ? (
-          <p className="studio-help min-w-0 flex-[1_1_4.75rem] max-sm:text-xs!" role="status">
-            {form.snapshot === 'invalid'
-              ? m.studio_workspace_snapshot_error({}, options)
-              : form.snapshot === 'pending'
-                ? m.studio_workspace_snapshot_pending({}, options)
-                : m.studio_workspace_unsaved({}, options)}
-          </p>
-        ) : null}
-        <div className="ms-auto flex min-w-0 items-center gap-1">
-          <ToolbarButton
-            compact
-            icon={view.mode === 'preview' ? <PenLine /> : <Eye />}
-            className="max-sm:min-h-11 max-sm:min-w-11"
-            label={
-              view.mode === 'preview' ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)
-            }
-            disabled={view.mode === 'write' && !previewReady}
-            onClick={() => {
-              if (!current()) return;
-              const live = currentForm.current;
-              if (view.mode === 'preview') changeView('write');
-              else if (live.snapshot === 'ready' && hasDocumentContent(live.body)) changeView('preview');
-            }}
-          />
-          <Button className="ui-control h-auto min-w-0 whitespace-normal" type="submit" disabled={!ready}>
-            {m.studio_account_create({}, options)}
-          </Button>
-        </div>
-      </ActionBar>
+      <div className="studio-document-toolbar">
+        <ActionBar label={m.studio_account_create({}, options)} className="py-1!">
+          {atRisk && !(view.mode === 'preview' && previewReady) && (!ownsCommand || form.snapshot !== 'ready') ? (
+            <p className="studio-help min-w-0 flex-[1_1_4.75rem] max-sm:text-xs!" role="status">
+              {form.snapshot === 'invalid'
+                ? m.studio_workspace_snapshot_error({}, options)
+                : form.snapshot === 'pending'
+                  ? m.studio_workspace_snapshot_pending({}, options)
+                  : m.studio_workspace_unsaved({}, options)}
+            </p>
+          ) : null}
+          {form.realm && !tools.panel.open && (
+            <span className="min-w-0 truncate text-sm">
+              <RealmName choice={form.realm} />
+            </span>
+          )}
+          <div className="ms-auto flex min-w-0 items-center gap-1">
+            {tools.trigger}
+            <ToolbarButton
+              compact
+              icon={view.mode === 'preview' ? <PenLine /> : <Eye />}
+              className="max-sm:min-h-11 max-sm:min-w-11"
+              label={
+                view.mode === 'preview'
+                  ? m.studio_workspace_write({}, options)
+                  : m.studio_workspace_preview({}, options)
+              }
+              disabled={view.mode === 'write' && !previewReady}
+              onClick={() => {
+                if (!current()) return;
+                const live = currentForm.current;
+                if (view.mode === 'preview') changeView('write');
+                else if (live.snapshot === 'ready' && hasDocumentContent(live.body)) changeView('preview');
+              }}
+            />
+            <Button className="ui-control h-auto min-w-0 whitespace-normal" type="submit" disabled={!ready}>
+              {m.studio_account_create({}, options)}
+            </Button>
+          </div>
+        </ActionBar>
+        <div hidden={view.mode !== 'write'}>{tools.ribbon}</div>
+      </div>
       {submission ? (
         <section
           className="studio-stack min-w-0 border-t border-border pt-4"
@@ -400,156 +417,173 @@ export function NativeDraftComposer({
       ) : null}
       {failed ? <p role="status">{m.studio_native_failed({}, options)}</p> : null}
       {retained ? <p role="status">{m.studio_native_retained({}, options)}</p> : null}
-      <WritingTitle
-        ref={titleElement}
-        id={`${id}-title`}
-        label={m.studio_account_title({}, options)}
-        value={form.title}
-        required
-        maxLength={512}
-        disabled={editingBlocked}
-        onTitle={(title) => update({ title })}
-      />
-      {/* Keep the editor mounted across preview so undo and pending snapshot ownership survive. */}
-      <section
-        hidden={view.mode !== 'write'}
-        className="studio-stack"
-        aria-label={m.studio_workspace_write_region({}, options)}
-      >
-        <RichTextEditor
-          {...studioBlocksEditor}
-          key={generation}
-          value={form.body}
-          label={m.studio_account_body({}, options)}
-          labels={labels}
-          lang={locale}
-          className="studio-rich-text"
-          toolbar="auto"
-          disabled={editingBlocked}
-          onChange={(body) => update({ body, snapshot: 'ready' })}
-          onSnapshotPending={() => update({ snapshot: 'pending' })}
-          onSnapshotError={() => update({ snapshot: 'invalid' })}
-          onSave={() => formElement.current?.requestSubmit()}
-        />
-      </section>
-      {active && view.mode === 'preview' && previewReady ? (
-        <StudioDraftPreview
-          heading="h3"
-          editingTitle
-          title={form.title.trim() || m.own_drafts_no_title({}, options)}
-          unsaved
-          locale={locale}
-        >
-          <PostReadingBody
-            renderExtension={previewStudioExtension}
-            document={form.body}
-            locale={locale}
-            readerIdentity={readerIdentity}
-            isReaderCurrent={isReaderCurrent}
-            visitKey={previewVisitKey}
-            wideVisitKey={previewVisitKey}
+      <div className="editor-draft-layout">
+        <DraftPanel {...tools.panel}>
+          <RealmPicker
+            key={generation}
+            viewer={viewer}
+            label={m.studio_account_review_destination({}, options)}
+            emptyLabel={m.ctxw_global({}, options)}
+            value={form.realm}
+            onEditingChange={setEditingRealm}
+            onValueChange={(realm) => update({ realm })}
+            disabled={editingBlocked}
+            source={choices?.realms}
           />
-        </StudioDraftPreview>
-      ) : null}
-      <RealmPicker
-        key={generation}
-        viewer={viewer}
-        label={m.studio_account_review_destination({}, options)}
-        emptyLabel={m.ctxw_global({}, options)}
-        value={form.realm}
-        onEditingChange={setEditingRealm}
-        onValueChange={(realm) => update({ realm })}
-        disabled={editingBlocked}
-        source={choices?.realms}
-      />
-      <NativeDisclosure label={m.studio_native_metadata({}, options)}>
-        <FormFields>
-          <Field className="min-w-0 gap-2 sm:col-span-2">
-            <FieldLabel htmlFor={`${id}-licence`}>{m.own_drafts_licence({}, options)}</FieldLabel>
-            <Input
-              id={`${id}-licence`}
-              value={form.licence}
-              required
-              maxLength={128}
-              disabled={editingBlocked}
-              onChange={(event) => update({ licence: event.target.value })}
-            />
-          </Field>
-          <Field className="min-w-0 gap-2 sm:col-span-2">
-            <span className="text-sm font-medium">{m.own_drafts_subjects({}, options)}</span>
-            <EntityPicker
-              key={generation}
-              multiple
-              label={m.own_drafts_subjects({}, options)}
-              placeholder={m.subject_lookup_hint({}, options)}
-              value={form.subjects}
-              search={choices?.subjects ?? searchSubjectChoices}
-              src={coverSrc}
-              disabled={editingBlocked}
-              onValueChange={(subjects) => {
-                setOverLimit(subjects.length > 128);
-                if (subjects.length <= 128) update({ subjects });
-              }}
-            />
-            {overLimit && <p role="alert">{m.thread_discussion_subject_limit({ limit: 128 }, options)}</p>}
-          </Field>
-          <Field className="min-w-0 gap-2 sm:col-span-2">
-            <FieldLabel htmlFor={id + '-media'}>{m.own_drafts_media({}, options)}</FieldLabel>
-            {attached.length > 0 && (
-              <div className="flex flex-wrap gap-3">
-                {attached.map((value) => (
-                  <ResourceIdentifier
-                    key={value}
-                    value={value}
-                    peers={attached}
-                    label={m.own_drafts_media({}, options)}
-                  />
-                ))}
+
+          <FormFields>
+            <Field className="min-w-0 gap-2 sm:col-span-2">
+              <FieldLabel htmlFor={`${id}-licence`}>{m.own_drafts_licence({}, options)}</FieldLabel>
+              <Input
+                id={`${id}-licence`}
+                ref={licence}
+                value={form.licence}
+                aria-required
+                aria-invalid={!form.licence.trim()}
+                aria-describedby={!form.licence.trim() ? id + '-licence-message' : undefined}
+                maxLength={128}
+                disabled={editingBlocked}
+                onChange={(event) => update({ licence: event.target.value })}
+              />
+              {!form.licence.trim() && (
+                <p id={id + '-licence-message'} role="alert" className="text-sm text-destructive">
+                  {controls.licenceRequired}
+                </p>
+              )}
+            </Field>
+            <Field className="min-w-0 gap-2 sm:col-span-2">
+              <span className="text-sm font-medium">{m.own_drafts_subjects({}, options)}</span>
+              <EntityPicker
+                key={generation}
+                multiple
+                label={m.own_drafts_subjects({}, options)}
+                placeholder={m.subject_lookup_hint({}, options)}
+                value={form.subjects}
+                search={choices?.subjects ?? searchSubjectChoices}
+                src={coverSrc}
+                disabled={editingBlocked}
+                onValueChange={(subjects) => {
+                  setOverLimit(subjects.length > 128);
+                  if (subjects.length <= 128) update({ subjects });
+                }}
+              />
+              {overLimit && <p role="alert">{m.thread_discussion_subject_limit({ limit: 128 }, options)}</p>}
+            </Field>
+            <Field className="min-w-0 gap-2 sm:col-span-2">
+              <FieldLabel htmlFor={id + '-media'}>{m.own_drafts_media({}, options)}</FieldLabel>
+              {attached.length > 0 && (
+                <div className="flex flex-wrap gap-3">
+                  {attached.map((value) => (
+                    <ResourceIdentifier
+                      key={value}
+                      value={value}
+                      peers={attached}
+                      label={m.own_drafts_media({}, options)}
+                    />
+                  ))}
+                </div>
+              )}
+              <Input
+                id={`${id}-media`}
+                value={form.media}
+                disabled={editingBlocked}
+                aria-describedby={`${id}-media-help`}
+                onChange={(event) => update({ media: event.target.value })}
+              />
+              <FieldDescription id={`${id}-media-help`}>{m.studio_account_media_help({}, options)}</FieldDescription>
+            </Field>
+          </FormFields>
+
+          {discard ? (
+            <section className="studio-stack" aria-label={m.studio_native_discard_prompt({}, options)}>
+              <p>{m.studio_native_discard_prompt({}, options)}</p>
+              <div className="studio-action-row">
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={ownsCommand}
+                  onClick={() => {
+                    if (!current() || submitted.current) return;
+                    reset();
+                    titleElement.current?.focus();
+                  }}
+                >
+                  {m.studio_workspace_discard({}, options)}
+                </Button>
+                <Button className="ui-control" type="button" variant="outline" onClick={() => setDiscard(false)}>
+                  {m.studio_workspace_keep_changes({}, options)}
+                </Button>
               </div>
-            )}
-            <Input
-              id={`${id}-media`}
-              value={form.media}
-              disabled={editingBlocked}
-              aria-describedby={`${id}-media-help`}
-              onChange={(event) => update({ media: event.target.value })}
-            />
-            <FieldDescription id={`${id}-media-help`}>{m.studio_account_media_help({}, options)}</FieldDescription>
-          </Field>
-        </FormFields>
-      </NativeDisclosure>
-      {discard ? (
-        <section className="studio-stack" aria-label={m.studio_native_discard_prompt({}, options)}>
-          <p>{m.studio_native_discard_prompt({}, options)}</p>
-          <div className="studio-action-row">
+            </section>
+          ) : (
             <Button
               className="ui-control"
               type="button"
               variant="outline"
-              disabled={ownsCommand}
-              onClick={() => {
-                if (!current() || submitted.current) return;
-                reset();
-                titleElement.current?.focus();
-              }}
+              disabled={!atRisk || ownsCommand || editingBlocked}
+              onClick={() => setDiscard(true)}
             >
-              {m.studio_workspace_discard({}, options)}
+              {m.studio_workspace_discard_review({}, options)}
             </Button>
-            <Button className="ui-control" type="button" variant="outline" onClick={() => setDiscard(false)}>
-              {m.studio_workspace_keep_changes({}, options)}
-            </Button>
-          </div>
-        </section>
-      ) : null}
-      <Button
-        className="ui-control"
-        type="button"
-        variant="outline"
-        disabled={!atRisk || ownsCommand || editingBlocked}
-        onClick={() => setDiscard(true)}
-      >
-        {m.studio_workspace_discard_review({}, options)}
-      </Button>
+          )}
+        </DraftPanel>
+        <div className="editor-draft-page studio-stack" ref={writingCanvas}>
+          <WritingTitle
+            ref={titleElement}
+            id={`${id}-title`}
+            label={m.studio_account_title({}, options)}
+            value={form.title}
+            required
+            maxLength={512}
+            disabled={editingBlocked}
+            onTitle={(title) => update({ title })}
+          />
+          {/* Keep the editor mounted across preview so undo and pending snapshot ownership survive. */}
+          <section
+            hidden={view.mode !== 'write'}
+            className="studio-stack"
+            aria-label={m.studio_workspace_write_region({}, options)}
+          >
+            <RichTextEditor
+              {...studioBlocksEditor}
+              key={generation}
+              value={form.body}
+              label={m.studio_account_body({}, options)}
+              labels={labels}
+              lang={locale}
+              className="studio-rich-text"
+              toolbar="always"
+              toolbarHost={tools.toolbarHost}
+              placeholder={controls.placeholder}
+              disabled={editingBlocked}
+              onChange={(body) => update({ body, snapshot: 'ready' })}
+              onSnapshotPending={() => update({ snapshot: 'pending' })}
+              onSnapshotError={() => update({ snapshot: 'invalid' })}
+              onSave={() => formElement.current?.requestSubmit()}
+            />
+          </section>
+          {active && view.mode === 'preview' && previewReady ? (
+            <StudioDraftPreview
+              heading="h3"
+              editingTitle
+              title={form.title.trim() || m.own_drafts_no_title({}, options)}
+              unsaved
+              locale={locale}
+            >
+              <PostReadingBody
+                renderExtension={previewStudioExtension}
+                document={form.body}
+                locale={locale}
+                readerIdentity={readerIdentity}
+                isReaderCurrent={isReaderCurrent}
+                visitKey={previewVisitKey}
+                wideVisitKey={previewVisitKey}
+              />
+            </StudioDraftPreview>
+          ) : null}
+        </div>
+      </div>
       {disabled && !ownsCommand ? <p className="studio-help">{m.studio_workspace_create_wait({}, options)}</p> : null}
     </form>
   );

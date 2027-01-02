@@ -1,3 +1,4 @@
+import { pageButton } from './support/visited-page';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -221,8 +222,10 @@ test('a conflicting save retains edited fields but takes its authority and uncha
   await click(m.realm_setup_save_settings());
   await step(() => commands[0]!.result.resolve({ kind: 'failure', reason: 'conflict', status: 409 }));
   expect(host.querySelector('[role="alert"]')?.textContent).toBe(m.realm_setup_conflict());
-  expect(reads).toHaveLength(0);
-  await click(m.realm_setup_refresh());
+  await act(async () => {
+    await Bun.sleep(20);
+  });
+  expect(reads).toHaveLength(1);
   expect(reads[0]!.realmId).toBe(realm.id);
   const newer = { ...realm, head: id(8), summary: 'A change by the other organizer' };
   await step(() => reads[0]!.result.resolve({ ...existing, realm: newer }));
@@ -252,7 +255,13 @@ test('keyboard Context retry reuses the exact cursor and restart keeps the verif
   directoryRead = Promise.withResolvers<void>();
   await step(() => host.querySelector<HTMLInputElement>('input[type="search"]')!.focus());
   await act(async () => directoryRead.promise);
-  for (const action of [m.setup_context_next(), m.realm_setup_retry(), m.setup_context_restart()]) {
+  await step(() => {
+    const next = pageButton(host, 'next')!;
+    next.focus();
+    next.click();
+  });
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(m.setup_context_results_label());
+  for (const action of [m.realm_setup_retry(), m.setup_context_restart()]) {
     await click(action);
     expect(document.activeElement?.getAttribute('aria-label')).toBe(m.setup_context_results_label());
   }

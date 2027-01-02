@@ -12,4 +12,5 @@ export type Response =
   | ({ kind: 'status' } & ExternalIdentityStatus)
   | ({ kind: 'posts' } & ExternalContributionPage)
   | { kind: 'changed' }
+  | { kind: 'unconfirmed' }
   | { kind: 'failed' };

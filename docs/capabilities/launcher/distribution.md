@@ -26,7 +26,7 @@ exact GitHub Release and other public HTTPS file hosts. Reordering, adding or re
 changes the installation revision. Confirming an old revision requires a fresh review.
 
 The transfer progress names the active origin. If the first copy is unavailable or its bytes fail
-verification, Launcher starts again from the next reviewed location. All attempts share the published
+verification, Launcher can try another reviewed location. All attempts share the published
 size and SHA-256. Only a verified file can move from staging to the selected installation. Cancelling
 stops further attempts. No temporary redirect URLs appear in the review or progress.
 Modrinth packs and signed workbench extensions keep their own provider checks.
@@ -44,28 +44,104 @@ items have independent admission in their owning modules.
 
 **REZICS online → Open-source games** and the Library host list exact versions and their platform and architecture pairs.
 Select an exact release and confirm the build matching the current Linux or Windows x64 or arm64 host. This
-lane accepts a standalone executable shipped ready to run. A game uses its instance game folder as its working
+lane accepts a standalone executable or a [multi-file ZIP with a block index](game-builds.md). A game uses its instance game folder as its working
 directory and its `saves` subfolder for Launcher-managed saves. Review performs no artifact download.
 Confirming reads the exact release again and rejects changes to the review. Launcher verifies size and SHA-256
-in staging and publishes the executable, private recovery copy and instance record together. Replaying the same
+in staging. After a transfer it rechecks the reviewed package and release before committing an
+installation or online repair. A withdrawal, changed offer or unavailable catalogue stops publication
+and leaves the download available for review or discard. Repair from intact local files stays offline.
+Launcher publishes the verified game tree, private recovery copy and instance record together. Replaying the same
 install returns the existing instance. Another release is a separate explicit install. The profile retains one
 private verified copy per installed release. Where the filesystem supports copy-on-write, Launcher can share
 storage blocks with the executable. Launch reads one executable to verify the pinned digest.
 
+### Declaring saves
+
+A native artifact can include `saves` with `directory`, `format` and `portable`. For example,
+Linux can declare `{"directory":"saves/linux","format":"puzzle-1","portable":true}` and
+Windows can use `saves/windows` under the same release. Use `saves` or one portable child
+directory. Match the format across builds only after verifying that each can load the other’s saves.
+Keep unrelated files outside it. This declaration is part of the exact release review. The Web
+activation proof contains only platform, architecture, byte count and SHA-256. No declaration or
+`portable: false` keeps backups local. See [player controls](saves.md#publisher-declared-native-saves).
+
+### Manage local storage
+
+Open **Storage** on an installed game. A local review compares each managed file with the verified release.
+The byte estimate uses allocated blocks where available. Copy-on-write and other sharing can reduce space freed.
+Close the game before confirming. Storage actions require a fresh review when the installation changes.
+
+- **Archive** hides a game and keeps its data. Restore it from **Archived instances** without downloading.
+- **Unlink game** removes an external shortcut. The external installation and its saves stay in place.
+  **Relink game** reuses its local record if the executable is still available.
+- **Move game** copies the game folder, including saves, into a separate game directory in the selected
+  location. The local record switches only after verification. Original personal files stay on the old
+  volume. If copying stops, select the same destination to reuse matching files. Move conflicting files
+  aside before retrying. Do not discard the original until the copied saves open correctly.
+- **Uninstall** retains saves, modified files, settings, and history. Only unchanged release files and their
+  verified recovery copies qualify for removal. **Reinstall** in **Archived instances** reviews that exact
+  published version again and restores missing files without overwriting retained data. A withdrawn release
+  cannot be downloaded. Backups and personal files stay on disk.
+- **Finish cleanup** reviews source files left after an interrupted move or uninstall. Unavailable drives
+  must be connected again. Linked paths, modified indexes and mismatched files never authorize removal.
+
+### Pause and resume
+
+There is no game-specific size or duration limit. Publication, Web handoff and Library use positive
+safe integer byte counts. The filesystem, provider and available storage still matter. Review estimates
+the additional space for the executable and recovery copy after accounting for retained bytes. Library
+rechecks space before transfer. It can stop for insufficient space or an inactive source.
+
+Use [Task Hub](tasks.md#resume-a-game-download) or the [Host CLI](../../../apps/library/packages.md#resume-or-discard-a-download)
+to find, resume or discard an interrupted installation or repair. The profile stores the partial file
+separately from installation staging. The local index identifies its package, release, version, platform,
+architecture, size, checksum and repair target where applicable. It holds no download URLs, Web tickets
+or install authority. Listing and confirmed discard work offline. A discard checks the observed file
+revision and never queues behind an active transfer.
+
+A new attempt checks the current release and [requests the missing bytes](../../../packages/distribution/ARTIFACTS.md#resumable-files).
+An origin without range support may send the entire file again. A completed download interrupted during
+verification can be checked locally after review. Only a file with the exact published size and SHA-256
+can become the recovery copy. The staged playable copy is checked separately.
+
+### Repair
+
+Choose **View release in catalogue** on an installed game to check its exact receipt independently
+of **Other compatible versions**. Check the release ID, compatible build, change notes and transfer size
+before choosing **Review install**. Each version installs alongside the original and keeps separate saves
+and settings. Installing a new version does not copy mods or replace the old version. Use
+**Switch installed version** to return to another copy, including after a failed update.
+
+**Stable** suggestions follow the publisher's channel and rollout. An unconfigured stable channel can
+suggest the newest compatible stable release from the first page. **Preview** and **Test** require an
+explicit choice per installation. **Pin this version** turns off suggestions. Browsing remains available.
+These choices never install an update. A page without compatible builds can still have a next page.
+The host exposes `installed-game-releases` and `set-game-update-channel` for the same decisions.
+
+Close the game and choose **Verify game files** to check every publisher file and the recovery copy
+against the installed build offline. The check skips saves and personal files. It requires a matching
+file index for ZIP builds and reports a missing or damaged ZIP separately. You can cancel even while
+checking a large file. The report groups missing, changed and blocked files and shows up to five
+examples. Move links or conflicting folders aside before checking again.
+
 Play checks the pinned executable before starting a process. A missing or damaged executable leads from Logs
-to Repair game. Repair verifies the local recovery copy before replacing the executable, so it works offline
-and after the release is withdrawn. If the copy is unusable, Launcher can fetch the exact still-published build
-with the same pinned size and SHA-256. The instance ID, save history, current saves and independent files
+to **Repair game**. Back up edits to publisher files before confirming repair. Repair verifies the local
+recovery copy before replacing publisher files, so it works offline and after the release is withdrawn
+when the recovery data is intact. If the copy is unusable, Launcher can fetch the exact still-published
+build with the same pinned size and SHA-256. The instance ID, save history, current saves and independent files
 remain available. The previous failure remains in Logs. The Host exposes the same review, install, report and
 repair commands.
 
-#### Web release handoff
+### Web release handoff
 
 The package path and alternatives for an unavailable release list published versions. When versions match,
 each choice shows a short release reference and uses the same reference in its link name. Copying the
 reference gives the exact release ID. The selected release page names the game and version first. Open
-the comparison below the downloads to check or copy the full release ID and each platform and architecture’s
-SHA-256 checksum.
+**Continue on a computer** below the downloads to check or copy the full release ID and each platform
+and architecture’s SHA-256 checksum. A copied build link opens a public Web release page. Its fragment
+identifies the version, platform, architecture, byte count and digest. It contains no activation ticket.
+An unmatched fragment stops handoff. Choose a published build explicitly to start again. If the system
+has no handler, the original direct downloads remain available.
 
 On the existing exact Web release page, a signed-in account with the explicit Global Context grant
 `gate:launcher_release_handoff` can prepare a link and then choose **Open in REZICS Library**. The browser
@@ -74,7 +150,9 @@ that address to its version and published build identities. The release page kee
 HTTPS downloads, byte sizes and SHA-256 digests available. Preparing the link requires no purchase.
 
 The Windows installer registers `rezics-install` for system activation. A cold or warm activation opens the
-existing installation Review for the exact compatible build. Launcher checks the ticket and live release
+existing installation Review for the exact compatible build. For a copied build link, Library also
+compares that specific selection to the compatible build in the resolved ticket before review or
+receipt lookup and again at confirmation. A mismatch stops the request. Launcher checks the ticket and live release
 again at confirmation before transferring bytes. An expired or mismatched link, a withdrawn release awaiting
 installation or an unsupported platform and architecture stops that handoff. After confirmation, Launcher
 opens that installation's existing release receipt. A valid matching link can reopen the same receipt,

@@ -17,11 +17,16 @@ empty success. The consumer-local adapter in `content-editions/creator-editions.
 The [native listing route](../../../services/kernel/src/content/edition-routes.ts) owns current admission and
 disclosure. A missing or refused listing cannot establish an empty inventory.
 
-Next, refresh and retry each request one native page. Sparse and empty pages with a continuation retain Next; there is
-no refill, count, per-row read, body fetch or title enrichment.
-Unavailable continuations retain same-page retry and offer explicit first-page restart through the existing localized
-links; route errors use the current validated cursor, and restarting drops only the cursor before a fresh session-bound read.
-Next and first-page restart use a native fragment on the existing, ready-only inventory boundary; its localized heading names the focus target without hydration or refresh focus effects.
+Creator inventory and post selection follow an empty page through up to three
+additional native reads. Each skipped address is replaced. An exact return
+to an edition stays at its original address. A repeated cursor, read failure
+or fourth window stops the search. The navigator numbers visible groups
+and the offered continuation. It retains at most eight earlier addresses
+within the same account, session and locale. A direct cursor has no known rank. Restart, refresh and retry
+remain available when applicable. The reader makes no refill, count, per-row, body or title enrichment reads.
+Unavailable continuations retain same-page retry and explicit first-page recovery. Restart drops only the cursor.
+Page links keep a native fragment on the existing, ready-only inventory boundary. Its localized heading
+names the focus target without hydration. A refresh does not move focus.
 Each row leads with the admitted Subject name or its disclosure state. Version, revision time, licence and state
 distinguish editions. A separate disclosure holds the exact identifiers and digest. Drafts link to the resume destination
 `/editions/new?editionId=…`. Published editions link separately to buyer reading `/editions/{id}` and the declared
@@ -114,8 +119,11 @@ authorship, subject, source and ancestry checks. The consumer adds no backend or
 
 Creation and publication have separate stable intent keys. Uncertain responses retain the original request, source
 preview and selection; explicit retry replays the same operation, payload, key and CAS. A draft has no published reader
-link and is not sellable. A definite conflict requires a fresh current source/edition read and explicit review before a
-new intent can use a new edition version. Refresh conceals previous source bytes immediately; an older pending command
+link and is not sellable. A definite command conflict starts one same-source
+review. A parsed command receipt followed by a temporary metadata failure
+can also start one fresh read. This never issues a create or publish request.
+A newer version of the same immutable edition appears beside the confirmed
+revision. Only explicit acceptance can continue from that newer version. Refresh conceals previous source bytes immediately; an older pending command
 cannot replace the fresh read. Source denial retains the pointer, subject and unresolved intent, while concealing the
 preview. An unknown create result cannot be discarded by a refresh. An uncertain mounted request keeps its original key and version even after a current read; only explicit retry
 settles it. A full route reload reads native state and never automatically replays a command. Only the confirmed published section links to the
@@ -135,9 +143,9 @@ availability, disclosure, storage growth, publisher receipts or buyer delivery.
 
 ### Publication review
 
-Open **Content → Editions → Edition Publication Page** for the creator route and its recovery states. The continuing
-story IDs use the `pages-content-editionpublication--` prefix. Earlier reports can still open the shell-free URLs
-with prefix `patterns-content-editionpublication--`. Source, fixtures and guidance live in `src/stories/content/editions/`.
+Open **Content → Editions → Edition Publication Page** for the creator route and its recovery states. The
+story IDs use the `pages-content-editionpublication--` prefix. Source, fixtures and guidance live in
+`src/stories/content/editions/`.
 
 On **Creator Editions Page**, RevisionChoice follows two same-title revisions with matching dates from inventory
 through the collapsed chooser, the draft receipt and a return to the saved draft. On **Edition Publication Page**,
@@ -251,10 +259,9 @@ there are no lists, page walks or per-reference fanouts. Local validation/render
 ### Reader review
 
 Open **Content → Editions → Edition Reader** to review the actual route component in AppShell with constructed exact
-API responses. The continuing story IDs use the `pages-commerce-contenteditionreader--` prefix. The illustrated
+API responses. The story IDs use the `pages-commerce-contenteditionreader--` prefix. The illustrated
 image and missing-image outcomes are `pages-commerce-contenteditionreader--publishedimages` and
 `pages-commerce-contenteditionreader--missingimage`. Their source and guide live in `src/stories/content/editions/`.
-Earlier reports can still open the shell-free URLs with prefix `patterns-commerce-contenteditionreader--`.
 Use Web's normal 390/1280 light/dark review with existing locale/theme/viewport globals; there are no new width,
 theme or locale story exports. Published checks fixed attribution and keyboard navigation; Publishedimages supplies
 an independent native-shaped image response and document illustration with actual 320/640 WebP fixture derivatives.

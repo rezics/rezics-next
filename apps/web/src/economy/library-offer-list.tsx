@@ -4,7 +4,7 @@ import { economyHref } from './address';
 import { formatEconomyAmount } from './amount';
 import type { ShopPage } from './asset-shop';
 
-type LibraryOfferPage = Pick<ShopPage, 'assetId' | 'scale'> & { rows: ReturnType<typeof libraryOffers> };
+export type LibraryOfferPage = Pick<ShopPage, 'assetId' | 'scale'> & { rows: ReturnType<typeof libraryOffers> };
 
 export function LibraryOfferList({ locale, page }: { locale: string; page: LibraryOfferPage }) {
   const units = (value: string) => formatEconomyAmount(locale, value, page.scale);
@@ -14,7 +14,12 @@ export function LibraryOfferList({ locale, page }: { locale: string; page: Libra
         <li key={row.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-2 py-3">
           <a
             className="font-medium wrap-anywhere text-primary hover:underline"
-            href={economyHref(locale, { kind: 'wallet', search: { shopSubject: row.subject } }) + '#wallet-shop'}
+            href={
+              economyHref(locale, {
+                kind: 'wallet',
+                search: { shopSubject: row.targetId, shopOffer: row.id, shopStamp: row.stamp },
+              }) + '#wallet-shop'
+            }
           >
             <bdi>{row.title}</bdi> · <bdi>{row.version}</bdi>
           </a>

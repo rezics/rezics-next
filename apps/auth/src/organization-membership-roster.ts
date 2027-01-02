@@ -1,3 +1,7 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readNativeWindow } from '@rezics/ui/lib/read-native-window';
+import type { MembershipPage } from './organization-membership';
+
 /** Page-local targets only. Rows and authority stay in the route's current observation. */
 export type RosterDirection = 'next' | 'previous' | 'reload' | 'first' | 'retry';
 export type RosterRequest = Readonly<{ direction: Exclude<RosterDirection, 'retry'>; cursor: string | undefined }>;
@@ -35,6 +39,36 @@ export class MembershipRosterNavigation {
     };
     this.state = { ...this.state, requested: request };
     return request;
+  }
+  /** Keep the visible page's own address for reviews, reload and exact Back. */
+  async browse(
+    request: RosterRequest,
+    signal: AbortSignal,
+    current: () => boolean,
+    load: (cursor: string | undefined) => Promise<MembershipPage>,
+  ) {
+    const { previous, cursor, accepted } = this.state;
+    const earlier =
+      request.direction === 'first'
+        ? []
+        : request.direction === 'previous'
+          ? previous.slice(0, -1)
+          : request.direction === 'next' && accepted
+            ? [...previous, cursor]
+            : previous;
+    let role: 'owner' | 'member' | undefined;
+    return readNativeWindow(
+      request.cursor,
+      signal,
+      async (position) => ({ page: await load(position), position }),
+      ({ page }) => {
+        if (page.kind !== 'ready' || page.members.state !== 'ready') return null;
+        if (role !== undefined && page.viewer.role !== role) return null;
+        role = page.viewer.role;
+        return { empty: page.members.holders.length === 0, next: page.members.next };
+      },
+      { current, earlier, pause: nextVisibleRead, forward: request.direction !== 'previous' },
+    );
   }
   accept(request: RosterRequest) {
     const state = this.state;

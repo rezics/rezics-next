@@ -37,10 +37,12 @@ const services: ManagerServices = {
     };
     window.addEventListener('hashchange', change);
     chrome.storage.onChanged.addListener(changed);
+    chrome.permissions.onRemoved.addListener(events.reload);
     void chrome.storage.session.get<{ inbox?: Request[] }>('inbox').then((data) => events.inbox(data.inbox ?? []));
     return () => {
       window.removeEventListener('hashchange', change);
       chrome.storage.onChanged.removeListener(changed);
+      chrome.permissions.onRemoved.removeListener(events.reload);
     };
   },
   protectDraft() {

@@ -1467,7 +1467,7 @@ BEGIN
   IF encoded IS NOT JSON ARRAY THEN RETURN NULL; END IF;
   RETURN substring(jsonb_path_query_first(encoded::jsonb,
     'strict $[1][*] ? (@[0] == "consumer")[1][1][*] ? (@[0] == "physicalTarget")[1][1]','{}'::jsonb,true)#>>'{}'
-    FROM '^([a-z0-9][a-z0-9-]{0,47})discovery-g[1-9][0-9]*$');
+    FROM '^([a-z0-9][a-z0-9-]{0,47})(subjects|discovery)-g[1-9][0-9]*$');
 END
 $_$;
 
@@ -5460,9 +5460,12 @@ CREATE TABLE search.public_filter_observation (
     stock_rank_execution uuid,
     window_retry_after bigint,
     literal_prefix text COLLATE pg_catalog."C",
+    pending_request text COLLATE pg_catalog."C",
+    pending_page text COLLATE pg_catalog."C",
     CONSTRAINT public_filter_observation_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_observation_covered_check CHECK ((octet_length(covered) <= 4096)),
     CONSTRAINT public_filter_observation_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT public_filter_observation_pending_page_check CHECK ((((pending_request IS NULL) AND (pending_page IS NULL)) OR ((((literal_prefix IS NOT NULL) AND (partition_no = 0) AND (prepared_build IS NOT NULL) AND (prepared_generation IS NOT NULL) AND (prepared_generation = (1)::numeric)) OR ((literal_prefix IS NULL) AND (prepared_build IS NULL) AND (prepared_generation IS NULL))) AND (pending_request IS NOT NULL) AND (pending_request ~ '^[0-9a-f]{64}$'::text) AND (pending_page IS NOT NULL) AND (octet_length(pending_page) <= 262144)))),
     CONSTRAINT public_filter_observation_prepared_build_check CHECK ((((prepared_build IS NULL) AND (prepared_generation IS NULL)) OR ((prepared_build IS NOT NULL) AND (prepared_generation > (0)::numeric) AND (scale(prepared_generation) = 0)))),
     CONSTRAINT public_filter_observation_prepared_rows_check CHECK ((octet_length(prepared_rows) <= 1048576)),
     CONSTRAINT public_filter_observation_queried_check CHECK ((octet_length(queried) <= 65536)),
@@ -7573,6 +7576,13 @@ CREATE INDEX public_filter_observation_covered ON search.public_filter_observati
 --
 
 CREATE INDEX public_filter_observation_literal_due ON search.public_filter_observation USING btree (literal_prefix, GREATEST(expires_at, window_retry_after), observation) WHERE (literal_prefix IS NOT NULL);
+
+
+--
+-- Name: public_filter_observation_pending_request; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_observation_pending_request ON search.public_filter_observation USING btree (pending_request, expires_at DESC, observation) WHERE ((state = 'open'::text) AND (pending_request IS NOT NULL));
 
 
 --

@@ -130,7 +130,13 @@ function printingNotes(current: boolean, privateOnly: boolean, register: boolean
 
 type QuestionVisit = 'edited' | 'withdrawn' | 'cleared' | 'changed' | 'decision' | 'lost' | 'spoilers' | 'register';
 let visit:
-  | { comparisons: number; withdrawn: boolean; cleared: boolean; question?: QuestionVisit | undefined }
+  | {
+      comparisons: number;
+      unlinked?: string;
+      withdrawn: boolean;
+      cleared: boolean;
+      question?: QuestionVisit | undefined;
+    }
   | undefined;
 export function prepareReplyExample(question?: QuestionVisit) {
   const current = { comparisons: 0, withdrawn: false, cleared: false, question };
@@ -138,6 +144,9 @@ export function prepareReplyExample(question?: QuestionVisit) {
   return () => {
     if (visit === current) visit = undefined;
   };
+}
+export function unlinkReplyEdition(id: string) {
+  if (visit) visit.unlinked = id;
 }
 export function withdrawEditionReply() {
   if (visit) visit.withdrawn = true;
@@ -275,7 +284,11 @@ export const routes: FakeRoute[] = [
     path: workThreadReadPath,
     story: ({ match, request }) => {
       if (!visit || match?.[1] !== editionDiscussion.id) return;
-      const thread = editionDiscussionRow();
+      let thread = editionDiscussionRow();
+      if (visit.unlinked) {
+        const remaining = thread.subjectIds.filter((id) => id !== visit?.unlinked);
+        thread = { ...thread, subjectIds: remaining, firstPost: { ...thread.firstPost, subjectIds: remaining } };
+      }
       const replies = visit.withdrawn ? [] : [exampleReply(true)];
       if (!match[2]) return { status: 200, thread };
       if (match[3])

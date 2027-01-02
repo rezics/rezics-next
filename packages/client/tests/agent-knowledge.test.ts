@@ -668,6 +668,21 @@ test('public Research checks the source disclosure again and never follows a wit
   expect(reader.requests[1]!.url).toBe(origin + '/v1/knowledge/documents/' + documentId);
 });
 
+test('public export binds the reviewed provenance and stops on changed disclosure', async () => {
+  const guest = host([json(412, {})], 'guest');
+  const projectionSha256 = '3'.repeat(64);
+  const input = { documentId, revisionId, publicationId, sha256: target.sha256, sourceSha256: target.sha256 };
+  await expect(guest.call('knowledge_public_export', input)).rejects.toThrow();
+  await expect(guest.call('knowledge_public_export', { ...input, projectionSha256 })).rejects.toThrow('disclosure');
+  expect(guest.requests).toHaveLength(1);
+  const query = new URL(guest.requests[0]!.url).searchParams;
+  expect(Object.fromEntries(query)).toEqual({
+    revisionId,
+    expectedPublicationId: publicationId,
+    expectedProjectionSha256: projectionSha256,
+  });
+});
+
 test('an authoring export restore binds the native review digest, exact envelope and destination on retry', async () => {
   const snapshot = fromPlainText('Private version');
   const selection = { documentId, revisionId, sha256: encoded(snapshot).sha256, representation: 'authoring' };
@@ -731,4 +746,57 @@ test('an authoring export restore binds the native review digest, exact envelope
       parentPlacementId: placementId,
     });
   }
+});
+
+test('a Markdown revision keeps the cited paragraph through insertion, reordering and retry', async () => {
+  const receipt = { documentId, revisionId: crypto.randomUUID() };
+  const agent = host([json(503, {}), json(200, receipt)], 'draft');
+  const input = {
+    key: crypto.randomUUID(),
+    documentId,
+    expectedHeadRevisionId: revisionId,
+    unsharedDestination: { notebookId, placementId, structureRevisionId, metadataRevisionId: crypto.randomUUID() },
+    replaceConfirmed: true,
+  };
+  const edit = {
+    ...content,
+    markdown: 'Introduction\n\nUse half the **round trip**.\n\n## Distance',
+    citations: [{ ...content.citations[0]!, sourceBlockId: 'block-2' }],
+  };
+  for (const blockIds of [undefined, ['intro', 'block-1'], ['intro', 'other', 'block-1']]) {
+    await expect(agent.call('knowledge_revise', { ...input, content: { ...edit, blockIds } })).rejects.toThrow();
+  }
+  expect(agent.requests).toHaveLength(0);
+  const blockIds = ['intro', 'block-2', 'block-1'];
+  const command = { ...input, content: { ...edit, blockIds } };
+  await expect(agent.call('knowledge_revise', command)).rejects.toThrow();
+  expect(await agent.call('knowledge_revise', command)).toEqual(receipt);
+  const bytes = await agent.requests[0]!.text();
+  expect(await agent.requests[1]!.text()).toBe(bytes);
+  const { body, references } = JSON.parse(bytes);
+  expect(body.doc.content.map((node: { attrs: { id: string } }) => node.attrs.id)).toEqual([
+    ...blockIds,
+    'citation-echo',
+  ]);
+  expect(body.doc.content[1].attrs.id).toBe(references[0].sourceBlockId);
+  expect(body.doc.content[1].content[0].text).toStartWith('Use half');
+});
+
+test('a private Subject lookup continues a sparse document window across notebook boundaries', async () => {
+  const subjectId = content.subjectIds[0]!;
+  const next = 'opaque/+?=';
+  const page = { notebookId, notebookTitle: 'Other topic', title: content.title, placementId, documentId, revisionId };
+  const agent = host([
+    json(200, { notebooks: [], documents: [], next }),
+    json(200, { notebooks: [], documents: [page], next: null }),
+  ]);
+  const input = { subjectId, view: 'documents' };
+  await expect(agent.call('knowledge_notebooks', { view: 'documents' })).rejects.toThrow('Subject');
+  expect(await agent.call('knowledge_notebooks', input)).toMatchObject({ documents: [], next });
+  expect(await agent.call('knowledge_notebooks', { ...input, cursor: next })).toMatchObject({
+    documents: [page],
+    next: null,
+  });
+  const request = new URL(agent.requests[1]!.url);
+  expect(Object.fromEntries(request.searchParams)).toEqual({ ...input, cursor: next, limit: '20' });
 });

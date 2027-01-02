@@ -18,6 +18,20 @@ attempt remains pending. The approving browser makes two review requests and one
 one status request and, for protected accounts, a recovery status read. Protected passkey and email mutations
 add two requests to confirm the exact action before the existing native write.
 
+## Check an interrupted email change
+
+Opening the email section starts one private status POST after the owner chooses **Change email**.
+After an interrupted start, mailbox proof, application or notice request, or a stale review,
+read that same status once within the current Security operation. The original account and session
+must still match. The page and server accept only the same operation ID, or the submitted address
+for a pending first request with no ID yet. Each status read has its own five-second limit. Denial,
+session loss, a rate limit or a server request to wait stops this follow-up.
+
+An unrelated or unavailable observation leaves only the option to check the current change again.
+Keep the command outcome separate from the observed state. Verified mailboxes can lead to review.
+Codes, resending mail, approval, application, notice delivery and signing back in require user action.
+Only the reviewed application or the issuer's explicit session end can retire the old session as applied.
+
 ## Security
 
 Security opens with the current identity and a checkup. The checkup shows session and passkey counts only for
@@ -109,10 +123,14 @@ inventory proves only current presence or absence, never which earlier action ra
 absence. Same-account retry needs a fresh native review and confirmation of that same target; Retry itself and
 readback send zero removals. Changed authority hides private target data while generic outcome history remains.
 
-Whole-call costs remain bounded: entry uses one native `GET /security-page` and one `GET /registration-page` for password limits; each action uses one native
-`GET /session` preflight and one exact-key removal command (two Auth requests, zero kernel reads); each deliberate
-current-state check uses one native Security page read and zero commands. Pagehide, return, focus and notice dismissal
-add no Auth or kernel calls, inventory scans or per-row reads.
+Entry uses one native `GET /security-page` and one `GET /registration-page` for password limits.
+A targeted removal uses one native `GET /session` preflight and one exact-key command.
+If the same Security page and session remain available, an acknowledgement or uncertain response
+can add one private inventory POST with one native `GET /security-page`, including after signing
+out other sessions together. A changed account or session withholds replacement data. Cookie retirement,
+rate limiting and server-requested waits suppress the automatic check. A failed check retains a
+read-only retry. No check sends a command, scans other pages or calls Kernel. A cached return uses
+its own admission and review below.
 
 The browser action wait remains twelve seconds: the sequential five-second native account check and five-second
 command, plus two seconds for browser/BFF delivery. The original caller signal spans preflight, command and bounded
@@ -237,6 +255,11 @@ acknowledgement. Return focus to the selected device’s permission control and 
 A lost or malformed response requires an explicit reload. Sign out removes the last permission
 by ending that session. The page never receives a grant ID, access token or refresh credential.
 
+In a named Library connection, keep the [game diagnostics and extension reporting details](sign-in.md#approve-a-device)
+visible beside each requested scope in the expanded list and removal review. Remove `launcher:observe` to
+stop future game diagnostics from that session while keeping `launcher:report`. Turning off sharing in
+Library keeps the account permission. Neither choice erases observations REZICS already received.
+
 Show each device and its own sign-out action before the group actions. **Sign out everywhere** includes
 this browser and connected Vault devices. Encrypted local copies remain. **Sign out other sessions**
 keeps this browser signed in, even when the displayed list shows only one other session. Both reviews
@@ -250,13 +273,13 @@ exact account and current session in memory.
 Step-up returns to Security for a new review. The BFF checks the same account and session through the native
 Security page before sending one `POST /sessions/revoke-others` with `{ current_session_id }`. An exact
 `{ revoked_count }` confirms the number of other active sessions ended, including zero. A fresh private Security
-read refreshes the displayed list. A lost or malformed reply offers that same read explicitly and remains unknown
-even if the current list contains only this device. An unavailable or truncated result cannot establish absence.
+read refreshes the displayed list after acknowledgement or an uncertain result, under the original
+account and session. A lost or malformed reply remains unknown even if the current list contains only this device. An unavailable or truncated result cannot establish absence.
 
 ## Enroll and manage passkeys
 
 Each passkey shows its name, creation date and last use in the page locale and time zone.
-When [two labels match](https://storybook.rezics.com/account/?path=/story/pages-account-account-security--unnamed-passkeys),
+When [two labels match](https://storybook.rezics.dev/account/?path=/story/pages-account-account-security--unnamed-passkeys),
 including the unnamed fallback, compare the [record IDs](../../packages/ui/docs/identity.md#identifiers) in the
 current inventory. A short reference beside the name distinguishes the rows even if their creation times
 print in the same minute. Repeat it in action names, removal review and fresh readback. Escape cancels an

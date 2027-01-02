@@ -1,3 +1,4 @@
+import { IndexedPageNavigation } from '@rezics/ui/page-navigation';
 import type { Companion } from '@rezics/account-sync/companion';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -185,25 +186,15 @@ export function AccountShelf({
               </div>
             ))}
           </div>
-          {rows.length > clipPageSize && (
-            <div className="row justify-between">
-              {[-1, 1].map((step) => (
-                <Button
-                  key={step}
-                  size="sm"
-                  variant="outline"
-                  className="ui-control-sm"
-                  disabled={at + step < 0 || first + step * clipPageSize >= rows.length}
-                  onClick={() => {
-                    go(at + step);
-                    heading.current?.focus();
-                  }}
-                >
-                  {step < 0 ? 'Previous' : 'Next'}
-                </Button>
-              ))}
-            </div>
-          )}
+          <IndexedPageNavigation
+            labels={{ navigation: view }}
+            page={at + 1}
+            pages={Math.ceil(rows.length / clipPageSize)}
+            onPageChange={(target) => {
+              go(target - 1);
+              heading.current?.focus();
+            }}
+          />
         </>
       )}
     </section>

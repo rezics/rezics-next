@@ -7,6 +7,7 @@ import type {
   VideoResolution,
   VideoTarget,
 } from '@rezics/definitions/video';
+import { useVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Menu } from '@rezics/ui/menu';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -60,7 +61,7 @@ export type VideoReader = Pick<VideoClient, 'resolve' | 'begin' | 'appearances'>
   Partial<Pick<VideoClient, 'summaries'>>;
 export const VideoReaderContext = createContext<VideoReader>(videoClient);
 
-export type Admission = { delivery: VideoResolution; cursor?: string };
+export type Admission = { delivery: VideoResolution; cursor?: string; cycle?: boolean };
 
 export async function readPage(
   client: VideoReader,
@@ -147,6 +148,8 @@ export function Outbound({
   primary,
   metadata,
   authorize,
+  changed,
+  refreshPage,
 }: {
   option: External;
   reference: VideoReference;
@@ -155,15 +158,22 @@ export function Outbound({
   primary: boolean;
   metadata?: string;
   authorize: Authorize;
+  changed?: boolean;
+  /** Picker links already belong to the freshly admitted source page. */
+  refreshPage?: () => void;
 }) {
-  const [state, setState] = useState<'idle' | 'checking' | 'failed' | 'ready'>('idle');
+  const [state, setState] = useState<'idle' | 'checking' | 'failed' | 'ready' | 'changed'>(
+    changed ? 'changed' : 'idle',
+  );
+  const handoff = useRef(false);
   const request = useRef<AbortController | null>(null);
   const link = useRef<HTMLAnchorElement>(null);
   const o = { locale: locale as never };
   useLayoutEffect(() => {
     const retire = () => {
+      handoff.current = false;
       request.current?.abort();
-      setState('idle');
+      setState((value) => (value === 'failed' || value === 'changed' ? value : 'idle'));
     };
     const hidden = () => {
       if (document.hidden) retire();
@@ -175,7 +185,9 @@ export function Outbound({
     };
   }, []);
   useLayoutEffect(() => {
-    if (state === 'ready' && document.activeElement === document.body) link.current?.focus({ preventScroll: true });
+    if (state !== 'ready' || !handoff.current) return;
+    handoff.current = false;
+    if (document.activeElement === document.body) link.current?.focus({ preventScroll: true });
   }, [state]);
   const style =
     metadata !== undefined
@@ -204,7 +216,12 @@ export function Outbound({
       if (!controller.signal.aborted) setState('failed');
     }
   }
-  if (state === 'ready') {
+  useVisibleRead(option.key, !refreshPage && state === 'idle' ? 0 : null, () => void check());
+  function consumed() {
+    if (refreshPage) refreshPage();
+    else setState('idle');
+  }
+  if (refreshPage || state === 'ready') {
     const destination = watchAction(reference, option);
     return (
       <span className="grid min-w-0 gap-1">
@@ -214,9 +231,8 @@ export function Outbound({
           target="_blank"
           rel="noopener noreferrer"
           className={style}
-          onClick={() => window.setTimeout(() => setState('idle'), 0)}
-          onAuxClick={() => window.setTimeout(() => setState('idle'), 0)}
-          onBlur={() => setState('idle')}
+          onClick={() => window.setTimeout(consumed, 0)}
+          onAuxClick={() => window.setTimeout(consumed, 0)}
         >
           {label(
             (option.mode === 'youtube'
@@ -236,6 +252,8 @@ export function Outbound({
       </span>
     );
   }
+  if (state === 'idle' || (state === 'checking' && !handoff.current))
+    return <span role="status">{m.candidate_loading({}, o)}</span>;
   return (
     <>
       <button
@@ -243,8 +261,11 @@ export function Outbound({
         className={style}
         aria-busy={state === 'checking'}
         aria-disabled={state === 'checking'}
-        onClick={() => {
-          if (state !== 'checking') void check();
+        onClick={(event) => {
+          if (state !== 'checking') {
+            handoff.current = event.detail === 0 && event.currentTarget === document.activeElement;
+            void check();
+          }
         }}
       >
         {label(m.video_player_check({ host: option.host }, o) + ordinal)}
@@ -317,6 +338,7 @@ export function SourceStage(
             ordinal=""
             locale={locale}
             primary={option.mode === 'link'}
+            changed={retry}
             authorize={authorize}
           />
         </div>
@@ -367,6 +389,7 @@ export function SourceAction(
   props: ChoiceProps &
     Pick<ViewProps, 'correction'> & {
       active: boolean;
+      refreshPage: () => void;
       selected: boolean;
       pin: string | undefined;
       ordinal: string;
@@ -400,6 +423,7 @@ export function SourceAction(
             primary
             metadata={metadata}
             authorize={authorize}
+            refreshPage={props.refreshPage}
           />
         ) : (
           <button
@@ -450,6 +474,7 @@ export function SourceAction(
                   locale={locale}
                   primary={false}
                   authorize={authorize}
+                  refreshPage={props.refreshPage}
                 />
               )}
               {pin && <CopyLink key={pin} href={pin} label={m.video_player_copy_source({}, o) + ordinal} />}

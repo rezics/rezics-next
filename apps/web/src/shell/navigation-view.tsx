@@ -412,7 +412,7 @@ export function NavigationLink({
   // These creation routes use fixed, single-valued query contracts. Other
   // contributed addresses keep their exact native query and fragment.
   const query =
-    studioCreation(entry.id) || entry.id === 'templates.create'
+    studioCreation(entry.id) || entry.id === 'templates.create' || entry.id === 'blog.create'
       ? Object.fromEntries(new URLSearchParams(entry.path.split('?')[1]))
       : search;
   const path = query ? (entry.path.split('?')[0] as `/${string}`) : entry.path;

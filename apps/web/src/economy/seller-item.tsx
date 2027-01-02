@@ -8,6 +8,8 @@ import { AmountInput } from './amount-input';
 import { itemReview, pendingCommand, type SellerCommand } from './commands';
 import { EconomyFacts, EconomyNotice, EconomySection, EconomyTime, PageMoves } from './frame';
 import { ItemIdentity } from './item-identity';
+import { advanceListingRelease, type ListingRelease } from './listing-release';
+import { useReceiptStatus } from './receipt-status';
 import { MarketChoice } from './market-choice';
 import type { ItemViewData, SellerViewData } from './native';
 import { SellerChoice, type ChooseCopy } from './seller-choice';
@@ -173,6 +175,9 @@ export function SellerItemView({
   locale,
   canList,
   canCancel,
+  canPrice,
+  readAt,
+  readRelease,
   findItem,
   submit,
   readAccepted,
@@ -183,6 +188,9 @@ export function SellerItemView({
   locale: string;
   canList: boolean;
   canCancel: boolean;
+  canPrice: boolean;
+  readAt: number;
+  readRelease?: (itemId: string, signal: AbortSignal) => Promise<ListingRelease>;
   findItem: ChooseCopy;
   submit: SubmitEconomyCommand;
   readAccepted: (command: SellerCommand, listingId: string) => void;
@@ -198,6 +206,20 @@ export function SellerItemView({
   const inFlight = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
   const listing = owned?.listing ?? null;
+  const custody = useReceiptStatus(
+    owned,
+    readAt,
+    (item) =>
+      item.reserved &&
+      item.itemId === search.item &&
+      item.listing?.status === 'cancelled' &&
+      item.listing.listingId === search.cancelledListing &&
+      item.listing.itemId === item.itemId &&
+      item.listing.generation === item.generation,
+    readRelease && !pending && !sending
+      ? async (item, signal) => advanceListingRelease(item, await readRelease(item.itemId, signal))
+      : undefined,
+  );
   const listable = owned && !listing && owned.marketable && !owned.reserved;
   useLayoutEffect(() => {
     if (status && status !== 'accepted') feedback.current?.focus();
@@ -289,9 +311,22 @@ export function SellerItemView({
             <div className="space-y-3">
               <ListingFacts listing={listing} locale={locale} />
               {listing.status === 'cancelled' && owned?.reserved && (
-                <p className="text-sm text-muted-foreground" role="status">
-                  {m.economy_releasing_item()}
-                </p>
+                <>
+                  <p className="text-sm text-muted-foreground" role="status">
+                    {custody?.reserved === false ? m.economy_auction_item_released() : m.economy_releasing_item()}
+                  </p>
+                  {custody?.reserved === false && custody.marketable && canList && canPrice && (
+                    <Button
+                      className="ui-control-sm"
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => findItem(owned.itemId)}
+                    >
+                      {m.economy_prepare_listing()}
+                    </Button>
+                  )}
+                </>
               )}
               {status !== 'accepted' && canCancel && listing.status === 'open' && (
                 <Button

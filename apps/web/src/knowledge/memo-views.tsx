@@ -1,5 +1,7 @@
-import { useId, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Bookmark, BookmarkCheck, BookmarkPlus, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Bookmark, BookmarkCheck, BookmarkPlus, Pencil, Trash2 } from 'lucide-react';
+import { usePageResultFocus } from '@rezics/ui/hooks/use-page-result-focus';
+import { affectedViews } from './memo-view-review';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,7 +13,7 @@ import type { MemoCriteria } from './memo-return';
 import { memoViewName, memoViewNameKey, type MemoView } from './memo-views-access';
 import { memoViewCopy } from './memo-views-copy';
 import { sameCriteria, type MemoViewList } from './memo-view-list';
-import { knowledgeControl } from './workspace';
+import { knowledgeControl, KnowledgeDetails } from './workspace';
 
 type Props = {
   list: MemoViewList;
@@ -64,6 +66,113 @@ function criteriaText({ q, tag, alsoTag, from, until, pinned, tasks, order }: Me
     .join(' · ');
 }
 
+function ChangedViews({
+  list,
+  commit,
+  refresh,
+  keep,
+  edit,
+}: {
+  list: MemoViewList;
+  commit: () => void;
+  refresh: () => void;
+  keep: () => void;
+  edit: (original: MemoView | undefined, desired: MemoView) => void;
+}) {
+  const copy = memoViewCopy();
+  const change = list.comparison!;
+  const { base, items, proposal, latest, retry } = change;
+  const affected = affectedViews(base.views, items);
+  const removal = items.length < base.views.length;
+  const desired = affected.length === 1 && !removal ? affected[0] : undefined;
+  const current = latest?.views.find((view) => view.id === desired?.id);
+  const adding = items.length > base.views.length;
+  const editable =
+    latest &&
+    !retry &&
+    !proposal &&
+    desired &&
+    (adding
+      ? !current && latest.views.length < 24 && !latest.views.some((row) => sameCriteria(row.filters, desired.filters))
+      : !!current);
+  function rows(views: MemoView[]) {
+    const relevant = views.filter(
+      (row) =>
+        affected.some((target) => target.id === row.id) ||
+        (views === latest?.views &&
+          desired &&
+          (memoViewNameKey(row.name) === memoViewNameKey(desired.name) ||
+            (adding && sameCriteria(row.filters, desired.filters)))),
+    );
+    return relevant.length ? (
+      relevant.map((row) => (
+        <div key={row.id}>
+          <p className="font-medium">
+            {views.indexOf(row) + 1}. <bdi>{row.name}</bdi>
+          </p>
+          <p className="text-muted-foreground">{criteriaText(row.filters)}</p>
+        </div>
+      ))
+    ) : (
+      <p>{copy.absent}</p>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <p role="alert">{retry ? copy.uncertain : copy.changed}</p>
+      {latest ? (
+        <div className="space-y-1">
+          <h3 className="text-sm font-semibold">{copy.current}</h3>
+          {rows(latest.views)}
+        </div>
+      ) : (
+        <p role="alert">{m.rcv_failed()}</p>
+      )}
+      <div className="space-y-1">
+        <h3 className="text-sm font-semibold">{copy.proposal}</h3>
+        {removal ? (
+          <>
+            <p>
+              {copy.removeAction} · <bdi>{affected[0]?.name}</bdi>
+            </p>
+            <p className="text-muted-foreground">{copy.remove}</p>
+          </>
+        ) : (
+          rows(proposal ?? items)
+        )}
+      </div>
+      {change.failed && <p role="alert">{copy.failed}</p>}
+      <div className="flex flex-wrap gap-2">
+        {!latest && (
+          <Button type="button" variant="outline" className={knowledgeControl} onClick={refresh}>
+            {m.notes_workspace_refresh()}
+          </Button>
+        )}
+        {(retry || proposal) && (
+          <Button
+            type="button"
+            variant={removal ? 'destructive' : 'default'}
+            className={knowledgeControl}
+            onClick={commit}
+          >
+            {retry ? m.ctxw_retry_same() : removal ? copy.removeAction : copy.apply}
+          </Button>
+        )}
+        {editable && desired && (
+          <Button type="button" className={knowledgeControl} onClick={() => edit(current, desired)}>
+            {m.thread_edit_keep_editing()}
+          </Button>
+        )}
+        {latest && (
+          <Button type="button" variant="outline" className={knowledgeControl} onClick={keep}>
+            {copy.keep}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 type Edit = { view: MemoView; remove: boolean } | undefined;
 
 export function MemoViewButton({ list, filters, choose }: Props) {
@@ -73,12 +182,12 @@ export function MemoViewButton({ list, filters, choose }: Props) {
   const [editing, setEditing] = useState<Edit>();
   const [name, setName] = useState('');
   const [replace, setReplace] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const resultFocus = usePageResultFocus(list.access);
   const id = useId();
   const focus = useRef<HTMLInputElement>(null);
   const control = useRef<HTMLButtonElement | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  const reload = useRef<HTMLButtonElement>(null);
   const destination = useRef<string | undefined>(undefined);
   const returnToResults = useRef(false);
   const { access, views, status, writable } = list;
@@ -92,21 +201,36 @@ export function MemoViewButton({ list, filters, choose }: Props) {
   const canReplace = !!(editing && filters && !matched);
   const preview = editing && !(replace && canReplace) ? editing.view.filters : filters;
   const editingAllowed = !editing || views.some((view) => view.id === editing.view.id);
-  const busy = status === 'saving';
-  const uncertain = status === 'uncertain';
+  const busy = status === 'saving' || status === 'checking';
+  const { comparison } = list;
+  function rememberFocus() {
+    const source = document.activeElement;
+    if (source instanceof HTMLElement && panel.current?.contains(source)) resultFocus.capture(source);
+  }
+  useLayoutEffect(() => {
+    if (!open || busy || status === 'reading') return;
+    const target = destination.current && rows.current.get(destination.current);
+    const button = control.current;
+    resultFocus.settle(
+      comparison
+        ? panel.current
+        : button?.isConnected && !button.disabled
+          ? button
+          : target || focus.current || panel.current,
+    );
+  }, [open, busy, comparison, status]);
   const reset = (edit?: Edit) => {
     setEditing(edit);
     setName(edit?.view.name ?? '');
     setReplace(false);
-    setSaved(false);
   };
   // Editing hides the list. Return to the same row, or its neighbour after removal.
   const focusControl = () =>
     requestAnimationFrame(() => {
-      if (!access.current() || !reload.current?.isConnected) return;
+      if (!access.current() || !panel.current?.isConnected) return;
       const current = control.current;
       const row = destination.current && rows.current.get(destination.current);
-      const target = current?.isConnected && !current.disabled ? current : row || focus.current || reload.current;
+      const target = current?.isConnected && !current.disabled ? current : row || focus.current || panel.current;
       target.focus();
     });
   function start(view: MemoView, remove: boolean) {
@@ -121,11 +245,8 @@ export function MemoViewButton({ list, filters, choose }: Props) {
     });
   }
   async function commit(next?: MemoView[]) {
-    setSaved(false);
-    if (!(await list.save(next))) return;
-    reset();
-    setSaved(true);
-    focusControl();
+    rememberFocus();
+    if (await list.save(next)) reset();
   }
   function move(index: number, step: number, target: HTMLButtonElement) {
     const next = [...views];
@@ -156,9 +277,9 @@ export function MemoViewButton({ list, filters, choose }: Props) {
       void commit([...views, { id, name: clean, filters: preview }]);
     }
   }
-  function refresh() {
-    reset();
-    list.refresh();
+  async function refresh() {
+    rememberFocus();
+    if (await list.refresh()) reset();
   }
   return (
     <>
@@ -174,7 +295,7 @@ export function MemoViewButton({ list, filters, choose }: Props) {
           if (!access.current()) return;
           returnToResults.current = false;
           control.current = null;
-          if (!busy && !uncertain) reset();
+          if (!busy && !comparison && status !== 'failed') reset();
           setOpen(true);
         }}
       >
@@ -189,33 +310,59 @@ export function MemoViewButton({ list, filters, choose }: Props) {
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => (returnToResults.current || !access.current() ? false : (trigger.current ?? false))}
       >
-        <div className="min-w-0 space-y-3 text-sm wrap-anywhere">
-          {status === 'reading' ? (
+        <div ref={panel} tabIndex={-1} className="min-w-0 space-y-3 text-sm wrap-anywhere outline-none">
+          {status === 'reading' || status === 'checking' ? (
             <p role="status">{m.knowledge_private_preparing()}</p>
-          ) : status === 'unavailable' || status === 'conflict' || uncertain ? (
-            <div role="alert" className="space-y-2">
-              <p>
-                {uncertain ? copy.uncertain : status === 'conflict' ? copy.changed : m.knowledge_private_unavailable()}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {uncertain && (
-                  <Button type="button" className={knowledgeControl} onClick={() => void commit()}>
-                    {m.changes_retry()}
-                  </Button>
-                )}
-                <Button type="button" variant="outline" className={knowledgeControl} onClick={refresh}>
-                  {m.notes_workspace_refresh()}
-                </Button>
-              </div>
-            </div>
+          ) : status === 'unavailable' ? (
+            <>
+              <p role="alert">{m.rcv_failed()}</p>
+              <Button type="button" variant="outline" className={knowledgeControl} onClick={refresh}>
+                {m.notes_workspace_refresh()}
+              </Button>
+            </>
+          ) : comparison ? (
+            <ChangedViews
+              list={list}
+              commit={() => void commit()}
+              refresh={refresh}
+              keep={() => {
+                list.acceptCurrent();
+                reset();
+                focusControl();
+              }}
+              edit={(current, desired) => {
+                list.acceptCurrent();
+                reset(current && { view: current, remove: false });
+                const base = comparison.base.views.find((row) => row.id === desired.id);
+                setName(current && base?.name === desired.name ? current.name : desired.name);
+                setReplace(
+                  !!current &&
+                    !!base &&
+                    !sameCriteria(desired.filters, base.filters) &&
+                    !!filters &&
+                    sameCriteria(desired.filters, filters) &&
+                    !sameCriteria(current.filters, filters),
+                );
+                requestAnimationFrame(() => focus.current?.focus());
+              }}
+            />
           ) : (
             <>
               {busy ? (
                 <p role="status">{m.editor_preferences_saving()}</p>
               ) : status === 'failed' ? (
                 <p role="alert">{copy.failed}</p>
-              ) : saved ? (
-                <p role="status">{copy.saved}</p>
+              ) : status === 'matched' && !editing && !name ? (
+                list.canVerify ? (
+                  <KnowledgeDetails label={copy.matched}>
+                    <p>{copy.uncertain}</p>
+                    <Button className={knowledgeControl} type="button" variant="outline" onClick={() => void commit()}>
+                      {m.ctxw_retry_same()}
+                    </Button>
+                  </KnowledgeDetails>
+                ) : (
+                  <p role="status">{copy.matched}</p>
+                )
               ) : null}
               {editing?.remove ? (
                 <div className="space-y-2">
@@ -225,7 +372,7 @@ export function MemoViewButton({ list, filters, choose }: Props) {
                   <p>{copy.remove}</p>
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="destructive" onClick={submit} disabled={!writable}>
-                      {m.rcv_remove()}
+                      {copy.removeAction}
                     </Button>
                     <Button
                       type="button"
@@ -264,7 +411,6 @@ export function MemoViewButton({ list, filters, choose }: Props) {
                       value={name}
                       disabled={busy}
                       onChange={(e) => {
-                        setSaved(false);
                         setName(e.currentTarget.value);
                       }}
                     />
@@ -304,7 +450,7 @@ export function MemoViewButton({ list, filters, choose }: Props) {
                     </div>
                   </form>
                 )
-              ) : access.canWrite && !filters ? (
+              ) : access.canWrite && !filters && !views.length ? (
                 <p className="text-muted-foreground">{copy.hint}</p>
               ) : null}
               {!editing && (
@@ -313,19 +459,6 @@ export function MemoViewButton({ list, filters, choose }: Props) {
                     <span className="text-sm text-muted-foreground">
                       {views.length ? views.length + ' / 24' : m.rcv_empty()}
                     </span>
-                    <Button
-                      ref={reload}
-                      type="button"
-                      size="icon"
-                      aria-label={m.notes_workspace_refresh()}
-                      title={m.notes_workspace_refresh()}
-                      className="ui-touch-target"
-                      variant="ghost"
-                      onClick={refresh}
-                      disabled={busy}
-                    >
-                      <RefreshCw aria-hidden />
-                    </Button>
                   </div>
                   <ul className="divide-y divide-border">
                     {views.map((view, index) => (
@@ -392,8 +525,8 @@ export function MemoViewButton({ list, filters, choose }: Props) {
                               size="icon"
                               variant="ghost"
                               className="ui-touch-target"
-                              aria-label={m.rcv_remove() + ' · ' + view.name}
-                              title={m.rcv_remove()}
+                              aria-label={copy.removeAction + ' · ' + view.name}
+                              title={copy.removeAction}
                               disabled={!writable}
                               onClick={() => start(view, true)}
                             >

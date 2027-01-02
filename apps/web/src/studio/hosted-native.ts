@@ -15,6 +15,10 @@ import {
   hostedRootAppendRequest,
   hostedPublicationPointRequest,
   hostedBindLanguage,
+  hostedChapterWindowPage,
+  hostedChapterWindowRequest,
+  type HostedChapterWindowPage,
+  type HostedChapterWindowRequest,
   hostedDraftLanguageMetadata,
   hostedDraftLanguageRequest,
   hostedDraftLanguagePage,
@@ -68,6 +72,10 @@ export function createHostedBookNative(
   HostedRootAppendNative &
   HostedDraftPointNative &
   HostedPublicationPointNative & {
+    readChapterWindow(
+      input: HostedChapterWindowRequest,
+      signal: AbortSignal,
+    ): Promise<StudioResult<HostedChapterWindowPage>>;
     readDraftBody(input: HostedDraftBodyRequest, signal: AbortSignal): Promise<StudioResult<DocumentSnapshot>>;
     readDraftLanguages(
       input: HostedDraftLanguageRequest,
@@ -123,6 +131,11 @@ export function createHostedBookNative(
         }),
       );
       if (signal.aborted) return missing();
+      if (
+        (response.status === 400 || response.status === 409 || response.status === 412) &&
+        response.response?.headers.has('Retry-After')
+      )
+        return missing();
       if (response.status === 400 || response.status === 409)
         return hostedFailure('stale', 'This outline continuation is no longer valid. Reopen the exact book version.');
       if (response.error || response.status !== 200) return failure(response.status, false);
@@ -245,6 +258,7 @@ export function createHostedBookNative(
       if (signal.aborted) return unavailableHistory();
       if (response.status === 401 || response.status === 403)
         return hostedFailure('denied', 'Your current session cannot browse this book history. Reopen the book.');
+      if (response.status !== 200 && response.response?.headers.has('Retry-After')) return unavailableHistory();
       if (response.status === 400 || response.status === 409)
         return hostedFailure('stale', 'This history continuation is no longer valid. Restart history.');
       if (response.error || response.status !== 200) return unavailableHistory();
@@ -283,6 +297,7 @@ export function createHostedBookNative(
       if (signal.aborted) return listUnavailable();
       if (response.status === 401 || response.status === 403 || response.status === 404)
         return hostedFailure('denied', m.arc_entry_books_denied({}, options));
+      if (response.status !== 200 && response.response?.headers.has('Retry-After')) return listUnavailable();
       if (cursor !== null && (response.status === 400 || response.status === 409))
         return hostedFailure('stale', m.arc_entry_books_page_stale({}, options));
       if ([400, 409, 412, 413, 422].includes(response.status))
@@ -390,6 +405,46 @@ export function createHostedBookNative(
           body: bodyFromHostedTarget(target),
         });
         return body && !signal.aborted ? { ok: true, value: body } : unavailable();
+      } catch {
+        return unavailable();
+      }
+    },
+    async readChapterWindow(input, signal) {
+      const parsed = v.safeParse(hostedChapterWindowRequest, input);
+      if (!parsed.success) return hostedFailure('invalid', m.studio_book_rejected({}, options));
+      const { catalogueId, revisionId, expectedViewer, query } = parsed.output;
+      const owner = await readOwn(expectedViewer.accountId, catalogueId, signal, expectedViewer);
+      if (!owner.ok) return owner;
+      if (owner.value.item.headRevisionId !== revisionId)
+        return hostedFailure('stale', m.studio_book_stale({}, options));
+      try {
+        const response = await client.hostedCatalogues({ id: catalogueId }).outline.chapters.get({
+          query: {
+            revisionId,
+            ...('around' in query
+              ? query
+              : {
+                  ...('fromChapter' in query
+                    ? { fromChapter: String(query.fromChapter) }
+                    : { throughChapter: String(query.throughChapter) }),
+                  ...(query.search && { search: query.search }),
+                }),
+          },
+          fetch: fetchOptions(signal),
+        });
+        if (signal.aborted) return unavailable();
+        if (response.error || response.status !== 200) return failure(response.status, false);
+        const page = v.safeParse(hostedChapterWindowPage, response.data);
+        if (!page.success || page.output.catalogueId !== catalogueId || page.output.revisionId !== revisionId)
+          return unavailable();
+        const { items, firstChapter, lastChapter } = page.output;
+        if ('around' in query && !items.some((item) => item.occurrenceId === query.around)) return failure(404, false);
+        if (
+          ('fromChapter' in query && firstChapter !== query.fromChapter) ||
+          ('throughChapter' in query && lastChapter !== query.throughChapter)
+        )
+          return unavailable();
+        return { ok: true, value: page.output };
       } catch {
         return unavailable();
       }

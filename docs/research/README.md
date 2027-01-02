@@ -65,4 +65,4 @@ REZICS decision. [Engineering reference](../engineering/README.md) · [How to co
 - **Which example represents the task?** Follow [application entry points](engineering/storybook-browse.md)
   to [shared components in Storybook](engineering/storybook-directory.md).
 
-[Browse all studies by topic](https://handbook.rezics.com/research/#reports)
+[Browse all studies by topic](https://handbook.rezics.dev/research/#reports)

@@ -1,12 +1,16 @@
 import type { SteamShortcutDesktopApi } from './steam-shortcuts';
+import type { GamePackApi } from './game-pack';
 import type { ManualModApi, PortableModApi } from './manual-mods';
 import type { ProtectedGameDesktopApi } from './protected-game';
 import type { CataloguePage } from './library-cloud';
 import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
+  FootprintExport,
   CreativeToolsApi,
   GameServerApi,
+  GameVerification,
+  GameVerificationProgress,
   DestinationId,
   CatalogInstallPreview,
   Instance,
@@ -16,6 +20,7 @@ import type {
   LaunchReport,
   LaunchIssue,
   LauncherReleaseActivation,
+  LibraryActivation,
   LauncherReleaseActivationResult,
   LocalInstanceInput,
   LocalGameSettingsPatch,
@@ -112,6 +117,8 @@ import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktop
 import type { ThunderstoreApi } from './thunderstore';
 import type { ResourceBridge } from './resource-api';
 
+export type GameDiagnostics = { enabled: boolean; permitted: boolean; online: boolean };
+
 export type DesktopApi = GameServerApi &
   ResourceBridge &
   CreativeToolsApi &
@@ -120,6 +127,7 @@ export type DesktopApi = GameServerApi &
   ProtectedGameDesktopApi &
   CloudBridge &
   TaskHubApi &
+  GamePackApi &
   ManualModApi &
   PortableModApi &
   MarketplaceApi &
@@ -136,6 +144,9 @@ export type DesktopApi = GameServerApi &
   VisualNovelCatalogDesktopApi &
   Omit<
     LauncherApi,
+    | 'verifyOpenSourceGame'
+    | 'reviewGameStorage'
+    | 'applyGameStorage'
     | 'searchVisualNovelCatalog'
     | 'importMod'
     | 'installMod'
@@ -170,6 +181,8 @@ export type DesktopApi = GameServerApi &
     | 'exportFootprints'
     | 'launchDiagnosticText'
   > & {
+    readGameDiagnostics(accountId: string): Promise<GameDiagnostics>;
+    setGameDiagnostics(accountId: string, enabled: boolean): Promise<GameDiagnostics>;
     previewCatalogInstall(ref: ReleaseRef, instanceId?: string): Promise<CatalogInstallPreview>;
     installReviewedCatalogPackage(
       ref: ReleaseRef,
@@ -177,18 +190,28 @@ export type DesktopApi = GameServerApi &
       attemptId: string,
       instanceId?: string,
     ): Promise<boolean>;
-    installOpenSourceRelease(review: ReleaseRef & { revision: string }, attemptId: string): Promise<Instance | false>;
+    installOpenSourceRelease(
+      review: ReleaseRef & { revision: string },
+      attemptId: string,
+      fromTransfer?: boolean,
+    ): Promise<Instance | false>;
     resolveReleaseActivation(activation: LauncherReleaseActivation): Promise<LauncherReleaseActivationResult>;
     installReleaseActivation(
       activation: LauncherReleaseActivation,
       revision: string,
       attemptId: string,
+      fromTransfer?: boolean,
     ): Promise<Instance | false>;
     cancelPackageInstall(attemptId: string): Promise<boolean>;
     listOverlayExtensions(): Promise<InstalledOverlayExtension[]>;
     reorderOverlayExtensions(packageIds: string[], orderRevision: string): Promise<void>;
     repairOverlayExtension(packageId: string, revision: string): Promise<void>;
-    exportFootprints(): Promise<boolean>;
+    exportFootprints(): Promise<FootprintExport | null>;
+    reviewGameStorage(
+      id: string,
+      action: import('@rezics/launcher-contract').GameStorageAction,
+    ): Promise<import('@rezics/launcher-contract').GameStorageReview | null>;
+    applyGameStorage(revision: string): Promise<void>;
     importInstance(input: LocalInstanceInput): Promise<Awaited<ReturnType<LauncherApi['importInstance']>>>;
     reviewLocalGameLocations(id: string, patch: LocalGameSettingsPatch, revision: string): Promise<LocationReview>;
     updateLocalGameSettings(
@@ -277,13 +300,17 @@ export type DesktopApi = GameServerApi &
     onMinecraftSignInChanged(listener: () => void): () => void;
     onMinecraftDownloadSourceChanged(listener: () => void): () => void;
     onMinecraftPreparation(listener: (preparation: MinecraftPreparation) => void): () => void;
+    verifyOpenSourceGame(instanceId: string, attemptId: string): Promise<GameVerification | null>;
+    cancelGameVerification(attemptId: string): Promise<void>;
+    onGameVerificationProgress(listener: (attemptId: string, progress: GameVerificationProgress) => void): () => void;
     onPackageInstallProgress(listener: (attemptId: string, progress: PackageInstallProgress) => void): () => void;
     onAutomaticBackup(listener: (instanceId: string, status: AutomaticBackupStatus) => void): () => void;
     onLaunchReportChanged(listener: (instanceId: string) => void): () => void;
-    onReleaseActivation(listener: (activation: LauncherReleaseActivation) => void): () => void;
+    onReleaseActivation(listener: (activation: LibraryActivation) => void): () => void;
     onInstalledChanged(listener: (archivedInstanceIds?: readonly string[]) => void): () => void;
     onSaveHistoryChanged(listener: (instanceId: string) => void): () => void;
     onModFolderChanged(listener: (instanceId: string) => void): () => void;
+    onExtensionActivityChanged(listener: () => void): () => void;
     onExtensionsChanged(listener: () => void): () => void;
     onFootprintRecordingChanged(listener: () => void): () => void;
   };
@@ -298,6 +325,7 @@ export type DesktopRpc = Omit<
   | 'onMinecraftSignInChanged'
   | 'onMinecraftDownloadSourceChanged'
   | 'onMinecraftPreparation'
+  | 'onGameVerificationProgress'
   | 'onPackageInstallProgress'
   | 'onAutomaticBackup'
   | 'onLaunchReportChanged'
@@ -305,6 +333,7 @@ export type DesktopRpc = Omit<
   | 'onInstalledChanged'
   | 'onSaveHistoryChanged'
   | 'onModFolderChanged'
+  | 'onExtensionActivityChanged'
   | 'onExtensionsChanged'
   | 'onFootprintRecordingChanged'
 >;
@@ -318,12 +347,15 @@ export const overlayPreferencesChannel = 'rezics-library:overlay-preferences';
 export const minecraftSignInChannel = 'rezics-library:minecraft-sign-in';
 export const minecraftDownloadSourceChannel = 'rezics-library:minecraft-download-source';
 export const minecraftPreparationChannel = 'rezics-library:minecraft-preparation';
+export const gameVerificationProgressChannel = 'rezics-library:game-verification-progress';
 export const packageInstallProgressChannel = 'rezics-library:package-install-progress';
 export const automaticBackupChannel = 'rezics-library:automatic-backup';
 export const launchReportChangedChannel = 'rezics-library:launch-report-changed';
+export const windowPickerLocaleChannel = 'rezics-library:window-picker-locale';
 export const releaseActivationChannel = 'rezics-library:release-activation';
 export const installedChangedChannel = 'rezics-library:installed-changed';
 export const saveHistoryChangedChannel = 'rezics-library:save-history-changed';
 export const modFolderChangedChannel = 'rezics-library:mod-folder-changed';
+export const extensionActivityChannel = 'rezics-library:extension-activity';
 export const extensionsChangedChannel = 'rezics-library:extensions-changed';
 export const footprintRecordingChangedChannel = 'rezics-library:footprint-recording-changed';

@@ -65,11 +65,13 @@ import type { RealmParticipationCheck } from '../community/participation.ts';
 import { prepareManuscriptUpload } from './manuscript-media.ts';
 import { knowledgeMediaReservationParent } from './knowledge-media-read.ts';
 import { InvalidMediaClaimError, MediaUnavailableError } from './media-errors.ts';
+import { blogImageWriter } from './pages/publication/media.ts';
 import type { ZoneImageAccess } from './zone-presentation-media.ts';
 
 type BrowserImagePurpose =
   | 'post-image'
   | 'knowledge-image'
+  | 'blog-image'
   | 'manuscript-image'
   | 'avatar'
   | 'realm-icon'
@@ -283,6 +285,8 @@ export async function reserveMedia(
   if (newThreadTarget && newThreadTarget.route !== r) throw new TypeError('Invalid media target route');
   const avatar = input.purpose === 'avatar';
   const knowledge = input.purpose === 'knowledge-image';
+  const blog = input.purpose === 'blog-image';
+  if (blog && (newThreadTarget || !owner.scopes.includes('media:create'))) throw new GrantDeniedError();
   const manuscript = input.purpose === 'manuscript-image';
   if (manuscript && (newThreadTarget || !owner.scopes.includes('media:create'))) throw new GrantDeniedError();
   const ownerResource = { route: route(owner.accountId), id: owner.accountId };
@@ -295,7 +299,7 @@ export async function reserveMedia(
   if (avatar && (containerId !== owner.accountId || owner.clientId !== 'rezics-website' || newThreadTarget))
     throw new GrantDeniedError();
   if (
-    (input.purpose !== 'post-image' && !knowledge && !manuscript && !avatar && !realm && !zone) ||
+    (input.purpose !== 'post-image' && !knowledge && !blog && !manuscript && !avatar && !realm && !zone) ||
     !imageTypes.has(input.mediaType)
   )
     throw new TypeError('Invalid media purpose or type');
@@ -325,7 +329,7 @@ export async function reserveMedia(
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   let placeRead: AccessCheck | undefined;
   let subjectCheck: Awaited<ReturnType<typeof prepareThreadSubjectReferences>> | undefined;
-  let knowledgeUpdate: AccessCheck | undefined;
+  let documentUpdate: AccessCheck | undefined;
   let manuscriptOwner: Awaited<ReturnType<typeof prepareManuscriptUpload>> | undefined;
   const place = publication ? { route: route(publication.placeId), id: publication.placeId } : undefined;
   const base = parentCreationAuthorization({
@@ -341,15 +345,16 @@ export async function reserveMedia(
             ? 'realm:manage'
             : 'media:create',
     parent: {
-      resource: knowledge ? ownerResource : (place ?? { route: r, id: containerId }),
+      resource: knowledge || blog ? ownerResource : (place ?? { route: r, id: containerId }),
       async validate(client, time) {
         if (manuscript) return !!manuscriptOwner && manuscriptOwner(client);
         if (zone) return dependencies.zoneImages!.writable(client, { route: r, id: containerId });
+        if (blog) return !!documentUpdate && (await documentUpdate(client, time));
         if (knowledge)
           return (
             (await knowledgeMediaReservationParent(client, containerId, owner.accountId)) &&
-            !!knowledgeUpdate &&
-            (await knowledgeUpdate(client, time))
+            !!documentUpdate &&
+            (await documentUpdate(client, time))
           );
         if (realm)
           return (
@@ -423,8 +428,8 @@ export async function reserveMedia(
         manuscriptOwner = await prepareManuscriptUpload(dependencies, actor, containerId, context.deadline, attempt);
         return base.prepare!(attempt);
       }
-      if (knowledge) {
-        knowledgeUpdate = await accessCheck(
+      if (knowledge || blog) {
+        documentUpdate = await accessCheck(
           dependencies.access,
           actor,
           'account:update',
@@ -529,11 +534,17 @@ export async function reserveMedia(
     },
     async authorize(tx, attempt, evidence) {
       const mode = await base.authorize(tx, attempt, evidence);
+      if (
+        blog &&
+        (!(await documentUpdate?.(tx, attempt.time)) ||
+          !(await blogImageWriter(tx, owner, containerId, attempt.time, true)))
+      )
+        throw new GrantDeniedError();
       if (manuscript && !(await manuscriptOwner?.(tx, true))) throw new GrantDeniedError();
       if (
         knowledge &&
-        (!knowledgeUpdate ||
-          !(await knowledgeUpdate(tx, attempt.time)) ||
+        (!documentUpdate ||
+          !(await documentUpdate(tx, attempt.time)) ||
           !(await knowledgeMediaReservationParent(tx, containerId, owner.accountId, true)))
       )
         throw new GrantDeniedError();
@@ -675,7 +686,7 @@ export async function completeMedia(
   );
   let realmManagement: AccessCheck | null = null;
   let zoneConfiguration: AccessCheck | null = null;
-  let knowledgeOwnerUpdate: AccessCheck | null = null;
+  let documentOwnerUpdate: AccessCheck | null = null;
   let manuscriptOwner: Awaited<ReturnType<typeof prepareManuscriptUpload>> | undefined;
   const authorization: CommandAuthorization = {
     ...base,
@@ -686,8 +697,8 @@ export async function completeMedia(
         initial?.purpose === 'manuscript-image'
           ? await prepareManuscriptUpload(dependencies, actor, body.containerId, context.deadline, attempt)
           : undefined;
-      knowledgeOwnerUpdate =
-        initial?.purpose === 'knowledge-image'
+      documentOwnerUpdate =
+        initial?.purpose === 'knowledge-image' || initial?.purpose === 'blog-image'
           ? await accessCheck(
               dependencies.access,
               actor,
@@ -725,6 +736,7 @@ export async function completeMedia(
         !row ||
         (row.purpose !== 'post-image' &&
           row.purpose !== 'knowledge-image' &&
+          row.purpose !== 'blog-image' &&
           row.purpose !== 'manuscript-image' &&
           row.purpose !== 'avatar' &&
           row.purpose !== 'realm-icon' &&
@@ -742,11 +754,17 @@ export async function completeMedia(
       )
         throw new GrantDeniedError();
       if (row.purpose === 'manuscript-image' && !(await manuscriptOwner?.(tx, true))) throw new GrantDeniedError();
+      if (
+        row.purpose === 'blog-image' &&
+        (!(await documentOwnerUpdate?.(tx, attempt.time)) ||
+          !(await blogImageWriter(tx, owner, body.containerId, attempt.time, true)))
+      )
+        throw new GrantDeniedError();
       if (row.purpose === 'knowledge-image') {
         if (
           partitionOf(route(owner.accountId)) !== partitionOf(r) ||
-          !knowledgeOwnerUpdate ||
-          !(await knowledgeOwnerUpdate(tx, attempt.time)) ||
+          !documentOwnerUpdate ||
+          !(await documentOwnerUpdate(tx, attempt.time)) ||
           !(await knowledgeMediaReservationParent(tx, body.containerId, owner.accountId, true))
         )
           throw new GrantDeniedError();
@@ -834,6 +852,12 @@ export async function readReservation(
           (expected !== undefined && JSON.stringify(current) !== JSON.stringify(expected))
         )
           return null;
+        if (
+          current.purpose === 'blog-image' &&
+          (!current.container_id ||
+            !(await blogImageWriter(client, actor, current.container_id, await mintReadTime(client), false)))
+        )
+          return null;
         return (await check(client)) ? current : null;
       },
       {
@@ -895,6 +919,7 @@ function reservationMetadata(mediaId: MediaId, row: Row): MediaMetadata | null {
   if (
     (row.purpose === 'post-image' ||
       row.purpose === 'knowledge-image' ||
+      row.purpose === 'blog-image' ||
       row.purpose === 'manuscript-image' ||
       row.purpose === 'avatar' ||
       row.purpose === 'realm-icon' ||
@@ -1019,7 +1044,7 @@ export function decideDownload(
   dependencies: MediaDependencies,
   mediaId: MediaId,
   actor: Actor,
-  variant: DownloadVariant,
+  variant: DownloadVariant | 'blog',
 ): Promise<DownloadDecision> {
   return downloadMedia(
     dependencies,

@@ -17,6 +17,28 @@ type Follow = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['follows']>
 function edge(owner: string, row: Follow) {
   const { ownerId, state, reason, targetId, targetType, target, updatedAt, audience } = row;
   if (ownerId !== owner || !targetId || (state !== 'following' && state !== 'unfollowed')) throw invalid();
+  const destination = row.destination;
+  if (targetType === 'page' || destination?.kind === 'page') {
+    if (targetType !== 'page' || !Value.Check(id, targetId)) throw invalid();
+    const item = { state, reason, targetId, targetType, updatedAt, audience };
+    if (!target || !destination || destination.kind === 'unavailable')
+      return { ...item, target: null, destination: null };
+    if (
+      destination.kind !== 'page' ||
+      destination.pageId !== targetId ||
+      !('id' in target) ||
+      target.id !== targetId ||
+      !('type' in target) ||
+      target.type !== 'page' ||
+      typeof target.label !== 'string'
+    )
+      throw invalid();
+    return {
+      ...item,
+      target: { id: targetId, type: 'page', label: target.label },
+      destination: { kind: 'page', pageId: targetId },
+    };
+  }
   const label = target && 'label' in target ? target.label : null;
   return {
     state,
@@ -42,6 +64,7 @@ const followKind = t.Union([
   t.Literal('realm_category'),
   t.Literal('collection'),
   t.Literal('zone'),
+  t.Literal('page'),
 ]);
 
 export function followTools(context: AgentContext) {
@@ -94,7 +117,7 @@ export function followTools(context: AgentContext) {
     ),
     tool(
       'follow_list',
-      'List one private page of active follows, including unavailable targets. Filter by kind before paging. Accounts use their Subject targetId for follow commands.',
+      'List one private page of active follows, including unavailable targets. Filter by kind before paging. Accounts use their Subject targetId. Use a disclosed Page destination for page_read.',
       t.Object({ kind: t.Optional(followKind), cursor }, closed),
       async ({ kind, cursor }) => {
         const selection =

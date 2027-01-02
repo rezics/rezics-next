@@ -165,8 +165,14 @@ export function groupArtifacts(
 
 export type ArtifactRequest = { signal?: AbortSignal | undefined; fetcher?: typeof fetch | undefined };
 
-/** Keep signed redirect destinations private. Only a successful response body reaches the local verifier. */
-async function openStream(source: ArtifactSource, fetcher: typeof fetch, signal: AbortSignal) {
+/** Keep signed redirects private. An offset opts in to range handling, including a 416 response. */
+async function openArtifact(
+  source: ArtifactSource,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+  offset?: number,
+  end?: number,
+) {
   let url = new URL(source.url);
   for (let hop = 0; hop < 6; hop++) {
     signal.throwIfAborted();
@@ -176,8 +182,17 @@ async function openStream(source: ArtifactSource, fetcher: typeof fetch, signal:
       credentials: 'omit',
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
+      ...(offset !== undefined && {
+        headers: {
+          'Accept-Encoding': 'identity',
+          ...((offset > 0 || end !== undefined) && { Range: `bytes=${offset}-${end === undefined ? '' : end - 1}` }),
+        },
+      }),
     });
-    if (response.status === 200 && response.body && !response.redirected) return response.body;
+    if (!response.redirected) {
+      if (response.status === 200 && response.body) return response;
+      if (offset !== undefined && (response.status === 206 || response.status === 416)) return response;
+    }
     await response.body?.cancel();
     const location = response.headers.get('location');
     if (
@@ -202,6 +217,9 @@ async function openStream(source: ArtifactSource, fetcher: typeof fetch, signal:
 /** Verifiers signal a content mismatch with this error. Local staging failures never trigger another request. */
 export class ArtifactVerificationError extends Error {}
 
+/** Retriable source failures are distinct from a failed content digest in task history. */
+export class ArtifactTransferError extends ArtifactVerificationError {}
+
 /** Consumer must finish verifying each attempt before returning. It owns any temporary output across retries. */
 export async function consumeArtifact<T>(
   artifact: PublishedArtifact,
@@ -223,7 +241,7 @@ export async function consumeArtifact<T>(
       if (sources.length > 1) idle = setTimeout(() => stalled.abort(), 30_000);
     }
     waitForData();
-    const body = await openStream(source, options.fetcher ?? fetch, attempt).catch(() => undefined);
+    const body = (await openArtifact(source, options.fetcher ?? fetch, attempt).catch(() => undefined))?.body;
     clearTimeout(idle);
     if (!body) continue;
     if (attempt.aborted) {
@@ -291,4 +309,198 @@ export async function downloadVerifiedBytes(
       throw new ArtifactVerificationError('The artifact does not match the published size and digest.');
     return { bytes, source };
   });
+}
+
+/** The caller exclusively owns an unpublished file. Prefixes are speculative until the full digest matches. */
+export type ResumableArtifactFile = {
+  readonly bytes: number;
+  write(data: Uint8Array, position: number, source: ArtifactSource): Promise<void>;
+  verify(): Promise<boolean>;
+  reset(): Promise<void>;
+};
+type ArtifactWindow = Pick<ResumableArtifactFile, 'bytes' | 'write' | 'reset'>;
+
+function responseWindow(response: Response, offset: number, size: number, stop?: number) {
+  // HTTP ranges count representation bytes. Fetch may otherwise transparently decode them.
+  const encoding = response.headers.get('content-encoding');
+  if (encoding !== null && encoding.toLowerCase() !== 'identity') return;
+  const range = response.headers.get('content-range');
+  let start = 0;
+  let end = size;
+  if (response.status === 206) {
+    const match = /^bytes (\d+)-(\d+)\/(\d+)$/iu.exec(range ?? '');
+    if ((!offset && stop === undefined) || !match || Number(match[1]) !== offset || Number(match[3]) !== size) return;
+    start = offset;
+    const last = Number(match[2]);
+    if (!Number.isSafeInteger(last) || last < start || last >= size) return;
+    end = last + 1;
+  } else if (response.status !== 200 || range !== null) return;
+  if (stop !== undefined && (response.status !== 206 || end > stop)) return;
+  const length = response.headers.get('content-length');
+  if (length !== null && (!/^\d+$/u.test(length) || Number(length) !== end - start)) return;
+  return { start, end };
+}
+
+// Count network inactivity only. A slow disk write or a long, progressing download is not a stalled request.
+async function receiveWindow(
+  source: ArtifactSource,
+  size: number,
+  offset: number,
+  file: ArtifactWindow,
+  options: ArtifactRequest,
+  end?: number,
+) {
+  const idle = new AbortController();
+  const signal = options.signal ? AbortSignal.any([idle.signal, options.signal]) : idle.signal;
+  async function receive<T>(read: () => Promise<T>): Promise<T> {
+    options.signal?.throwIfAborted();
+    const timer = setTimeout(() => idle.abort(), 30_000);
+    try {
+      const result = await read();
+      signal.throwIfAborted();
+      return result;
+    } catch {
+      options.signal?.throwIfAborted();
+      if (idle.signal.aborted) throw new ArtifactTransferError('The artifact transfer stalled.');
+      throw new ArtifactTransferError('The artifact transfer failed.');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const response = await receive(() => openArtifact(source, options.fetcher ?? fetch, signal, offset, end));
+  const window = responseWindow(response, offset, size, end);
+  if (!window || !response.body) {
+    await response.body?.cancel().catch(() => {});
+    return;
+  }
+  const reader = response.body.getReader();
+  const stop = () => void reader.cancel().catch(() => {});
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    let position = window.start;
+    while (true) {
+      const next = await receive(async () => {
+        // Empty chunks do not restart the wait for data.
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done || chunk.value.byteLength) return chunk;
+        }
+      });
+      if (next.done) break;
+      if (next.value.byteLength > window.end - position) {
+        if (file.bytes === size) await file.reset();
+        // A malformed suffix must not strand a retained prefix on a single mirror.
+        return;
+      }
+      await file.write(next.value, position, source);
+      position += next.value.byteLength;
+    }
+    if (position !== window.end) throw new ArtifactTransferError('The artifact transfer is incomplete.');
+    if (file.bytes !== position) throw new Error('The download position changed during transfer.');
+    return window;
+  } finally {
+    signal.removeEventListener('abort', stop);
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+/** Distinguish broken transfers from origins that cannot serve a range. Only the latter
+ * warrant starting over on a retained file. The caller must verify the complete file. */
+export async function fillArtifactGap(
+  artifact: PublishedArtifact,
+  options: ArtifactRequest,
+  file: ArtifactWindow,
+  end: number,
+): Promise<'filled' | 'unsupported' | 'interrupted'> {
+  if (
+    !Number.isSafeInteger(end) ||
+    end > artifact.size ||
+    !Number.isSafeInteger(file.bytes) ||
+    file.bytes < 0 ||
+    file.bytes > end
+  )
+    throw new Error('Invalid game file range.');
+  let interrupted = false;
+  for (const source of artifactSources(artifact)) {
+    let short = 0;
+    while (file.bytes < end) {
+      options.signal?.throwIfAborted();
+      try {
+        const window = await receiveWindow(source, artifact.size, file.bytes, file, options, end);
+        if (!window) break;
+        short = window.end - window.start < 64 * 1024 ? short + 1 : 0;
+        if (short >= 8) break;
+      } catch (error) {
+        options.signal?.throwIfAborted();
+        if (!(error instanceof ArtifactVerificationError)) throw error;
+        interrupted = true;
+        break;
+      }
+    }
+    if (file.bytes === end) return 'filled';
+  }
+  return interrupted ? 'interrupted' : 'unsupported';
+}
+
+/** Stream an exact reviewed artifact into persistent staging. Only a whole-file verification can finish. */
+export async function resumeArtifact(
+  artifact: PublishedArtifact,
+  options: ArtifactRequest,
+  file: ResumableArtifactFile,
+) {
+  const sources = artifactSources(artifact);
+  const { size } = artifact;
+  const mismatch = new ArtifactVerificationError('The artifact does not match the published size and digest.');
+  let failure = new ArtifactVerificationError('Artifact download failed.');
+  options.signal?.throwIfAborted();
+  if (!Number.isSafeInteger(file.bytes) || file.bytes < 0 || file.bytes > size)
+    throw new Error('The partial download has an invalid size.');
+  for (const source of sources) {
+    // A request can fail after delivering the last byte. A range starting at size is never useful.
+    if (file.bytes === size) {
+      if (await file.verify()) return;
+      await file.reset();
+    }
+    // A mirror can ignore Range, reject it, or cap the suffix. Allow one clean retry and
+    // bound repeated tiny responses without imposing a maximum artifact or transfer duration.
+    let offset = file.bytes;
+    let canRestart = offset > 0;
+    let shortRanges = 0;
+    while (true) {
+      options.signal?.throwIfAborted();
+      try {
+        const window = await receiveWindow(source, size, offset, file, options);
+        if (window && window.end < size) {
+          shortRanges = window.end - window.start < 64 * 1024 ? shortRanges + 1 : 0;
+          if (shortRanges >= 8) {
+            if (!canRestart) throw new ArtifactTransferError('The source returned too many short ranges.');
+            canRestart = false;
+            offset = 0;
+          } else offset = window.end;
+          continue;
+        }
+        if (window) {
+          if (await file.verify()) return;
+          await file.reset();
+          failure = mismatch;
+          // A mixed prefix failed verification. Try the finishing source alone once.
+          if (!window.start) break;
+        } else {
+          failure = new ArtifactTransferError('The source did not return the requested file range.');
+        }
+        if (!canRestart) break;
+        canRestart = false;
+        offset = 0;
+      } catch (error) {
+        options.signal?.throwIfAborted();
+        if (!(error instanceof ArtifactVerificationError)) throw error;
+        failure = error;
+        break;
+      }
+    }
+  }
+  options.signal?.throwIfAborted();
+  throw failure;
 }

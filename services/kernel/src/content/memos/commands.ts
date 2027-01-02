@@ -110,6 +110,7 @@ export async function changeMemo(
   owner: string,
   input: Change,
   context: KnowledgeCommandContext,
+  receiptOnly = false,
 ) {
   const viewer = personalOwner(actor, owner);
   const { route } = viewer;
@@ -193,6 +194,13 @@ export async function changeMemo(
         .digest(),
     },
   };
+  // Checking an interrupted import must never create a memo after the local source changed.
+  if (receiptOnly) {
+    if (change.kind !== 'create') throw new KnowledgeInvalidInputError();
+    const replay = await preflightCommandReceipt<Receipt>(deps.pool, options);
+    if (!replay) throw new KnowledgeNotFoundError();
+    return replay;
+  }
   let disclose: Awaited<ReturnType<typeof prepareMemoLinks>> | undefined;
   if (link && 'add' in link) {
     // A previously accepted link may since have disappeared. Its receipt carries no Subject or body.

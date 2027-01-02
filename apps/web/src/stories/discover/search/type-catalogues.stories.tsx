@@ -44,7 +44,13 @@ function entries(
     ...(genre && { genre: reviewGenres[index % 3]! }),
   }));
 }
-export const Games = catalogue(reviewMedia.filter((entry) => entry.type === 'schema:VideoGame'));
+export const Games = catalogue(
+  reviewMedia.filter((entry) => entry.type === 'schema:VideoGame').map((entry, index) => ({
+    ...entry,
+    creatorProperty: 'wdt:P178',
+    creator: reviewCreators[index]!,
+  })),
+);
 export const Comics = catalogue(
   entries(10, 'schema:ComicSeries', ['After the Crossing', 'The Way Home', 'Lantern Tide'], 'schema:author', true),
 );

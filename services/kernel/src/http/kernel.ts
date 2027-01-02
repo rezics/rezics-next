@@ -4,7 +4,12 @@ import { checkInRoutes } from '../incentive/check-in-routes.ts';
 import { contributionProgressRoutes } from '../incentive/routes.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { zoneImageAccess } from '../zones/adapters/presentation-media.ts';
-import { contentHttpDeclaration, prepareContentHttpValidators, type ContentHttpRoutes } from '../content/http.ts';
+import {
+  contentHttpDeclaration,
+  prepareContentHttpValidators,
+  readFollowablePage,
+  type ContentHttpRoutes,
+} from '../content/http.ts';
 import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
 import { createOperationCatalogue, LIBRARY_OPERATION_DECLARATIONS } from '@rezics/operations';
 import { mountedOperations } from './operation-adapter.ts';
@@ -17,7 +22,7 @@ import { createNativeResourceReader, createResourceZoneTarget } from '../resourc
 import type { ResourceReader } from '../resource/reader.ts';
 import { builtinCollectionId } from '../library/index.ts';
 import { readFollowedAccounts } from '../library/followed-accounts.ts';
-import { createRealmCategoryFollowTargetAdapter } from '../library/domain.ts';
+import { createPageFollowTargetAdapter, createRealmCategoryFollowTargetAdapter } from '../library/domain.ts';
 import type { DefaultMetadata, DefaultSingleton, Elysia } from 'elysia';
 import { ProblemError } from './problem.ts';
 import { parseExposure } from '../access/gates/declaration.ts';
@@ -882,6 +887,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         composeNativeContentShelfTitleInputs(dependencies.pool, dependencies.routeKey, host.composedAccess),
       ));
   personalLibraryRoutes(app, {
+    viewerPersonalActions,
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),
     ...(dependencies.loanHttpWork === undefined ? {} : { loanHttpWork: dependencies.loanHttpWork }),
     routeKey: dependencies.routeKey,
@@ -890,6 +896,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     followTargets: [
+      createPageFollowTargetAdapter((_actor, id, deadline) => readFollowablePage(dependencies.pool, id, deadline)),
       createRealmCategoryFollowTargetAdapter((actor, id, deadline) =>
         readFollowableRealmCategory(
           dependencies.pool,
@@ -1083,6 +1090,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   viewerResources = mountedViewerResources;
   launcherDistributionRoutes(app, {
     pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
     clock,
     tokens,
   });

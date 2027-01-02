@@ -1,3 +1,4 @@
+import { OffsetPageNavigation } from '@rezics/ui/page-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Bookmark, Columns2, PanelsTopLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -378,33 +379,13 @@ function LayoutFromTabs({ space, tabs, close, saved }: WindowProps & Close & { s
                 </Button>
               </div>
               {paged && (
-                <div className="actions justify-between">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="ui-control-sm aria-disabled:pointer-events-none aria-disabled:text-muted-foreground"
-                    variant="outline"
-                    focusableWhenDisabled
-                    disabled={!start}
-                    onClick={() => setStart(start - layoutLimit)}
-                  >
-                    Previous
-                  </Button>
-                  <small role="status">
-                    {start + 1}–{start + page.length} of {visible.length}
-                  </small>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="ui-control-sm aria-disabled:pointer-events-none aria-disabled:text-muted-foreground"
-                    variant="outline"
-                    focusableWhenDisabled
-                    disabled={start + page.length === visible.length}
-                    onClick={() => setStart(start + layoutLimit)}
-                  >
-                    Next
-                  </Button>
-                </div>
+                <OffsetPageNavigation
+                  label="Tabs"
+                  offset={start}
+                  size={layoutLimit}
+                  total={visible.length}
+                  onOffsetChange={setStart}
+                />
               )}
               <div key={start} className="source-links min-h-20 min-w-0 divide-y px-1">
                 {page.map(({ tabId, index, item, pin }) => {

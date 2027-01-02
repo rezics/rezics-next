@@ -1,3 +1,4 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { pickText } from '@rezics/composition';
@@ -15,7 +16,7 @@ import type { WorkConnectionsProps } from '../pages/semantic-render-port';
 import { fieldLabel, isRecord, pageText, spoilerLevel, type Snak } from '../pages/reading-values';
 import { SpoilerBlur } from '../pages/values';
 import { useSubjectRelationWindow, type RelationReview } from '../pages/subject-relation-window';
-import { connectionReturn, type ConnectionRead } from '../pages/subject-connections-window';
+import { connectionPages, connectionReturn, type ConnectionRead } from '../pages/subject-connections-window';
 import {
   connectionReturnWindow,
   connectionWindowFragment,
@@ -558,20 +559,12 @@ function Reading(props: Scope) {
                 {m.work_parts_title({}, o)}
               </a>
             )}
-            {page && page.index > 0 ? (
-              <Button variant="outline" onClick={() => void visit.previous('relations')}>
-                {m.subject_connections_previous({}, o)}
-              </Button>
-            ) : page?.history[0]?.cursor ? (
-              <Button variant="outline" onClick={() => void visit.restartGroup('relations')}>
-                {m.subject_relation_restart({}, o)}
-              </Button>
-            ) : null}
-            {typeof body?.next === 'string' && (
-              <Button variant="outline" onClick={() => void visit.next('relations')}>
-                {m.subject_connections_next({}, o)}
-              </Button>
-            )}
+            <VisitedPageNavigation
+              section={heading}
+              locale={locale}
+              offered={typeof body?.next === 'string' ? body.next : undefined}
+              {...connectionPages(page, (direction, index) => void visit[direction]('relations', index))}
+            />
           </div>
         </>
       ) : (

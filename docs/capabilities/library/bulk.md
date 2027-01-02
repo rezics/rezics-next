@@ -4,6 +4,21 @@ An owner can choose loaded rows or ask the service to capture every match in a f
 [Collection](collections.md). Confirming a review acts on that exact set. A later page or a change
 to the filter cannot add more targets.
 
+## Loaded shelf removal
+
+The shelf always supplies `selection.expectedEntriesDigest` for explicit removal. Hash the UTF-8 JSON
+array of ordered `[subjectId, revision, incarnationId]` tuples with SHA-256, using lowercase hex.
+The manifest transaction compares the same projection of the resolved live rows before writing.
+A missing row, replacement, edit, redirect or collapsed selection requires a fresh review (409).
+The digest adds a fixed 64 hex digits and one field to the request and one linear pass over the
+already selected targets, with no extra admission reads. After a conflict only, Web samples up to
+the first eight original targets in two groups of four owner-authorized BASIC reads. It marks
+replaced, revised or unavailable rows by original title and position. A failed read supplies no
+diagnosis. This sample never updates or confirms a selection. Native execution still checks each
+captured version.
+An ID-only client requesting a new native selection can review current records at preview time.
+Filtered removal captures the native query population independently.
+
 ## Owner journey
 
 Choose one readable source Collection, any supported filter and the intended action. Preview freezes
@@ -21,6 +36,10 @@ those identities. They never rerun the filter.
 The private controls require signed-in authority. Visitors retain access to permitted
 [exports](portability.md#collection-exports). A different destination, action, status or predicate
 needs a new review. Preserve the exact preview and confirmation keys when retrying.
+
+Changing the organizer selection closes its unconfirmed occurrence review. A delayed preview for
+the old selection cannot authorize removal. If a preview or confirmation reply is missing, show
+the original selection and keep its exact retry. Confirmed operations keep their own results.
 
 ### Destination visibility
 
@@ -48,7 +67,9 @@ stable exhausted source can yield a zero-target preview. The response supplies t
 operands and counts. Paging the review changes only the displayed rows.
 
 Members preparation belongs to the installed Library source. A pending preparation returns `202 {preparing:true}`.
-The caller retries the same preview body and idempotency key so the durable source checkpoint can advance. No partial
+Continue the same preview body and idempotency key so the durable source checkpoint can advance.
+The [Web reader](../../../apps/web/src/library/bulk-operation-recovery.md#following-an-operation) and owner walkthrough
+bound preparation and follow accepted work automatically. Confirmation stays separate. No partial
 bulk manifest is sealed, and missing source authority returns `503 dependency_unavailable`. Once sealed, compare each captured
 revision or occurrence identity at execution. Record a changed target as a conflict and continue
 with the others.
@@ -133,6 +154,9 @@ share the same header, operation ID and counts. A phone can request
 `state=applied` or `state=conflict`. Keep each decimal ordinal, Subject or member ID, state and
 reason. Use the shared empty state for admitted empty receipt and Undo pages.
 
+An admitted whole-filter review opens its first outcome page once when the preview is ready,
+including after preparation or explicit recovery. A later page is a separate navigation choice.
+A failed read keeps the original preview and retries only the missing page.
 Inline add recovery reads one outcome page at a time. A confirmation uses the preview’s captured
 sender, credentials and headers with its own key. Uncertain retries keep the entire command.
 For tracked state changes, retain unattempted targets with their selected state, revision, incarnation

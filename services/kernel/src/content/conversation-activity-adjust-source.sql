@@ -17,8 +17,7 @@ SELECT COALESCE(post.thread_id, episode.thread_id) AS thread_id,
        board.visibility AS board_visibility,
        board.security_revision::text AS board_security_revision,
        episode.opening AS previous_opening,
-       episode.native_eligible AS previous_native_eligible,
-       episode.public_eligible AS previous_public_eligible,
+       episode.included_generation::text AS included_generation,
        to_char(episode.contributed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS saved_contributed_at,
        to_char(publication.activity_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS publication_at
 FROM (SELECT :route::integer AS route, :post_id::uuid AS post_id) AS target

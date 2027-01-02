@@ -1,10 +1,11 @@
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { localizeHref } from '../paraglide/runtime.js';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { ShellPathLink } from '../shell/path-link';
@@ -45,8 +46,8 @@ type Props = {
   heading: RefObject<HTMLHeadingElement | null>;
   restore: RefObject<HTMLButtonElement | null>;
   selected: string | undefined;
-  scan: () => Promise<void>;
-  review: (row: ComparisonRow) => void;
+  progress: ReactNode;
+  review: (row: ComparisonRow, source: HTMLButtonElement) => void;
   run: (action: (signal: AbortSignal) => Promise<void>, done?: () => void) => Promise<void>;
   compare: () => void;
 };
@@ -113,7 +114,7 @@ export function ManuscriptOverview({
   heading,
   restore,
   selected,
-  scan,
+  progress,
   review,
   run,
   compare,
@@ -235,15 +236,17 @@ export function ManuscriptOverview({
         <h2 tabIndex={-1} ref={heading} id="manuscript">
           {accepted ? updates.start : choosing ? add.add : desk.title}
         </h2>
-        <Button
-          type="button"
-          className={control}
-          variant="outline"
-          disabled={busy}
-          onClick={() => (choosing ? returnToList(true) : void visit.refresh())}
-        >
-          {choosing ? m.action_cancel({}, options) : m.studio_point_refresh({}, options)}
-        </Button>
+        {(choosing || status === 'changed') && (
+          <Button
+            type="button"
+            className={control}
+            variant="outline"
+            disabled={busy}
+            onClick={() => (choosing ? returnToList(true) : void visit.refresh())}
+          >
+            {choosing ? m.action_cancel({}, options) : m.studio_point_refresh({}, options)}
+          </Button>
+        )}
       </div>
       {blocked ? (
         <p role="alert">{status === 'changed' ? copy.stale : m.studio_draft_point_ended({}, options)}</p>
@@ -320,12 +323,7 @@ export function ManuscriptOverview({
             <p role="alert">{complete ? copy.unknown : copy[audit.reading] + ' · ' + copy.unknown}</p>
           )}
           {!complete ? (
-            <>
-              <p>{desk.partial}</p>
-              <Button type="button" className={control + ' w-fit'} disabled={busy} onClick={() => void scan()}>
-                {status === 'failed' ? m.studio_workspace_retry({}, options) : copy.more}
-              </Button>
-            </>
+            progress
           ) : (
             <>
               {!choosing && (audit.draft.rows.size > 0 || state.publication) && (
@@ -545,7 +543,7 @@ export function ManuscriptOverview({
                             className={control}
                             disabled={busy}
                             ref={selected === row.id ? restore : undefined}
-                            onClick={() => review(row)}
+                            onClick={(event) => review(row, event.currentTarget)}
                           >
                             {copy[operation]}
                             {suffix}
@@ -630,28 +628,14 @@ export function ManuscriptOverview({
                 })}
               </ol>
               {choosing && <div className="studio-action-row">{advance}</div>}
-              {found.length > pageSize && (
-                <div className="studio-action-row">
-                  <Button
-                    type="button"
-                    className={control}
-                    variant="outline"
-                    disabled={busy || !page}
-                    onClick={() => change({ page: page - 1 })}
-                  >
-                    {m.search_window_previous({}, options)}
-                  </Button>
-                  <Button
-                    type="button"
-                    className={control}
-                    variant="outline"
-                    disabled={busy || start + pageSize >= found.length}
-                    onClick={() => change({ page: page + 1 })}
-                  >
-                    {m.search_window_next({}, options)}
-                  </Button>
-                </div>
-              )}
+              <CataloguePageNavigation
+                page={page + 1}
+                pages={Math.ceil(found.length / pageSize)}
+                labels={{ navigation: desk.title }}
+                locale={locale}
+                onPageChange={(target) => change({ page: target - 1 })}
+                disabled={busy}
+              />
             </>
           )}
         </>

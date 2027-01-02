@@ -11,6 +11,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/subject-href';
 import { searchSubjectChoices } from '../../subject/choice-search';
@@ -316,6 +318,8 @@ function ApplicationFilter({ collectionId, titles, positions, compact }: FilterP
   );
 }
 
+type MatchPage = { cursor: string | undefined; trail: PageTrail };
+
 function CollectionApplicationResults({
   collectionId,
   selected,
@@ -337,19 +341,19 @@ function CollectionApplicationResults({
   const labelId = useId();
   const factsId = useId();
   const statusId = useId();
-  const [path, setPath] = useState<string[]>([]);
-  const [settled, setSettled] = useState<{ path: string[]; result: AppliedPage }>();
+  const [path, setPath] = useState<MatchPage>({ cursor: undefined, trail: startTrail(undefined) });
+  const [settled, setSettled] = useState<{ path: MatchPage; result: AppliedPage }>();
   const [missing, setMissing] = useState<string>();
   const appliedSubjectId = selected.id;
   // Retain the last admitted rows under their own page number only while this filter is reading.
   const pending = settled?.path !== path;
   const result = settled?.result;
   const displayed = settled?.path ?? path;
-  const page = displayed.length + 1;
+  const page = displayed.trail.page!;
   useLoadingFeedback(pending);
   useEffect(() => {
     const controller = new AbortController();
-    const cursor = path.at(-1);
+    const { cursor } = path;
     const settle = (result: AppliedPage) => {
       if (controller.signal.aborted) return;
       setSettled({ path, result });
@@ -361,7 +365,7 @@ function CollectionApplicationResults({
     return () => controller.abort();
   }, [collectionId, appliedSubjectId, path]);
 
-  function move(nextPath: string[]) {
+  function move(nextPath: MatchPage) {
     if (pending) return;
     onVisit(undefined);
     setMissing(undefined);
@@ -413,7 +417,7 @@ function CollectionApplicationResults({
             ref={heading}
             tabIndex={-1}
             aria-describedby={factsId}
-            className="scroll-mt-24 font-semibold"
+            className="scroll-mt-32 font-semibold"
           >
             {m.rwappdetails_matches({ title: selected.title })}
           </h3>
@@ -433,14 +437,14 @@ function CollectionApplicationResults({
         <div id={statusId} role="status" className="grid gap-1 text-sm empty:hidden">
           {pending && (
             <p>
-              {m.library_bangumi_label_loading()} · {m.collection_application_page({ page: path.length + 1 })}
+              {m.library_bangumi_label_loading()} · {m.collection_application_page({ page: path.trail.page! })}
             </p>
           )}
-          {result && (next || displayed.length > 0) ? (
+          {result && (next || displayed.cursor) ? (
             <p className="text-muted-foreground">{m.collection_application_page({ page })}</p>
           ) : null}
           {result && !rows.length && (
-            <p>{next || displayed.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
+            <p>{next || displayed.cursor ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
           )}
         </div>
       )}
@@ -509,38 +513,24 @@ function CollectionApplicationResults({
             className={actionClass}
             disabled={pending}
             aria-describedby={`${labelId} ${factsId}`}
-            onClick={() => move([...path])}
+            onClick={() => move({ ...path })}
           >
             {m.collection_application_retry({ page })}
           </Button>
         ) : null}
-        {displayed.length > 1 ? (
-          <Button type="button" className={actionClass} variant="outline" disabled={pending} onClick={() => move([])}>
-            {m.collection_application_first()}
-          </Button>
-        ) : null}
-        {displayed.length ? (
-          <Button
-            type="button"
-            className={actionClass}
-            variant="outline"
-            disabled={pending}
-            onClick={() => move(displayed.slice(0, -1))}
-          >
-            {m.collection_application_previous()}
-          </Button>
-        ) : null}
-        {next ? (
-          <Button
-            type="button"
-            className={actionClass}
-            variant="outline"
-            disabled={pending}
-            onClick={() => move([...displayed, next])}
-          >
-            {m.collection_application_next()}
-          </Button>
-        ) : null}
+        <VisitedPageNavigation
+          section={m.rwappdetails_matches({ title: selected.title })}
+          current={displayed.cursor}
+          offered={next}
+          trail={displayed.trail}
+          busy={pending}
+          onSelect={(cursor, direction) =>
+            move({
+              cursor,
+              trail: advanceTrail(displayed.trail, displayed.cursor, cursor, direction),
+            })
+          }
+        />
         <Button type="button" className={actionClass} variant="link" onClick={focusFilter}>
           {m.rwappdetails_filter()}
         </Button>

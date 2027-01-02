@@ -17,6 +17,8 @@ export function followingKindLabel(kind: FollowingKind) {
       return m.following_kind_realm();
     case 'zone':
       return m.following_kind_zone();
+    case 'page':
+      return m.blog_admin_pages();
     case 'realm_category':
       return m.rwcatfollow_categories();
   }

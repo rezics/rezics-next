@@ -1,7 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import type { ZonePageQuery, ZonePageReadProgress, ZonePageRequest, ZonePageResponse } from './appearance.ts';
-import { isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from './receive.ts';
+import { acceptsEventWindows, isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from './receive.ts';
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { validZoneCursor } from './visit.ts';
 
@@ -31,7 +32,7 @@ type ZoneRouteClient = {
 export type ZoneWindow = { cursorRestarted?: true };
 
 export type ZoneReadStatus =
-  | { kind: 'preparing'; cursor?: string; retryAfter: string }
+  | { kind: 'preparing'; cursor?: string; retryAfter: string; deferred?: number }
   | { kind: 'unavailable'; retryCursor?: string; retryAfter: string }
   | { kind: 'missing'; listOrigin?: { id: string; locale: string; route: string; reader?: string } }
   | { kind: 'error' };
@@ -105,7 +106,8 @@ export async function readZonePage(
       return { kind: 'missing' };
     if (result.status === 200 && result.data) {
       const received = receiveZonePage(result.data);
-      if (!received || received.zone.id !== id) return { kind: 'error', ...windowState };
+      if (!received || received.zone.id !== id || !acceptsEventWindows(received, request.selection?.events, cursor))
+        return { kind: 'error', ...windowState };
       if (
         'route' in request.target
           ? received.subject !== undefined ||
@@ -123,7 +125,7 @@ export async function readZonePage(
         page: isolatePublicZonePage(received, options.session === true && options.authorization !== undefined),
       };
     }
-    if (result.status === 503)
+    if (result.status === 503 || result.status === 429)
       return {
         kind: 'unavailable',
         retryAfter: retryAfter(result.response),
@@ -144,8 +146,17 @@ export async function readZonePage(
       return { kind: 'error', ...windowState };
     cursor = (result.data as ZonePageReadProgress).next;
     if (attempted.has(cursor)) return { kind: 'error', ...windowState };
-    if (!follow || follows === 4)
-      return { kind: 'preparing', cursor, retryAfter: retryAfter(result.response), ...windowState };
+    // Hand any unused steps to the mounted reader rather than ignoring a native wait during SSR.
+    const now = Date.now();
+    const retryAt = parseRetryAfterDeadline(result.response.headers.get('retry-after'), now);
+    if (!follow || follows === 4 || (retryAt !== undefined && retryAt > now))
+      return {
+        kind: 'preparing',
+        cursor,
+        retryAfter: retryAfter(result.response),
+        ...(follow && follows < 4 ? { deferred: 4 - follows } : {}),
+        ...windowState,
+      };
     follows++;
   }
 }

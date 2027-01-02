@@ -6,6 +6,9 @@ description: "Find a community, join its discussions or set up a home for your o
 A Realm is a community with its own home, members and rules. Two book clubs can discuss
 the same novel, maintain different reading lists and make independent moderation decisions.
 
+Use a [Page](pages.md) to speak as a publisher and a [Zone](../knowledge/zones.md) to curate a site.
+[Spaces](../model.md#spaces) explains how these products differ.
+
 ## Find and join a group
 
 Open **Realms** or search for a community. A private group can show its name and
@@ -20,8 +23,9 @@ only by link. Sign in with the account you want to use.
   before accepting or declining. Invitations last seven days. Forwarding the link gives
   another account no access.
 
-After approval or acceptance, membership can take a moment to appear. Check your status
-before sending another request. **Getting started** suggests a discussion or offers to start
+After approval or acceptance, the page checks while membership is being set up. It
+opens the group here when you become a member. If setup takes longer, choose
+**Check membership**. **Getting started** suggests a discussion or offers to start
 one when you can participate. Open a thread to see whether you can reply.
 
 In **Your Realms**, choose the group name to open it. Expand **Membership** to check when you
@@ -82,7 +86,7 @@ Use **Search opening posts** or choose **Questions only** in the filters. To sea
 responses, [search replies in this list](#find-a-phrase-and-return-to-a-list). The general **Discussions** page outside the
 Realm lists threads published in Global.
 
-In [Readers Across Languages](https://storybook.rezics.com/?path=/story/realms-readers-across-languages-managed--unanswered-questions),
+In [Readers Across Languages](https://storybook.rezics.dev/?path=/story/realms-readers-across-languages-managed--unanswered-questions),
 look for a question that still needs an answer. Open a reply and return to the filtered list.
 
 ### Find a book by catalogue type
@@ -105,7 +109,9 @@ and separate permission to browse. A shared address always uses your own access.
 
 Counts are minimums. Search and title order here apply to the current page. **Find subjects
 across REZICS** looks beyond it. A suggestion still needs a matching discussion in this Realm.
-Continue past empty pages when offered. If coverage is incomplete, retry later.
+The active list skips up to three empty pages. Moving through discussions keeps
+your place in the subject directory. Use **Next page** to look farther if offered.
+If coverage is incomplete, retry later.
 
 ### Correct a link in your opening post
 
@@ -184,8 +190,9 @@ appears. Check the edition, Realm and section in the editor. **Discussion filter
 returns to this page of your search. If you had to sign in, the same search starts
 at your first available page.
 
-If the page is empty but offers **Next page**, keep looking. Retry an incomplete
-list. When no visible discussions match, you may still see **Ask about** for the
+Discussion lists keep your filters and look ahead up to three times when a page
+has no visible discussions. Use **Next page** to look farther if offered.
+Retry an incomplete list. When no visible discussions match, you may still see **Ask about** for the
 selected Subject. With a section alone, **Draft a discussion** lets you review
 the available choices.
 
@@ -199,10 +206,10 @@ Follow **Next page** when offered, even after a page without matches. Read a res
 in a new tab. Return to the original tab and choose **Continue writing** to get
 back to your draft. Searching leaves your section and posting destination intact.
 
-Choose **Stay** to cancel leaving the editor. To keep the title and body on this
-device, open **Browser-only writing recovery**, choose **Save in this browser** and
-wait for confirmation. Reopen the same question in that browser and choose
-**Restore** to continue.
+Reopen the same question with the same account, destination and Subjects in this browser
+to continue writing. The title and body resume automatically. Choose **Stay** if a warning
+appears and you want to keep editing. On a shared device, turn off automatic saving and
+recovery under **Settings → Privacy → Local drafts**. Existing local copies remain.
 
 Use **Saved views** to name a selection such as “Translation bugs for this release”.
 It is private to your account. Reopening the view runs the filters again. Choose a
@@ -326,11 +333,16 @@ after creating the invitation and share it privately with that person. A hidden 
 requires this link even when it has a custom address. Revoke a pending invitation if
 you chose the wrong person.
 
+An interrupted decision checks the same queue once. A complete queue can show that
+a request is no longer pending without confirming who acted. On a partial page,
+absence leaves the outcome open. Retrying sends the original request. An applicant's
+own entry is checked separately after an interrupted submission.
+
 To admit someone directly without waiting for their response, choose **Add member** on the creation receipt or open **Manage Realm → Community → Members**.
 Enter the person's profile link on this site, handle or exact account ID. Compare the
 handle when names match. Cancel a wrong selection or confirm once for the right account.
-Choose **Check member status** to see whether the membership is current. If the read
-fails, retry the status check. A member can reopen the original link or use **Your Realms**.
+After an approval, addition or removal, the page checks that account's membership.
+If the check fails or takes longer, choose **Check member status**. A member can reopen the original link or use **Your Realms**.
 Removing the member ends access through that membership. Other access can remain.
 
 To add an encyclopedia, open **Encyclopedia catalogue (optional)** in **Settings** and
@@ -338,6 +350,14 @@ choose a Context for the group's reading of the facts. You can switch Contexts l
 but you can't turn the encyclopedia off. Adding Subjects to the shelves requires separate
 publishing permission. Withdrawing a book leaves its [Catalogue entry](../knowledge/catalogue.md)
 and the Realm's discussions about it in place.
+
+## Choose Realms for a subject
+
+Under **Discussion → Realm settings**, choose up to four sources and the official
+Realm. If the settings change during your edit, the open panel checks them once.
+Continuing with your draft keeps the fields you edited and uses the current values
+for the others. You still choose whether to save. If a saved Realm is withheld,
+choose **Edit with available Realms** to start from the visible selection.
 
 ## Write rules readers can report
 
@@ -349,6 +369,11 @@ Review the list of choices readers will see when they [report a Post or discussi
 Publish the Post, then choose **Attach this exact revision**. Publishing an edit leaves
 the current rules in place until you attach the new version. Earlier reports keep the
 version each reader cited.
+
+If the settings changed, the editor checks the Realm once. Compare the attached
+revision with the one you published. Keep the current settings or attach your revision
+to them. That choice preserves the latest Realm images. An interrupted save keeps
+the original request for retry even if the current revision matches.
 
 The first public release targets Realm participation, management and
 [moderation](moderation.md). A [Zone](../knowledge/zones.md) can direct visitors to a

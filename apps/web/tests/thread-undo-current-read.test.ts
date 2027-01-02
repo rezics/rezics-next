@@ -278,8 +278,10 @@ test('an uncertain restore checks current eligibility and reuses its original ke
   });
   await ui.delete();
   await ui.undo();
+  expect(reads).toBe(2);
+  expect(restore).toHaveBeenCalledTimes(1);
   await ui.undo();
-  expect(reads).toBe(3);
+  expect(reads).toBe(4);
   expect(restore).toHaveBeenCalledTimes(2);
   expect(restore.mock.calls[1]?.[0].data.idempotencyKey).toBe(restore.mock.calls[0]?.[0].data.idempotencyKey);
   expect(ui.changes.every((post) => post.body === null)).toBe(true);

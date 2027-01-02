@@ -159,12 +159,21 @@ export function hasFilter(filter: LibraryFilter) {
 
 export type ReadingIndex = ReadonlyMap<string, VisualNovelJournalSummary>;
 
-export function readingMetadata(game: Instance, journals?: ReadingIndex) {
+const readingStatuses: Record<keyof typeof visualNovelJournalLabels, [string, string]> = {
+  plan: ['计划阅读', '計畫閱讀'],
+  reading: ['阅读中', '閱讀中'],
+  paused: ['已暂停', '已暫停'],
+  completed: ['已读完', '已讀完'],
+  dropped: ['已放弃', '已放棄'],
+};
+
+export function readingMetadata(game: Instance, journals?: ReadingIndex, t?: import('../../game-text').GameText) {
   if (!journals || game.kind !== 'visual-novel') return;
   const row = journals.get(game.id);
+  const status = row?.status ?? 'plan';
   return [
-    visualNovelJournalLabels[row?.status ?? 'plan'],
-    !!row?.totalRoutes && `${row.completedRoutes}/${row.totalRoutes} routes`,
+    t ? t(visualNovelJournalLabels[status], ...readingStatuses[status]) : visualNovelJournalLabels[status],
+    !!row?.totalRoutes && `${row.completedRoutes}/${row.totalRoutes} ` + (t ? t('routes', '路线', '路線') : 'routes'),
     !!row?.rating && `${row.rating}/10`,
   ];
 }

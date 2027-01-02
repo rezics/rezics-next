@@ -116,7 +116,22 @@ async function encode(access: LoaderAccess, files: ModFile[], state: string, mod
   return { result, check };
 }
 
-function editList(mods: ModFile[], change: Extract<ModRequest, { action: 'toggle' | 'move' }>, orderable: boolean) {
+function editList(
+  mods: ModFile[],
+  change: Extract<ModRequest, { action: 'toggle' | 'move' | 'order' }>,
+  orderable: boolean,
+) {
+  if (change.action === 'order') {
+    if (!orderable || !Array.isArray(change.files) || change.files.length !== mods.length || change.files.length > 512)
+      throw new Error('Review the complete set of installed files in a loader with a load order.');
+    const available = new Set(mods.map((file) => file.name));
+    const ordered = change.files.map((file) => {
+      if (typeof file?.enabled !== 'boolean' || !available.delete(file.name)) throw new Error(stale);
+      return { name: file.name, enabled: file.enabled };
+    });
+    if (available.size) throw new Error(stale);
+    return ordered;
+  }
   const index = mods.findIndex(({ name }) => name === change.name);
   const current = mods[index];
   if (!current) throw new Error(stale);
@@ -308,7 +323,8 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
     });
   }
 
-  if (request.action !== 'toggle' && request.action !== 'move') throw new Error('Choose a mod action.');
+  if (request.action !== 'toggle' && request.action !== 'move' && request.action !== 'order')
+    throw new Error('Choose a mod action.');
   const mods = editList(view.mods, request, view.orderable);
   if (!config || !backup) {
     if (request.action !== 'toggle') throw new Error('This loader does not support ordering.');
@@ -330,7 +346,7 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
   }
   const { result, check } = await encode(access, files, state ?? '', mods);
   return plan(
-    'Update ' + basename(config),
+    (request.action === 'order' ? 'Apply complete load order to ' : 'Update ') + basename(config),
     check,
     async () => {
       const { pending, checkpoint, committed } = backup;

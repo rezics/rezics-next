@@ -127,8 +127,8 @@ most 100 keys per work step. No separate cleanup scheduler or retention timer wa
 
 A reader lends a paperback and a cloth copy of the same edition to the same person on the same day.
 After returning the cloth copy in **Loans**, close its receipt and review the paperback. Only the
-paperback is still overdue. **View receipt** on the cloth copy reopens its saved return. Refresh
-the open list to see what still needs attention or open **History** for the returned copy.
+paperback is still overdue. **View receipt** on the cloth copy reopens its saved return. The open list
+updates automatically. **History** shows the returned copy on later visits.
 
 ### Evidence and choice
 
@@ -141,9 +141,9 @@ the open list to see what still needs attention or open **History** for the retu
   desk, fine policy or scanner to support that.
 - Vaultisse’s [loan row](https://github.com/AlbertAmat/vaultisse/blob/1bb7568/client/src/views/loans/LoansView.vue#L167-L180)
   uses a stock code for each return. Its [controller](https://github.com/AlbertAmat/vaultisse/blob/1bb7568/client/src/controller/loans/LoansController.ts#L163-L171)
-  tracks that code while saving and then refreshes. Here an immediate reload can remove the very row
-  somebody needs to compare and invalidate their page cursor. Keep the acknowledged result in place
-  until the reader requests a current reading.
+  tracks that code while saving and then refreshes. Returning a copy removes its row from the current
+  list and invalidates continuation cursors. Keep the acknowledged result beside the updated list
+  so the reader can compare the two bindings.
 - [Personal Library Tracker](https://github.com/netcodermike/personal-library-tracker#readme)
   documents an overdue filter and duplicate checkout refusal. It treats duplicate titles as separate
   books and excludes loan history. A blank borrower field cannot establish which loan came back.
@@ -162,7 +162,7 @@ Compare each binding and direction. [The counter example](../../research/product
 follows two namesakes and an undated book. Each **Review loan** checks one current record. A
 renewal shows the earlier and current deadline. A closed loan has no return action. For the copy
 in hand, **Mark returned** opens the usual date confirmation. Recover any unknown result with
-**Retry original command** before proceeding. **Refresh loan** checks the current state separately.
+**Retry original command** before proceeding. After confirmation, the current loan is checked automatically.
 Return to the selection to handle the next item. **Close** clears the private search and selections
 and returns to the ordinary list with its original filters.
 
@@ -177,7 +177,7 @@ Review the binding and borrower together. **Extend due date** offers the meeting
 a week after the later of today and the saved due day (start day for an undated loan). The Calendar
 can choose another legal day. These choices only edit a draft. Check for a still overdue date or a date
 after the cutoff before submitting. Earlier due dates cannot be negotiated here. A successful extension
-beyond the cutoff stays beside its receipt until the next read. Reopen **Loan details** for the current
+beyond the cutoff stays visible as a receipt beside the updated results. Reopen **Loan details** for the current
 record, including when it no longer matches the plan. [Personal lending comparison](../../research/product-visits/loanbook.md)
 
 ## Taking due dates to a personal calendar
@@ -212,7 +212,7 @@ so the same reminder opens a renewed due day or a returned or voided record in a
 
 The exact page authenticates using the ordinary Web session and reads one native `copy_loan.get` result.
 The Web adapter checks the viewer, locale and requested ID, retires private details and pending commands when
-admission changes, and refreshes the same address explicitly. Read-only and terminal Loans have no Return
+admission changes, and reads the same address again after a matching receipt. Read-only and terminal Loans have no Return
 action. The existing Return command uses the revision from the admitted exact read. Its receipt and a later
 read settle independently.
 
@@ -231,7 +231,7 @@ command for reopening; another row cannot replace it while pending or uncertain.
 native date state. Review opens one contextual region; extend and return fields appear only after choosing that
 operation. Results and retry stay there. Creation goes through Copies' existing selected exact-copy slot, without
 a free-form ID or guessed revision. Both consumers share controls and return keyboard focus on Back/Close. Response
-boundaries, rather than the browser clock, initialize dates. Receipts and explicit current reads remain distinct.
+boundaries, rather than the browser clock, initialize dates. Only a fresh authorized read supplies new actions. A failed read leaves the receipt visible and offers a read retry.
 
 The register, creation link, save action and recovery messages cover both directions. In the
 [household example](../../research/product-visits/loandirection.md), the same person lends one copy and
@@ -241,8 +241,8 @@ or received a lent copy back. Inventory and default event titles keep the direct
 
 The list and exact view pair each copy ID with its loan ID. Return review uses the selected record. A saved
 receipt identifies the loan and copy from the acknowledged result, including after an exact retry. Back to loans
-keeps the original list predicates. Keep the cursor until an acknowledged change invalidates it. Refresh
-from the first matching page after such a change. If another visit invalidated the cursor or it expired,
+keeps the original list predicates. Keep the cursor until an acknowledged change invalidates it. After such a change the list
+returns to the first matching page and keeps the receipt available. If another visit invalidated the cursor or it expired,
 offer the same restart without labeling the list empty. History state can focus the matching review button in the
 current owner's accepted page, never open a review or submit a command. If that loan has left the page, focus
 returns to the list heading.

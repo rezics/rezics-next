@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
 import { readWithin } from '../kernel/read-deadline';
 import type { MemoList, MemoPage, MemoTopic } from './memo';
 import type { MemoPosition } from './memo-return';
@@ -48,9 +49,13 @@ export function useMemoWindow(
       const seen = new Set(request.trail.prior);
       const limit = scan ? 8 - (position.resume?.windows ?? 0) : 1;
       for (let step = 1; step <= limit && current(); step++) {
+        if (scan) show('searching');
+        if (step > 1) {
+          await nextVisibleRead(visit.signal).catch(() => {});
+          if (!current()) return;
+        }
         const cursor = position.resume?.cursor ?? position.cursor;
         seen.add(cursor);
-        if (scan) show('searching');
         const query = { ...list, ...(cursor ? { cursor } : {}) };
         const result = scan
           ? await readWithin((signal) => operations.read(query, signal), visit.signal, 20_000).catch(() => ({

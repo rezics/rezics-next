@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage, type CursorPage } from '../search/visited-pages';
 import { chooseSubjects, type Choices, type Selection } from '@rezics/client/subject-choice';
 import {
   literalSubjectPlan,
@@ -15,8 +17,7 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import { FilterButton } from '@rezics/ui/filter-panel';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ArrowLeft, ArrowRight, Search, Sparkles } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ModelExchange } from '../ai/model-exchange';
 import { m } from '../paraglide/messages.js';
@@ -27,7 +28,7 @@ import { PlaybackFields, Tags } from './fields';
 import { CatalogueLink, Facts, PlayButton, ReleaseActions } from './release';
 import type { MusicAccess } from './transport';
 
-type Request = { selection: Selection; history: string[]; original: string };
+type Request = { selection: Selection; history: CursorPage[]; original: string };
 type Page = { request: Request; results: Choices };
 
 function Results({ results, access, canSearch }: { results: Choices; access: MusicAccess; canSearch: boolean }) {
@@ -140,7 +141,7 @@ export function ChoicesPage({
     setBusy(true);
     setModel(undefined);
     try {
-      const results = await chooseSubjects(access, request.selection, request.history.at(-1));
+      const results = await chooseSubjects(access, request.selection, request.history.at(-1)?.cursor);
       if (generation.current !== id) return;
       setResult({ request, results });
       setOrdered(undefined);
@@ -159,7 +160,7 @@ export function ChoicesPage({
       void load({
         selection: { scope: 'music', language: locale, plan: literalSubjectPlan('') },
         original: '',
-        history: [],
+        history: firstCursorPage(),
       });
     return () => {
       generation.current++;
@@ -176,7 +177,7 @@ export function ChoicesPage({
       language,
       plan: { ...plan, terms: words.split(/\s+/u).filter(Boolean) },
     };
-    void load({ selection, history: [], original: text }, true);
+    void load({ selection, history: firstCursorPage(), original: text }, true);
   }
   function accept(raw: string) {
     if (!model) return false;
@@ -440,29 +441,15 @@ export function ChoicesPage({
             ) : (
               <p role="status">{m.open_music_empty()}</p>
             )}
-            {(request.history.length > 0 || shown.nextCursor) && (
-              <div className="flex items-center justify-between">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !request.history.length}
-                  onClick={() => void load({ ...request, history: request.history.slice(0, -1) }, true)}
-                >
-                  <ArrowLeft />
-                  {m.board_directory_previous()}
-                </Button>
-                <span>{request.history.length + 1}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !shown.nextCursor}
-                  onClick={() => void load({ ...request, history: [...request.history, shown.nextCursor!] }, true)}
-                >
-                  {m.board_directory_next()}
-                  <ArrowRight />
-                </Button>
-              </div>
-            )}
+            <VisitedPageNavigation
+              section={music ? m.open_music_title() : m.search_about_title()}
+              busy={busy}
+              {...cursorPageNavigation(
+                request.history,
+                shown.nextCursor,
+                (history) => void load({ ...request, history }, true),
+              )}
+            />
           </>
         )}
       </div>

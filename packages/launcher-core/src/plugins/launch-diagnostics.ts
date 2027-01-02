@@ -35,6 +35,7 @@ class Recording {
   private crashReport: LaunchReport['crashReport'];
   private userStopped = false;
   visualNovelSetup: LaunchReport['visualNovelSetup'];
+  suppressOutput = false;
 
   constructor(
     private readonly minecraft: boolean,
@@ -49,7 +50,8 @@ class Recording {
     return {
       state: this.state,
       ...(this.visualNovelSetup && { visualNovelSetup: this.visualNovelSetup }),
-      output: this.tail,
+      ...(this.suppressOutput && { outputSuppressed: 'launch-arguments' as const }),
+      output: this.suppressOutput ? '' : this.tail,
       truncated: this.truncated,
       exitCode: this.exitCode,
       signal: this.signal,
@@ -156,13 +158,13 @@ class Recording {
 
   fail(error: unknown) {
     const failure = safeLaunchFailure(error);
-    if (failure.presetId !== undefined) this.visualNovelSetup = { presetId: failure.presetId, outputSuppressed: false };
+    if (failure.presetId !== undefined) this.visualNovelSetup = { presetId: failure.presetId };
     this.failIssue(failure.issue);
   }
 
   private failIssue(issue: LaunchIssue) {
     this.state = 'failed';
-    if (this.visualNovelSetup) this.visualNovelSetup.outputSuppressed = false;
+    this.suppressOutput = false;
     this.issue = issue;
     this.error = issue.summary;
   }
@@ -211,12 +213,12 @@ function storedReport(value?: LaunchReport): LaunchReport | null {
   const setup = value.visualNovelSetup;
   const visualNovelSetup =
     setup &&
-    typeof setup.outputSuppressed === 'boolean' &&
-    ((setup.presetId === null && !setup.outputSuppressed) ||
+    (setup.presetId === null ||
       (typeof setup.presetId === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu.test(setup.presetId)))
-      ? { presetId: setup.presetId, outputSuppressed: setup.outputSuppressed }
+      ? { presetId: setup.presetId }
       : undefined;
-  const output = visualNovelSetup?.outputSuppressed ? '' : redactLogText(value.output);
+  const suppressed = value.outputSuppressed === 'launch-arguments';
+  const output = suppressed ? '' : redactLogText(value.output);
   const issue =
     value.issue &&
     Object.hasOwn(launchIssues, value.issue.kind) &&
@@ -237,6 +239,7 @@ function storedReport(value?: LaunchReport): LaunchReport | null {
   return {
     state: value.state,
     ...(visualNovelSetup && { visualNovelSetup }),
+    ...(suppressed && { outputSuppressed: 'launch-arguments' as const }),
     output: output.slice(-outputLimit),
     truncated: value.truncated === true || output.length > outputLimit,
     exitCode: Number.isInteger(value.exitCode) ? value.exitCode : null,
@@ -385,6 +388,7 @@ class GameLogs {
       ...(report.issue?.summary || report.error ? [report.issue?.summary ?? report.error!] : []),
     ];
     const summary = redactDiagnosticCopy(lines.join('\n'), paths);
+    if (report.outputSuppressed) return summary + '\nOutput capture disabled to protect launch arguments.';
     const crashText = report.crashReport && redactDiagnosticCopy(report.crashReport.text, paths).trimEnd();
     const crashTruncated = report.crashReport?.truncated || (crashText?.length ?? 0) > crashExcerptLimit;
     const crash = crashText
@@ -432,8 +436,9 @@ class GameLogs {
       get startupIssue() {
         return recording.startupIssue;
       },
-      visualNovelSetup(presetId: string | null, outputSuppressed: boolean) {
-        recording.visualNovelSetup = { presetId, outputSuppressed };
+      directLaunch(presetId: string | null | undefined, suppressOutput: boolean) {
+        if (presetId !== undefined) recording.visualNovelSetup = { presetId };
+        recording.suppressOutput = suppressOutput;
       },
       async prepareMinecraftCrashReports(game: string) {
         observeCrashes = await observeMinecraftCrashes(game);

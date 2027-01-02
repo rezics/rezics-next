@@ -163,6 +163,7 @@ export const Expired: Story = {
     const { region } = await withdraw(canvasElement);
     await restore(canvasElement, region);
     expect(await region.findByRole('alert')).toHaveTextContent(m.contribution_conflict());
+    expect(await region.findByText(m.contribution_tombstone())).toBeVisible();
     expect(region.queryByRole('link', { name: m.proposal_recovery_find() })).toBeNull();
     expect(region.queryByRole('button', { name: m.contribution_restore() })).toBeNull();
     expect(region.queryByRole('button', { name: m.contribution_retry() })).toBeNull();

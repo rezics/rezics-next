@@ -4,7 +4,6 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { defaultAudienceQuery } from '../../../library/record-audience';
-import { favoritesKey } from '../../../favorites/current';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { prepareRecords } from '../../../kernel/fake/library-records';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
@@ -193,15 +192,8 @@ async function bookActions(canvasElement: HTMLElement) {
   const page = within(canvasElement);
   const body = within(canvasElement.ownerDocument.body);
   const more = () => page.getByRole('button', { name: m.report_more() });
-  // The public page can paint before the signed-in menu has replaced its initial trigger.
-  await waitFor(() => {
-    const states = current?.queryClient.getQueriesData({ queryKey: favoritesKey });
-    expect(states).toContainEqual([
-      [...favoritesKey, expect.anything(), 'single', { family: 'subject', id: subject.id }],
-      expect.objectContaining({ kind: 'states' }),
-    ]);
-    expect(more()).toBeEnabled();
-  });
+  // The menu asks for the bookmark state on opening.
+  await waitFor(() => expect(more()).toBeEnabled(), { timeout: 15_000 });
   async function choose(label: string, beforePress?: () => void) {
     await userEvent.click(more());
     const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
@@ -244,10 +236,13 @@ export const ProtectPrivateNote: Story = {
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const { more, body, choose } = await bookActions(canvasElement);
-    const review = async (note: string) => {
+    const review = async (note: string, disclosed = false) => {
       const dialog = within(await body.findByRole('alertdialog'));
-      expect(dialog.queryByRole('button', { name: m.favorites_remove() })).toBeNull();
-      await userEvent.click(dialog.getByRole('button', { name: m.favorites_reload_note() }));
+      if (!disclosed) {
+        expect(dialog.queryByRole('button', { name: m.favorites_remove() })).toBeNull();
+        expect(dialog.queryByText(note)).toBeNull();
+        await userEvent.click(dialog.getByRole('button', { name: m.favorites_review_note() }));
+      }
       await expect(await dialog.findByText(note)).toBeVisible();
       expect(dialog.getByText([m.favorites_heading(), m.library_visibility_public()].join(' · '))).toBeVisible();
       expect(savedAudience()).toBe('public');
@@ -257,7 +252,7 @@ export const ProtectPrivateNote: Story = {
     const first = await review('Compare the two translations.');
     editPublicLinkNote('Keep the annotated edition.');
     await userEvent.click(first.getByRole('button', { name: m.favorites_remove() }));
-    const changed = await review('Keep the annotated edition.');
+    const changed = await review('Keep the annotated edition.', true);
     await userEvent.click(changed.getByRole('button', { name: m.action_cancel() }));
     await waitFor(() => expect(more()).toHaveFocus());
     await choose(m.favorites_unsave_link());

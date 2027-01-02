@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEvent, type RefObject } from 'react';
 import { browserObservation } from '../../session';
 import { getLocale } from '../../paraglide/runtime.js';
+import type { PageActivation } from '../../search/visited-page-navigation';
 import type { Cursors, Detail, Inventory, Page } from './data';
 import {
   directoryOrigin,
@@ -44,7 +45,7 @@ export type WindowNavigation = {
   directory?: RefObject<HTMLDivElement | null>;
   follow?: (event: MouseEvent<HTMLElement>, row?: DirectoryRow) => void;
   trail: ManagementWindow['trail'];
-  move: (event: MouseEvent<HTMLAnchorElement>, field: Feed, cursor: string | undefined, movement: Movement) => void;
+  move: (activation: PageActivation, field: Feed, cursor: string | undefined, movement: Movement) => void;
 };
 
 export function useRoutedManagementWindow<T extends Inventory | Detail>(
@@ -239,14 +240,9 @@ export function useManagementWindow<T extends Inventory | Detail>({
       );
     },
     trail: (field) => (admitted(field) ? visit.history.trail(field) : { page: null, prior: [] }),
-    move: (event, field, cursor, movement) => {
-      if (!visit.attached || !current()) {
-        event.preventDefault();
-        return;
-      }
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      if (event.detail > 0 || document.activeElement === event.currentTarget) handoff(event.currentTarget, field);
+    move: ({ trigger, keyboard }, field, cursor, movement) => {
+      if (!visit.attached || !current()) return;
+      if (!keyboard || document.activeElement === trigger) handoff(trigger, field);
       else {
         visit.handoff?.cancel();
         visit.handoff = undefined;

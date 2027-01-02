@@ -24,6 +24,7 @@ import { readSearchConfig } from '../../src/search/config.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { digest, release } from '../semantic/support/identity-epoch.ts';
+import { selectLinkedSubjectPages } from '../../src/content/knowledge-subject-window.ts';
 import { reviewKnowledgeSelection } from './support/knowledge-publication.ts';
 import { nativeOperator } from './support/native-system.ts';
 import { openUserCasesSystem, startUserCasesWorker } from './support/user-cases-fixtures.ts';
@@ -96,6 +97,31 @@ test('private Knowledge attachments stay on their originals through published me
         expectedStructureRevisionId: third.structureRevisionId,
         parentPlacementId: null,
       });
+      const linkedInput = {
+        title: 'Scene in a different notebook',
+        body: fromPlainText('Unpublished scene'),
+        licence: 'MIT',
+        subjectIds: [survivor],
+      };
+      const linked = await create(`/v1/knowledge/notebooks/${third.notebookId}/documents`, {
+        ...linkedInput,
+        expectedStructureRevisionId: document.structureRevisionId,
+        parentPlacementId: document.placementId,
+      });
+      const attached = (id: string, limit = 20) => `${scope(id, limit)}&view=documents`;
+      const linkedPage = {
+        notebookId: third.notebookId,
+        notebookTitle: 'Original notes',
+        title: linkedInput.title,
+        documentId: linked.documentId,
+        placementId: linked.placementId,
+        revisionId: linked.revisionId,
+      };
+      expect(await call('GET', attached(survivor))).toMatchObject({
+        status: 200,
+        value: { documents: [linkedPage], notebooks: [], next: null },
+      });
+      expect((await call('GET', attached(survivor), undefined, outsider)).status).toBe(404);
       const selectedBody = {
         body: fromPlainText('Selected public original notes'),
         licence: 'MIT',
@@ -104,7 +130,7 @@ test('private Knowledge attachments stay on their originals through published me
       const selected = await create(`/v1/knowledge/notebooks/${third.notebookId}/documents`, {
         ...selectedBody,
         title: 'Selected original manuscript',
-        expectedStructureRevisionId: document.structureRevisionId,
+        expectedStructureRevisionId: linked.structureRevisionId,
         parentPlacementId: null,
       });
       const publicPath = `/v1/knowledge/documents/${selected.documentId}`;
@@ -371,6 +397,18 @@ test('private Knowledge attachments stay on their originals through published me
 
       const merged = await publish({ kind: 'merge', survivor, redirected: original, release: release.digest });
       await expectPublicSelection('after merge publication');
+      const page = (await call('GET', attached(survivor, 1))).value;
+      expect(page.next).toEqual(expect.any(String));
+      const afterPage = `${attached(survivor, 1)}&cursor=${encodeURIComponent(page.next)}`;
+      const nextPage = (await call('GET', afterPage)).value;
+      expect([...page.documents, ...nextPage.documents]).toEqual(
+        expect.arrayContaining([
+          linkedPage,
+          expect.objectContaining({ documentId: selected.documentId, revisionId: unselected.value.revisionId }),
+        ]),
+      );
+      expect(nextPage.next).toBeNull();
+      expect((await call('GET', afterPage, undefined, outsider)).status).toBe(404);
       for (const id of [survivor, original]) {
         const { notebooks } = await listed(id);
         expect(notebooks).toHaveLength(3);
@@ -389,6 +427,17 @@ test('private Knowledge attachments stay on their originals through published me
 
       await publish({ kind: 'unmerge', original, undoJob: merged, verificationReceipt: null, release: release.digest });
       await expectPublicSelection('after unmerge publication');
+      expect((await call('GET', afterPage)).status).toBe(409);
+      expect((await call('GET', attached(survivor))).value.documents).toEqual([linkedPage]);
+      const detached = await call('POST', `/v1/knowledge/documents/${linked.documentId}/revisions:revise`, {
+        ...linkedInput,
+        expectedHeadRevisionId: linked.revisionId,
+        subjectIds: [],
+      });
+      expect(detached.status).toBe(200);
+      expect((await call('GET', attached(survivor))).value.documents).toEqual([]);
+      const reopened = await call('GET', `${inventory}/${third.notebookId}/documents/${linked.documentId}`);
+      expect(reopened.value.document.placement.placementId).toBe(linked.placementId);
       expect(await call('GET', continued(beforeUnmerge))).toMatchObject({
         status: 409,
         value: { code: 'stale_cursor' },
@@ -413,6 +462,11 @@ test('private Knowledge attachments stay on their originals through published me
         [route, accountId],
       );
       expect(notebooksAfterErasure.rowCount).toBe(0);
+      const links = await pool.query(
+        'SELECT 1 FROM content.knowledge_document_subject WHERE route=$1 AND owner_account_id=$2 LIMIT 1',
+        [route, accountId],
+      );
+      expect(links.rowCount).toBe(0);
       const remainingRevisions = await pool.query(
         `SELECT document_id,revision_id,author_account_id FROM content.knowledge_revision
          WHERE route=$1 AND document_id=ANY($2::uuid[])`,
@@ -431,3 +485,44 @@ test('private Knowledge attachments stay on their originals through published me
     await system.close();
   }
 }, 600_000);
+
+test('a linked page belongs only to the first readable original across directory windows', async () => {
+  const id = (index: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(index).padStart(12, '0');
+  // The first window has the terminal followed by aliases 1 through 15.
+  const terminal = id(99);
+  const duplicateTerminal = { subject_ids: [id(16), terminal] };
+  const duplicateAlias = { subject_ids: [id(16), id(15)] };
+  const deniedEarlier = { subject_ids: [id(16), id(4)] };
+  const unrelated = { subject_ids: [id(2), id(16)] };
+  const later = { subject_ids: [id(16), id(17)] };
+  const earlier = [duplicateTerminal, duplicateAlias];
+  const first = await selectLinkedSubjectPages(earlier, terminal, undefined, async () => {
+    throw new Error('The first window has no earlier attachments');
+  });
+  const next = await selectLinkedSubjectPages(
+    [...earlier, deniedEarlier, unrelated, later],
+    terminal,
+    id(15),
+    async (ids) => {
+      expect(ids).toEqual([id(15), id(4), id(2)]);
+      return new Set([id(15)]);
+    },
+  );
+  expect([...first.rows, ...next.rows]).toEqual([...earlier, deniedEarlier, unrelated, later]);
+  expect(next.examined).toBe(5);
+});
+
+test('a duplicate-only prefix advances without consuming the first head beyond the check budget', async () => {
+  const terminal = 'z';
+  const rows = [
+    { subject_ids: ['x', ...Array.from({ length: 63 }, (_, i) => String(i))] },
+    { subject_ids: ['x', 'a', 'b'] },
+  ];
+  const first = await selectLinkedSubjectPages(rows, terminal, 'w', async (ids) => {
+    expect(ids).toHaveLength(63);
+    return new Set(['1']);
+  });
+  expect(first).toEqual({ examined: 1, rows: [] });
+  const next = await selectLinkedSubjectPages(rows.slice(first.examined), terminal, 'w', async () => new Set<string>());
+  expect(next).toEqual({ examined: 1, rows: [rows[1]] });
+});

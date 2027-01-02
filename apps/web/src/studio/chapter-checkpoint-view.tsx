@@ -1,3 +1,5 @@
+import type { ChapterProblem } from './use-chapter-recovery';
+import type { WritingDialog } from './manuscript-controls';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,32 +31,18 @@ type Props = {
 type Receipt = Awaited<ReturnType<ManuscriptEditorVisit['restoreChapter']>>;
 const control = 'ui-control max-w-full h-auto whitespace-normal';
 
-export function ChapterCheckpoint(props: Props) {
-  const { visit, state, locale } = props;
+export function ChapterCheckpoint({ dialog, ...props }: Props & { dialog: WritingDialog }) {
+  const { state, locale } = props;
   const copy = checkpointCopy(locale);
-  const [origin, setOrigin] = useState<Props['state']>();
   const [receipt, setReceipt] = useState<Receipt>();
-  const trigger = useRef<HTMLButtonElement>(null);
   const undo = useRef<HTMLButtonElement>(null);
-  const open = origin === state;
+  const { open, close, target, restore } = dialog;
   const applied = receipt?.staged === state;
   useLayoutEffect(() => {
-    if (!open) setOrigin(undefined);
     if (!applied) setReceipt(undefined);
-  }, [open, applied]);
+  }, [applied]);
   return (
     <>
-      <Button
-        ref={trigger}
-        type="button"
-        variant="link"
-        className="ui-control px-0"
-        aria-haspopup="dialog"
-        disabled={state.snapshot !== 'ready' || state.uploading}
-        onClick={() => setOrigin(state)}
-      >
-        {copy.entry}
-      </Button>
       {applied && (
         <div className="studio-action-row basis-full">
           <p role="status" className="max-w-prose">
@@ -67,7 +55,7 @@ export function ChapterCheckpoint(props: Props) {
             variant="outline"
             onClick={() => {
               receipt.undo();
-              trigger.current?.focus();
+              restore();
             }}
           >
             <Undo2 />
@@ -81,8 +69,8 @@ export function ChapterCheckpoint(props: Props) {
         description={props.book}
         className="sm:max-w-2xl"
         closeLabel={m.editor_workbench_close({}, { locale })}
-        finalFocus={() => undo.current ?? trigger.current ?? false}
-        onOpenChange={(next) => !next && setOrigin(undefined)}
+        finalFocus={() => undo.current ?? target()}
+        onOpenChange={(next) => !next && close()}
       >
         {open && <BackupDialog {...props} done={setReceipt} />}
       </ResponsiveDialog>
@@ -297,7 +285,77 @@ function BackupDialog({
   );
 }
 
-function Preview({ state, review, locale }: Pick<Props, 'state' | 'locale'> & { review: ChapterReview }) {
+export function ChapterRecoveryIssue({
+  problem,
+  state,
+  locale,
+  focus,
+}: Pick<Props, 'state' | 'locale'> & { problem: ChapterProblem; focus: () => void }) {
+  const options = { locale };
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  if (problem === 'unavailable')
+    return (
+      <p role="status" className="max-w-prose text-sm">
+        {m.studio_tab_unavailable({}, options)}
+      </p>
+    );
+  const { copy } = problem;
+  const title = m.studio_tab_compare({}, options);
+  const description = copy.uncertain ? m.studio_tab_unknown({}, options) : m.studio_tab_conflict({}, options);
+  return (
+    <div className="studio-action-row text-sm">
+      <p role="status" className="max-w-prose">
+        {description}
+      </p>
+      <Button ref={trigger} type="button" variant="outline" className={control} onClick={() => setOpen(true)}>
+        {title}
+      </Button>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={title}
+        description={description}
+        closeLabel={m.editor_workbench_close({}, options)}
+        finalFocus={() => trigger.current ?? false}
+        className="sm:max-w-2xl"
+      >
+        {open &&
+          (problem.current() ? (
+            <div data-private-writing className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+              <p>{m.thread_draft_dated({ date: new Date(copy.created).toLocaleString(locale) }, options)}</p>
+              <Preview state={state} review={copy} locale={locale} />
+              <div className="studio-action-row">
+                <Button type="button" variant="outline" className={control} onClick={() => setOpen(false)}>
+                  {m.action_cancel({}, options)}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className={control}
+                  onClick={() => {
+                    if (!problem.current()) return setOpen(false);
+                    problem.resolve();
+                    requestAnimationFrame(focus);
+                  }}
+                >
+                  {m.thread_draft_discard({}, options)}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p role="alert">{m.studio_document_operation_unavailable({}, options)}</p>
+          ))}
+      </ResponsiveDialog>
+    </div>
+  );
+}
+
+function Preview({
+  state,
+  review,
+  locale,
+}: Pick<Props, 'state' | 'locale'> & { review: Pick<ChapterReview, 'writing'> }) {
   const copy = checkpointCopy(locale);
   const comparison = useMemo(
     () =>

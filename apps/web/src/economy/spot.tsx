@@ -8,6 +8,7 @@ import { formatEconomyAmount } from './amount';
 import type { CommandOutcome } from './commands';
 import { EconomyFacts, EconomyLink, EconomySection, economyTimeText, PageMoves } from './frame';
 import { MarketRecordTime } from './market-record-time';
+import { useSpotSettlements, type SettlementReader } from './spot-settlements';
 import { SpotHistory } from './spot-history';
 import type { EconomyAdmission, SpotViewData } from './native';
 import { CommandStatus, SpotOrderForm, type SubmitEconomyCommand } from './spot-order-form';
@@ -192,7 +193,7 @@ function OrderFill({
   return (
     <div className="space-y-2 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span className="font-semibold">
+        <span className="font-semibold" role="status">
           {fill.status === 'settled' ? m.economy_settled() : m.economy_settlement_pending()}
         </span>
         {fill.status === 'settled' && (
@@ -241,6 +242,8 @@ export function SpotView({
   submit,
   refresh,
   readAccepted,
+  readAt,
+  readSettlements,
 }: {
   data: SpotViewData;
   search: MarketSearch;
@@ -250,12 +253,15 @@ export function SpotView({
   submit: SubmitEconomyCommand;
   refresh: () => void;
   readAccepted: (instrument: string, order: string) => void;
+  readAt?: number;
+  readSettlements?: SettlementReader | undefined;
 }) {
   const { selected, directory } = data;
+  const fills = useSpotSettlements(selected, search, readAt, readSettlements);
   const { fills: _fillPosition, ...orderSearch } = search;
   const units = (value: string) => formatEconomyAmount(locale, value);
   const fillPeers = identityPeers(
-    selected?.fills?.fills.flatMap((fill) =>
+    fills?.flatMap((fill) =>
       fill.status === 'settled' ? (['base', 'quote'] as const).map((leg) => ({ fill, leg })) : [],
     ) ?? [],
     ({ fill, leg }) => fill.statementOperations[leg],
@@ -304,9 +310,9 @@ export function SpotView({
         />
       )}
       <h3 className="font-semibold">{m.economy_your_fills()}</h3>
-      {selected.fills.fills.length ? (
+      {fills?.length ? (
         <ol className="divide-y">
-          {selected.fills.fills.map((fill, index) => (
+          {fills.map((fill, index) => (
             <li key={index}>
               <OrderFill
                 fill={fill}

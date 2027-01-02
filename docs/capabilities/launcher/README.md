@@ -10,6 +10,14 @@ An unfamiliar game can gain support through the [extension marketplace](marketpl
 [GitHub Releases](github-releases.md) · [Native sync](cloud-sync.md) ·
 [External games and player services](player-services.md)
 
+**Language** in Settings, Task Hub and the welcome screen selects English, Simplified Chinese or Traditional
+Chinese for game installation, storage and transfer decisions. An explicit choice applies on this computer.
+**Follow app or system** uses the shared interface locale, then the system language. Chinese script subtags
+take precedence over region. Taiwan, Hong Kong and Macao use Traditional Chinese by default. Other Chinese
+regions default to Simplified Chinese. Other languages fall back to English. Changing language preserves
+the reviewed release, game identity and saved bytes. Publisher text, unknown diagnostics, filenames and
+personal workspace names retain their original wording. Some other desktop and extension screens use English.
+
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
 for windowed and borderless games.
 

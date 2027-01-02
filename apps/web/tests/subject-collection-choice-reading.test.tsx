@@ -1,3 +1,4 @@
+import { numberedPageButton } from './support/numbered-page';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
@@ -219,12 +220,12 @@ test('expanding the quick choices reveals the remaining rows before paging in ei
     readPage: async (cursor) => ({ state: 'loaded', collections: rows(cursor ? 2 : 1), next: cursor ? null : 'next' }),
   });
   expect(lists()).toHaveLength(4);
-  expect(host.textContent).not.toContain(m.library_subject_continuation_next());
+  expect(host.querySelector('nav [aria-current="page"]')).toBeNull();
   await click(button(m.library_subject_chooser_more({ count: 4 })));
   expect(lists()).toHaveLength(8);
-  await click(button(m.library_subject_continuation_next()));
+  await click(numberedPageButton(host, 2));
   expect(lists().item(7)?.textContent).toContain('List 2-7');
-  await click(button(m.library_subject_continuation_previous()));
+  await click(numberedPageButton(host, 1));
   expect(lists().item(7)?.textContent).toContain('List 1-7');
 });
 
@@ -236,7 +237,7 @@ test('lifetime: page-local inspection retires while captured add target survives
   const detached = callback(button(m.library_destination_choose(), details()));
   const pending = deferred<Awaited<ReturnType<Props['readPage']>>>();
   await paint({ readPage: mock(() => pending.promise) });
-  await click(button(m.library_subject_continuation_next()));
+  await click(numberedPageButton(host, 2));
   expect(details()).toBeNull();
   expect(window.document.activeElement).toBe(host.querySelector('h3'));
   await act(async () => detached());

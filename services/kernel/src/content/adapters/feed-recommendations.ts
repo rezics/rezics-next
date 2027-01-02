@@ -1,9 +1,9 @@
 import { chooseLabel } from '@rezics/definitions/language';
-import { readNativeSpoilerLevel } from '@rezics/filter';
+import { BOOK_TAG_LIMIT, readNativeSpoilerLevel } from '@rezics/filter';
 import type { Actor } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
-import type { CopyWorkWorkContext, SubjectIntroduction } from '../../semantic/index.ts';
-import { FEED_PAGE_LIMIT, type FeedItem, type FeedWorkAuthor } from '../contract/index.ts';
+import type { CopyWorkListFact, CopyWorkWorkContext, SubjectIntroduction } from '../../semantic/index.ts';
+import { FEED_PAGE_LIMIT, type FeedBookTag, type FeedItem, type FeedWorkAuthor } from '../contract/index.ts';
 import { readFeedPostPhotos } from '../feed-post-photos.ts';
 import { feedIntroduction, readFeedProse } from '../feed-summary.ts';
 import {
@@ -54,6 +54,14 @@ function authorByline(id: string, context: CopyWorkWorkContext | undefined, lang
   return [...authors.values()];
 }
 
+function bookTags(values: readonly CopyWorkListFact[], languages: readonly string[]) {
+  return values.slice(0, BOOK_TAG_LIMIT).flatMap((value): FeedBookTag[] => {
+    if (value.kind !== 'item') return [];
+    const label = chooseLabel(value.labels, languages);
+    return label?.value.trim() ? [{ id: value.id, label }] : [];
+  });
+}
+
 /** Filter a bounded discovery window before merging. Nothing from this read grants publication of a body. */
 export async function readFeedIntroductionPins(
   deps: IntroductionDependencies,
@@ -67,7 +75,7 @@ export async function readFeedIntroductionPins(
   return visit.finish();
 }
 
-/** Only the selected page reads Post bodies, photos and optional work credits. */
+/** Only the selected page reads Post bodies, photos and optional work credits and tags. */
 export async function prepareFeedRecommendations(
   deps: IntroductionDependencies,
   capabilities: FeedProducerCapabilities,
@@ -133,8 +141,13 @@ export async function prepareFeedRecommendations(
       const photos = about && introductions?.photos?.get(about.revision.revisionId);
       const summary = { ...item.summary };
       delete summary.authors;
+      delete summary.bookTags;
       delete summary.about;
       if (authors.length) summary.authors = authors;
+      if (summary.type === 'schema:Book' && work?.id === id) {
+        const tags = bookTags(work.facts['schema:keywords'] ?? [], languages);
+        if (tags.length) summary.bookTags = tags;
+      }
       if (about) {
         summary.about = photos?.length ? { ...about, photos } : about;
         if (photos?.some(({ image }) => image.id === summary.cover?.media)) summary.cover = null;

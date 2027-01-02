@@ -1,5 +1,7 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { useClaimNavigation } from './claim-navigation';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readPublicClaims } from './actions';
 import { m } from '../paraglide/messages.js';
@@ -10,7 +12,8 @@ type PublicScope = { accountId: string } | { subjectId: string };
 
 /** This projection never consults a signed-in viewer's inventory, even on their own profile. */
 export function PublicClaims({ scope, locale }: { scope: PublicScope; locale: string }) {
-  const [cursor, setCursor] = useState<string>();
+  const { cursor, trail, move } = useClaimNavigation();
+  const list = useRef<HTMLDivElement>(null);
   const query = useQuery({
     queryKey: ['public-agent-claims', scope, locale, cursor ?? null],
     queryFn: ({ signal }) => readPublicClaims({ data: { ...scope, ...(cursor ? { cursor } : {}) }, signal }),
@@ -20,10 +23,16 @@ export function PublicClaims({ scope, locale }: { scope: PublicScope; locale: st
     enabled: typeof window !== 'undefined',
   });
   const result = query.isError ? undefined : query.data;
-  if (!result && !cursor) return null;
-  if (!result?.next && !cursor && !result?.claims.length) return null;
+  if (!cursor && !query.isFetching && !result?.next && !result?.claims.length) return null;
   return (
-    <div className="grid min-w-0 gap-1 text-sm wrap-anywhere">
+    <div
+      ref={list}
+      tabIndex={-1}
+      role="group"
+      aria-label={m.agentclaim_links()}
+      aria-busy={query.isFetching}
+      className="grid min-w-0 gap-1 text-sm wrap-anywhere"
+    >
       {query.isError && (
         <p role="alert">
           {m.av_public_unavailable()}{' '}
@@ -53,20 +62,18 @@ export function PublicClaims({ scope, locale }: { scope: PublicScope; locale: st
           </p>
         );
       })}
-      {(cursor || result?.next) && (
-        <div className="flex flex-wrap gap-2">
-          {cursor && (
-            <Button className="ui-control" variant="ghost" onClick={() => setCursor(undefined)}>
-              {m.av_first_page()}
-            </Button>
-          )}
-          {result?.next && (
-            <Button className="ui-control" variant="outline" onClick={() => setCursor(result.next!)}>
-              {m.av_next_page()}
-            </Button>
-          )}
-        </div>
-      )}
+      <VisitedPageNavigation
+        section={m.agentclaim_links()}
+        current={cursor}
+        trail={trail}
+        locale={locale}
+        offered={result?.next}
+        busy={query.isFetching}
+        onSelect={(target, movement) => {
+          move(target, movement);
+          list.current?.focus();
+        }}
+      />
     </div>
   );
 }

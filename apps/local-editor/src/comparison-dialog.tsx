@@ -80,7 +80,7 @@ type ComparisonProps = {
   | {
       comparison: Review;
       onSave: () => void;
-      onApply: (draft: ReviewedDraft, signal: AbortSignal) => Promise<'applied' | 'invalid' | 'stale'>;
+      onApply: (draft: ReviewedDraft, signal: AbortSignal) => Promise<'applied' | 'invalid' | 'changed'>;
     }
   | {
       comparison?: never;
@@ -116,7 +116,7 @@ export function ComparisonDialog(props: ComparisonProps) {
   const [whole, setWhole] = useState(false);
   const [choices, setChoices] = useState(() => progress?.choices ?? new Map<number, Choice>());
   const [draft, setDraft] = useState<ReviewedDraft>();
-  const [issue, setIssue] = useState<'invalid' | 'stale' | 'failed'>();
+  const [issue, setIssue] = useState<'invalid' | 'failed'>();
   const [checking, setChecking] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -129,7 +129,7 @@ export function ComparisonDialog(props: ComparisonProps) {
   const interactive = comparison && change && !recoveryName && !missing;
   const complete = choices.size === changes.length;
   const choice = choices.get(position);
-  const blocked = issue === 'invalid' || issue === 'stale';
+  const blocked = issue === 'invalid';
   useLayoutEffect(() => {
     if (blocked || checking) cancel.current?.focus();
     else if (draft) back.current?.focus();
@@ -155,7 +155,7 @@ export function ComparisonDialog(props: ComparisonProps) {
     setChecking(true);
     jumping.current = true;
     const result = await onApply(draft, check.signal).catch(() => 'failed' as const);
-    if (check.signal.aborted || result === 'applied') return;
+    if (check.signal.aborted || result === 'applied' || result === 'changed') return;
     jumping.current = false;
     pending.current = null;
     setChecking(false);
@@ -267,11 +267,9 @@ export function ComparisonDialog(props: ComparisonProps) {
             </div>
             {issue && (
               <p role="alert" className="text-destructive">
-                {issue === 'stale'
-                  ? 'The file or draft changed again. Nothing applied. Close to check the latest version.'
-                  : issue === 'invalid'
-                    ? 'Couldn’t apply this result exactly. Your draft is still open. Save a copy to combine the changes manually.'
-                    : 'Couldn’t check the file. Your draft is unchanged. Check file access and try again.'}
+                {issue === 'invalid'
+                  ? 'Couldn’t apply this result exactly. Your draft is still open. Save a copy to combine the changes manually.'
+                  : 'Couldn’t check the file. Your draft is unchanged. Check file access and try again.'}
               </p>
             )}
             <DialogFooter className="flex-row flex-wrap justify-end gap-1 border-t pt-2 max-[27rem]:[&>button]:px-1.5 sm:gap-2 sm:pt-4">

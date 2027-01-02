@@ -441,7 +441,22 @@ export function MembershipReview({
         setReviewCurrent(true);
         setNotice('step-up');
       }
-      const result = await loadMembershipPage(organizationId, initiatingAccount, request.cursor, readSignal);
+      const load = (cursor: string | undefined) =>
+        loadMembershipPage(organizationId, initiatingAccount, cursor, readSignal);
+      if (!saved && !command && matchingProfile) {
+        const current = () => isActive() && readMembershipCommand() === null;
+        const resultWindow = await roster.current.browse(request, readSignal, current, load).catch(() => null);
+        if (!isActive()) return;
+        if (!current()) {
+          retirePrivateAuthority('unavailable');
+          setRecoveryBlocked(true);
+          return;
+        }
+        if (resultWindow) acceptRead(resultWindow.page, { ...request, cursor: resultWindow.position });
+        else acceptRead({ kind: 'unavailable' }, request);
+        return;
+      }
+      const result = await load(request.cursor);
       if (!isActive()) return;
       if (knownAcknowledgement && saved && result.kind === 'ready') {
         // A known native acknowledgement permits a separate current observation,

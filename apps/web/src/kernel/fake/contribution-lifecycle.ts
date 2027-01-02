@@ -38,6 +38,7 @@ export function contributionFixture(
   const path = `/v1/subjects/${base.id}/candidates/${base.candidate.id}`;
   let deleted = false;
   let lost = false;
+  let expired = false;
   const receipts = new Map<string, string>();
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -73,7 +74,8 @@ export function contributionFixture(
             ? { state: 'unavailable' }
             : {
                 state: 'available',
-                operations: scenario === 'denied' && !admitInitialWithdrawal ? [] : [deleted ? 'restore' : 'delete'],
+                operations:
+                  expired || (scenario === 'denied' && !admitInitialWithdrawal) ? [] : [deleted ? 'restore' : 'delete'],
               },
       });
     }
@@ -92,7 +94,10 @@ export function contributionFixture(
         return json({ code: 'invalid_request' }, 400);
       if (scenario === 'invalid') return json({ code: 'invalid_request' }, 422);
       if (scenario === 'unavailable') return json({ code: 'not_found' }, 404);
-      if (scenario === 'expired' && request.method === 'POST') return json({ code: 'conflict' }, 409);
+      if (scenario === 'expired' && request.method === 'POST') {
+        expired = true;
+        return json({ code: 'conflict' }, 409);
+      }
       if (!key) return json({ code: 'invalid_request' }, 400);
       if (receipts.has(key) && receipts.get(key) !== operation) return json({ code: 'conflict' }, 409);
       if (!receipts.has(key)) {

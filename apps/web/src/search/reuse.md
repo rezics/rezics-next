@@ -10,9 +10,11 @@ are separate choices. None changes the applied query until the reader acts.
 For a first page that genuinely ended empty, show [nearby titles](empty-recovery.tsx) from that
 admitted search. Preserve the distinction between no suggestions, preparation and unavailability.
 An ordinary title remains literal even when operators are enabled. Choosing a title changes only
-the text, clears operator mode and starts at the first page. Keep the same criteria for **Check spelling**
-when the [filtered Book request](search-request.ts) defers spelling recovery. Never obtain public
-suggestions for a denied query. A sparse response with a continuation is a separate recovery state.
+the text, clears operator mode and starts at the first page. The [filtered Book request](search-request.ts)
+also admits native spelling suggestions on that first read, whether or not a broader family
+link fits the address. A [Realm rating population](search-request.ts) has no native spelling
+provider. Do not offer a retry for its preparation placeholder. Retain editing and removal
+actions. Never obtain public suggestions for a denied query. A sparse response with a continuation is a separate recovery state.
 
 [Book family recovery](book-zero-results.tsx) is a separate link.
 

@@ -441,23 +441,26 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     expect(restorations[0]!.data).toEqual({ postId, idempotencyKey: restoreKey });
     expect(restorations[0]!.csrf).toBe('csrf-rotated');
     await act(async () => restorations[0]!.gate.resolve({ ok: false, reason: 'unavailable' }));
+    await settle(() => pageReads.length === 2);
+    expect(restorations).toHaveLength(1);
+    await act(async () => pageReads[1]!.reject(new Error('Uncertain restore read failed')));
     await settle(() => host.textContent?.includes(m.thread_post_restore_unknown()) === true);
     const restoreButton = button(m.thread_post_restore());
     await act(async () => {
       restoreButton.click();
       restoreButton.click();
     });
-    await settle(() => pageReads.length === 2);
-    await act(async () => pageReads[1]!.resolve(pageFor(erasedPost(restoreDeadline))));
+    await settle(() => pageReads.length === 3);
+    await act(async () => pageReads[2]!.resolve(pageFor(erasedPost(restoreDeadline))));
     await settle(() => restorations.length === 2);
     expect(restorations[1]!.data).toEqual(restorations[0]!.data);
     expect(restorations[1]!.csrf).toBe('csrf-rotated');
-    expect(pageReads).toHaveLength(2); // one delete refresh and one uncertain-restore reconciliation
+    expect(pageReads).toHaveLength(3); // Delete, uncertain read and current eligibility before a deliberate retry.
     applyRefreshPost = true;
     await act(async () => restorations[1]!.gate.resolve({ ok: true }));
-    await settle(() => pageReads.length === 3);
+    await settle(() => pageReads.length === 4);
     expect(state.post.availability).toBe('erased');
-    await act(async () => pageReads[2]!.resolve(restoreAvailable(availablePost(), 'A restored reading')));
+    await act(async () => pageReads[3]!.resolve(restoreAvailable(availablePost(), 'A restored reading')));
     await settle(() => host.querySelector(`#post-${postId}`)?.textContent?.includes('Original post body.') === true);
     expect(state.title).toBe('A restored reading');
     expect(restorations).toHaveLength(2); // confirmed restore is not repeated by its follow-up read
@@ -469,9 +472,9 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     await confirmDeleteTwice();
     await settle(() => erasures.length === 2);
     await act(async () => erasures[1]!.gate.resolve({ ok: true }));
-    await settle(() => pageReads.length === 4);
-    await act(async () => pageReads[3]!.resolve(undefined));
-    await settle(() => changes.length === 2 && pageReads.length === 4 && buttons(m.thread_post_undo()).length === 1);
+    await settle(() => pageReads.length === 5);
+    await act(async () => pageReads[4]!.resolve(undefined));
+    await settle(() => changes.length === 2 && pageReads.length === 5 && buttons(m.thread_post_undo()).length === 1);
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
       client.setQueryData(sessionQuery.queryKey, { ...originalSession, csrfToken: 'csrf-rotated' });
@@ -521,6 +524,9 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     await settle(() => restorations.length === 3);
     expect(restorations[2]!.csrf).toBe('csrf-rotated');
     await act(async () => restorations[2]!.gate.resolve({ ok: false, reason: 'conflict', existingReviewId: id(88) }));
+    await settle(() => pageReads.length === 6);
+    expect(restorations).toHaveLength(3);
+    await act(async () => pageReads[5]!.reject(new Error('Conflict read failed')));
     await settle(() => host.textContent?.includes(m.thread_post_restore_conflict()) === true);
     expect(host.querySelector(`a[href="/en/threads/${id(88)}"]`)).not.toBeNull();
 
@@ -529,18 +535,18 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     const oldRefreshButton = button(m.thread_post_refresh());
     applyRefreshPost = false;
     await act(async () => user.click(oldRefreshButton));
-    await settle(() => pageReads.length === 5);
+    await settle(() => pageReads.length === 7);
     client.setQueryData(sessionQuery.queryKey, { ...originalSession, csrfToken: null });
     await settle(() => buttons(m.thread_post_refresh()).length === 0);
     const callbackCount = changes.length;
     await act(async () => {
-      pageReads[4]!.resolve(pageFor(erasedPost(restoreDeadline)));
+      pageReads[6]!.resolve(pageFor(erasedPost(restoreDeadline)));
       await Promise.resolve();
     });
     expect(changes).toHaveLength(callbackCount);
     expect(restorations).toHaveLength(3);
     await act(async () => oldRefreshButton.click());
-    expect(pageReads).toHaveLength(5);
+    expect(pageReads).toHaveLength(7);
 
     // A post/revision/reader transition and unmount/remount each retire captured Undo callbacks. StrictMode
     // effect reconnects are covered by the real mounted route above; no old operation is revived by remount.
@@ -561,9 +567,9 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     await confirmDeleteTwice();
     await settle(() => erasures.length === 3);
     await act(async () => erasures[2]!.gate.resolve({ ok: true }));
-    await settle(() => pageReads.length === 6);
-    await act(async () => pageReads[5]!.resolve(undefined));
-    await settle(() => pageReads.length === 6 && buttons(m.thread_post_undo()).length === 1);
+    await settle(() => pageReads.length === 8);
+    await act(async () => pageReads[7]!.resolve(undefined));
+    await settle(() => pageReads.length === 8 && buttons(m.thread_post_undo()).length === 1);
     const oldUndo = button(m.thread_post_undo());
     await act(async () => updateState((previous) => ({ ...previous, visible: false })));
     await act(async () => {

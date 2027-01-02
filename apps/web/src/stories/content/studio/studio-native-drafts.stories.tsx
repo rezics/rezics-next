@@ -1,3 +1,5 @@
+import { visitedPageName } from '../../support/visited-page-name';
+import { writingControlsCopy } from '../../../studio/writing-controls-copy';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { draftChoices } from './draft-choices';
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
@@ -43,6 +45,7 @@ const licence = 'LicenseRef-rezics-terms';
 const sampleBody = fromPlainText(
   'A private opening draft with its destination, licence and saved body held together for exact review.',
   'blocks',
+  () => 'first-private-paragraph',
 ) as DocumentSnapshot;
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
 const failed = (kind: 'unavailable' | 'uncertain'): StudioResult<never> => ({
@@ -111,10 +114,13 @@ async function prepare(scenario: Scenario): Promise<Prepared> {
   let createCalls = 0;
   let pageCalls = 0;
   const port: StudioPort = {
+    draftDeviceAccount: () => accountId,
     isCurrent: () => true,
-    async documents() {
-      pageCalls++;
-      if (scenario === 'unavailable-retry' && pageCalls === 1) return failed('unavailable');
+    async documents({ cursor }) {
+      if (scenario === 'unavailable-retry') {
+        if (cursor === null) return ok({ items: [], nextCursor: 'opaque/+drafts?next' });
+        if (cursor !== 'opaque/+drafts?next' || ++pageCalls === 1) return failed('unavailable');
+      }
       return ok({ items: documents, nextCursor: null });
     },
     async open({ postId: selectedId }) {
@@ -314,11 +320,17 @@ async function previewWorkingDraft(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
   const form = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
+  await userEvent.click(form.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
   await userEvent.click(form.getByRole('button', { name: m.realm_picker_choose() }));
   const picker = within(canvasElement.ownerDocument.body);
-  await userEvent.click(await picker.findByRole('button', { name: m.realms_more() }));
+  await userEvent.click(
+    await picker.findByRole('button', {
+      name: (name) => name.endsWith([m.library_window_number({ page: 2 }), m.realm_picker_browse()].join(' · ')),
+    }),
+  );
   await chooseSelectOptionByName(await picker.findByRole('combobox', { name: m.realm_picker_browse() }), /^Fiction\b/);
   await userEvent.click(picker.getByRole('button', { name: m.home_realm_select() }));
+  await userEvent.click(form.getByRole('button', { name: writingControlsCopy(getLocale()).properties }));
   await userEvent.type(form.getByRole('textbox', { name: m.studio_account_title() }), 'Before the first save');
   const editor = form.getByRole('textbox', { name: m.studio_account_body() });
   const clipboardData = new DataTransfer();
@@ -425,14 +437,19 @@ export const UnavailableRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await openDraftNavigation(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.studio_workspace_next() }));
-    const retry = (
-      await canvas.findAllByRole('button', {
-        name: m.own_drafts_retry({}, { locale: getLocale() }),
-      })
-    )[0]!;
-    await userEvent.click(retry);
-    await waitFor(() => expect(canvas.getByText(m.studio_workspace_empty_page())).toBeVisible());
+    const next = await canvas.findByRole('button', { name: visitedPageName(2) });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    const retry = await canvas.findByRole('button', { name: m.own_drafts_retry() });
+    await waitFor(() => expect(retry).toHaveFocus());
+    await expect(next.closest('nav')?.querySelector('[aria-current="page"]')).toHaveTextContent('1');
+    await userEvent.keyboard('{Enter}');
+    const first = await canvas.findByRole('button', { name: visitedPageName(1) });
+    const drafts = within(first.closest('section')!);
+    await expect(drafts.getByText(m.studio_workspace_empty_page())).toBeVisible();
+    await expect(drafts.getByRole('heading')).toHaveFocus();
+    await userEvent.click(first);
+    await expect(await canvas.findByRole('button', { name: visitedPageName(2) })).toBeVisible();
   },
 };
 
@@ -443,6 +460,7 @@ export const UncertainIntent: Story = {
     const canvas = within(canvasElement);
     const locale = getLocale();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[locale].newDraft }));
+    await userEvent.click(await canvas.findByRole('button', { name: writingControlsCopy(getLocale()).properties }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_picker_choose() }));
     const picker = within(canvasElement.ownerDocument.body);
     await userEvent.type(await picker.findByRole('textbox', { name: m.realm_picker_input() }), 'fiction{Enter}');

@@ -1,3 +1,7 @@
+import { privateReaderSessionSource } from '../moderation/private-reader-lifetime';
+import { useAdmittedPageTrail } from '../search/use-admitted-page-trail';
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { startTrail } from '../search/visited-pages';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +18,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { DurationFields } from './duration';
 import { ActivityMonth } from './period';
+import { CurrentFootprint, useCurrentFootprint } from './run-comparison';
 import { useImportRefresh } from './run-timeline';
 import { LauncherImport } from './launcher-import';
 import { AppliedFilters, roleLabel } from './filters';
@@ -35,7 +40,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { FootprintSubjectPicker, type ProgressPickerSubject } from './subject-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -45,6 +50,8 @@ import {
   afterFootprintWrite,
   footprintAddress,
   footprintDays,
+  footprintScope,
+  providerLabels,
   subjectRoles,
   updatedFilters,
   type FootprintAddress,
@@ -136,6 +143,7 @@ function timestamp(instant: string) {
 function RecordForm({
   heading,
   splitDuration,
+  obsolete,
   current,
   peers,
   initial,
@@ -146,6 +154,7 @@ function RecordForm({
 }: {
   heading: RefObject<HTMLHeadingElement | null>;
   splitDuration: boolean;
+  obsolete: boolean;
   current: Entry | null;
   peers?: readonly string[] | undefined;
   initial: Selection;
@@ -161,6 +170,7 @@ function RecordForm({
   const [invalid, setInvalid] = useState(false);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || obsolete) return;
     const targetId = selection.targetId?.id;
     if (!targetId) {
       if (roles.current) roles.current.open = true;
@@ -328,19 +338,19 @@ function RecordForm({
         </div>
       )}
       {invalid && <p role="alert">{m.footprint_invalid()}</p>}
-      <div className="flex gap-2">
-        <Button className="ui-control" type="submit" disabled={busy}>
-          {m.footprint_save()}
-        </Button>
-        <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onClose}>
-          {m.footprint_cancel()}
-        </Button>
-      </div>
+      {!obsolete && (
+        <div className="flex gap-2">
+          <Button className="ui-control" type="submit" disabled={busy}>
+            {m.footprint_save()}
+          </Button>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onClose}>
+            {m.footprint_cancel()}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
-
-const providerLabels = { steam: 'Steam', xbox: 'Xbox', playstation: 'PlayStation', epic: 'Epic Games' };
 
 function ProviderForm({
   targetId,
@@ -585,6 +595,26 @@ export function FootprintPage({
 }) {
   const imported = useImportRefresh(loaded, address, reload);
   const data = imported.data;
+  const router = useRouter();
+  const client = useQueryClient();
+  const reader = router.isServer ? undefined : privateReaderSessionSource(client);
+  const owner = [reader?.id, reader?.snapshot(), data.viewer, getLocale()];
+  const timelineTrail = useAdmittedPageTrail(
+    JSON.stringify([...owner, footprintScope(address), address.progressSessionId, address.fromDay, address.beforeDay]),
+    address.cursor,
+    data.page.next,
+    'ready',
+    'footprint-timeline',
+  );
+  // Provider totals belong to the target alone, independently of timeline filters.
+  const providerTrail = useAdmittedPageTrail(
+    JSON.stringify([...owner, address.targetId]),
+    address.providerCursor,
+    data.providers?.next ?? null,
+    data.providers ? 'ready' : 'reset',
+    'footprint-providers',
+  );
+  const moving = useRouterState({ select: (state) => state.status === 'pending' });
   const { titles, entries } = data.page;
   const firstDay = entries[0]?.startedAt ?? entries[0]?.day;
   const overLimit =
@@ -607,8 +637,6 @@ export function FootprintPage({
       (!entry.startedAt || !entry.targetId) && entry.recordedAt.slice(0, 19),
     ],
   );
-  const router = useRouter();
-  const client = useQueryClient();
   const session = sessionStateSnapshot(client);
   const [correction, setCorrection] = useState<Correction | undefined>(() => {
     const restart = session && restarts.get(session);
@@ -652,7 +680,12 @@ export function FootprintPage({
   const running = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => running.current?.abort(), []);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<'retryable' | 'rejected' | 'refresh' | null>(null);
+  const [failure, setFailure] = useState<'retryable' | 'rejected' | 'refresh' | 'stale' | null>(null);
+  const [superseded, setSuperseded] = useState<NonNullable<Loaded['providers']>['observations'][number]>();
+  const providerNotice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (superseded && !pending && !failure) providerNotice.current?.focus();
+  }, [superseded, pending, failure]);
   const corrected =
     !failure && correction
       ? data.page.entries.find((entry) => entry.id === correction.id && entry.revision > correction.previousRevision)
@@ -679,6 +712,7 @@ export function FootprintPage({
     setEditor(null);
     // An unacknowledged write still owns its exact retry on the timeline.
     if (failure === 'retryable') return;
+    if (failure === 'stale') void reload().catch(() => setFailure('refresh'));
     if (address.add) void navigate({ ...address, add: undefined });
     setFailure(null);
     setIntent(null);
@@ -686,6 +720,12 @@ export function FootprintPage({
   const busy = pending || failure === 'retryable';
   const browsingDisabled = busy || !!editor;
   const csrfToken = data.csrfToken;
+  const checkId =
+    (failure === 'retryable' || failure === 'stale') &&
+    (intent?.command.action === 'replace' || intent?.command.action === 'retire')
+      ? intent.command.id
+      : undefined;
+  const latest = useCurrentFootprint(data.viewer, csrfToken, checkId);
   function locateCorrection() {
     const target = correctedEdit.current ?? correctedRow.current ?? timeline.current;
     target?.focus({ preventScroll: true });
@@ -726,6 +766,7 @@ export function FootprintPage({
       if (request.signal.aborted) return;
       if (result.saved) {
         saved = true;
+        if (command.action === 'remove-provider' || command.action === 'put-provider') setSuperseded(undefined);
         if (locator) opener.current = null;
         setEditor(null);
         setIntent(null);
@@ -769,6 +810,20 @@ export function FootprintPage({
         if (request.signal.aborted) return;
         if (command.action === 'retire' || command.action === 'remove-provider')
           document.getElementById(provider ? 'footprint-providers' : 'footprint-timeline')?.focus();
+      } else if (command.action === 'remove-provider' && 'stale' in result && result.stale) {
+        setIntent(null);
+        setSuperseded(data.providers?.observations.find((item) => item.id === command.id));
+        await reload().catch(() => {
+          if (!request.signal.aborted) setFailure('refresh');
+        });
+      } else if ('stale' in result && result.stale && command.action === 'replace') {
+        setFailure('stale');
+      } else if ('stale' in result && result.stale && command.action === 'retire') {
+        setIntent(null);
+        setFailure('rejected');
+        await reload().catch(() => {
+          if (!request.signal.aborted) setFailure('refresh');
+        });
       } else {
         setFailure(result.retryable ? 'retryable' : 'rejected');
       }
@@ -786,11 +841,18 @@ export function FootprintPage({
       if (!request.signal.aborted) setPending(false);
     }
   }
-  async function turnPage(cursor?: string) {
-    await navigate({ ...address, cursor, add: undefined });
+  async function turnPage(field: 'cursor' | 'providerCursor', cursor?: string) {
+    if (moving || browsingDisabled || sessionStateSnapshot(client) !== session) return;
+    const next = { ...address, [field]: cursor, add: undefined };
+    await navigate(next);
+    if (
+      sessionStateSnapshot(client) !== session ||
+      JSON.stringify(footprintAddress(router.state.location.search)) !== JSON.stringify(footprintAddress(next))
+    )
+      return;
     // The new route replaces the pager. Resume at its results, after the applied filters.
     if (document.activeElement === document.body || document.activeElement?.id === 'main-content') {
-      const heading = document.getElementById('footprint-timeline');
+      const heading = document.getElementById(field === 'cursor' ? 'footprint-timeline' : 'footprint-providers');
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: 'start' });
     }
@@ -825,8 +887,20 @@ export function FootprintPage({
           ? m.footprint_unavailable()
           : failure === 'retryable'
             ? m.footprint_failed_retryable()
-            : m.footprint_failed()}
+            : failure === 'stale'
+              ? m.footprint_stale_record()
+              : m.footprint_failed()}
       </span>
+      {checkId && (
+        <div className="w-full min-w-0 border-y py-2 text-sm">
+          <CurrentFootprint {...latest} />
+        </div>
+      )}
+      {failure === 'stale' && (
+        <Button className="ui-control" type="button" variant="outline" onClick={closeEditor}>
+          {m.curation_discard_reload()}
+        </Button>
+      )}
       {failure === 'refresh' && (
         <Button
           className="ui-control"
@@ -908,7 +982,8 @@ export function FootprintPage({
               current={editor === 'new' ? null : editor}
               peers={editor === 'new' ? undefined : peers.get(editor.id)}
               initial={selected(editor === 'new' ? address : editor, titles)}
-              busy={busy}
+              busy={busy || failure === 'stale'}
+              obsolete={failure === 'stale'}
               {...(address.progressSessionId ? { progressSessionId: address.progressSessionId } : {})}
               onSave={(command) => void apply(command)}
               onClose={closeEditor}
@@ -1187,36 +1262,38 @@ export function FootprintPage({
             </ul>
           </div>
         ))}
-        <div className="flex flex-wrap gap-2 empty:hidden">
-          {address.cursor && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() => void turnPage()}
-            >
-              {m.footprint_first()}
-            </Button>
-          )}
-          {data.page.next && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() => void turnPage(data.page.next ?? undefined)}
-            >
-              {m.footprint_next()}
-            </Button>
-          )}
-        </div>
+        <VisitedPageNavigation
+          current={address.cursor}
+          trail={timelineTrail}
+          offered={data.page.next}
+          section={m.footprint_timeline()}
+          busy={browsingDisabled || moving}
+          onSelect={(cursor) => void turnPage('cursor', cursor)}
+        />
       </section>
       {address.targetId && (
         <section className="space-y-3" aria-labelledby="footprint-providers">
           <h2 tabIndex={-1} id="footprint-providers" className="scroll-mt-24 text-xl font-semibold">
             {m.footprint_provider_totals()}
           </h2>
+          {superseded && superseded.targetId === address.targetId && (
+            <p
+              role="alert"
+              tabIndex={-1}
+              ref={providerNotice}
+              className="scroll-mt-24 text-sm wrap-anywhere outline-offset-4"
+            >
+              {m.footprint_stale_provider({
+                previous: [
+                  providerLabels[superseded.provider],
+                  superseded.sourceAccount,
+                  superseded.externalTitle,
+                  duration(superseded.durationSeconds),
+                  timestamp(superseded.observedAt),
+                ].join(' · '),
+              })}
+            </p>
+          )}
           {!data.providers ? (
             <p role="status">{m.footprint_totals_unavailable()}</p>
           ) : !data.providers.observations.length ? (
@@ -1237,8 +1314,11 @@ export function FootprintPage({
                   </div>
                   {csrfToken && (
                     <DeleteRecord
+                      key={item.observedAt}
                       busy={browsingDisabled}
-                      onDelete={() => void apply({ action: 'remove-provider', id: item.id })}
+                      onDelete={() =>
+                        void apply({ action: 'remove-provider', id: item.id, observedAt: item.observedAt })
+                      }
                     >
                       {providerLabels[item.provider]} · {item.sourceAccount} · {item.externalTitle} ·{' '}
                       {duration(item.durationSeconds)} ·{' '}
@@ -1250,30 +1330,14 @@ export function FootprintPage({
               ))}
             </ul>
           )}
-          {address.providerCursor && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() => void navigate({ ...address, providerCursor: undefined, add: undefined })}
-            >
-              {m.footprint_first()}
-            </Button>
-          )}
-          {data.providers?.next && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={browsingDisabled}
-              onClick={() =>
-                void navigate({ ...address, providerCursor: data.providers?.next ?? undefined, add: undefined })
-              }
-            >
-              {m.footprint_next()}
-            </Button>
-          )}
+          <VisitedPageNavigation
+            current={address.providerCursor}
+            trail={data.providers ? providerTrail : startTrail(address.providerCursor)}
+            offered={data.providers?.next}
+            section={m.footprint_provider_totals()}
+            busy={browsingDisabled || moving}
+            onSelect={(cursor) => void turnPage('providerCursor', cursor)}
+          />
           {csrfToken && data.providers?.steamLookup && (
             <SteamLookup
               viewer={data.viewer}

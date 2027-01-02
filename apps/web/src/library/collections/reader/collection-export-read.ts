@@ -3,10 +3,15 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../../kernel/client';
+import { projectBuiltinWindow, type BuiltinWindow } from './collection-export-pages';
+import { EXPORT_CURSOR_CHARS } from '../../private-export/contract';
 import { locales } from '../../../paraglide/runtime.js';
 import type { SessionEnv } from '../../../session/client';
 import { validatePublicOrigin } from '../../../shell/origin';
-import { collectionRequestVariant, loadEditableCollectionPage } from './collection-load';
+import { isPlatformClosedError } from '../../../session/reading-policy';
+import { LibraryReadForbiddenError, StaleCursorError } from '../../read-result';
+import { isNotFound } from '@tanstack/react-router';
+import { collectionResultMatches, collectionRequestVariant, loadEditableCollectionPage } from './collection-load';
 import type { CollectionPublicContext } from './collection-public-document';
 import {
   finishCollectionExport,
@@ -87,4 +92,43 @@ export const readCollectionExport = createServerFn({ method: 'POST' })
         : data.context;
     const client = kernelClient(context.locale);
     return loadCollectionExport(client, request, environment, data.capture, context, data.format);
+  });
+
+/** Authorize a single owner window. Only the ordered link projection leaves this operation. */
+export const readPagedCollectionExport = createServerFn({ method: 'POST' })
+  .validator((input: { capture: unknown; cursor: string | null; locale: CollectionPublicContext['locale'] }) => {
+    const capture = validateCollectionExportCapture(input.capture);
+    if (
+      !capture.dynamic ||
+      capture.provenance.mode !== 'session' ||
+      !locales.includes(input.locale) ||
+      (input.cursor !== null &&
+        (typeof input.cursor !== 'string' || !input.cursor || input.cursor.length > EXPORT_CURSOR_CHARS))
+    )
+      throw new Error('Invalid built-in export');
+    return { capture, cursor: input.cursor, locale: input.locale };
+  })
+  .handler(async ({ data }): Promise<BuiltinWindow> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { capture, cursor, locale } = data;
+    const request = getRequest();
+    const { loadCollectionRequest, validateCollectionPageInput } = await import('../collection-queries');
+    const address = validateCollectionPageInput({
+      ...exportAddress(capture),
+      credentialMode: 'session',
+      ...(cursor ? { cursor } : {}),
+    });
+    try {
+      const page = await loadCollectionRequest(request, address);
+      if (!collectionResultMatches(page, address, 'session', capture.provenance.viewerId)) return { state: 'changed' };
+      const origin = validatePublicOrigin((env as { PUBLIC_ORIGIN?: string }).PUBLIC_ORIGIN, request.url);
+      return projectBuiltinWindow(page, capture, cursor, { locale, origin });
+    } catch (error) {
+      const changed =
+        isNotFound(error) ||
+        isPlatformClosedError(error) ||
+        error instanceof LibraryReadForbiddenError ||
+        error instanceof StaleCursorError;
+      return { state: changed ? 'changed' : 'unavailable' };
+    }
   });

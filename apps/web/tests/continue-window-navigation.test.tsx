@@ -1,3 +1,4 @@
+import { retainedTrail } from '../src/library/retained-path';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -15,7 +16,6 @@ import {
   CONTINUE_WINDOW_QUERY_KEY,
   acceptContinueWindow,
   continueWindowOwner,
-  continueWindowPrevious,
   continueWindowVisit,
   stageContinueWindow,
 } from '../src/library/continue/continue-window-navigation';
@@ -43,7 +43,9 @@ const readContinueEntries = mock(async (input: { data: { cursor?: unknown } }) =
 });
 mock.module('../src/kernel/exposure', () => ({ prepareExposure: async () => {}, useOperation: () => true }));
 mock.module('../src/session/guard', () => ({ requireSignedIn: async () => {} }));
-mock.module('../src/library/workspace/pins-current', () => ({ useCurrentLibraryNavigation: () => ({ data: undefined }) }));
+mock.module('../src/library/workspace/pins-current', () => ({
+  useCurrentLibraryNavigation: () => ({ data: undefined }),
+}));
 mock.module('../src/library/workspace/library-nav', () => ({ LibraryNavigation: () => null }));
 mock.module('../src/library/continue/hosted-checkpoint-books', () => ({ HostedCheckpointBooks: () => null }));
 mock.module('../src/library/continue/continue-read', () => ({ readContinueEntries }));
@@ -84,16 +86,20 @@ function page(label: string, next: string | null): ContinueResult {
   return { state: 'loaded', entries: [entry(label)], next };
 }
 
+function matchesLink(anchor: HTMLAnchorElement, label: string) {
+  if (label === 'next' || label === 'prev') return anchor.rel === label;
+  if (label === 'first')
+    return anchor.title === m.library_window_number({ page: 1 }) || anchor.title === m.library_collections_first_page();
+  return anchor.textContent?.trim() === label;
+}
 function link(host: HTMLElement, label: string): HTMLAnchorElement {
-  const result = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
-    (anchor) => anchor.textContent?.trim() === label,
-  );
+  const result = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((anchor) => matchesLink(anchor, label));
   if (!result) throw new Error(`Missing Continue link: ${label}`);
   return result;
 }
 
 function hasLink(host: HTMLElement, label: string): boolean {
-  return [...host.querySelectorAll<HTMLAnchorElement>('a')].some((anchor) => anchor.textContent?.trim() === label);
+  return [...host.querySelectorAll<HTMLAnchorElement>('a')].some((anchor) => matchesLink(anchor, label));
 }
 
 async function settle() {
@@ -193,49 +199,43 @@ test('the actual Router browses three native windows across remount, Back, Forwa
   try {
     expect(ui.host.textContent).toContain('Book A');
     expect(link(ui.host, 'Book A').getAttribute('href')).toBe('/en/library/progress/session-book-a');
-    expect(link(ui.host, m.library_next_page()).getAttribute('href')).toBe(href(second));
+    expect(link(ui.host, 'next').getAttribute('href')).toBe(href(second));
     expect(ui.host.querySelector(`a[aria-disabled="true"]`)).toBeNull();
 
-    await activate(ui.host, m.library_next_page(), true);
+    await activate(ui.host, 'next', true);
     expect(ui.host.textContent).toContain('Book B');
     expect(ui.router.history.location.search).toBe(new URL(href(second), window.location.origin).search);
-    expect(link(ui.host, m.library_next_page()).getAttribute('href')).toBe(href(third));
+    expect(link(ui.host, 'next').getAttribute('href')).toBe(href(third));
     expect(window.document.activeElement?.tagName).toBe('H1');
-    expect(link(ui.host, m.library_continue_previous_window()).getAttribute('href')).toBe(
-      '/en/library/continue?display=compact&tag=a&tag=b#resume',
-    );
-    expect(link(ui.host, m.library_continue_first_window()).getAttribute('href')).toBe(
-      '/en/library/continue?display=compact&tag=a&tag=b#resume',
-    );
+    expect(link(ui.host, 'prev').getAttribute('href')).toBe('/en/library/continue?display=compact&tag=a&tag=b#resume');
+    expect(link(ui.host, 'first').getAttribute('href')).toBe('/en/library/continue?display=compact&tag=a&tag=b#resume');
 
-    await activate(ui.host, m.library_next_page());
+    await activate(ui.host, 'next');
     expect(ui.router.history.location.search).toBe(new URL(href(third), window.location.origin).search);
     // Router can reload the first window when its history entry acquires the visit ID.
     expect(readCalls.filter((cursor) => cursor === undefined).length).toBeLessThanOrEqual(2);
     expect(readCalls.filter((cursor) => cursor !== undefined)).toEqual([second, third]);
     expect(ui.host.textContent).toContain(m.library_continue_empty());
     expect(ui.host.textContent).not.toContain('Book B');
-    expect(hasLink(ui.host, m.library_next_page())).toBe(false);
-    expect(link(ui.host, m.library_continue_previous_window()).getAttribute('href')).toBe(href(second));
+    expect(hasLink(ui.host, 'next')).toBe(false);
+    expect(link(ui.host, 'prev').getAttribute('href')).toBe(href(second));
     await ui.remount();
     expect(ui.host.textContent).toContain(m.library_continue_empty());
 
     await act(async () => ui.router.history.back());
     await settle();
     expect(ui.host.textContent).toContain('Book B');
-    expect(link(ui.host, m.library_continue_previous_window()).getAttribute('href')).toBe(
-      '/en/library/continue?display=compact&tag=a&tag=b#resume',
-    );
+    expect(link(ui.host, 'prev').getAttribute('href')).toBe('/en/library/continue?display=compact&tag=a&tag=b#resume');
     await act(async () => ui.router.history.forward());
     await settle();
     expect(ui.host.textContent).toContain(m.library_continue_empty());
 
-    await activate(ui.host, m.library_continue_previous_window());
+    await activate(ui.host, 'prev');
     expect(ui.host.textContent).toContain('Book B');
-    await activate(ui.host, m.library_continue_first_window());
+    await activate(ui.host, 'first');
     expect(ui.host.textContent).toContain('Book A');
     expect(ui.host.querySelector(`a[aria-disabled="true"]`)).toBeNull();
-    expect(link(ui.host, m.library_next_page()).getAttribute('href')).toBe(href(second));
+    expect(link(ui.host, 'next').getAttribute('href')).toBe(href(second));
   } finally {
     await ui.close();
   }
@@ -247,10 +247,8 @@ test('direct later pages offer First only; preparing and failed targets retry th
   );
   try {
     expect(direct.host.textContent).toContain('Book C');
-    expect(hasLink(direct.host, m.library_continue_previous_window())).toBe(false);
-    expect(link(direct.host, m.library_continue_first_window()).getAttribute('href')).toBe(
-      '/en/library/continue?tag=x#mark',
-    );
+    expect(hasLink(direct.host, 'prev')).toBe(false);
+    expect(link(direct.host, 'first').getAttribute('href')).toBe('/en/library/continue?tag=x#mark');
   } finally {
     await direct.close();
   }
@@ -264,18 +262,16 @@ test('direct later pages offer First only; preparing and failed targets retry th
     return page('Book B', 'cursor-c');
   });
   try {
-    await activate(retryUi.host, m.library_next_page());
+    await activate(retryUi.host, 'next');
     expect(retryUi.host.textContent).toContain(m.library_continue_preparing());
-    expect(hasLink(retryUi.host, m.library_continue_previous_window())).toBe(false);
+    expect(hasLink(retryUi.host, 'prev')).toBe(false);
     expect(retryUi.host.textContent).not.toContain(m.library_continue_empty());
     await clickRetry(retryUi.host);
     expect(retryUi.host.textContent).toContain(m.library_continue_unavailable());
     await clickRetry(retryUi.host);
     expect(retryUi.host.textContent).toContain('Book B');
     expect(readCalls.slice(-2)).toEqual(['cursor-b', 'cursor-b']);
-    expect(link(retryUi.host, m.library_continue_previous_window()).getAttribute('href')).toBe(
-      '/en/library/continue?display=compact#resume',
-    );
+    expect(link(retryUi.host, 'prev').getAttribute('href')).toBe('/en/library/continue?display=compact#resume');
   } finally {
     await retryUi.close();
   }
@@ -313,7 +309,7 @@ test('session replacement during a staged read retires old rows and focus intent
     return page('Book B current', null);
   });
   try {
-    await activate(ui.host, m.library_next_page(), true);
+    await activate(ui.host, 'next', true);
     expect(targetReads).toBe(1);
     expect(ui.queryClient.getQueryData(CONTINUE_WINDOW_QUERY_KEY)).toBeDefined();
     outside.focus();
@@ -328,7 +324,7 @@ test('session replacement during a staged read retires old rows and focus intent
     expect(ui.host.textContent).toContain('Book B current');
     expect(ui.host.textContent).not.toContain('Book B retired');
     expect(targetReads).toBe(2);
-    expect(hasLink(ui.host, m.library_continue_previous_window())).toBe(false);
+    expect(hasLink(ui.host, 'prev')).toBe(false);
     expect(window.document.activeElement).toBe(outside);
     expect(ui.queryClient.getQueryData(CONTINUE_WINDOW_QUERY_KEY)).toBeUndefined();
   } finally {
@@ -373,7 +369,8 @@ test('coordinate commits are exact, branch from the current page and retain eigh
   expect(CONTINUE_WINDOW_MAX_PREDECESSORS).toBe(8);
   expect(visit.path).toHaveLength(9);
   expect(visit.path[0]).toBe('cursor-3');
-  expect(continueWindowPrevious(visit as never, current)).toEqual({ target: 'cursor-10' });
+  expect(retainedTrail(visit, current).prior.at(-1)).toBe('cursor-10');
+  expect(retainedTrail(visit, current).page).toBe(12);
 
   expect(
     stageContinueWindow(client, {

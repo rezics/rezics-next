@@ -4,7 +4,7 @@
 See [Products](../../apps/web/src/routes/products.tsx) (`/products`), [first visits](applications/web.md), [owners](model.md) and [alternatives](../research/index/product-entries.md).
 [Release scope](scope.md) separates proposed addresses, approved hosts and releases.
 
-If you know the task but not the tool, [try finding a reading plan](https://storybook.rezics.com/?path=/story/discover-products--reading-plan).
+If you know the task but not the tool, [try finding a reading plan](https://storybook.rezics.dev/?path=/story/discover-products--reading-plan).
 Keep **This page** selected and search for **choose chapters**. Open the task or pin it for later.
 
 Saved work [syncs automatically](../capabilities/accounts/device-sync.md) with your REZICS account where access allows. Change categories in **Settings → Account**.
@@ -40,6 +40,7 @@ Explain when local work expires.
 | Answer a question | A reusable result with editable inputs | Operation and evidence owner |
 | Curate a topic | Pages, navigation, language, appearance and sources | A configured [Zone](../capabilities/zones/README.md) |
 | Recommend an order | A note per occurrence | A [Collection](../capabilities/library/collections.md), optionally in a Zone |
+| Publish a journal | Team, categories and selected releases at `/my/pages` | A [Page](community/pages.md) with an optional [Blog](creation/blog.md) on Web or a publisher’s own domain |
 | Govern participation | Membership, rules and moderation | A [Realm](community/realms.md) |
 | Name a person, group or resource | Stable destination | Record owner and [Paths](../capabilities/accounts/paths.md) |
 
@@ -48,7 +49,7 @@ A separate [application or service](model.md#applications-and-services) needs a 
 
 ## Books is a Zone
 
-Use the [Books discovery design](https://storybook.rezics.com/?path=/story/zones-books--home) theme and shared Zone blocks.
+Use the [Books discovery design](https://storybook.rezics.dev/?path=/story/zones-books--home) theme and shared Zone blocks.
 [Subject](knowledge/catalogue.md) owns book, edition and character identity and facts. [Wiki](knowledge/wiki.md) owns corrections.
 Keep names, summaries and sources with entries.
 
@@ -186,7 +187,7 @@ Only loaded messages count.
 | [Branching stories](../../apps/web/src/studio/book-structure.md#draft-trials-and-route-inspection) | Replay a private report after editing. Try a new route in **Choice coverage**, then **Return to original** | Reports hold 128 moves. Samples can miss paths. Matching choices and endings can hide prose edits |
 | [Worlds](../../apps/web/src/atlas/studio.md#follow-one-subject) | Follow a Subject across sheets. [Compare views](../../apps/web/src/atlas/studio.md#compare-reader-views) with and without chapter five. [Recheck the same pair](../research/product-visits/rehearse.md) after editing | Closing clears the pair. Event notes can betray hidden markers. Omit secrets |
 | [Public notebooks](../capabilities/knowledge/public-notebooks.md#choose-the-reading-order) | [Search the reading order](../research/product-visits/seriesfind.md) for a [repeated passage](../capabilities/knowledge/public-notebooks.md#read-and-cite-one-note). Share one note or **Include notebook order** for two to four | [Follow a named recommendation or cite one version](../research/product-visits/livenotebook.md). Missing notes leave gaps. Sharing the order reveals every choice |
-| [Guide sites](../capabilities/zones/configuration.md#rename-or-remove-a-path) | Change a grid label at its old address. After a conflict, [review pages](../research/product-visits/guideconflict.md). Save and [check public or unlisted sites as a guest](../capabilities/zones/configuration.md#check-a-whole-guide) | Choose whole pages across languages. Reconcile paths manually. Check 16 paths per step including aliases. Review print and other sites separately |
+| [Guide sites](../capabilities/zones/configuration.md#rename-or-remove-a-path) | Change a grid label at its old address. After a conflict, [review pages](../research/product-visits/guideconflict.md). Save and [check public or unlisted sites as a guest](../capabilities/zones/configuration.md#check-a-whole-guide) | Choose whole pages across languages. Reconcile paths manually. Check all runs in batches of 16 including referenced aliases. Review print and other sites separately |
 | [Author letters](../capabilities/community/feeds.md#author-updates) | Save an opening, read ahead and return | Only a new save moves it. Subscriptions send no email |
 | [Author pages](../../apps/web/src/accounts/public-profile/README.md#follow-a-book-credit-to-a-profile) | Follow a byline to a verified profile and **Book credits**. Feature [a public note by exact citation](../research/product-visits/onepublication.md) or a [reading order](../../apps/web/src/settings/profile.md#recommend-a-public-notebook) | Direct credits may omit translators. Links and credits cannot prove authorship. Replace links for corrections |
 | [Tables and boards](../capabilities/knowledge/research-table.md) | [Name a project](../research/product-visits/tablehome.md) on the device or in your account. [Map Notes answers](../research/product-visits/memosheet.md) to counts. [Trace totals](../capabilities/knowledge/research-table.md#reconcile-totals) to rows and [check changed sources](../research/product-visits/sourcechanges.md) | Up to 200 rows per table. Apply edits to save. Temporary tables need a destination or a file. [CSV](../capabilities/knowledge/research-table.md#send-selected-columns) omits notebook links |

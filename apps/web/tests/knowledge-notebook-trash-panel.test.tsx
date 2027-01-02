@@ -123,9 +123,9 @@ test('opening private trash permits search, sparse paging and exact document rec
     expect(calls.at(-1)).toEqual({ q: '100%', cursor: null });
     expect(host.textContent).toContain(english.knowledge_navigation_sparse);
     expect(host.textContent).not.toContain(english.knowledge_notebook_trash_no_matches);
-    expect(document.activeElement?.textContent).toBe(english.knowledge_navigation_more);
+    expect(document.activeElement?.textContent).toBe('2');
 
-    await click(english.knowledge_navigation_more);
+    await click('2');
     expect(calls.at(-1)).toEqual({ q: '100%', cursor: 'sparse-next' });
     expect(document.activeElement?.textContent).toBe(english.knowledge_navigation_retry);
     await act(async () => {
@@ -139,7 +139,7 @@ test('opening private trash permits search, sparse paging and exact document rec
     await click(english.knowledge_notebook_trash_restart);
     expect(calls.at(-1)).toEqual({ q: '100%', cursor: null });
     expect(search.value).toBe('new title');
-    await click(english.knowledge_navigation_more);
+    await click('2');
     expect(calls.at(-1)).toEqual({ q: '100%', cursor: 'sparse-next' });
     expect(host.querySelector('a')?.getAttribute('href')).toBe(href);
     expect(host.querySelector('a bdi')?.textContent).toBe('Private 100% reading note');
@@ -155,7 +155,7 @@ test('opening private trash permits search, sparse paging and exact document rec
     }
 
     denied = true;
-    await click(english.knowledge_notebook_trash_restart);
+    await click('1');
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(english.knowledge_navigation_denied);
     expect(document.activeElement?.textContent).toBe(english.knowledge_notebook_trash_heading);
     expect(host.querySelector('input, a, code')).toBeNull();
@@ -170,7 +170,7 @@ test('opening private trash permits search, sparse paging and exact document rec
       fresh.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
     await click(english.search_submit);
-    await click(english.knowledge_navigation_more);
+    await click('2');
     const original = host.querySelector('a')!;
     expect(original.getAttribute('href')).toBe(href);
 

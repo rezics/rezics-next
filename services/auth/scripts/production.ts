@@ -264,16 +264,27 @@ export async function loadAccountModules() {
 async function run() {
   if (process.env.NODE_ENV !== 'production') throw new ConfigurationError('NODE_ENV');
   const mode = process.argv[2] ?? 'serve';
-  if (process.argv.length > 3 || !['serve', 'migrate', 'bindings', 'provision'].includes(mode))
-    throw new ConfigurationError('command (serve, migrate, bindings or provision)');
-  if (mode === 'migrate') {
+  if (mode === 'migrate' || mode === 'ledger') {
+    const store = process.argv[3];
+    if (process.argv.length > 4 || (store !== undefined && store !== 'platform' && store !== 'auth'))
+      throw new ConfigurationError('migration store (platform or auth)');
     const urls = databases();
     const kernel = await import('../../kernel/scripts/migrations.ts');
-    const auth = await import('./migrations.ts');
-    await kernel.migratePlatform(urls.kernel);
-    auth.migrateExisting(urls.auth);
+    if (mode === 'ledger') {
+      if (!store) throw new ConfigurationError('missing migration store');
+      const url = store === 'auth' ? urls.auth : urls.kernel;
+      console.log(JSON.stringify(await kernel.migrationLedger(url, store)));
+      return;
+    }
+    if (store !== 'auth') await kernel.migratePlatform(urls.kernel);
+    if (store !== 'platform') {
+      const auth = await import('./migrations.ts');
+      auth.migrateExisting(urls.auth);
+    }
     return;
   }
+  if (process.argv.length > 3 || !['serve', 'bindings', 'provision'].includes(mode))
+    throw new ConfigurationError('command (serve, migrate, ledger, bindings or provision)');
 
   const inference = process.env.AUTH_ECONOMY_INFERENCE;
   if (inference !== undefined && inference !== 'hosted' && inference !== 'recovery')

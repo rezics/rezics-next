@@ -39,6 +39,7 @@ import { useConnection } from './library-mode';
 type ExtensionApi = Pick<
   DesktopApi,
   | 'listWorkbenchExtensions'
+  | 'onExtensionActivityChanged'
   | 'listExtensionActivity'
   | 'clearExtensionActivity'
   | 'copyExtensionDiagnostic'

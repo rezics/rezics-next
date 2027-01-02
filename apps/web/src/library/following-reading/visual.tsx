@@ -1,6 +1,6 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
-import { BookOpen, Folder, Globe, Layers, ListTree, ShieldQuestion, UserRound } from 'lucide-react';
+import { BookOpen, Folder, Globe, Layers, ListTree, Newspaper, ShieldQuestion, UserRound } from 'lucide-react';
 import { SubjectCover } from '../subject-row';
 import type { MineFollow } from '../mine-following';
 
@@ -25,6 +25,7 @@ export function followingVisual({ target, targetType }: MineFollow, inspecting =
         collection: Folder,
         realm: Layers,
         zone: Globe,
+        page: Newspaper,
         realm_category: ListTree,
       }[targetType];
   return (

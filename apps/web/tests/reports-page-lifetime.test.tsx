@@ -156,7 +156,10 @@ async function reviewLoaded() {
 }
 
 test('a prepared queue cannot disclose evidence under a different place or publication kind', async () => {
-  for (const scope of [{ ...search, place: id(11) }, { ...search, publicationKind: 'review' as const }]) {
+  for (const scope of [
+    { ...search, place: id(11) },
+    { ...search, publicationKind: 'review' as const },
+  ]) {
     await showQueue(await prepareQueue(), scope);
     expect(host.textContent).toContain(m.moderation_workbench_denied());
     expect(host.querySelector('a[href*="/moderation/cases/"]')).toBeNull();
@@ -247,7 +250,13 @@ async function openCase() {
       search={address}
       page={page}
       onAction={actOnReport}
-      onRefresh={refresh}
+      read={(query, options) => {
+        expect(new Headers(options.headers).has('X-Moderation-Visit')).toBe(true);
+        return readModerationReportPage(native, query, authorization, session.subject, origin, {
+          signal: options.signal,
+          checking: true,
+        });
+      }}
     />,
   );
   expect(reads.map((request) => new URL(request.url).pathname)).toEqual([queuePath, `/v1/reports/${reportId}`]);
@@ -260,7 +269,7 @@ test('a withheld current target leaves only the admitted dismissal and loses its
   currentState = 'withheld';
   await openCase();
   expect(host.textContent).not.toContain('Private current native body');
-  expect(host.querySelector('textarea')).toBeNull();
+  expect(host.querySelector('textarea[name=reason]')).toBeNull();
   const dismiss = button(m.moderation_dismiss());
   expect(dismiss.disabled).toBe(false);
   await act(async () => {
@@ -275,7 +284,10 @@ test('a lost takedown retries only the reviewed current revision and its origina
   await openCase();
   expect(host.textContent).toContain('Private current native body');
   const user = userEvent.setup({ document });
-  await act(async () => user.type(host.querySelector('textarea')!, 'Original decision reason'));
+  await act(async () =>
+    user.type(host.querySelector<HTMLTextAreaElement>('textarea[name=reason]')!, 'Original decision reason'),
+  );
+  await act(async () => user.type(host.querySelector<HTMLTextAreaElement>('textarea[id^=note-]')!, 'Unsent team note'));
   const send = Promise.withResolvers<Response>();
   pending = send;
   await click(m.moderation_take_down());
@@ -294,8 +306,14 @@ test('a lost takedown retries only the reviewed current revision and its origina
     expect(request.headers.get('idempotency-key')).toBe(original);
     expect(await request.json()).toEqual({ reason: 'Original decision reason', expectedRevisionId: post.revisionId });
   }
-  expect(refresh).toHaveBeenCalledTimes(1);
+  const { waitFor } = await import('@testing-library/dom');
+  await waitFor(() => expect(reads).toHaveLength(3), { container: host });
+  expect(new URL(reads[2]!.url).pathname).toBe(`/v1/reports/${reports[0]!.id}`);
+  expect(refresh).not.toHaveBeenCalled();
   expect(host.textContent).toContain(m.moderation_queue_takedown_confirmed());
   expect(host.textContent).toContain(m.moderation_queue_projection_pending());
-  expect(host.querySelector('textarea')).toBeNull();
+  const note = host.querySelector<HTMLTextAreaElement>('textarea[id^=note-]')!;
+  expect(note.value).toBe('Unsent team note');
+  expect(note.readOnly).toBe(true);
+  expect(host.querySelector('textarea[name=reason]')).toBeNull();
 });

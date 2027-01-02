@@ -165,7 +165,7 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState, catalogu
       }
       const outcomes = command.body.rows.map((choice) => ({
         ordinal: choice.ordinal,
-        status: choice.ordinal === 1 ? ('failed' as const) : ('applied' as const),
+        status: choice.skip ? ('skipped' as const) : choice.ordinal === 1 ? ('failed' as const) : ('applied' as const),
         applied: choice.skip ? [] : ['type'],
         retained: ['rate', 'tags'],
         score:
@@ -418,7 +418,11 @@ export const ExpiredPage: Story = {
       new File([sample], 'collections.json', { type: 'application/json' }),
     );
     await userEvent.click(canvas.getByRole('button', { name: m.library_bangumi_upload() }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_bangumi_next_page() }));
+    await userEvent.click(
+      await canvas.findByRole('button', {
+        name: (name) => name.includes(m.prq_next()) && name.includes(m.library_import_page_navigation()),
+      }),
+    );
     await expect(await canvas.findByText(m.library_import_missing_upload())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.library_bangumi_continue_confirm() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_import_page_retry() })).toBeNull();

@@ -32,6 +32,13 @@ even when another row is selected. Session-bound commands send the current CSRF 
 
 Subject visibility and report outcome are independent observations. A visibility receipt confirms the change to
 the Subject. Only a report read confirms its [resulting outcome](../../../../services/kernel/src/content/README.md).
+After hiding a Subject or taking down a manuscript with an open report, check that exact report
+under the same visit and reader. Match the report, target, revision and submission time. Omit internal notes.
+Only a matching pending report permits three further visible checks after 1.5, 3 and 6 seconds. A failed or
+still pending observation keeps the command receipt and offers another read. A change in identity or scope
+hides the case. Keep the receipt bound to the submitted report while inspecting another one. A new decision
+on a different target starts with an empty reason and ends observation of the earlier receipt.
+
 Restoration leaves resolved reports closed. An ordinary missing Subject with an admitted report list can offer
 a restoration request. A redirect, refused report read or failed load cannot establish that condition. The writer
 checks the applicable Global permission independently for each command.
@@ -42,8 +49,11 @@ A publication, Realm or exact catalogue case displays the current assignment and
 notes from its admitted moderator read. Current dismissal advice gates edits. Claiming, releasing, offering a
 transfer, cancelling an offer, changing priority and writing a note use the [Content triage contract](../../../../services/kernel/src/content/moderation-contract.md#report-assignments-priority-and-internal-notes).
 Offers leave the original moderator responsible until the recipient accepts. An acknowledged command triggers
-a separate exact inspection. A missing response retains its key, revision and intent for retry. An intervening
-revision requires a new observation before the next command. The prepared reader origin must still match.
+a separate exact inspection. A conflict or an uncertain delivery also checks that report once, without a command.
+Show the current assignment and notes to the same prepared reader. Retain a note draft through conflicts and keep
+the original key, revision and intent for explicit retry after an uncertain response. Another moderator's changes
+cannot confirm this request. A failed inspection or a revision older than the last observation or confirmed write
+keeps new decisions locked and offers a read-only retry. Never clear a note on a read alone.
 
 ## Read and disclosure boundary
 
@@ -72,10 +82,20 @@ with the original idempotency key. A takedown sends `POST /v1/{threads|posts}/{t
 reviewed current revision as `expectedRevisionId`, a required 1–1024 character reason and the command's
 idempotency key. Both commands use current credentials and repeat native authorization.
 
-The form shows the result before the reviewer follows the scoped queue return link. When delivery is uncertain,
-name the attempted action next to recovery. Allow only the exact retry with the original sender, credentials,
-key and operands. After a conflict, denial or definitive refusal, refresh or open a fresh visit. Keep unavailable
-current or reported content visibly unavailable. Appeal resolution continues to use the existing minimal owner-scoped `AppealResolution` controls and native
+Keep the confirmed action, submitted reason and independent team draft in place. If the moderator selected
+queue return, follow that decision directly. Otherwise check the same exact report once, including after
+a revision restriction. Only a matching pending projection permits up to three further visible checks after
+1.5, 3 and 6 seconds. A failed or still pending observation offers a read-only retry. A conflict or unavailable
+command checks the same case once, retains the draft and clears the prior restriction choice. If the server
+requests a wait, keep recovery explicit. No read repeats a command or opens a restricted original or a
+separate rule revision.
+
+Match the reader, visit, report, target, reported revision and submission time. A changed identity or refusal of
+the exact read hides the case. Keep unavailable current or reported content visibly unavailable. When delivery
+is uncertain, name the attempted action next to recovery. Allow only the exact retry with the original sender,
+credentials, key and operands. Other refusals require explicit recovery.
+
+Appeal resolution continues to use the existing minimal owner-scoped `AppealResolution` controls and native
 `POST /v1/moderation-appeals/{appealId}:resolve` command on the selected workbench appeal. The original decision,
 statement and target reference remain separate from the current destination. The selected presentation uses only the
 native allowlisted appellant display name and handle plus the current board/thread destination reference. It never
@@ -95,8 +115,16 @@ report-review and appeal navigation contexts.
 Decision: retry a selected appeal inside its mounted workbench owner with the identical captured search; do not
 invalidate the route or refresh a pending or uncertain resolution. A keyboard retry returns focus to the next
 recovery control or admitted workbench boundary. Pointer input, moved focus, departure or session retirement cancels
-that handoff. Refresh is explicit and remains disabled until the original resolution settles; uncertain recovery
-continues to use only the original frozen command and sender.
+that handoff. A pending or uncertain resolution blocks refresh and retry reads. Uncertain recovery continues
+to use only the original frozen command and sender.
+
+A definitive resolution conflict starts one read of the same selected appeal under its original browser visit,
+reader, scope and cursor. Check the exact decision, target, submission, source partition and epoch against
+the prior inspection. The read has a ten-second deadline. A failed read offers an explicit read retry.
+Show the rejected choice and statement apart from any independently observed resolution. If the same appeal
+still admits a decision, restore the text as a draft. Only a fresh choice can send it with the new inspection's
+native session and a new key. A resolved command already supplies the outcome. A refusal of access and an
+uncertain command never start this read.
 
 ## Composed generated binding
 
@@ -174,10 +202,16 @@ appeal-ID-bound final source anchor for each returned pending row and exact sele
 ## Manuscript appeals from a catalogue report
 
 An exact manuscript report on the catalogue page can open the pending appeals for its document. The reviewer
-stays on that report. Each open, page, inspection, refresh or return makes one independently authorized Global
-read of `GET /v1/manuscript-documents/{documentId}/appeals`. The queue covers the document across decisions.
-There is no platform-wide list, discussion alias or manuscript body read. A sparse page retains its continuation.
-An expired cursor offers a restart from the first page.
+stays on that report. Each read of `GET /v1/manuscript-documents/{documentId}/appeals` requires its own Global
+authorization and a matching browser visit for the exact address. The queue covers the document across decisions.
+There is no platform-wide list, discussion alias or manuscript body read.
+
+Opening, paging, refreshing or returning to the list follows empty authorized pages, up to four reads in ten
+seconds. The first visible result ends that turn. A later invalid or expired list cursor can return to the
+same document’s first page once within that limit. Explain the return and retain previous visible positions
+only within the current traversal. A remaining continuation stays available. Pause follow-ups when hidden or
+offline. A server wait, failed read, cycle or second expiry requires explicit recovery. An exact inspection
+uses one request and never changes page or selects another appeal.
 
 The list exposes appeal and decision IDs and submission time. Inspection sends the selected appeal ID as
 `inspect` alongside the captured cursor. The selected result must match that appeal, decision and document,
@@ -190,5 +224,7 @@ An unresolved exact inspection with explicit `canResolve` and current browser co
 `AppealResolution` form and `POST /v1/moderation-appeals/{appealId}:resolve`. Drafts and pending or uncertain
 commands prevent replacing the report or appeal. The shared departure prompt protects route changes. An uncertain
 result retains the original statement, sender, opaque native session and idempotency key for explicit retry.
+The same conflict rule applies here with the report's browser visit, document, cursor, selected appeal,
+decision and revision. The projection independently checks native provenance on each admission.
 Return reads the same queue cursor again. Replacing the report or browser session retires the selection and fences
 late responses.

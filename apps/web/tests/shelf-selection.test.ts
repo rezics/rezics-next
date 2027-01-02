@@ -1,3 +1,4 @@
+import { controlledReadTimers } from './support/controlled-read-timers';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -79,7 +80,8 @@ test('the selected shelf reviews a persisted native status operation, confirms i
   mock.module('@tanstack/react-start/server', () => ({ getRequest: () => currentRequest, setResponseHeader() {} }));
   mock.module('cloudflare:workers', () => ({ env: sessionEnv }));
   const { libraryStateOptions } = await import('../src/library/profiles');
-  const { commonShelfStates, matchesShelfIntent, shelfStateIntent } = await import('../src/library/shelf/shelf-selection');
+  const { commonShelfStates, matchesShelfIntent, shelfStateIntent } =
+    await import('../src/library/shelf/shelf-selection');
   const options = libraryStateOptions(definitions.release as unknown as Release, 'schema:Book', 'en');
   const before = options[0]!.id;
   const chosen = options[1]!.id;
@@ -353,15 +355,24 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     expect(nativeCalls).toHaveLength(3);
     expect(button(m.library_bulk_status_confirm())).toBeDefined();
 
-    // Confirmation is the only operation that starts native work, and an uncertain retry reuses its key/body.
-    await act(async () => {
-      button(m.library_bulk_status_confirm()).click();
-    });
-    expect(nativeCalls.filter(({ request }) => request.url.includes(':confirm'))).toHaveLength(1);
-    expect(host.textContent).toContain(m.library_bulk_status_confirmation_uncertain());
-    await act(async () => {
-      button(m.library_bulk_status_retry_confirmation()).click();
-    });
+    // Observation can show results after a lost reply. Only an explicit retry can acknowledge that command.
+    const clock = controlledReadTimers(0);
+    try {
+      await act(async () => {
+        button(m.library_bulk_status_confirm()).click();
+      });
+      expect(nativeCalls.filter(({ request }) => request.url.includes(':confirm'))).toHaveLength(1);
+      await clock.fireNext();
+      expect(host.textContent).toContain(m.library_bulk_status_confirmation_uncertain());
+      expect(operationReads.length).toBeGreaterThan(0);
+      expect(nativeCalls.filter(({ request }) => request.url.includes(':confirm'))).toHaveLength(1);
+      await act(async () => {
+        button(m.library_bulk_status_retry_confirmation()).click();
+      });
+      await clock.fireNext();
+    } finally {
+      clock.restore();
+    }
     const confirms = nativeCalls.filter(({ request }) => request.url.includes(':confirm'));
     expect(confirms).toHaveLength(2);
     expect(confirms[0]!.body).toEqual({});
@@ -390,14 +401,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     expect(stateCalls).toHaveLength(0);
     expect(initial.map(({ state }) => state)).toEqual([before, before, before, chosen, before, before]);
 
-    // Recovery is read-only and does not submit another confirmation.
-    const confirmCount = confirms.length;
-    const recoveryReadCount = operationReads.length;
-    await act(async () => {
-      button(m.library_bulk_status_recover()).click();
-    });
-    expect(nativeCalls.filter(({ request }) => request.url.includes(':confirm'))).toHaveLength(confirmCount);
-    expect(operationReads.length).toBeGreaterThan(recoveryReadCount);
+    expect(button(m.library_bulk_status_recover())).toBeUndefined();
 
     // Replacing the loaded page retires its prior selection and completion.
     entries = initial.map((entry) => ({ ...entry, incarnationId: id(800) }));

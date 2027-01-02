@@ -1,3 +1,6 @@
+import { nextVisibleRead } from '@rezics/ui/hooks/use-visible-read';
+import { readSparseWindows } from '../../search/read-sparse-windows';
+import { membershipDelays } from '../membership-progress';
 import type {
   MemberAddress,
   MemberAdditionIntent,
@@ -60,6 +63,14 @@ export class RealmMembersVisit {
   private pageOperation = 0;
   private selectedOperation = 0;
   private pageBusy = false;
+  private rosterRead?: AbortController;
+  private accountRead?: AbortController;
+
+  private cancelReads() {
+    this.rosterRead?.abort();
+    this.accountRead?.abort();
+  }
+
   private removalInFlight: object | undefined;
   private navigation: WindowNavigation = emptyWindowNavigation();
   private stop: (() => void) | undefined;
@@ -101,6 +112,7 @@ export class RealmMembersVisit {
   retire = () => {
     if (this.retired) return;
     this.retired = true;
+    this.cancelReads();
     this.connection++;
     this.pageOperation++;
     this.selectedOperation++;
@@ -147,6 +159,7 @@ export class RealmMembersVisit {
     }
     return () => {
       this.connected = false;
+      this.cancelReads();
       this.connection++;
       this.pageOperation++;
       this.selectedOperation++;
@@ -198,7 +211,10 @@ export class RealmMembersVisit {
 
   private async readPage(move: StagedWindowMove): Promise<boolean> {
     if (!this.admitted() || this.pageBusy || this.navigation.staged !== move) return false;
-    const address = move.target;
+    this.cancelReads();
+    this.rosterRead = new AbortController();
+    const { signal } = this.rosterRead;
+    let address = move.target;
     const operation = ++this.pageOperation;
     const connection = this.connection;
     this.pageBusy = true;
@@ -218,7 +234,42 @@ export class RealmMembersVisit {
     this.emit();
     let read: MemberPageRead;
     try {
-      read = await this.source.readPage({ ...address });
+      const current = () =>
+        this.admitted() &&
+        connection === this.connection &&
+        operation === this.pageOperation &&
+        this.navigation.staged === move;
+      let waits = 0;
+      const turn = await readSparseWindows<MemberPageRead>({
+        cursor: address.cursor,
+        signal,
+        current,
+        prior: move.direction === 'more' ? [...this.trail.prior, this.navigation.current?.cursor] : [],
+        read: async (cursor, signal) => {
+          // Stage the exact attempted address. A failed continuation retries here.
+          move.target = address = { realmId: this.realmId, cursor };
+          let response = await this.source.readPage({ ...address }, signal);
+          while (response.kind === 'preparing' && waits < membershipDelays.length - 1 && current()) {
+            await nextVisibleRead(signal, membershipDelays[++waits]);
+            if (!current()) return { kind: 'failed' };
+            response = await this.source.readPage({ ...address }, signal);
+          }
+          if (response.kind === 'ready') {
+            if (!this.index(response.page) || (move.authority !== null && move.authority !== response.page.authority))
+              return { kind: 'unavailable' };
+            move.authority ??= response.page.authority;
+          }
+          return response;
+        },
+        next: (response) =>
+          move.direction !== 'reload' &&
+          move.direction !== 'previous' &&
+          response.kind === 'ready' &&
+          !response.page.rows.length
+            ? response.page.next
+            : null,
+      });
+      read = turn.reason === 'cycle' ? { kind: 'unavailable' } : turn.value;
     } catch {
       read = { kind: 'failed' };
     } finally {
@@ -256,7 +307,11 @@ export class RealmMembersVisit {
     return read.kind === 'ready' && sameCoordinate(this.navigation.current, address);
   }
 
-  canPrevious = () => this.navigation.predecessors.length > 0 && this.value.read.kind === 'ready';
+  get trail() {
+    return this.navigation.trail;
+  }
+
+  canPrevious = () => this.trail.prior.length > 0 && this.value.read.kind === 'ready';
 
   canFirst = () =>
     this.navigation.current !== null && this.navigation.current.cursor !== null && this.value.read.kind === 'ready';
@@ -267,9 +322,9 @@ export class RealmMembersVisit {
     return next === null ? null : { realmId: this.realmId, cursor: next };
   };
 
-  previousAddress = (): MemberAddress | null => {
+  previousAddress = (target = this.trail.prior.at(-1)): MemberAddress | null => {
     if (!this.admitted() || !this.canPrevious() || this.value.selection) return null;
-    return this.navigation.predecessors.at(-1) ?? null;
+    return this.trail.prior.includes(target) ? { realmId: this.realmId, cursor: target ?? null } : null;
   };
 
   firstAddress = (): MemberAddress | null => {
@@ -299,8 +354,8 @@ export class RealmMembersVisit {
     return move ? this.readPage(move) : false;
   };
 
-  previous = async (): Promise<boolean> => {
-    const target = this.previousAddress();
+  previous = async (cursor?: string): Promise<boolean> => {
+    const target = this.previousAddress(cursor);
     if (!target) return false;
     const move = this.beginMove('previous', target);
     return move ? this.readPage(move) : false;
@@ -362,6 +417,9 @@ export class RealmMembersVisit {
   ): Promise<MemberSelectionRead | null> {
     if (!this.admitted() || this.removalInFlight || this.value.read.kind !== 'ready') return null;
     const connection = this.connection;
+    this.accountRead?.abort();
+    this.accountRead = new AbortController();
+    const { signal } = this.accountRead;
     const operation = ++this.selectedOperation;
     const pageOperation = this.pageOperation;
     const previous = this.value.selection;
@@ -390,7 +448,21 @@ export class RealmMembersVisit {
     }
     let read: MemberSelectionRead;
     try {
-      read = await this.source.readSelected({ ...address });
+      read = await this.source.readSelected({ ...address }, signal);
+      // A receipt owns one budget, including provisional records. A save preflight
+      // must agree immediately and cannot become a deferred command.
+      if (read.kind === 'preparing' && this.value.addition !== address) {
+        if (!options.confirmingAddition) {
+          for (const delay of membershipDelays.slice(1)) {
+            await nextVisibleRead(signal, delay);
+            if (!this.admitted() || operation !== this.selectedOperation || pageOperation !== this.pageOperation)
+              return null;
+            read = await this.source.readSelected({ ...address }, signal);
+            if (read.kind !== 'preparing') break;
+          }
+        }
+        if (read.kind === 'preparing') read = { kind: 'unavailable' };
+      }
     } catch {
       read = { kind: 'failed' };
     }
@@ -449,7 +521,8 @@ export class RealmMembersVisit {
     } else {
       if (read.kind === 'ready' && (!read.identity.label || !read.identity.reference))
         currentRead = { kind: 'unavailable' };
-      const transient = currentRead.kind === 'failed' || currentRead.kind === 'unavailable';
+      const transient =
+        currentRead.kind === 'failed' || currentRead.kind === 'unavailable' || currentRead.kind === 'preparing';
       if (
         currentRead.kind === 'ready' &&
         currentRead.membership === 'current' &&
@@ -477,7 +550,11 @@ export class RealmMembersVisit {
 
   retrySelected = async () => {
     const selection = this.value.selection;
-    if (!selection || (selection.read.kind !== 'failed' && selection.read.kind !== 'unavailable')) return;
+    if (
+      !selection ||
+      (selection.read.kind !== 'failed' && selection.read.kind !== 'unavailable' && selection.read.kind !== 'preparing')
+    )
+      return;
     await this.readSelected(selection.address, { allowEpisodeChange: !!selection.refreshAbsence });
   };
 
@@ -584,6 +661,73 @@ export class RealmMembersVisit {
     return result;
   };
 
+  /** Confirm the approved account without leaving the manager's request queue. */
+  checkApproval = async (accountId: string, signal: AbortSignal): Promise<'current' | 'pending' | 'unavailable'> => {
+    if (this.value.selection) return 'unavailable';
+    const status = await this.readMembership(accountId, signal);
+    return status === 'none' ? 'pending' : status;
+  };
+
+  /** Read only current standing. Keep the frozen review and any unresolved command intact. */
+  readMembership = async (
+    accountId: string,
+    signal: AbortSignal,
+  ): Promise<'current' | 'none' | 'pending' | 'unavailable'> => {
+    const { read, selection } = this.value;
+    if (
+      !this.admitted() ||
+      read.kind !== 'ready' ||
+      signal.aborted ||
+      (selection && (selection.address.accountId !== accountId || selection.read.kind !== 'ready'))
+    )
+      return 'unavailable';
+    const address = { realmId: this.realmId, accountId, authority: read.page.authority };
+    const status = await this.source.readSelected(address, signal);
+    if (signal.aborted || !this.admitted() || this.value.read !== read || this.value.selection !== selection)
+      return 'unavailable';
+    if (status.kind === 'denied' || (status.kind === 'ready' && status.authority !== address.authority)) {
+      this.denyRoster();
+      return 'unavailable';
+    }
+    if (selection && selection.read.kind === 'ready') {
+      const previous = selection.read;
+      if (
+        status.kind === 'concealed' ||
+        status.kind === 'changed' ||
+        (status.kind === 'ready' &&
+          (status.realmId !== address.realmId ||
+            status.identity.accountId !== accountId ||
+            previous.identity.reference !== status.identity.reference ||
+            previous.identity.label !== status.identity.label ||
+            previous.identity.accountKind !== status.identity.accountKind))
+      ) {
+        this.rows.clear();
+        stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
+        this.value = {
+          read: { kind: 'unavailable' },
+          address: this.value.address,
+          selection: { address, read: status.kind === 'concealed' ? status : { kind: 'changed' } },
+        };
+        this.emit();
+        return 'unavailable';
+      }
+      if (status.kind === 'ready' && status.membershipEpisode !== previous.membershipEpisode)
+        stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
+    }
+    if (status.kind === 'preparing') return selection ? 'unavailable' : 'pending';
+    if (
+      status.kind !== 'ready' ||
+      status.realmId !== address.realmId ||
+      status.identity.accountId !== accountId ||
+      !status.membershipEpisode
+    )
+      return 'unavailable';
+    if (status.membership === 'current' && status.membershipEpisode === status.membershipInterval) return 'current';
+    return (status.membership === 'pending' || status.membership === 'none') && status.membershipInterval === null
+      ? status.membership
+      : 'unavailable';
+  };
+
   /** Only an admitted exact Account read can show that the reviewed episode ended. */
   checkRemoval = async () => {
     const { read, removal, selection } = this.value;
@@ -617,7 +761,9 @@ export class RealmMembersVisit {
 
     let statusRead: MemberSelectionRead;
     try {
-      statusRead = await this.source.readSelected(address);
+      this.accountRead?.abort();
+      this.accountRead = new AbortController();
+      statusRead = await this.source.readSelected(address, this.accountRead.signal);
     } catch {
       statusRead = { kind: 'failed' };
     }
@@ -631,7 +777,7 @@ export class RealmMembersVisit {
       this.denyRoster();
       return;
     }
-    let status: 'unavailable' | 'pending' | 'ended' = 'unavailable';
+    let status: 'unavailable' | 'pending' | 'ended' = statusRead.kind === 'preparing' ? 'pending' : 'unavailable';
     if (
       statusRead.kind === 'ready' &&
       statusRead.realmId === address.realmId &&
@@ -669,6 +815,7 @@ export class RealmMembersVisit {
       return;
     }
     this.selectedOperation++;
+    this.accountRead?.abort();
     this.value = { ...this.value, selection: null };
     this.emit();
   };

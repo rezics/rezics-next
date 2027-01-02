@@ -23,15 +23,19 @@ Subject if the match is wrong. The queue remains accessible even when an install
 | Global rating | Read your vote on the standard work question. Choose 0–10 in half steps or remove an existing vote. A zero is a real vote. Votes contribute to the public aggregate. |
 
 For a new game session, choose **Minutes**, **Percent** or **Minutes and percent**. Send the queued
-session, then reopen **Progress**. To record 120 minutes and 35% in the same playthrough, queue and
-send 120 minutes, reopen the session at its new revision, then queue and send 35 percent. Each
+session and keep **Progress** open. To record 120 minutes and 35% in the same playthrough, queue and
+send 120 minutes. Review the current session at its new revision, then queue and send 35 percent. Each
 [measure](../library/progress-measures.md#playing-a-game) retains its own value. Changing the game's
 genre preserves the link and both values. A game release can support different measures.
 
 Each choice is queued independently. Elapsed time never sets a status, progress amount, completion or
 rating. Activity does not read a local journal, route checklist, note, screenshot, save or executable.
 The service checks the Subject's supported Library profile. Choosing a different session or rating
-requires a fresh review after delivery.
+requires a fresh review after delivery. After acknowledgement, a version conflict or a lost connection,
+the open matching online view reads its current page once. Bind it to the same account, installation,
+Subject, view and original page position. The original review can no longer queue a change.
+A failed check leaves the delivery outcome visible. A refusal or request to wait prevents that check.
+Opening the queue alone never reads online history.
 
 ## Recovery and access
 
@@ -59,3 +63,40 @@ delivery, corrected runs, revocation, isolation, reviewed versions and link chan
 [panel case](../../../apps/library/src/renderer/activity-cloud.test.tsx) follows a vote from review to
 conflict and account switch. For packaged qualification, repeat with two devices and verify account
 erasure in the native services independently of local files.
+
+## Make a local clip
+
+In Library open an installation and choose **Clips**. This works offline and is independent
+of run recording and activity uploads. Only record a window you have permission to use.
+
+1. Choose **Choose window to record**. In the native dialog, check the title and thumbnail.
+   Use **Next window** to find the right one and **Use this window** to start silent capture.
+   Cancel if it is unavailable. You can instead open an existing MP4 or WebM recording
+   up to 4K, 256 MiB and one hour.
+2. Choose **Mark moment** while recording. Choose **Stop and edit** soon after the event.
+   After the first 15 seconds the rolling buffer holds about 15 to 30 seconds.
+   Only the last 32 marks in the retained recording remain. Leaving Clips discards unsaved work.
+3. Pick a mark or **Last 15 s**. Adjust the start and end for a cut between 0.25 and
+   15 seconds. Choose **Cover private details** to position one fixed black rectangle.
+   **Preview silent clip** renders fresh video frames with the mask baked in and no audio.
+   Check the entire video, especially moving names and notifications. **Adjust cut** returns
+   to the local recording.
+4. **Save video only** writes a WebM. To keep notes, check the game and version, optionally
+   include the selected installation's identifiers and enter a guide title and step.
+   Leave **Contains spoilers** checked if the clip reveals a solution.
+   Confirm the privacy review and choose **Save Studio clip**. Keep that file private.
+   Reopen it in Clips or [select it in Studio](../../../apps/web/src/studio/video/README.md#use-a-library-clip).
+   Withdrawing a publication leaves the saved file on your device.
+
+Recording and Remote play use [one window at a time](../../../apps/library/src/renderer/window-capture.ts).
+While a picker is open or a track is live, a second request leaves the first one alone.
+Stop recording or cancel sharing before switching. A new request always needs a fresh choice.
+An existing recording is never reused for sharing. You can still edit a file during a remote preview.
+
+The [window picker](../../../apps/library/src/main/window-picker.ts) runs in the desktop process.
+It restricts the display handler to the current Library main frame, a user gesture and
+one selected window. There is no microphone or system audio. The [local editor](../../../apps/library/src/renderer/clips/)
+overlaps two independently decodable 15-second starts and caps each at 32 MiB.
+Excess size, a stalled rollover or unsupported capture can end a recording.
+Exports use VP8 at 24 frames per second, up to 1280 pixels on the longest side.
+The native picker and privacy review have no unattended command.

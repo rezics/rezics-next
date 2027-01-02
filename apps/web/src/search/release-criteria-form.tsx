@@ -155,7 +155,7 @@ function issueText(
     : m.search_reader_condition_invalid({ field: labels[field] }, options);
 }
 
-function ReleaseSearchSubjectPicker({
+export function ReleaseSearchSubjectPicker({
   name,
   label,
   locale,

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { MinusIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,41 +15,41 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const Pager = () => {
-  const [page, setPage] = useState(2);
+const Zoom = () => {
+  const [zoom, setZoom] = useState(100);
   return (
-    <ButtonGroup aria-label="Pagination">
+    <ButtonGroup aria-label="Zoom">
       <Button
         variant="outline"
         size="icon"
-        aria-label="Previous page"
-        disabled={page === 1}
-        onClick={() => setPage(page - 1)}
+        aria-label="Zoom out"
+        disabled={zoom === 75}
+        onClick={() => setZoom(zoom - 25)}
       >
-        <ChevronLeftIcon />
+        <MinusIcon />
       </Button>
-      <ButtonGroupText aria-live="polite">Page {page} of 3</ButtonGroupText>
+      <ButtonGroupText aria-live="polite">{zoom}%</ButtonGroupText>
       <Button
         variant="outline"
         size="icon"
-        aria-label="Next page"
-        disabled={page === 3}
-        onClick={() => setPage(page + 1)}
+        aria-label="Zoom in"
+        disabled={zoom === 125}
+        onClick={() => setZoom(zoom + 25)}
       >
-        <ChevronRightIcon />
+        <PlusIcon />
       </Button>
     </ButtonGroup>
   );
 };
 
 export const Default: Story = {
-  render: () => <Pager />,
+  render: () => <Zoom />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('group', { name: 'Pagination' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Next page' }));
-    await expect(await canvas.findByText('Page 3 of 3')).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    await expect(canvas.getByRole('group', { name: 'Zoom' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Zoom in' }));
+    await expect(await canvas.findByText('125%')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Zoom in' })).toBeDisabled();
   },
 };
 

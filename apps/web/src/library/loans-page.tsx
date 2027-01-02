@@ -1,15 +1,21 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import type { PageTrail, PageMove } from '../search/visited-pages';
 import { LoanCounter } from './loan-counter';
 import { loanCounterCopy } from './loan-counter-copy';
 import { LoanCalendar } from './loan-calendar';
 import { LoanPlan } from './loan-plan';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { Exposure } from '../kernel/exposure';
-import type { LoanSaved, LoansPageData } from './loans-read';
+import { useLoansAfterSave, type LoanRecheck } from './loans-after-save';
+import { LoanEvent } from './loan-calendar-download';
+import { loanCalendarDate } from './loan-calendar-export';
+import { LoanReceipt, type RecordedLoan } from './loan-receipt';
+import type { LoansPageData } from './loans-read';
 import { loanAddressId, loansFirstSearch, loansReadQuery, sameLoansAddress, type LoansAddress } from './loans-query';
 import { loansFilterCopy } from './loans-filter-copy';
 import { loanVoidCopy } from './loans-void-copy';
@@ -29,26 +35,30 @@ export type { LoansOrigin } from './loan-intent';
 type Selection = { item: LoanItem; expanded: boolean; trigger: HTMLButtonElement };
 
 export function LoansPage({
-  page,
+  pages,
+  page: initial,
+  carried,
+  recheck,
   address,
   originating,
   onRefresh,
-  refreshing = false,
+  refreshing: loading = false,
 }: {
   page: LoansPageData;
+  carried?: RecordedLoan | undefined;
+  recheck?: LoanRecheck;
   address: LoansAddress;
   originating: LoansOrigin;
   onRefresh: () => void;
   refreshing?: boolean;
+  pages?: { trail: PageTrail; stage: (target: string | undefined, move: PageMove) => string | undefined };
 }) {
+  const router = useRouter();
   const navigate = useNavigate();
-  const [source, setSource] = useState({ page, address, guard: originating.isCurrent });
+  const { page, items, receipts, pending, remember, retry } = useLoansAfterSave(initial, originating, recheck, carried);
+  const refreshing = loading || !!pending;
+  const [source, setSource] = useState({ initial, address, guard: originating.isCurrent });
   const [selected, setSelected] = useState<Selection | null>(null);
-  // Only the accepted page owns these results. Never derive new command advice from a receipt.
-  const [receipts, setReceipts] = useState<ReadonlyMap<LoanItem, LoanSaved>>(() => new Map());
-  const rememberReceipt = useCallback((item: LoanItem, result: LoanSaved) => {
-    setReceipts((previous) => (previous.get(item) === result ? previous : new Map(previous).set(item, result)));
-  }, []);
   const [invalidCopies, setInvalidCopies] = useState<ReadonlySet<string>>(() => new Set());
   const invalidateHolding = useCallback(({ copy }: LoanItem) => {
     setInvalidCopies((previous) => (previous.has(copy.id) ? previous : new Set(previous).add(copy.id)));
@@ -88,17 +98,19 @@ export function LoansPage({
     review?: HTMLButtonElement | undefined;
   } | null>(null);
   const current = originating.isCurrent();
-  if (source.page !== page || source.address !== address || source.guard !== originating.isCurrent) {
+  if (
+    source.initial !== initial ||
+    !sameLoansAddress(source.address, address) ||
+    source.guard !== originating.isCurrent
+  ) {
     setCounter(false);
-    setSource({ page, address, guard: originating.isCurrent });
+    setSource({ initial, address, guard: originating.isCurrent });
     setInvalidCopies(new Set());
-    setReceipts(new Map());
     setSelected(null);
     setLocked(false);
   }
   if (counter && !originating.isCurrent('copy.list')) setCounter(false);
-  if (!current && (selected || receipts.size)) {
-    setReceipts(new Map());
+  if (selected && (!current || !items.some((item) => item.loan.id === selected.item.loan.id))) {
     setSelected(null);
     setLocked(false);
   }
@@ -150,7 +162,7 @@ export function LoansPage({
     onRefresh();
   };
   const select = (item: LoanItem, trigger: HTMLButtonElement) => {
-    if (!originating.isCurrent() || (locked && selected?.item !== item)) return;
+    if (!originating.isCurrent() || ((locked || refreshing) && selected?.item.loan.id !== item.loan.id)) return;
     setSelected({ item, expanded: true, trigger });
   };
   const close = () => {
@@ -188,11 +200,22 @@ export function LoansPage({
     originating.isCurrent('copy.get') &&
     originating.isCurrent('copy.create');
   const firstSearch = loansFirstSearch(address);
+  const pageLocation = (target: string | undefined) => ({
+    to: '/library/loans' as const,
+    search: target === undefined ? firstSearch : { ...firstSearch, cursor: target },
+  });
   const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
-  const peers = loanPeers(page.items);
+  const peers = loanPeers(items);
   const copyLinksAllowed = !page.inventoryState && canOpenCopy();
   const cursor = receipts.size ? null : address.cursor;
-  const reviewingReceipt = selected?.expanded && receipts.has(selected.item);
+  const initialReview = useRef(carried?.focus ? carried.saved.loan.id : undefined);
+  const carriedButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const button = carriedButton.current;
+    const item = items.find((candidate) => candidate.loan.id === initialReview.current);
+    initialReview.current = undefined;
+    if (button && item && current) setSelected({ item, expanded: true, trigger: button });
+  }, [current, items]);
   const copyReturnSearch = {
     loanFilter: address.filter,
     ...(address.direction ? { loanDirection: address.direction } : {}),
@@ -307,8 +330,11 @@ export function LoansPage({
       >
         {address.filter === 'history' ? m.library_loans_filter_history() : m.library_loans_open()}
       </h2>
-      {canCreate && emptyList ? <p className="text-sm text-muted-foreground">{m.library_loans_select_copy()}</p> : null}
-      {empty ? (
+      {canCreate && emptyList && !receipts.size ? (
+        <p className="text-sm text-muted-foreground">{m.library_loans_select_copy()}</p>
+      ) : null}
+      {pending && <p role="status">{m.library_sort_preparing()}</p>}
+      {empty && (!receipts.size || page.inventoryState) ? (
         page.inventoryState ? (
           <p role="status">{empty}</p>
         ) : (
@@ -333,18 +359,21 @@ export function LoansPage({
           type="button"
           variant="outline"
           className="ui-control"
-          disabled={!current}
-          onClick={(event) => refreshCurrent(event.currentTarget)}
+          disabled={!current || refreshing}
+          onClick={(event) => (receipts.size ? retry() : refreshCurrent(event.currentTarget))}
         >
           {m.library_loans_refresh()}
         </Button>
       ) : null}
-      {!page.inventoryState && page.items.length ? (
+      {items.length ? (
         <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border border-y border-border p-0">
-          {page.items.map((item, index) => {
-            const receipt = receipts.get(item);
+          {items.map((item, index) => {
+            const receipt = receipts.get(item.loan.id);
+            const observed = receipt && item !== receipt.previous && item.loan.revision >= receipt.saved.loan.revision;
+            const same = receipt && item.loan.revision === receipt.saved.loan.revision;
             const reviewLabel = receipt ? loansFilterCopy(address.locale).viewReceipt : m.library_loans_inspect();
-            const expanded = selected?.item === item && selected.expanded;
+            const chosen = selected?.item.loan.id === item.loan.id;
+            const expanded = chosen && selected.expanded;
             const identityId = `${listId}-identity-${index}`;
             const factsId = `${listId}-facts-${index}`;
             return (
@@ -356,18 +385,15 @@ export function LoansPage({
                     <LoanIdentity
                       item={item}
                       peers={peers.get(item.loan.id)}
-                      reviewed={expanded && originating.isCurrent('copy.get')}
+                      reviewed={!receipt && expanded && originating.isCurrent('copy.get')}
                       id={identityId}
                     />
                   )}
-                  <div
-                    id={factsId}
-                    className="min-w-0 group-has-[section:not([hidden])>[data-slot=loan-receipt]]/loan:hidden"
-                  >
+                  <div id={factsId} className={expanded && receipt && (!observed || same) ? 'hidden' : 'min-w-0'}>
                     <LoanFacts
-                      loan={receipt?.loan ?? item.loan}
-                      today={receipt?.boundary.today ?? page.boundary?.today ?? null}
-                      summary={!!receipt}
+                      loan={receipt && !observed ? receipt.saved.loan : item.loan}
+                      today={receipt && !observed ? receipt.saved.boundary.today : (page.boundary?.today ?? null)}
+                      summary={!!receipt && (!observed || !!same)}
                     />
                   </div>
                   <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:col-start-3 @min-[44rem]/loans:justify-end">
@@ -391,23 +417,29 @@ export function LoansPage({
                 </div>
                 <Button
                   size="sm"
-                  ref={returnId === item.loan.id ? trackReturnTrigger : undefined}
+                  ref={
+                    initialReview.current === item.loan.id
+                      ? carriedButton
+                      : returnId === item.loan.id
+                        ? trackReturnTrigger
+                        : undefined
+                  }
                   type="button"
                   variant={expanded ? 'secondary' : 'outline'}
                   className="ui-control-sm"
                   aria-expanded={expanded}
                   aria-describedby={receipt ? `${identityId} ${factsId}` : identityId}
-                  aria-controls={selected?.item === item ? listId : undefined}
-                  disabled={!current || (locked && selected?.item !== item)}
+                  aria-controls={chosen ? listId : undefined}
+                  disabled={!current || ((locked || refreshing) && !chosen)}
                   onClick={(event) => (expanded ? close() : select(item, event.currentTarget))}
                 >
                   {reviewLabel}
                 </Button>
-                {selected?.item === item ? (
+                {chosen ? (
                   <SelectedLoan
                     panelId={listId}
                     receipt={receipt}
-                    onSaved={rememberReceipt}
+                    onSaved={remember}
                     reviewLabel={reviewLabel}
                     address={address}
                     restart={!!address.cursor && receipts.size > 0}
@@ -427,44 +459,23 @@ export function LoansPage({
           })}
         </ul>
       ) : null}
-      {!page.inventoryState && !reviewingReceipt && (page.next || address.cursor) ? (
-        <nav className="flex flex-wrap gap-3" aria-label={m.library_loans_more()}>
-          {receipts.size && page.next && !address.cursor ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              disabled={locked || refreshing || !current}
-              onClick={(event) => refreshCurrent(event.currentTarget)}
-            >
-              {m.library_loans_refresh()}
-            </Button>
-          ) : null}
-          {address.cursor ? (
-            <Link
-              to="/library/loans"
-              search={firstSearch}
-              className={loanQuiet}
-              onClick={(event) => {
-                if (!originating.isCurrent('copy.list')) event.preventDefault();
-              }}
-            >
-              {m.library_collections_first_page()}
-            </Link>
-          ) : null}
-          {page.next && !receipts.size ? (
-            <Link
-              to="/library/loans"
-              search={{ ...firstSearch, cursor: page.next }}
-              className={loanQuiet}
-              onClick={(event) => {
-                if (!originating.isCurrent('copy.list')) event.preventDefault();
-              }}
-            >
-              {m.library_loans_more()}
-            </Link>
-          ) : null}
-        </nav>
+      {!page.inventoryState && !pending && (page.next || address.cursor) ? (
+        <div className="flex flex-wrap gap-3">
+          <VisitedPageNavigation
+            section={m.library_loans_heading()}
+            current={address.cursor ?? undefined}
+            offered={page.next}
+            trail={pages?.trail}
+            busy={locked || refreshing}
+            locale={address.locale}
+            href={(target) => router.buildLocation(pageLocation(target)).publicHref}
+            onMove={(_, target, move) => {
+              if (!originating.isCurrent('copy.list')) return;
+              const loanVisit = pages?.stage(target, move);
+              void navigate({ ...pageLocation(target), state: (previous) => ({ ...previous, loanVisit }) });
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );
@@ -488,8 +499,8 @@ function SelectedLoan({
   onLockChange,
 }: {
   panelId: string;
-  receipt: LoanSaved | undefined;
-  onSaved: (item: LoanItem, result: LoanSaved) => void;
+  receipt: RecordedLoan | undefined;
+  onSaved: (recorded: RecordedLoan) => void;
   reviewLabel: string;
   restart: boolean;
   address: LoansAddress;
@@ -510,8 +521,11 @@ function SelectedLoan({
   };
   useLayoutEffect(() => {
     if (!expanded) return;
-    heading.current?.focus();
-    heading.current?.scrollIntoView({ block: 'center' });
+    const target =
+      heading.current?.closest('section')?.querySelector<HTMLElement>('[data-slot="loan-receipt"] [role="status"]') ??
+      heading.current;
+    target?.focus();
+    target?.scrollIntoView({ block: 'center' });
   }, [expanded]);
   return (
     <section
@@ -526,7 +540,7 @@ function SelectedLoan({
           id={id}
           ref={heading}
           tabIndex={-1}
-          className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={receipt ? 'sr-only' : 'font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'}
         >
           {reviewLabel}
         </h3>
@@ -550,19 +564,26 @@ function SelectedLoan({
           </Button>
         </div>
       </header>
-      <LoanControls
-        savedReceipt={receipt}
-        restart={restart}
-        cutoff={address.dueThrough}
-        onSaved={onSaved}
-        item={item}
-        today={today}
-        originating={originating}
-        onRefresh={onRefresh}
-        disabled={refreshing}
-        onInvalidHolding={onInvalidHolding}
-        onLockChange={onLockChange}
-      />
+      {receipt && <LoanReceipt recorded={receipt} />}
+      {receipt && receipt.previous === item && !refreshing && loanCalendarDate(receipt.saved.loan) && (
+        <LoanEvent item={{ ...item, loan: receipt.saved.loan }} origin={originating} disabled={false} />
+      )}
+      {(!receipt || (receipt.previous !== item && item.loan.revision >= receipt.saved.loan.revision)) && (
+        <LoanControls
+          visible={expanded}
+          hasReceipt={receipt?.saved.loan.revision === item.loan.revision}
+          restart={restart}
+          cutoff={address.dueThrough}
+          onSaved={onSaved}
+          item={item}
+          today={today}
+          originating={originating}
+          onRefresh={onRefresh}
+          disabled={refreshing}
+          onInvalidHolding={onInvalidHolding}
+          onLockChange={onLockChange}
+        />
+      )}
     </section>
   );
 }

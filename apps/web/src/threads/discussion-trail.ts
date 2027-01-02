@@ -1,5 +1,8 @@
+import { useSparseNavigation, type SparseTurn } from '../search/use-sparse-navigation';
+import type { PageActivation } from '../search/visited-page-navigation';
+import type { PageMove } from '../search/visited-pages';
 import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { browserSessionOwner } from '../reader/lifetime';
 
 type Cursor = string | null;
@@ -9,6 +12,8 @@ type Window = {
   cursor: Cursor;
   before: readonly Cursor[];
   number: number | undefined;
+  automatic?: SparseTurn;
+  hold?: boolean;
 };
 const visits = new WeakMap<AnyRouter, Map<string, Window>>();
 const depth = 8;
@@ -79,6 +84,7 @@ export function useDiscussionTrail(
   cursor: string | undefined,
   next: string | null,
   current: () => boolean,
+  continueEmpty?: (cursor: string) => string,
 ) {
   const router = useRouter({ warn: false });
   const location = useLocation();
@@ -96,14 +102,44 @@ export function useDiscussionTrail(
       : undefined;
   const before = visit?.before ?? [];
   const number = cursor ? visit?.number : 1;
-  const previous = before.at(-1);
-  const forward = next && next !== cursor && !before.includes(next) ? next : null;
+  const local = useMemo<SparseTurn>(() => ({}), [owner, key]);
+  const automatic = visit?.automatic ?? local;
+  const repeated = next && automatic.target === cursor && automatic.skipped?.includes(next);
+  const forward = next && next !== cursor && !before.includes(next) && !repeated ? next : null;
   const cancel = useRef<(() => void) | undefined>(undefined);
   const focus = useRef<{ entry: string; link: HTMLElement } | undefined>(undefined);
   useEffect(() => () => cancel.current?.(), []);
 
-  function record(target: Cursor, path: readonly Cursor[], href: string, link?: HTMLElement, position?: number) {
-    if (!router || !key || !current() || browserSessionOwner.getSnapshot() !== session) return;
+  const { pending } = useSparseNavigation({
+    turn: automatic,
+    cursor: cursor ?? null,
+    next: router && key && continueEmpty && !visit?.hold ? forward : null,
+    replace: (target) => {
+      if (!router || !continueEmpty) return;
+      const href = continueEmpty(target);
+      const link = focus.current?.entry === key ? focus.current?.link : undefined;
+      if (record(target, before, href, link, number, { automatic }))
+        void router.navigate({ href, replace: true, resetScroll: false });
+    },
+  });
+
+  function record(
+    target: Cursor,
+    path: readonly Cursor[],
+    href: string,
+    link?: HTMLElement,
+    position?: number,
+    movement?: Pick<Window, 'automatic' | 'hold'>,
+  ) {
+    if (
+      !router ||
+      !key ||
+      !current() ||
+      browserSessionOwner.getSnapshot() !== session ||
+      router.latestLocation.state.__TSR_key !== key ||
+      router.latestLocation.publicHref !== location.publicHref
+    )
+      return;
     cancel.current?.();
     focus.current = undefined;
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
@@ -121,25 +157,30 @@ export function useDiscussionTrail(
         return;
       const windows = visits.get(router) ?? new Map<string, Window>();
       visits.set(router, windows);
-      windows.set(targetKey, { owner, href, cursor: target, before: path, number: position });
+      windows.set(targetKey, { owner, href, cursor: target, before: path, number: position, ...movement });
       if (windows.size > depth + 1) windows.delete(windows.keys().next().value!);
       if (link) focus.current = { entry: targetKey, link };
     });
     cancel.current = stop;
+    return true;
   }
 
-  function move(target: Cursor, path: readonly Cursor[], position?: number) {
-    return (event: MouseEvent<HTMLAnchorElement>) => {
-      if (!current() || browserSessionOwner.getSnapshot() !== session) {
-        event.preventDefault();
-        return;
-      }
-      if (!router || !key || !plainClick(event)) return;
-      const link = event.currentTarget;
-      const href = link.getAttribute('href');
-      if (!href) return;
-      record(target, path, href, link, position);
-    };
+  function onMove({ href, trigger }: PageActivation, target: string | undefined, movement: PageMove): void | false {
+    if (!current() || browserSessionOwner.getSnapshot() !== session) return;
+    if (!router || !key) return false;
+    if (movement === 'next') {
+      if (!forward || target !== forward) return;
+      record(forward, [...before, cursor ?? null].slice(-depth), href, trigger, number && number + 1);
+    } else if (movement === 'first') {
+      record(null, [], href, trigger, 1, { hold: !!before.length });
+    } else {
+      const index = before.indexOf(target ?? null);
+      if (index < 0) return;
+      record(target ?? null, before.slice(0, index), href, trigger, number && number - before.length + index, {
+        hold: true,
+      });
+    }
+    void router.navigate({ href });
   }
 
   // Only an explicit movement may move focus. Back and Forward retain browser restoration.
@@ -151,23 +192,11 @@ export function useDiscussionTrail(
     return active === pending.link || active === document.body || active === document.documentElement;
   }
   return {
-    number,
-    before,
-    choose(target: Cursor, href: string, control: HTMLButtonElement) {
-      const index = before.indexOf(target);
-      if (!router || !key || !number || index < 0 || !current() || browserSessionOwner.getSnapshot() !== session)
-        return;
-      record(target, before.slice(0, index), href, control, number - before.length + index);
-      void router.navigate({ href });
-    },
-    previous,
+    current: cursor,
+    pending,
+    trail: { page: number ?? null, prior: before.map((value) => value ?? undefined) },
     next: forward,
-    recordJump(target: Cursor, href: string) {
-      record(target, [...before, cursor ?? null].slice(-depth), href);
-    },
-    onPrevious: move(previous ?? null, before.slice(0, -1), number && number - 1),
-    onFirst: move(null, [], 1),
-    onNext: move(forward, [...before, cursor ?? null].slice(-depth), number && number + 1),
+    onMove,
     takeFocus,
   };
 }

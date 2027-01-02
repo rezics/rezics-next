@@ -23,7 +23,7 @@ export type SearchRecoveryState =
   | { status: 'ready' }
   | { status: 'collection-preparing'; mode: 'owner' | 'visitor'; retryAt: number; delay: number; receipt?: number }
   | { status: 'collection-order-unsupported'; collectionId: string }
-  | { status: 'sparse' | 'exhausted'; asOf?: string }
+  | { status: 'sparse' | 'exhausted'; asOf?: string; next?: string }
   | {
       status:
         | 'loading'
@@ -38,6 +38,8 @@ export type SearchRecoveryState =
         | 'unavailable';
       problem?: NonNullable<ReturnType<typeof facetProblem>>;
       retryAt?: number;
+      delay?: number;
+      receipt?: number;
       textError?: { query: string; diagnostic: TextDiagnostic };
     };
 export type SearchOutcome = {
@@ -133,6 +135,33 @@ export function searchRecoveryFromResponse(
   return { status, ...(problem ? { problem } : {}), ...(retryAt !== undefined ? { retryAt } : {}) };
 }
 
+// Separate two fresh replies in the same clock tick, including through query structural sharing.
+let progressReceipt = 0;
+
+export function receiveSearchRecovery(state: SearchRecoveryState, allowIndexChecks: boolean): SearchRecoveryState {
+  // Start minimum delays at receipt. The server's absolute clock can differ from this browser's.
+  if (state.status === 'collection-preparing')
+    return { ...state, receipt: ++progressReceipt, retryAt: Date.now() + state.delay };
+  if (
+    allowIndexChecks &&
+    (state.status === 'index-not-ready' || state.status === 'source-not-ready') &&
+    state.retryAt !== undefined
+  )
+    return {
+      ...state,
+      receipt: ++progressReceipt,
+      retryAt: state.delay === undefined ? state.retryAt : Date.now() + state.delay,
+    };
+  return state;
+}
+
+export function searchPreparing(state: SearchRecoveryState | undefined) {
+  return (
+    state?.status === 'collection-preparing' ||
+    ((state?.status === 'index-not-ready' || state?.status === 'source-not-ready') && state.receipt !== undefined)
+  );
+}
+
 /** Keep the later deadline when Search narrows a read within the same owner. */
 export function narrowSearchRetryAt(existing: number | undefined, incoming: number | undefined): number | undefined {
   if (existing === undefined) return incoming;
@@ -165,6 +194,11 @@ export async function readSearchOutcome(
     if (response.error || response.status !== 200) {
       const now = Date.now();
       const recovery = searchRecoveryFromResponse(response, now, request.cursor);
+      if (
+        (recovery.status === 'index-not-ready' || recovery.status === 'source-not-ready') &&
+        recovery.retryAt !== undefined
+      )
+        recovery.delay = Math.max(0, recovery.retryAt - now);
       const headers = response.response?.headers;
       if (
         preparation &&
@@ -217,7 +251,13 @@ export async function readSearchOutcome(
       if (page && request.cursor && page.hits.length === 0 && page.next === null)
         return { recovery: { status: 'exhausted', asOf: page.as_of } };
       if (page && page.hits.length === 0 && page.next !== null)
-        return { recovery: { status: 'sparse', asOf: page.as_of } };
+        return {
+          recovery: {
+            status: 'sparse',
+            asOf: page.as_of,
+            ...(usableContinuation(page.next, request.cursor) && { next: page.next }),
+          },
+        };
       if (page && usefulPage(page.hits.length, page.next, request.cursor)) {
         const checked =
           pageBody &&
@@ -247,7 +287,13 @@ export async function readSearchOutcome(
           const genre = 'saved' in parsed && readGameGenreFilter(parsed);
           if (genre === 'releases' || genre === 'before-2000') return { recovery: { status: 'ready' }, result };
         }
-        return { recovery: { status: 'sparse', asOf: result.as_of } };
+        return {
+          recovery: {
+            status: 'sparse',
+            asOf: result.as_of,
+            ...(usableContinuation(result.next, request.cursor) && { next: result.next }),
+          },
+        };
       }
       if (result && usefulPage(result.subjects.length, result.next, request.cursor))
         return { recovery: { status: 'ready' }, result, ...preview };

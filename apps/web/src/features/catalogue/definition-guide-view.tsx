@@ -1,3 +1,5 @@
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { cursorPageNavigation, firstCursorPage } from '../../search/visited-pages';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -106,7 +108,11 @@ function armGuideFocusIntent(intent: GuideFocusRef, event: KeyboardEvent<HTMLEle
   intent.current = { opener: event.currentTarget, scope, cancelled: false };
 }
 
-function takeGuideFocusIntent(intent: GuideFocusRef, event: MouseEvent<HTMLElement>, scope: string) {
+function takeGuideFocusIntent(
+  intent: GuideFocusRef,
+  event: Pick<MouseEvent<HTMLElement>, 'currentTarget' | 'detail'>,
+  scope: string,
+) {
   const current = intent.current;
   if (!current) return undefined;
   if (event.detail !== 0 || current.opener !== event.currentTarget || current.scope !== scope || current.cancelled) {
@@ -770,6 +776,7 @@ function ActiveGuide({
     draft: '',
     query: '',
     cursor: undefined as string | undefined,
+    pages: firstCursorPage(),
     active: false,
   });
   const [selection, setSelection] = useState({ key, type: address.type ?? '', requested: false, attempt: 0 });
@@ -847,7 +854,7 @@ function ActiveGuide({
     setFocusCompletion(undefined);
   };
   const runFocusAction = (
-    event: MouseEvent<HTMLElement>,
+    event: Pick<MouseEvent<HTMLElement>, 'currentTarget' | 'detail'>,
     action: 'directory' | 'type',
     identity: string,
     run: () => unknown,
@@ -880,7 +887,7 @@ function ActiveGuide({
       void pageQuery.refetch();
       return;
     }
-    setSearch({ draft: search.draft, query: search.draft, cursor: undefined, active: true });
+    setSearch({ draft: search.draft, query: search.draft, cursor: undefined, pages: firstCursorPage(), active: true });
   };
   const selectionPanel = useRef<HTMLDivElement>(null);
   const focusSelection = useRef(false);
@@ -908,7 +915,7 @@ function ActiveGuide({
     const cursor = restart ? undefined : search.cursor;
     runFocusAction(event, 'directory', JSON.stringify([query, cursor ?? null]), () => {
       if (restart) {
-        setSearch({ draft: search.draft, query, cursor: undefined, active: true });
+        setSearch({ draft: search.draft, query, cursor: undefined, pages: firstCursorPage(), active: true });
         return;
       }
       return pageQuery.refetch();
@@ -1083,23 +1090,21 @@ function ActiveGuide({
                   ))}
                 </ul>
               )}
-              {page.next && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClassName}
-                  disabled={pageQuery.isFetching}
-                  onKeyDown={(event) => armGuideFocusIntent(focusIntent, event, key)}
-                  onBlur={(event) => cancelGuideFocusIntentOnBlur(focusIntent, event)}
-                  onClick={(event) =>
-                    runFocusAction(event, 'directory', JSON.stringify([query, page.next ?? null]), () =>
-                      setSearch({ draft: search.draft, query, cursor: page.next ?? undefined, active: true }),
-                    )
-                  }
-                >
-                  {m.guide_next_page({}, o)}
-                </Button>
-              )}
+              <VisitedPageNavigation
+                section={m.guide_search_results({}, o)}
+                locale={locale}
+                busy={pageQuery.isFetching}
+                {...cursorPageNavigation(search.pages, page.next, (pages, trigger, keyboard) => {
+                  const cursor = pages.at(-1)?.cursor;
+                  if (keyboard) focusIntent.current = { opener: trigger, scope: key, cancelled: false };
+                  runFocusAction(
+                    { currentTarget: trigger, detail: keyboard ? 0 : 1 },
+                    'directory',
+                    JSON.stringify([query, cursor ?? null]),
+                    () => setSearch({ draft: search.draft, query, cursor, pages, active: true }),
+                  );
+                })}
+              />
             </section>
           )}
           {search.active && !pageRead && !pageQuery.isFetching && <p role="status">{m.guide_loading({}, o)}</p>}

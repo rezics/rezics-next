@@ -14,7 +14,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { readHomeFeedPage } = await import('../src/features/pages/home-feed-read');
 const { HomeFeed } = await import('../src/features/feed/home-feed');
-const { homeFeedReaction } = await import('../src/features/feed/home-feed-reaction');
+const { homeFeedReaction, observedHomeVote } = await import('../src/features/feed/home-feed-reaction');
 const { ThreadReactions } = await import('../src/threads/thread-reactions');
 const { HomeReactionRecovery, useHomeReactionRecovery } =
   await import('../src/features/feed/home-reaction-currentness-recovery');
@@ -166,6 +166,32 @@ const advised = (allowed: readonly ReactionKind[]): FeedItem => ({
     reactionAdvice: { target: { targetKind: 'thread', targetId: id }, state: 'current', allowed },
   },
   destination: { kind: 'thread', id, title: 'Advised' },
+});
+
+test('an interrupted Home vote needs one matching occurrence and a current viewer projection', () => {
+  const item = advised(['upvote']);
+  const page: FeedPage = { ...result.page, feedItems: [item], reactionsAsOf: { epoch: 2, position: '10' } };
+  const current = structuredClone(item);
+  if (!('viewerReaction' in current.summary)) throw new Error('Missing viewer slot');
+  current.summary.viewerReaction = 'upvote';
+  const settled = (updates: Partial<FeedPage>) =>
+    observedHomeVote(
+      item,
+      page,
+      {
+        ...page,
+        feedItems: [current],
+        ...updates,
+      },
+      { target: 'thread', id, kind: 'upvote' },
+    );
+  expect(settled({})).toBe(true);
+  expect(settled({ reactionsAsOf: { epoch: 3, position: '0' } })).toBe(true);
+  expect(settled({ reactionsAsOf: { epoch: 2, position: '9' } })).toBe(false);
+  expect(settled({ reactionsAsOf: null })).toBe(false);
+  expect(settled({ feedItems: [item] })).toBe(false);
+  expect(settled({ feedItems: [{ ...current, id: 'another' }] })).toBe(false);
+  expect(settled({ feedItems: [current, current] })).toBe(false);
 });
 
 const currentAdvice = (allowed: readonly ReactionKind[]) =>

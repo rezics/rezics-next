@@ -2,13 +2,14 @@ import { archivedResourceLabel } from './resource';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import type { MouseEvent } from 'react';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import type { RecoveryWindowSnapshot } from './controller';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { EvidenceDetails } from '../archive-progress-recovery/review';
 import { actionClass } from '../private-export/controls';
 import type { RecoveryOutcomesPage, RecoveryStatus } from './contract';
 import type { ReceivingCollectionReadback } from './readback';
-import { ArchiveReceivingCollection, type ReceivingCollectionActions } from './receiving';
+import { ArchiveReceivingCollection, type ReceivingCollectionActions, type RecoveryPageAction } from './receiving';
 import type { ReceivingReadWindow } from './receiving-window';
 import { RecoveryPresentationOutcome } from './presentation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -178,17 +179,16 @@ export function ArchiveRecoveryResults({
   page,
   receiving,
   busy,
-  canPrevious,
+  window,
   onRead,
-  onFirst,
-  onPrevious,
-  onNext,
+  onPage,
   receivingWindow,
   receivingBusy,
   receivingActions,
   targets,
   sourceTitle,
   showReadAction = true,
+  pendingBatch = false,
 }: {
   status: RecoveryStatus;
   targets?: ReadonlyMap<string, EntityPickerSubject>;
@@ -196,15 +196,14 @@ export function ArchiveRecoveryResults({
   page: RecoveryOutcomesPage | null;
   receiving: ReceivingCollectionReadback | null;
   busy: boolean;
-  canPrevious: boolean;
+  window?: RecoveryWindowSnapshot;
   onRead: () => void;
-  onFirst: (event: MouseEvent<HTMLButtonElement>) => void;
-  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
-  onNext: (cursor: string, event: MouseEvent<HTMLButtonElement>) => void;
+  onPage: RecoveryPageAction;
   receivingWindow: ReceivingReadWindow;
   receivingBusy: boolean;
   receivingActions: ReceivingCollectionActions;
   showReadAction?: boolean;
+  pendingBatch?: boolean;
 }) {
   const collectionId = status.collectionId;
   const state = status.state;
@@ -237,7 +236,9 @@ export function ArchiveRecoveryResults({
                 : state === 'expired'
                   ? m.library_archive_recovery_expired_help()
                   : state === 'applying'
-                    ? m.library_archive_recovery_applying_help()
+                    ? pendingBatch || status.cancelRequested
+                      ? m.library_archive_recovery_applying_help()
+                      : m.library_archive_recovery_manual_help()
                     : m.library_archive_recovery_result_help()}
         </p>
         <RecoveryPresentationOutcome presentation={status.presentation} />
@@ -261,7 +262,6 @@ export function ArchiveRecoveryResults({
           <p>{m.library_archive_recovery_pin_state({ state: pinText(status.pin.state) })}</p>
         )}
       </div>
-      {state === 'applying' ? <p role="status">{m.library_archive_recovery_continue_apply_help()}</p> : null}
       <section className="grid gap-4" aria-label={m.library_archive_recovery_evidence_independence()}>
         <div className="flex flex-wrap gap-2">
           {showReadAction ? (
@@ -269,27 +269,16 @@ export function ArchiveRecoveryResults({
               {m.library_archive_recovery_read_outcomes()}
             </Button>
           ) : null}
-          {page ? (
-            <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onFirst}>
-              {m.library_archive_recovery_first_page()}
-            </Button>
-          ) : null}
-          {canPrevious ? (
-            <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onPrevious}>
-              {m.library_window_previous()}
-            </Button>
-          ) : null}
-          {page?.next ? (
-            <Button
-              variant="outline"
-              className={actionClass}
-              type="button"
-              disabled={busy}
-              onClick={(event) => onNext(page.next!, event)}
-            >
-              {m.library_archive_recovery_next_results()}
-            </Button>
-          ) : null}
+          {page && (
+            <VisitedPageNavigation
+              section={m.library_archive_recovery_read_outcomes()}
+              current={window?.current ?? undefined}
+              trail={window?.trail}
+              offered={page.next}
+              busy={busy}
+              onSelect={onPage}
+            />
+          )}
         </div>
         <EvidenceDetails value={status} />
         {page?.outcomes.length ? (
@@ -309,7 +298,7 @@ export function ArchiveRecoveryResults({
           </p>
         ) : null}
       </section>
-      {collectionId ? (
+      {collectionId && !pendingBatch ? (
         <ArchiveReceivingCollection
           page={receiving}
           window={receivingWindow}
